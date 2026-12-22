@@ -302,7 +302,10 @@ MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中
 
 切换身份前，先等待仓储中所有批量读取完成。批量读取会使用入队时的 Schema。如果派发时或返回结果前发现管理器或会话已更换，旧批次会被拒绝。手动切换权限时，在事务开始前调用 `em.fork({ session })`，通过 `repository.withManager(scopedEm)` 在新作用域内读写。直接调用 `setSessionContext()` 或 `clearSessionContext()` 会保留旧的 Identity Map，因此 `nest-boot/database-no-session-context-mutation` 会报错。
 
-> **保持自定义 Repository 精简**：常规的 `find`、`findOne`、`findOneOrFail`、`loadOrFail`、`create`、`assign`、`upsertMany` 与 `nativeDelete` 应直接在领域 Service 中调用，切勿编写单处调用的透传包装方法。仅在封装自定义批量读取、原生 SQL / 递归 CTE（`this.getEntityManager().execute(...)`）、复杂 `QueryBuilder` 管道或跨 Service 复用的加锁原语时，才在 Repository 上添加自定义方法。
+- **查询优先级** — 仓储方法（`findOne`、`find`、`load`）→ QueryBuilder → 原生 SQL。
+- **写入优先级** — Unit of Work（托管实体和 `flush`）→ 直接写入（`nativeUpdate`、`nativeDelete`、`upsert`）→ QueryBuilder → 原生 SQL。
+
+仓储内部用 `this.em`。绕过 Unit of Work 写入可能跳过订阅器，导致历史记录缺失。确需例外时，在单行 ESLint 豁免中注明原因。
 
 ```typescript title="src/app/issue/repositories/issue.repository.ts"
 import { EntityRepository, Repository } from "@nest-boot/database";
@@ -311,15 +314,11 @@ import { Issue } from "../entities/issue.entity.js";
 
 @Repository(Issue)
 export class IssueRepository extends EntityRepository<Issue> {
-  async nextIssueNumber(projectId: string): Promise<number> {
-    const row = await this.getEntityManager().execute<{ next_number: number }>(
-      `select coalesce(max(number), 0) + 1 as next_number
-       from issue
-       where project_id = ?::uuid`,
-      [projectId],
-      "get",
+  findLatestInProject(projectId: string) {
+    return this.findOne(
+      { project: projectId },
+      { orderBy: { number: "desc" } },
     );
-    return Number(row?.next_number ?? 1);
   }
 }
 ```
@@ -341,13 +340,12 @@ import { IssueService } from "./services/issue.service.js";
 export class IssueModule {}
 ```
 
-在 Service 中，注入 `*Repository` 执行查询与实体构造（`find*`、`load*`、`create`、`assign`、`nativeUpdate`、`nativeDelete`），并将 `em: EntityManager` 严格保留用于工作单元边界控制（`persist`、`remove`、`flush`、`transactional`）：
+服务通过仓储查询和创建实体，直接注入 `EntityManager` 管理事务并提交变更。使用 `withManager(fork)` 时，用同一个 fork 提交。
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import { EntityManager } from "@mikro-orm/core";
 import { Injectable } from "@nestjs/common";
 
-import type { CreateIssueInput } from "../dtos/create-issue.input.js";
 import type { Issue } from "../entities/issue.entity.js";
 import { IssueRepository } from "../repositories/issue.repository.js";
 
@@ -358,24 +356,11 @@ export class IssueService {
     private readonly issueRepository: IssueRepository,
   ) {}
 
-  async getById(id: string): Promise<Issue> {
-    return await this.issueRepository.loadOrFail(id);
-  }
-
-  async create(input: CreateIssueInput): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
-      const number = input.projectId
-        ? await this.issueRepository.nextIssueNumber(input.projectId)
-        : 1;
-      const issue = this.issueRepository.create({
-        number,
-        title: input.title,
-        description: input.description ?? null,
-        project: input.projectId ?? null,
-      });
-      await em.persist(issue).flush();
-      return issue;
-    });
+  async rename(id: string, title: string): Promise<Issue> {
+    const issue = await this.issueRepository.findOneOrFail({ id });
+    issue.title = title;
+    await this.em.flush();
+    return issue;
   }
 }
 ```

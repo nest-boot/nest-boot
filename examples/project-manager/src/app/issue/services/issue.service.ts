@@ -239,7 +239,7 @@ export class IssueService {
     const current = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>
       this.em.transactional(
-        async () => {
+        async (em) => {
           if (
             input.parentId !== undefined &&
             !(await this.issueSequenceRepository.lockWorkspace(current.id))
@@ -337,11 +337,17 @@ export class IssueService {
             nextStatus.type !== IssueStatusType.DUPLICATE &&
             nextStatus.type !== IssueStatusType.CANCELED
           ) {
-            await this.issueRelationRepository.nativeDelete({
-              workspace: current.id,
-              issue: { id: issue.id, workspace: current.id },
-              type: IssueRelationType.DUPLICATE,
-            });
+            const duplicate = await this.issueRelationRepository.findOne(
+              {
+                workspace: current.id,
+                issue: issue.id,
+                type: IssueRelationType.DUPLICATE,
+              },
+              { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
+            );
+            if (duplicate) {
+              em.remove(duplicate);
+            }
           }
           if (content.fileIds !== undefined) {
             await this.fileMarkdownService.sync(issue, content.fileIds);

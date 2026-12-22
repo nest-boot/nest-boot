@@ -133,6 +133,22 @@ export function resolveCanonicalClassSymbol(
 }
 
 /**
+ * Identifies the MikroORM class or interface that declares a method.
+ * @param declaration - Resolved method declaration.
+ * @returns The owner name for MikroORM methods.
+ */
+export function mikroOrmMethodOwner(
+  declaration: ts.Declaration | undefined,
+): string | undefined {
+  const owner = declaration?.parent;
+  if (!owner || !(ts.isClassLike(owner) || ts.isInterfaceDeclaration(owner))) {
+    return undefined;
+  }
+  const pkg = findEnclosingPackage(owner.getSourceFile().fileName);
+  return pkg?.name.startsWith("@mikro-orm/") ? owner.name?.text : undefined;
+}
+
+/**
  * Checks whether a property declaration belongs to a MikroORM EntityManager class or interface.
  * @param declaration - TypeScript declaration node for the invoked method.
  * @returns True when declared on a `@mikro-orm/*` `*EntityManager` type.
@@ -140,13 +156,5 @@ export function resolveCanonicalClassSymbol(
 export function isMikroOrmEntityManagerMethod(
   declaration: ts.Declaration,
 ): boolean {
-  const parent = declaration.parent;
-  if (!ts.isClassLike(parent) && !ts.isInterfaceDeclaration(parent)) {
-    return false;
-  }
-  if (!parent.name?.text.endsWith("EntityManager")) {
-    return false;
-  }
-  const pkg = findEnclosingPackage(declaration.getSourceFile().fileName);
-  return Boolean(pkg?.name.startsWith("@mikro-orm/"));
+  return mikroOrmMethodOwner(declaration)?.endsWith("EntityManager") ?? false;
 }

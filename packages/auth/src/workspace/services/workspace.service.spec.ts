@@ -52,7 +52,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
           expect(em.findOne).not.toHaveBeenCalled();
           expect(em.transactional).not.toHaveBeenCalled();
           expect(em.flush).not.toHaveBeenCalled();
-          expect(em.nativeDelete).not.toHaveBeenCalled();
+          expect(em.remove).not.toHaveBeenCalled();
           expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
             workspace,
           );
@@ -83,6 +83,9 @@ describe("WorkspaceService and cross-domain coordination", () => {
                 })
               : workspaceService.deletePlatformWorkspace(target.id),
           ).resolves.toBe(target);
+          if (operation === "delete") {
+            expect(em.remove).toHaveBeenCalledExactlyOnceWith(target);
+          }
           expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
             current,
           );

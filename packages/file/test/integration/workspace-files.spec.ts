@@ -467,6 +467,18 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     const scheduler = new FileRetentionScheduler(imports);
     await scheduler.dispatchFileImports();
     expect(enqueue).toHaveBeenNthCalledWith(2, file.id);
+    // The worker should receive the source and creation date in the conditional update.
+    const execute = vi.spyOn(jobEm.getConnection(), "execute");
+    prepare.mockRejectedValueOnce(new Error("Temporary network error"));
+    await expect(imports.processImport(file.id, false)).rejects.toThrow(
+      "File import attempt failed",
+    );
+    expect.soft(execute).toHaveBeenCalledTimes(1);
+    execute.mockRestore();
+    expect(prepare).toHaveBeenCalledWith({ url }, false, {
+      id: file.id,
+      date: expect.any(Date),
+    });
     prepare.mockResolvedValue(upload);
     copy.mockRejectedValueOnce(new Error("S3 unavailable"));
     await expect(imports.processImport(file.id, false)).rejects.toThrow(
@@ -529,6 +541,26 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       ability,
       WorkspaceFile,
     );
+    // A retry can start while reconciliation is reading the previous job's state.
+    enqueue.mockResolvedValueOnce({
+      getState: async () => {
+        await em.fork().nativeUpdate(
+          File,
+          { id: interrupted.id },
+          {
+            status: FileStatus.PROCESSING,
+          },
+          { filters: false },
+        );
+        return "failed";
+      },
+    } as Awaited<ReturnType<ImportFileJob["enqueue"]>>);
+    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
+    await scheduler.dispatchFileImports();
+    expect.soft(await read(interrupted.id)).toMatchObject({
+      status: FileStatus.PROCESSING,
+      originalSource: url,
+    });
     enqueue.mockResolvedValueOnce({ getState: async () => "failed" } as Awaited<
       ReturnType<ImportFileJob["enqueue"]>
     >);

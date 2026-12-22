@@ -6,9 +6,9 @@
 
 <!-- end auto-generated rule header -->
 
-Use a repository for entity queries, writes, query builders and raw SQL. Services inject the entity's repository and declare one if needed. Resolvers and other entry points call the owning service. This also applies to standalone functions, regardless of whether a repository has been declared.
+Services use repositories for queries and entity construction. Inject `EntityManager` for `transactional`, `persist`, `remove` and `flush`. Entry points call services.
 
-The rule checks methods declared by MikroORM's `EntityManager`. It permits transaction and unit-of-work operations such as `transactional`, `persist`, `remove` and `flush`. Repository implementations, MikroORM event subscribers and tests retain direct manager access.
+Repositories, subscribers and tests can access the manager directly. [Raw SQL](database-no-raw-sql.md) and [direct writes](database-prefer-unit-of-work.md) have separate checks.
 
 ## Examples
 

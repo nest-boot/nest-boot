@@ -35,12 +35,15 @@ import { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
 import { IssueConnectionArgs } from '../dtos/issue-connection.args.js';
 import { IssueCountArgs } from '../dtos/issue-count.args.js';
+import { IssueHistoryConnection } from '../dtos/issue-history.connection.js';
+import { IssueHistoryConnectionArgs } from '../dtos/issue-history-connection.args.js';
 import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
 import { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.args.js';
 import { MoveIssueInput } from '../dtos/move-issue.input.js';
 import { UpdateIssueInput } from '../dtos/update-issue.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
+import { IssueHistoryService } from '../services/issue-history.service.js';
 import { IssueLifecycleService } from '../services/issue-lifecycle.service.js';
 import { IssueOrderService } from '../services/issue-order.service.js';
 import { IssueRelationService } from '../services/issue-relation.service.js';
@@ -51,6 +54,7 @@ export class IssueResolver extends mixinTrashResolver(
 ) {
   constructor(
     private readonly issueService: IssueService,
+    private readonly issueHistoryService: IssueHistoryService,
     private readonly issueLifecycleService: IssueLifecycleService,
     private readonly issueOrderService: IssueOrderService,
     private readonly issueRelationService: IssueRelationService,
@@ -109,6 +113,7 @@ export class IssueResolver extends mixinTrashResolver(
     return issue.position;
   }
 
+  @PreAuthorize('read', IssueStatus)
   @ResolveField(() => IssueStatus, {
     description:
       'The issue’s current issue status in the workspace. Its `type` determines lifecycle category and timestamps.',
@@ -117,6 +122,7 @@ export class IssueResolver extends mixinTrashResolver(
     return issue.status.getEntity();
   }
 
+  @PreAuthorize('read', Project)
   @ResolveField(() => Project, {
     nullable: true,
     description:
@@ -141,6 +147,18 @@ export class IssueResolver extends mixinTrashResolver(
       populate: ['status', 'project'],
     });
     return parent && !parent.trashedAt ? parent : null;
+  }
+
+  @ResolveField(() => IssueHistoryConnection, {
+    description:
+      'Read-only issue snapshots in the current workspace, newest first by default.',
+  })
+  async history(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() issue: Issue,
+    @Args() args: IssueHistoryConnectionArgs,
+  ) {
+    return await this.issueHistoryService.list(workspace, issue, args);
   }
 
   @ResolveField(() => IssueConnection, {

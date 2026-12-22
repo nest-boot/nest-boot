@@ -1,5 +1,5 @@
 import {
-  type EntityData,
+  EntityManager,
   type FilterQuery,
   TransactionContext,
 } from "@mikro-orm/core";
@@ -8,14 +8,17 @@ import { Injectable } from "@nestjs/common";
 import { pick } from "lodash-es";
 
 import { Job as JobEntity } from "../entities/job.entity.js";
-import { JobStatus } from "../enums/job-status.enum.js";
 import type { SyncJob } from "../jobs/sync.job.js";
 import { JobRepository } from "../repositories/job.repository.js";
+import type { JobEventData } from "../types/job-event-data.type.js";
 
 /** Persists job history and removes expired records. */
 @Injectable()
 export class JobHistoryService {
-  constructor(private readonly jobRepository: JobRepository) {}
+  constructor(
+    private readonly em: EntityManager,
+    private readonly jobRepository: JobRepository,
+  ) {}
 
   /**
    * Deletes records inactive for 30 days, falling back to their creation time.
@@ -47,7 +50,7 @@ export class JobHistoryService {
         return;
       }
       lastId = rows[rows.length - 1].id;
-      // Recheck eligibility so a concurrent event cannot delete a refreshed job.
+      // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Recheck expiry atomically so a concurrent refresh prevents deletion.
       await this.jobRepository.nativeDelete({
         $and: [where, { id: { $in: rows.map(({ id }) => id) } }],
       });
@@ -65,7 +68,7 @@ export class JobHistoryService {
   private async applyEvent(event: JobExecution<typeof SyncJob>["data"]) {
     const { eventId, data: snapshot } = event;
     const [ms, seq] = eventId.split("-");
-    const data: EntityData<JobEntity> = {
+    const data: JobEventData = {
       ...pick(snapshot, [
         "queue",
         "jobId",
@@ -79,48 +82,22 @@ export class JobHistoryService {
       lastEventMs: BigInt(ms),
       lastEventSeq: BigInt(seq),
     };
-    for (const field of ["createdAt", "startedAt", "finishedAt"] as const) {
+    if (snapshot.createdAt !== undefined) {
+      data.createdAt = new Date(snapshot.createdAt);
+    }
+    for (const field of ["startedAt", "finishedAt"] as const) {
       const timestamp = snapshot[field];
       if (timestamp !== undefined) {
         data[field] = timestamp === null ? null : new Date(timestamp);
       }
     }
-    // A concurrent insert must never overwrite an already newer version.
-    await this.jobRepository.upsert(
-      {
-        name: "",
-        data: {},
-        status: JobStatus.UNKNOWN,
-        createdAt: new Date(Number(ms)),
-        ...data,
-      },
-      {
-        onConflictFields: ["queue", "jobId"],
-        onConflictAction: "ignore",
-      },
-    );
-    await this.jobRepository.nativeUpdate(
-      {
-        queue: data.queue,
-        jobId: data.jobId,
-        $or: [
-          { lastEventMs: { $lt: data.lastEventMs } },
-          {
-            lastEventMs: data.lastEventMs,
-            lastEventSeq: { $lt: data.lastEventSeq },
-          },
-        ],
-      },
-      data,
-    );
+    await this.jobRepository.mergeEvent(data);
   }
 
   private runInSystemSession(work: () => Promise<void>) {
     // History must outlive the caller's transaction and use the database system role.
     // Bind the fork for repository calls without opening a transaction around a cleanup scan.
-    const system = this.jobRepository
-      .getEntityManager()
-      .fork({ disableContextResolution: true });
+    const system = this.em.fork({ disableContextResolution: true });
     return TransactionContext.create(system, work);
   }
 }

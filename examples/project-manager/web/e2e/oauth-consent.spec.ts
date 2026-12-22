@@ -8,8 +8,8 @@ import { createWorkspaceByApi } from "./utils/workspace";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 const callback = "http://127.0.0.1:9876/callback";
-const read = "project-management:read";
-const all = read + " project-management:write offline_access";
+const read = "issue:read";
+const all = read + " issue:write offline_access";
 
 async function prepareConsent(page: Page, request: APIRequestContext) {
   const challenge = await request.post("/mcp");
@@ -118,3 +118,19 @@ test("max_age=0 requires a new sign-in before consent", async ({
   expect(grant.scope).toBe(all);
   expect(grant.refresh_token).toBeTruthy();
 });
+
+for (const resource of ["issue", "project"]) {
+  test(`allows ${resource} access without granting access to previous descriptions`, async ({
+    page,
+    request,
+  }) => {
+    const { signIn, approve } = await prepareConsent(page, request);
+    await page.context().clearCookies();
+    await signIn({ scope: `${resource}:read ${resource}-history:read` });
+    await page
+      .getByRole("checkbox", { name: /previous descriptions/ })
+      .uncheck();
+    const grant = await approve();
+    expect(grant.scope).toBe(`${resource}:read`);
+  });
+}

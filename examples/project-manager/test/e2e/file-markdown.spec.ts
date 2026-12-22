@@ -54,7 +54,7 @@ describe('File Markdown (e2e)', () => {
     });
     const apiKey = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Private image reader',
-      permissions: ['PROJECT_MANAGEMENT__READ'],
+      permissions: ['ISSUE__READ', 'WORKSPACE_FILE__READ'],
     });
     expectNoGraphQLErrors(uploadResult);
     const [upload, textUpload] = uploadResult.body.data

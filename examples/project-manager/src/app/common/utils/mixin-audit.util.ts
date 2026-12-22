@@ -3,10 +3,9 @@ import { WorkspaceMember } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { ObjectType } from '@nest-boot/graphql';
 
+import { MEMBER_ID_DEFAULT } from '../constants/audit.constants.js';
 import type { HasAudit } from '../interfaces/has-audit.interface.js';
 
-const MEMBER_ID_DEFAULT =
-  "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid";
 const MEMBER_ID_EXPR =
   "nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid";
 

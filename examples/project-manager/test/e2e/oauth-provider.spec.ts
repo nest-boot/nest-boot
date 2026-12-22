@@ -15,7 +15,7 @@ describe('Workspace OAuth provider', () => {
   const ctx = createPostgresE2eContext();
   const { createAuthenticatedUser, createWorkspace } =
     createWorkspaceAuthHelpers(ctx);
-  const read = 'project-management:read';
+  const read = 'issue:read';
   const listTools = () =>
     request(ctx.baseUrl)
       .post('/mcp')
@@ -27,11 +27,20 @@ describe('Workspace OAuth provider', () => {
     const result = await ctx.gql('query { oauthScopes { scope value } }', {
       cookies: user.cookies,
     });
-    expect(result.body.data?.oauthScopes, result.text).toEqual([
-      { scope: 'PROJECT_MANAGEMENT__READ', value: read },
-      { scope: 'PROJECT_MANAGEMENT__WRITE', value: 'project-management:write' },
-      { scope: 'OFFLINE_ACCESS', value: 'offline_access' },
-    ]);
+    const scopes = result.body.data?.oauthScopes;
+    expect(scopes, result.text).toEqual(
+      expect.arrayContaining([
+        { scope: 'ISSUE__READ', value: read },
+        { scope: 'ISSUE__WRITE', value: 'issue:write' },
+        { scope: 'ISSUE_HISTORY__READ', value: 'issue-history:read' },
+        { scope: 'PROJECT_HISTORY__READ', value: 'project-history:read' },
+        { scope: 'PROJECT__READ', value: 'project:read' },
+        { scope: 'OFFLINE_ACCESS', value: 'offline_access' },
+      ]),
+    );
+    expect(scopes).not.toContainEqual(
+      expect.objectContaining({ value: expect.stringMatching(/:manage$/) }),
+    );
   });
 
   it('advertises CIMD and rejects dynamic registration', async () => {

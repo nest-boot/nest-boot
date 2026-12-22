@@ -16,7 +16,7 @@ describe('Workspace MCP', () => {
     createWorkspaceApiKey,
     workspaceIssueStatuses,
   } = createWorkspaceAuthHelpers(ctx);
-  const read = 'project-management:read';
+  const read = 'issue:read';
   const rpc = (method = 'tools/list', params = {}) =>
     request(ctx.baseUrl)
       .post('/mcp')
@@ -45,7 +45,7 @@ describe('Workspace MCP', () => {
     await rpc().set('Origin', 'https://untrusted.example').expect(403);
     const { apiKey } = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'MCP',
-      permissions: ['PROJECT_MANAGEMENT__READ'],
+      permissions: ['ISSUE__READ'],
     });
     const result = await rpc()
       .set('Authorization', 'Bearer ' + apiKey)
@@ -53,6 +53,25 @@ describe('Workspace MCP', () => {
     expect(result.text).toContain('"name":"count_issues"');
     expect(result.text).not.toContain('"name":"tool_count_issues"');
     expect(result.text).not.toContain('create_issue');
+    expect(result.text).not.toContain('list_projects');
+    expect(result.text).not.toContain('list_issue_statuses');
+  });
+
+  it('includes issue queries in an issue:write OAuth grant', async () => {
+    const owner = await createAuthenticatedUser('MCP writer');
+    const workspace = await createWorkspace(owner, 'MCP write scope');
+    const { accessToken } = await createWorkspaceOAuthGrant(
+      ctx,
+      owner,
+      workspace,
+      'issue:write',
+    );
+    const tools = await rpc()
+      .set('Authorization', 'Bearer ' + accessToken)
+      .expect(200);
+    expect(tools.text).toContain('"name":"create_issue"');
+    expect(tools.text).toContain('"name":"count_issues"');
+    expect(tools.text).not.toContain('"name":"list_projects"');
   });
 
   it('binds access and refresh tokens to the selected OAuth resource', async () => {
@@ -114,7 +133,7 @@ describe('Workspace MCP', () => {
       ctx,
       owner,
       workspace,
-      read,
+      `${read} issue-status:read`,
     );
     const bearer = 'Bearer ' + accessToken;
     await rpc()

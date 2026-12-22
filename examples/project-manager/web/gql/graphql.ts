@@ -539,12 +539,44 @@ export type MoveProjectStatusInput = {
 
 /** Scopes supported by the workspace OAuth provider. */
 export const OAuthScope = {
+  /** Grants the `agent-skill:read` permission. */
+  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
+  /** Grants the `agent-skill:write` permission. */
+  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
+  /** Grants the `comment:read` permission. */
+  COMMENT__READ: 'COMMENT__READ',
+  /** Grants the `comment:write` permission. */
+  COMMENT__WRITE: 'COMMENT__WRITE',
+  /** Grants the `issue-history:read` permission. */
+  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
+  /** Grants the `issue-label:read` permission. */
+  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
+  /** Grants the `issue-label:write` permission. */
+  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
+  /** Grants the `issue-status:read` permission. */
+  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
+  /** Grants the `issue:read` permission. */
+  ISSUE__READ: 'ISSUE__READ',
+  /** Grants the `issue:write` permission. */
+  ISSUE__WRITE: 'ISSUE__WRITE',
   /** Allows refreshing OAuth tokens without an active browser session. */
   OFFLINE_ACCESS: 'OFFLINE_ACCESS',
-  /** Grants the `project-management:read` permission. */
-  PROJECT_MANAGEMENT__READ: 'PROJECT_MANAGEMENT__READ',
-  /** Grants the `project-management:write` permission. */
-  PROJECT_MANAGEMENT__WRITE: 'PROJECT_MANAGEMENT__WRITE'
+  /** Grants the `project-history:read` permission. */
+  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
+  /** Grants the `project-label:read` permission. */
+  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
+  /** Grants the `project-label:write` permission. */
+  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
+  /** Grants the `project-status:read` permission. */
+  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
+  /** Grants the `project:read` permission. */
+  PROJECT__READ: 'PROJECT__READ',
+  /** Grants the `project:write` permission. */
+  PROJECT__WRITE: 'PROJECT__WRITE',
+  /** Grants the `workspace-file:read` permission. */
+  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
+  /** Grants the `workspace-file:write` permission. */
+  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE'
 } as const;
 
 export type OAuthScope = typeof OAuthScope[keyof typeof OAuthScope];
@@ -923,14 +955,42 @@ export const UserApiKeyOrderField = {
 export type UserApiKeyOrderField = typeof UserApiKeyOrderField[keyof typeof UserApiKeyOrderField];
 /** Platform and workspace permissions that can be scoped onto a user-owned API key. */
 export const UserApiKeyPermission = {
+  /** Grants the `agent-skill:read` permission. */
+  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
+  /** Grants the `agent-skill:write` permission. */
+  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
+  /** Grants the `comment:read` permission. */
+  COMMENT__READ: 'COMMENT__READ',
+  /** Grants the `comment:write` permission. */
+  COMMENT__WRITE: 'COMMENT__WRITE',
+  /** Grants the `issue-history:read` permission. */
+  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
+  /** Grants the `issue-label:read` permission. */
+  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
+  /** Grants the `issue-label:write` permission. */
+  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
+  /** Grants the `issue-status:read` permission. */
+  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
   /** Grants the `issue:manage` permission. */
   ISSUE__MANAGE: 'ISSUE__MANAGE',
-  /** Grants the `project-management:read` permission. */
-  PROJECT_MANAGEMENT__READ: 'PROJECT_MANAGEMENT__READ',
-  /** Grants the `project-management:write` permission. */
-  PROJECT_MANAGEMENT__WRITE: 'PROJECT_MANAGEMENT__WRITE',
+  /** Grants the `issue:read` permission. */
+  ISSUE__READ: 'ISSUE__READ',
+  /** Grants the `issue:write` permission. */
+  ISSUE__WRITE: 'ISSUE__WRITE',
+  /** Grants the `project-history:read` permission. */
+  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
+  /** Grants the `project-label:read` permission. */
+  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
+  /** Grants the `project-label:write` permission. */
+  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
+  /** Grants the `project-status:read` permission. */
+  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
   /** Grants the `project:manage` permission. */
   PROJECT__MANAGE: 'PROJECT__MANAGE',
+  /** Grants the `project:read` permission. */
+  PROJECT__READ: 'PROJECT__READ',
+  /** Grants the `project:write` permission. */
+  PROJECT__WRITE: 'PROJECT__WRITE',
   /** Allows listing and inspecting user sessions. */
   SESSION__READ: 'SESSION__READ',
   /** Allows revoking active sessions belonging to other users. */
@@ -973,6 +1033,10 @@ export const UserApiKeyPermission = {
   WORKSPACE_API_KEY__READ: 'WORKSPACE_API_KEY__READ',
   /** Allows creating, updating, and revoking workspace-scoped API keys. */
   WORKSPACE_API_KEY__WRITE: 'WORKSPACE_API_KEY__WRITE',
+  /** Grants the `workspace-file:read` permission. */
+  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
+  /** Grants the `workspace-file:write` permission. */
+  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE',
   /** Allows creating and canceling workspace member invitations. */
   WORKSPACE_MEMBER__INVITE: 'WORKSPACE_MEMBER__INVITE',
   /** Allows listing and reading members in the current workspace. */
@@ -1106,18 +1170,50 @@ export const WorkspaceApiKeyOrderField = {
 export type WorkspaceApiKeyOrderField = typeof WorkspaceApiKeyOrderField[keyof typeof WorkspaceApiKeyOrderField];
 /** Workspace permissions that can be scoped onto a workspace API key. */
 export const WorkspaceApiKeyPermission = {
+  /** Grants the `agent-skill:read` permission. */
+  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
+  /** Grants the `agent-skill:write` permission. */
+  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
+  /** Grants the `comment:read` permission. */
+  COMMENT__READ: 'COMMENT__READ',
+  /** Grants the `comment:write` permission. */
+  COMMENT__WRITE: 'COMMENT__WRITE',
+  /** Grants the `issue-history:read` permission. */
+  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
+  /** Grants the `issue-label:read` permission. */
+  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
+  /** Grants the `issue-label:write` permission. */
+  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
+  /** Grants the `issue-status:read` permission. */
+  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
   /** Grants the `issue:manage` permission. */
   ISSUE__MANAGE: 'ISSUE__MANAGE',
-  /** Grants the `project-management:read` permission. */
-  PROJECT_MANAGEMENT__READ: 'PROJECT_MANAGEMENT__READ',
-  /** Grants the `project-management:write` permission. */
-  PROJECT_MANAGEMENT__WRITE: 'PROJECT_MANAGEMENT__WRITE',
+  /** Grants the `issue:read` permission. */
+  ISSUE__READ: 'ISSUE__READ',
+  /** Grants the `issue:write` permission. */
+  ISSUE__WRITE: 'ISSUE__WRITE',
+  /** Grants the `project-history:read` permission. */
+  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
+  /** Grants the `project-label:read` permission. */
+  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
+  /** Grants the `project-label:write` permission. */
+  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
+  /** Grants the `project-status:read` permission. */
+  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
   /** Grants the `project:manage` permission. */
   PROJECT__MANAGE: 'PROJECT__MANAGE',
+  /** Grants the `project:read` permission. */
+  PROJECT__READ: 'PROJECT__READ',
+  /** Grants the `project:write` permission. */
+  PROJECT__WRITE: 'PROJECT__WRITE',
   /** Allows listing and reading workspace-scoped API keys. */
   WORKSPACE_API_KEY__READ: 'WORKSPACE_API_KEY__READ',
   /** Allows creating, updating, and revoking workspace-scoped API keys. */
   WORKSPACE_API_KEY__WRITE: 'WORKSPACE_API_KEY__WRITE',
+  /** Grants the `workspace-file:read` permission. */
+  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
+  /** Grants the `workspace-file:write` permission. */
+  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE',
   /** Allows creating and canceling workspace member invitations. */
   WORKSPACE_MEMBER__INVITE: 'WORKSPACE_MEMBER__INVITE',
   /** Allows listing and reading members in the current workspace. */
@@ -1208,18 +1304,50 @@ export const WorkspaceOrderField = {
 export type WorkspaceOrderField = typeof WorkspaceOrderField[keyof typeof WorkspaceOrderField];
 /** Workspace-scoped permissions that can be granted to workspace members via roles or explicit overrides. */
 export const WorkspacePermission = {
+  /** Grants the `agent-skill:read` permission. */
+  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
+  /** Grants the `agent-skill:write` permission. */
+  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
+  /** Grants the `comment:read` permission. */
+  COMMENT__READ: 'COMMENT__READ',
+  /** Grants the `comment:write` permission. */
+  COMMENT__WRITE: 'COMMENT__WRITE',
+  /** Grants the `issue-history:read` permission. */
+  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
+  /** Grants the `issue-label:read` permission. */
+  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
+  /** Grants the `issue-label:write` permission. */
+  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
+  /** Grants the `issue-status:read` permission. */
+  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
   /** Grants the `issue:manage` permission. */
   ISSUE__MANAGE: 'ISSUE__MANAGE',
-  /** Grants the `project-management:read` permission. */
-  PROJECT_MANAGEMENT__READ: 'PROJECT_MANAGEMENT__READ',
-  /** Grants the `project-management:write` permission. */
-  PROJECT_MANAGEMENT__WRITE: 'PROJECT_MANAGEMENT__WRITE',
+  /** Grants the `issue:read` permission. */
+  ISSUE__READ: 'ISSUE__READ',
+  /** Grants the `issue:write` permission. */
+  ISSUE__WRITE: 'ISSUE__WRITE',
+  /** Grants the `project-history:read` permission. */
+  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
+  /** Grants the `project-label:read` permission. */
+  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
+  /** Grants the `project-label:write` permission. */
+  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
+  /** Grants the `project-status:read` permission. */
+  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
   /** Grants the `project:manage` permission. */
   PROJECT__MANAGE: 'PROJECT__MANAGE',
+  /** Grants the `project:read` permission. */
+  PROJECT__READ: 'PROJECT__READ',
+  /** Grants the `project:write` permission. */
+  PROJECT__WRITE: 'PROJECT__WRITE',
   /** Allows listing and reading workspace-scoped API keys. */
   WORKSPACE_API_KEY__READ: 'WORKSPACE_API_KEY__READ',
   /** Allows creating, updating, and revoking workspace-scoped API keys. */
   WORKSPACE_API_KEY__WRITE: 'WORKSPACE_API_KEY__WRITE',
+  /** Grants the `workspace-file:read` permission. */
+  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
+  /** Grants the `workspace-file:write` permission. */
+  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE',
   /** Allows creating and canceling workspace member invitations. */
   WORKSPACE_MEMBER__INVITE: 'WORKSPACE_MEMBER__INVITE',
   /** Allows listing and reading members in the current workspace. */

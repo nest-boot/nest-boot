@@ -2010,6 +2010,40 @@ type Issue implements HasCustomFields {
   """
   estimate: Int
 
+  """
+  Read-only issue snapshots in the current workspace, newest first by default.
+  """
+  history(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issue histories using MongoDB query syntax."""
+    filter: IssueHistoryFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issue histories."""
+    orderBy: IssueHistoryOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `created_at`
+    """
+    query: String
+  ): IssueHistoryConnection!
+
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
@@ -2264,6 +2298,156 @@ A filter for Issue that accepts MongoDB query syntax.
 Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
 """
 scalar IssueFilter
+
+"""A read-only snapshot of an issue at the time of a recorded change."""
+type IssueHistory implements HasCustomFields {
+  """
+  The member who made the change. Null for system changes or if the member is no longer visible.
+  """
+  actor: WorkspaceMember
+
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.
+  """
+  archivedAt: DateTime
+
+  """
+  The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace.
+  """
+  archivedBy: WorkspaceMember
+
+  """The assignee at the time of the change, if still visible."""
+  assignee: WorkspaceMember
+
+  """Recorded cancellation time, or null."""
+  canceledAt: DateTime
+
+  """
+  Names of tracked properties in this update. Creation lists all tracked properties.
+  """
+  changedFields: [String!]!
+
+  """Recorded completion time, or null."""
+  completedAt: DateTime
+
+  """When this snapshot was recorded, in UTC."""
+  createdAt: DateTime!
+
+  """The original resource creator, if still visible."""
+  createdBy: WorkspaceMember
+
+  """
+  The recorded value under the current field definition. Returns null for unknown or unreadable keys.
+  """
+  customField(
+    """Current key of the custom field definition."""
+    key: String!
+  ): CustomField
+
+  """
+  Recorded values in key order, with null entries for unknown or unreadable keys.
+  """
+  customFields(
+    """Ordered list of current custom field keys."""
+    keys: [String!]!
+  ): [CustomField]!
+
+  """Stored Markdown description at the time of the change, or null."""
+  description: String
+
+  """Recorded due date, or null."""
+  dueDate: Date
+
+  """Recorded estimate in points, or null."""
+  estimate: Int
+
+  """The unique ID of this snapshot."""
+  id: ID!
+
+  """The current issue that this snapshot belongs to."""
+  issue: Issue!
+
+  """Workspace issue number at the time of the change."""
+  number: Int!
+
+  """UUID of the parent issue at the time of the change, or null."""
+  parentId: ID
+
+  """Manual sort position at the time of the change."""
+  position: String!
+
+  """Recorded priority, from 0 (urgent) to 3 (low), or null."""
+  priority: Int
+
+  """UUID of the project at the time of the change, or null."""
+  projectId: ID
+
+  """Recorded time the issue entered a started status, or null."""
+  startedAt: DateTime
+
+  """UUID of the issue status at the time of the change."""
+  statusId: ID!
+
+  """Manual sort position under the parent issue, or null."""
+  subIssuePosition: String
+
+  """Issue title at the time of the change."""
+  title: String!
+
+  """
+  When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.
+  """
+  trashedAt: DateTime
+
+  """
+  The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace.
+  """
+  trashedBy: WorkspaceMember
+}
+
+"""A page of snapshots for a single issue."""
+type IssueHistoryConnection {
+  """A list of edges."""
+  edges: [IssueHistoryEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one IssueHistory and a cursor during pagination.
+"""
+type IssueHistoryEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueHistoryEdge."""
+  node: IssueHistory!
+}
+
+"""
+A filter for IssueHistory that accepts MongoDB query syntax.
+Supported fields: created_at
+"""
+scalar IssueHistoryFilter
+
+"""Ordering options for issue history connections."""
+input IssueHistoryOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issue histories by."""
+  field: IssueHistoryOrderField!
+}
+
+"""Properties by which issue history connections can be ordered."""
+enum IssueHistoryOrderField {
+  """Order issue histories by `created_at`."""
+  CREATED_AT
+
+  """Order issue histories by unique identifier."""
+  ID
+}
 
 """
 A workspace label used to categorize and filter issues, such as Bug or Feature.
@@ -3678,14 +3862,62 @@ type Mutation {
 
 """Scopes supported by the workspace OAuth provider."""
 enum OAuthScope {
+  """Grants the `agent-skill:read` permission."""
+  AGENT_SKILL__READ
+
+  """Grants the `agent-skill:write` permission."""
+  AGENT_SKILL__WRITE
+
+  """Grants the `comment:read` permission."""
+  COMMENT__READ
+
+  """Grants the `comment:write` permission."""
+  COMMENT__WRITE
+
+  """Grants the `issue-history:read` permission."""
+  ISSUE_HISTORY__READ
+
+  """Grants the `issue-label:read` permission."""
+  ISSUE_LABEL__READ
+
+  """Grants the `issue-label:write` permission."""
+  ISSUE_LABEL__WRITE
+
+  """Grants the `issue-status:read` permission."""
+  ISSUE_STATUS__READ
+
+  """Grants the `issue:read` permission."""
+  ISSUE__READ
+
+  """Grants the `issue:write` permission."""
+  ISSUE__WRITE
+
   """Allows refreshing OAuth tokens without an active browser session."""
   OFFLINE_ACCESS
 
-  """Grants the `project-management:read` permission."""
-  PROJECT_MANAGEMENT__READ
+  """Grants the `project-history:read` permission."""
+  PROJECT_HISTORY__READ
 
-  """Grants the `project-management:write` permission."""
-  PROJECT_MANAGEMENT__WRITE
+  """Grants the `project-label:read` permission."""
+  PROJECT_LABEL__READ
+
+  """Grants the `project-label:write` permission."""
+  PROJECT_LABEL__WRITE
+
+  """Grants the `project-status:read` permission."""
+  PROJECT_STATUS__READ
+
+  """Grants the `project:read` permission."""
+  PROJECT__READ
+
+  """Grants the `project:write` permission."""
+  PROJECT__WRITE
+
+  """Grants the `workspace-file:read` permission."""
+  WORKSPACE_FILE__READ
+
+  """Grants the `workspace-file:write` permission."""
+  WORKSPACE_FILE__WRITE
 }
 
 """An OAuth scope available for workspace consent."""
@@ -3851,6 +4083,40 @@ type Project implements HasCustomFields {
     """
     query: String
   ): WorkspaceFileConnection!
+
+  """
+  Read-only project snapshots in the current workspace, newest first by default.
+  """
+  history(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project histories using MongoDB query syntax."""
+    filter: ProjectHistoryFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project histories."""
+    orderBy: ProjectHistoryOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `created_at`
+    """
+    query: String
+  ): ProjectHistoryConnection!
 
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
@@ -4063,6 +4329,129 @@ A filter for Project that accepts MongoDB query syntax.
 Supported fields: name, priority, status_id, status_type, label_id, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
+
+"""A read-only snapshot of a project at the time of a recorded change."""
+type ProjectHistory implements HasCustomFields {
+  """
+  The member who made the change. Null for system changes or if the member is no longer visible.
+  """
+  actor: WorkspaceMember
+
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.
+  """
+  archivedAt: DateTime
+
+  """
+  The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace.
+  """
+  archivedBy: WorkspaceMember
+
+  """
+  Names of tracked properties in this update. Creation lists all tracked properties.
+  """
+  changedFields: [String!]!
+
+  """When this snapshot was recorded, in UTC."""
+  createdAt: DateTime!
+
+  """The original resource creator, if still visible."""
+  createdBy: WorkspaceMember
+
+  """
+  The recorded value under the current field definition. Returns null for unknown or unreadable keys.
+  """
+  customField(
+    """Current key of the custom field definition."""
+    key: String!
+  ): CustomField
+
+  """
+  Recorded values in key order, with null entries for unknown or unreadable keys.
+  """
+  customFields(
+    """Ordered list of current custom field keys."""
+    keys: [String!]!
+  ): [CustomField]!
+
+  """Stored Markdown description at the time of the change, or null."""
+  description: String
+
+  """The unique ID of this snapshot."""
+  id: ID!
+
+  """The project name at the time of the change."""
+  name: String!
+
+  """Recorded priority, from 0 (urgent) to 3 (low), or null."""
+  priority: Int
+
+  """The current project that this snapshot belongs to."""
+  project: Project!
+
+  """Recorded planned start date, or null."""
+  startDate: Date
+
+  """UUID of the project status at the time of the change."""
+  statusId: ID!
+
+  """Recorded target completion date, or null."""
+  targetDate: Date
+
+  """
+  When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.
+  """
+  trashedAt: DateTime
+
+  """
+  The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace.
+  """
+  trashedBy: WorkspaceMember
+}
+
+"""A page of snapshots for a single project."""
+type ProjectHistoryConnection {
+  """A list of edges."""
+  edges: [ProjectHistoryEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one ProjectHistory and a cursor during pagination.
+"""
+type ProjectHistoryEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of ProjectHistoryEdge."""
+  node: ProjectHistory!
+}
+
+"""
+A filter for ProjectHistory that accepts MongoDB query syntax.
+Supported fields: created_at
+"""
+scalar ProjectHistoryFilter
+
+"""Ordering options for project history connections."""
+input ProjectHistoryOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order project histories by."""
+  field: ProjectHistoryOrderField!
+}
+
+"""Properties by which project history connections can be ordered."""
+enum ProjectHistoryOrderField {
+  """Order project histories by `created_at`."""
+  CREATED_AT
+
+  """Order project histories by unique identifier."""
+  ID
+}
 
 """
 A workspace label used to categorize and filter projects, such as Platform or Launch.
@@ -6436,17 +6825,59 @@ enum UserApiKeyOrderField {
 Platform and workspace permissions that can be scoped onto a user-owned API key.
 """
 enum UserApiKeyPermission {
+  """Grants the `agent-skill:read` permission."""
+  AGENT_SKILL__READ
+
+  """Grants the `agent-skill:write` permission."""
+  AGENT_SKILL__WRITE
+
+  """Grants the `comment:read` permission."""
+  COMMENT__READ
+
+  """Grants the `comment:write` permission."""
+  COMMENT__WRITE
+
+  """Grants the `issue-history:read` permission."""
+  ISSUE_HISTORY__READ
+
+  """Grants the `issue-label:read` permission."""
+  ISSUE_LABEL__READ
+
+  """Grants the `issue-label:write` permission."""
+  ISSUE_LABEL__WRITE
+
+  """Grants the `issue-status:read` permission."""
+  ISSUE_STATUS__READ
+
   """Grants the `issue:manage` permission."""
   ISSUE__MANAGE
 
-  """Grants the `project-management:read` permission."""
-  PROJECT_MANAGEMENT__READ
+  """Grants the `issue:read` permission."""
+  ISSUE__READ
 
-  """Grants the `project-management:write` permission."""
-  PROJECT_MANAGEMENT__WRITE
+  """Grants the `issue:write` permission."""
+  ISSUE__WRITE
+
+  """Grants the `project-history:read` permission."""
+  PROJECT_HISTORY__READ
+
+  """Grants the `project-label:read` permission."""
+  PROJECT_LABEL__READ
+
+  """Grants the `project-label:write` permission."""
+  PROJECT_LABEL__WRITE
+
+  """Grants the `project-status:read` permission."""
+  PROJECT_STATUS__READ
 
   """Grants the `project:manage` permission."""
   PROJECT__MANAGE
+
+  """Grants the `project:read` permission."""
+  PROJECT__READ
+
+  """Grants the `project:write` permission."""
+  PROJECT__WRITE
 
   """Allows listing and inspecting user sessions."""
   SESSION__READ
@@ -6512,6 +6943,12 @@ enum UserApiKeyPermission {
 
   """Allows creating, updating, and revoking workspace-scoped API keys."""
   WORKSPACE_API_KEY__WRITE
+
+  """Grants the `workspace-file:read` permission."""
+  WORKSPACE_FILE__READ
+
+  """Grants the `workspace-file:write` permission."""
+  WORKSPACE_FILE__WRITE
 
   """Allows creating and canceling workspace member invitations."""
   WORKSPACE_MEMBER__INVITE
@@ -7129,23 +7566,71 @@ enum WorkspaceApiKeyOrderField {
 
 """Workspace permissions that can be scoped onto a workspace API key."""
 enum WorkspaceApiKeyPermission {
+  """Grants the `agent-skill:read` permission."""
+  AGENT_SKILL__READ
+
+  """Grants the `agent-skill:write` permission."""
+  AGENT_SKILL__WRITE
+
+  """Grants the `comment:read` permission."""
+  COMMENT__READ
+
+  """Grants the `comment:write` permission."""
+  COMMENT__WRITE
+
+  """Grants the `issue-history:read` permission."""
+  ISSUE_HISTORY__READ
+
+  """Grants the `issue-label:read` permission."""
+  ISSUE_LABEL__READ
+
+  """Grants the `issue-label:write` permission."""
+  ISSUE_LABEL__WRITE
+
+  """Grants the `issue-status:read` permission."""
+  ISSUE_STATUS__READ
+
   """Grants the `issue:manage` permission."""
   ISSUE__MANAGE
 
-  """Grants the `project-management:read` permission."""
-  PROJECT_MANAGEMENT__READ
+  """Grants the `issue:read` permission."""
+  ISSUE__READ
 
-  """Grants the `project-management:write` permission."""
-  PROJECT_MANAGEMENT__WRITE
+  """Grants the `issue:write` permission."""
+  ISSUE__WRITE
+
+  """Grants the `project-history:read` permission."""
+  PROJECT_HISTORY__READ
+
+  """Grants the `project-label:read` permission."""
+  PROJECT_LABEL__READ
+
+  """Grants the `project-label:write` permission."""
+  PROJECT_LABEL__WRITE
+
+  """Grants the `project-status:read` permission."""
+  PROJECT_STATUS__READ
 
   """Grants the `project:manage` permission."""
   PROJECT__MANAGE
+
+  """Grants the `project:read` permission."""
+  PROJECT__READ
+
+  """Grants the `project:write` permission."""
+  PROJECT__WRITE
 
   """Allows listing and reading workspace-scoped API keys."""
   WORKSPACE_API_KEY__READ
 
   """Allows creating, updating, and revoking workspace-scoped API keys."""
   WORKSPACE_API_KEY__WRITE
+
+  """Grants the `workspace-file:read` permission."""
+  WORKSPACE_FILE__READ
+
+  """Grants the `workspace-file:write` permission."""
+  WORKSPACE_FILE__WRITE
 
   """Allows creating and canceling workspace member invitations."""
   WORKSPACE_MEMBER__INVITE
@@ -7724,23 +8209,71 @@ enum WorkspaceOrderField {
 Workspace-scoped permissions that can be granted to workspace members via roles or explicit overrides.
 """
 enum WorkspacePermission {
+  """Grants the `agent-skill:read` permission."""
+  AGENT_SKILL__READ
+
+  """Grants the `agent-skill:write` permission."""
+  AGENT_SKILL__WRITE
+
+  """Grants the `comment:read` permission."""
+  COMMENT__READ
+
+  """Grants the `comment:write` permission."""
+  COMMENT__WRITE
+
+  """Grants the `issue-history:read` permission."""
+  ISSUE_HISTORY__READ
+
+  """Grants the `issue-label:read` permission."""
+  ISSUE_LABEL__READ
+
+  """Grants the `issue-label:write` permission."""
+  ISSUE_LABEL__WRITE
+
+  """Grants the `issue-status:read` permission."""
+  ISSUE_STATUS__READ
+
   """Grants the `issue:manage` permission."""
   ISSUE__MANAGE
 
-  """Grants the `project-management:read` permission."""
-  PROJECT_MANAGEMENT__READ
+  """Grants the `issue:read` permission."""
+  ISSUE__READ
 
-  """Grants the `project-management:write` permission."""
-  PROJECT_MANAGEMENT__WRITE
+  """Grants the `issue:write` permission."""
+  ISSUE__WRITE
+
+  """Grants the `project-history:read` permission."""
+  PROJECT_HISTORY__READ
+
+  """Grants the `project-label:read` permission."""
+  PROJECT_LABEL__READ
+
+  """Grants the `project-label:write` permission."""
+  PROJECT_LABEL__WRITE
+
+  """Grants the `project-status:read` permission."""
+  PROJECT_STATUS__READ
 
   """Grants the `project:manage` permission."""
   PROJECT__MANAGE
+
+  """Grants the `project:read` permission."""
+  PROJECT__READ
+
+  """Grants the `project:write` permission."""
+  PROJECT__WRITE
 
   """Allows listing and reading workspace-scoped API keys."""
   WORKSPACE_API_KEY__READ
 
   """Allows creating, updating, and revoking workspace-scoped API keys."""
   WORKSPACE_API_KEY__WRITE
+
+  """Grants the `workspace-file:read` permission."""
+  WORKSPACE_FILE__READ
+
+  """Grants the `workspace-file:write` permission."""
+  WORKSPACE_FILE__WRITE
 
   """Allows creating and canceling workspace member invitations."""
   WORKSPACE_MEMBER__INVITE

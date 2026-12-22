@@ -88,7 +88,7 @@ the example sends acceptance links with the globally configured Mailer.
 
 ## Workspace OAuth
 
-Set `APP_URL` and `AUTH_URL` to the same origin. The only OAuth resource is `${APP_URL}/mcp`, registered automatically by `MastraMcpModule`. Use a session or an appropriate API key for GraphQL and Agent requests. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}/mcp` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
+Set `APP_URL` and `AUTH_URL` to the same origin. The only OAuth resource is `${APP_URL}/mcp`, registered automatically by `MastraMcpModule`. Use a session or an appropriate API key for GraphQL and Agent requests. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}/mcp` and the scopes needed by the client. For example, request `issue:read issue-status:read` to list issues and statuses. Use `issue:write` in place of `issue:read` to also edit issues. Request `offline_access` for refresh tokens. The default scope is `issue:read`. Sign in and select a workspace at `/oauth/consent`.
 
 OAuth access tokens for MCP expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
 
@@ -97,6 +97,17 @@ OAuth access tokens for MCP expire after 15 minutes. Better Auth’s OAuth Provi
 The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/mcp`. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
 
 For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-slug>`. Browser session cookies alone cannot authorize MCP requests.
+
+## Workspace resource permissions
+
+Workspace roles grant the following application permissions automatically. Members can work with all resources below. Admins and owners also get `issue:manage` and `project:manage` to manage custom field definitions. Editing issue and project status definitions requires `workspace:update`, granted to admins and owners by the built-in workspace roles. Selecting an existing status is part of editing the issue or project.
+
+| Resources                                                                                      | Member, admin, and owner permissions |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `issue`, `project`, `issue-label`, `project-label`, `comment`, `agent-skill`, `workspace-file` | `:read` and `:write`                 |
+| `issue-history`, `project-history`, `issue-status`, `project-status`                           | `:read`                              |
+
+API keys can request individual permissions. OAuth clients can request the member permissions. Each `:write` permission includes `:read` for the same resource. History, statuses, and related resources have separate permissions. To query `Issue.project`, for example, request both `issue:read` and `project:read`. Replace legacy combined scopes on existing credentials and renew OAuth consent before use.
 
 ## Files and Markdown images
 
@@ -252,8 +263,7 @@ curl -Ni http://localhost:3000/agent/chat \
 ```
 
 The current credential determines which tools the agent can use.
-`PROJECT_MANAGEMENT__READ` enables query tools. Add
-`PROJECT_MANAGEMENT__WRITE` for mutations. The response is an AI SDK UI message stream
+For example, `PROJECT__READ` enables project queries and `PROJECT__WRITE` enables both queries and mutations. Add `PROJECT_STATUS__READ` for status lookups. The response is an AI SDK UI message stream
 with text and `data-issue-created` or `data-project-created` events for saved
 resources. Read the `X-Agent-Thread-Id` response header and send it as
 `memory.thread` with the next user text message to continue the conversation.
@@ -327,6 +337,86 @@ node dist/cli.js repl
 
 The entire REPL session shares one `command` request context. The CLI uses the
 HTTP application's PostgreSQL configuration and closes application resources on exit.
+
+## Issue and project history
+
+Use `Issue.history` or `Project.history` to page through snapshots in the current workspace. The default order is newest first, with the snapshot ID breaking timestamp ties. Pass the last edge’s cursor as `after` to continue.
+
+```graphql
+query IssueHistoryPage($id: ID!, $after: String) {
+  issue(id: $id) {
+    history(first: 10, after: $after) {
+      edges {
+        cursor
+        node {
+          id
+          createdAt
+          actor {
+            id
+            name
+          }
+          changedFields
+          customField(key: "estimate") {
+            definitionId
+            jsonValue
+          }
+          title
+          priority
+          statusId
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
+  }
+}
+```
+
+```graphql
+query ProjectHistoryPage($id: ID!, $after: String) {
+  project(id: $id) {
+    history(first: 10, after: $after) {
+      edges {
+        cursor
+        node {
+          id
+          createdAt
+          actor {
+            id
+            name
+          }
+          changedFields
+          customFields(keys: ["budget", "size"]) {
+            key
+            jsonValue
+          }
+          name
+          description
+          startDate
+          targetDate
+          priority
+          statusId
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
+  }
+}
+```
+
+| Field             | Parent access    | History permission     |
+| ----------------- | ---------------- | ---------------------- |
+| `Issue.history`   | Read the issue   | `issue-history:read`   |
+| `Project.history` | Read the project | `project-history:read` |
+
+The history services check CASL `read` on the corresponding history entity. Management permissions alone grant no history access. Member references such as `actor` resolve to null when unavailable or hidden. Each snapshot links to the current `issue` or `project`.
+
+Both history types implement `HasCustomFields`. Use `customField(key:)` or `customFields(keys:)` with the **current** keys and read permissions. A renamed key resolves to the recorded value by definition ID. Unknown, deleted or unreadable keys return `null`. A readable field with no recorded value returns a field object with `jsonValue: null`, including when a deleted key has been reused for a new definition. Batch results preserve key order and duplicates.
+
+On creation, `changedFields` lists all tracked properties. On update, it lists only tracked properties in the current MikroORM change set. Each snapshot still contains the full persisted state of the tracked properties. Label assignments and direct SQL updates do not produce snapshots. Moving an issue or project to the trash preserves its history. Permanent deletion removes its snapshots. The API offers no separate snapshot update or delete mutation.
 
 ## Archive and trash
 

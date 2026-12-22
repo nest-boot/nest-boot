@@ -4,13 +4,77 @@
     "description": "Select or deselect all permissions at once",
     "name": "All Permissions"
   },
-  "project_management_read": {
-    "name": "View Projects and Issues",
-    "description": "View issue statuses, projects, and issues in the current workspace"
+  "issue_read": {
+    "name": "View Issues",
+    "description": "View issues and shared views, and manage your private views for this resource"
   },
-  "project_management_write": {
-    "name": "Create Projects and Issues",
-    "description": "Create projects, and issues. Edit and archive issues. Move projects and issues to the trash or restore them."
+  "issue_write": {
+    "name": "Edit Issues",
+    "description": "Create, view, edit, archive, restore, and delete issues. View shared issue views and manage your private ones."
+  },
+  "issue_history_read": {
+    "name": "View Issue History",
+    "description": "View past issue snapshots, including previous descriptions"
+  },
+  "issue_label_read": {
+    "name": "View Issue Labels",
+    "description": "View issue labels"
+  },
+  "issue_label_write": {
+    "name": "Edit Issue Labels",
+    "description": "Create, view, edit, and delete issue labels"
+  },
+  "issue_status_read": {
+    "name": "View Issue Statuses",
+    "description": "View issue statuses"
+  },
+  "project_read": {
+    "name": "View Projects",
+    "description": "View projects and shared views, and manage your private views for this resource"
+  },
+  "project_write": {
+    "name": "Edit Projects",
+    "description": "Create, view, edit, archive, restore, and delete projects. View shared project views and manage your private ones."
+  },
+  "project_history_read": {
+    "name": "View Project History",
+    "description": "View past project snapshots, including previous descriptions"
+  },
+  "project_label_read": {
+    "name": "View Project Labels",
+    "description": "View project labels"
+  },
+  "project_label_write": {
+    "name": "Edit Project Labels",
+    "description": "Create, view, edit, and delete project labels"
+  },
+  "project_status_read": {
+    "name": "View Project Statuses",
+    "description": "View project statuses"
+  },
+  "comment_read": {
+    "name": "View Comments",
+    "description": "View issue comments"
+  },
+  "comment_write": {
+    "name": "Edit Comments",
+    "description": "Create, view, edit, and delete issue comments"
+  },
+  "agent_skill_read": {
+    "name": "View Agent Skills",
+    "description": "View personal and shared agent skills"
+  },
+  "agent_skill_write": {
+    "name": "Edit Agent Skills",
+    "description": "View personal and shared agent skills. Create, edit, and delete your personal agent skills."
+  },
+  "workspace_file_read": {
+    "name": "View Workspace Files",
+    "description": "View workspace files and shared views, and manage your private views for this resource"
+  },
+  "workspace_file_write": {
+    "name": "Edit Workspace Files",
+    "description": "Upload, view, edit, and delete workspace files. View shared file views and manage your private ones."
   },
   "issue_manage": {
     "name": "Manage Issues",

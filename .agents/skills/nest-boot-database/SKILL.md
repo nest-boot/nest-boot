@@ -12,9 +12,12 @@ description: Build and maintain NestJS persistence layers with @nest-boot/databa
 - Register `@Repository(Issue)` classes as providers alongside the owning service and import `DatabaseModule`. Keep repositories private to their domain and export services to other modules. MikroORM constructs repositories. Inject collaborators in the service and pass values into queries. Repository providers drive entity discovery. Use `forFeature` or `forFeatureAsync` for additional entities and discovery hooks.
 - Use [`DatabaseSession`](../nest-boot-row-level-security/references/policies-and-sessions.md) before `"database"` for feature settings. Only root options accept a `session` callback.
 
-## Choose the query boundary
+## Choose how to read and write
 
-- Use repository methods such as `find` and `nativeDelete` directly. Keep `persist`, `remove`, `flush` and `transactional` on the manager. Add custom methods for reusable queries, locks or raw SQL. Use `this.getEntityManager().execute(...)` to preserve the repository's transaction and session.
+- **Read preference** — Repository methods (`findOne`, `find`, `load`) → QueryBuilder → raw SQL.
+- **Write preference** — Unit of Work (managed entities and `flush`) → direct writes (`nativeUpdate`, `nativeDelete`, `upsert`) → QueryBuilder → raw SQL.
+- Writes outside the Unit of Work can skip subscribers. Explain exceptions on the ESLint suppression line.
+- Use `this.em` in repositories and inject `EntityManager` in services.
 - Batch independent point reads with `load(id)` or `loadBy("email", email)`. IDs match the exact string returned by the database. A non-unique key returns the first match by ascending ID. Use `find` for all matches and `chunkById` for bounded scans.
 - Finish reads and commit writes before changing identity. For an isolated task, use `repository.withManager(em.fork({ session }))`. See [row-level security](../nest-boot-row-level-security/SKILL.md).
 
@@ -29,4 +32,5 @@ Replace `@mikro-orm/cli` with `nb database migration` commands. Start with `Comm
 - [Installation, Configuration & `nb database` CLI](references/install-and-cli.md)
 - [Entities, Mixins, Search, Vectors & Encryption](references/entities-and-mixins.md)
 - [Repositories, Services, Batch Loading & Joins](references/repositories-and-services.md)
+- [Query Optimization — Slow Queries, N+1, Execution Plans & Indexes](references/query-optimization.md)
 - [Migrations & Provider-Neutral Schemas](references/migrations.md)

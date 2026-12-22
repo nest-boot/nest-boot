@@ -4,13 +4,77 @@
     "description": "一键选择或取消所有权限",
     "name": "所有权限"
   },
-  "project_management_read": {
-    "name": "查看项目和议题",
-    "description": "查看当前工作区中的工作流状态、项目和议题"
+  "issue_read": {
+    "name": "查看议题",
+    "description": "查看议题及其共享视图，管理自己的私人视图"
   },
-  "project_management_write": {
-    "name": "创建项目和议题",
-    "description": "创建项目和议题，编辑和归档议题，以及将项目或议题移入回收站或恢复。"
+  "issue_write": {
+    "name": "编辑议题",
+    "description": "创建、查看、编辑、归档、恢复和删除议题，查看共享视图并管理自己的私人视图"
+  },
+  "issue_history_read": {
+    "name": "查看议题历史",
+    "description": "查看议题历史快照，包括过去的描述正文"
+  },
+  "issue_label_read": {
+    "name": "查看议题标签",
+    "description": "查看议题标签"
+  },
+  "issue_label_write": {
+    "name": "编辑议题标签",
+    "description": "创建、查看、编辑和删除议题标签"
+  },
+  "issue_status_read": {
+    "name": "查看议题状态",
+    "description": "查看议题状态"
+  },
+  "project_read": {
+    "name": "查看项目",
+    "description": "查看项目及其共享视图，管理自己的私人视图"
+  },
+  "project_write": {
+    "name": "编辑项目",
+    "description": "创建、查看、编辑、归档、恢复和删除项目，查看共享视图并管理自己的私人视图"
+  },
+  "project_history_read": {
+    "name": "查看项目历史",
+    "description": "查看项目历史快照，包括过去的描述正文"
+  },
+  "project_label_read": {
+    "name": "查看项目标签",
+    "description": "查看项目标签"
+  },
+  "project_label_write": {
+    "name": "编辑项目标签",
+    "description": "创建、查看、编辑和删除项目标签"
+  },
+  "project_status_read": {
+    "name": "查看项目状态",
+    "description": "查看项目状态"
+  },
+  "comment_read": {
+    "name": "查看评论",
+    "description": "查看议题评论"
+  },
+  "comment_write": {
+    "name": "编辑评论",
+    "description": "创建、查看、编辑和删除议题评论"
+  },
+  "agent_skill_read": {
+    "name": "查看 Agent 技能",
+    "description": "查看个人和共享的 Agent 技能"
+  },
+  "agent_skill_write": {
+    "name": "编辑 Agent 技能",
+    "description": "查看个人和共享的 Agent 技能，创建、编辑和删除个人 Agent 技能"
+  },
+  "workspace_file_read": {
+    "name": "查看工作区文件",
+    "description": "查看工作区文件及其共享视图，管理自己的私人视图"
+  },
+  "workspace_file_write": {
+    "name": "编辑工作区文件",
+    "description": "上传、查看、编辑和删除工作区文件，查看共享视图并管理自己的私人视图"
   },
   "issue_manage": {
     "name": "管理议题",

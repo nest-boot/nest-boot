@@ -24,12 +24,12 @@ describe('Agent access (e2e)', () => {
       .id as string;
     const member = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Human member',
-      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+      permissions: ['ISSUE__READ', 'ISSUE__WRITE'],
     });
     const service = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Service account',
       memberId: null,
-      permissions: ['PROJECT_MANAGEMENT__READ'],
+      permissions: ['ISSUE__READ'],
     });
     await ctx.migrationOrm.em.execute(
       `update "user" set roles = array['admin'] where id = ?`,

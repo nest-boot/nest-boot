@@ -1,49 +1,30 @@
 # Repositories, Services, Batch Loading & Joins
 
-Injected repositories follow the current request and the active `em.transactional(...)` callback automatically. Use them directly inside that callback.
+Injected repositories follow the current request and `em.transactional()`. With `repository.withManager(fork)`, use the same fork for the transaction and flush.
 
 A feature that owns an optional table can register its repository with `@Repository(Entity, { autoLoadEntity: false })`. Its provider resolves to null while the entity is unmapped.
 
 ## Custom Repositories (`@Repository(Entity)`)
 
 ```ts
+import { LockMode } from "@mikro-orm/core";
 import { EntityRepository, Repository } from "@nest-boot/database";
 
-import { Issue } from "../entities/issue.entity.js";
+import { IssueSequence } from "../entities/issue-sequence.entity.js";
 
-@Repository(Issue)
-export class IssueRepository extends EntityRepository<Issue> {
-  /**
-   * Checks whether `targetAncestorId` appears in `startIssueId`'s parent chain.
-   * @param workspaceId - Current workspace UUID.
-   * @param startIssueId - Candidate parent issue UUID.
-   * @param targetAncestorId - Issue UUID being reparented.
-   * @returns True when reparenting would create a cycle.
-   */
-  async hasAncestorPath(
-    workspaceId: string,
-    startIssueId: string,
-    targetAncestorId: string,
-  ): Promise<boolean> {
-    const row = await this.getEntityManager().execute<{ found?: number }>(
-      `with recursive ancestors (issue_id) as (
-         select ?::uuid
-         union
-         select i.parent_id
-         from issue i
-         inner join ancestors a on i.id = a.issue_id
-         where i.workspace_id = ? and i.parent_id is not null
-       )
-       select 1 as found from ancestors where issue_id = ?::uuid limit 1`,
-      [startIssueId, workspaceId, targetAncestorId],
-      "get",
+@Repository(IssueSequence)
+export class IssueSequenceRepository extends EntityRepository<IssueSequence> {
+  async lockWorkspace(workspaceId: string): Promise<boolean> {
+    const row = await this.findOne(
+      { workspace: workspaceId },
+      { fields: ["id"], lockMode: LockMode.PESSIMISTIC_WRITE },
     );
-    return row?.found === 1;
+    return row !== null;
   }
 }
 ```
 
-Inside `em.transactional`, `this.getEntityManager()` resolves the active SQL manager. Keep the repository private unless another module needs it.
+Call `lockWorkspace` inside `em.transactional`. The lock lasts until the transaction ends. Keep the repository private unless another module needs it.
 
 ## Built-In `EntityRepository` Methods
 
@@ -66,11 +47,11 @@ Await all pending repository batches before switching identities. Batches use th
 
 ## Transactions, Locking & Explicit Join Entities
 
-Coordinate writes and authorization in `@Injectable()` Services:
+Coordinate writes and authorization in `@Injectable()` services. Call this helper after locking the parent issue in the same transaction so concurrent replacements serialize even when the label set is empty. The transaction flushes managed changes on success.
 
 ```ts
 import { EntityManager, LockMode } from "@mikro-orm/core";
-import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
+import { PreAuthorize, type Workspace } from "@nest-boot/auth";
 import { Injectable } from "@nestjs/common";
 
 import { IssueLabelAssignment } from "../entities/issue-label-assignment.entity.js";
@@ -89,21 +70,24 @@ export class IssueLabelService {
     issueId: string,
     labelIds: readonly string[],
   ): Promise<void> {
-    await this.em.transactional(async () => {
-      const uniqueIds = [...new Set(labelIds)].sort();
-      await this.issueLabelAssignmentRepository.nativeDelete({
-        workspace: workspace.id,
-        issue: issueId,
-        ...(uniqueIds.length > 0 ? { label: { $nin: uniqueIds } } : {}),
-      });
-      if (uniqueIds.length > 0) {
-        await this.issueLabelAssignmentRepository.upsertMany(
-          uniqueIds.map((labelId) => ({
+    await this.em.transactional(async (em) => {
+      const desired = new Set(labelIds);
+      const links = await this.issueLabelAssignmentRepository.find(
+        { workspace: workspace.id, issue: issueId },
+        { orderBy: { id: "asc" }, lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      for (const link of links) {
+        if (!desired.delete(link.label.id)) {
+          em.remove(link);
+        }
+      }
+      for (const label of [...desired].sort()) {
+        em.persist(
+          this.issueLabelAssignmentRepository.create({
             workspace: workspace.id,
             issue: issueId,
-            label: labelId,
-          })),
-          { onConflictFields: ["issue", "label"], onConflictAction: "ignore" },
+            label,
+          }),
         );
       }
     });

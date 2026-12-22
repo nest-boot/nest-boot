@@ -39,7 +39,7 @@ export async function prepareWorkspaceOAuthClient(ctx: PostgresE2eContext) {
     client_id,
     resource,
     redirect_uri,
-    scope: 'project-management:read project-management:write offline_access',
+    scope: 'issue:read issue-status:read issue:write offline_access',
     state: 'abc',
     response_type: 'code',
     code_challenge_method: 'S256',
@@ -62,7 +62,7 @@ export async function createWorkspaceOAuthGrant(
   ctx: PostgresE2eContext,
   owner: AuthenticatedUser,
   workspace: WorkspaceFixture,
-  scope = 'project-management:read offline_access',
+  scope = 'issue:read offline_access',
 ) {
   const { authorization, code_verifier } =
     await prepareWorkspaceOAuthClient(ctx);

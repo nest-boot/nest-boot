@@ -22,7 +22,7 @@ import { SystemAccountService } from "./system-account.service.js";
  */
 function fixture() {
   const { em, authorization } = createService();
-  em.nativeDelete = vi.fn().mockResolvedValue(1);
+  em.remove = vi.fn().mockReturnValue(em);
   authorization.authorize.mockRestore();
   const user = Object.assign(createTestUser(), { roles: ["admin"] });
   RequestContext.set(User, user);
@@ -61,13 +61,7 @@ apiKeyTest(
       { id: account.id },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );
-    expect(em.nativeDelete).toHaveBeenCalledWith(
-      SystemAccount,
-      {
-        id: account.id,
-      },
-      undefined,
-    );
+    expect(em.remove).toHaveBeenCalledExactlyOnceWith(account);
     expect(em.nativeUpdate).not.toHaveBeenCalled();
   },
 );
@@ -78,6 +72,6 @@ apiKeyTest("rejects deleting a missing system account", async () => {
   await expect(service.deleteSystemAccount(account.id)).rejects.toThrow(
     new NotFoundException("System account not found"),
   );
-  expect(em.nativeDelete).not.toHaveBeenCalled();
+  expect(em.remove).not.toHaveBeenCalled();
   expect(em.nativeUpdate).not.toHaveBeenCalled();
 });

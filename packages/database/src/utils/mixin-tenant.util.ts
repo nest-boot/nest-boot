@@ -8,11 +8,13 @@ import {
   ReferenceKind,
 } from "@mikro-orm/core";
 import { ObjectType } from "@nest-boot/graphql";
+import { snakeCase } from "lodash-es";
 
-import { RESOURCE_OWNER_TYPE } from "../database.constants.js";
+import { TENANT_SCOPE } from "../database.constants.js";
 import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.interface.js";
+import type { TenantScope } from "../interfaces/tenant-scope.interface.js";
 import type { TenantReferentialAction } from "../types/tenant-referential-action.type.js";
 import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 import { hasInheritedPermissivePolicy } from "./has-inherited-permissive-policy.util.js";
@@ -237,7 +239,17 @@ export function mixinTenant<
       }
     });
   }
-  Reflect.defineMetadata(RESOURCE_OWNER_TYPE, entity, generatedClass);
+  Reflect.defineMetadata(
+    TENANT_SCOPE,
+    Object.freeze({
+      property: propertyName,
+      fieldName: `${snakeCase(propertyName)}_id`,
+      entity,
+      variable,
+      nullable: nullable ?? false,
+    } satisfies TenantScope),
+    generatedClass,
+  );
   schema.setClass(generatedClass as typeof schema.class);
   ObjectType({ isAbstract: true })(generatedClass);
 

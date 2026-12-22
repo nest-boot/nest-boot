@@ -219,6 +219,7 @@ export class ConnectionManager {
       inflightQueryAbortStrategy: readOptions.inflightQueryAbortStrategy,
     };
     const execute = (transaction?: Transaction) =>
+      // eslint-disable-next-line nest-boot/database-no-raw-sql -- Execute the bounded count over the compiled query with its session and transaction.
       connection.execute<{ count: number | string }>(
         sql,
         params,

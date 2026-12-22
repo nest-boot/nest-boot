@@ -64,6 +64,7 @@ export class ApiKeyAuthenticationService {
         features,
       );
       const now = new Date();
+      // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Check revocation and expiry atomically when recording key usage.
       const updated = await this.apiKeyRepository.nativeUpdate(
         {
           id: apiKey.id,

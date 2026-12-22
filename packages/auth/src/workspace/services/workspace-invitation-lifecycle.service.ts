@@ -201,12 +201,9 @@ export class WorkspaceInvitationLifecycleService {
           request,
         );
       } catch (error) {
-        await this.workspaceInvitationRepository.nativeUpdate(
-          {
-            id: created.id,
-            status: "pending",
-          },
-          { status: "canceled" },
+        await this.workspaceInvitationRepository.closePending(
+          { id: created.id },
+          "canceled",
         );
         throw error;
       }
@@ -328,13 +325,9 @@ export class WorkspaceInvitationLifecycleService {
     if (resolved.status !== "pending") {
       throw new BadRequestException("Workspace invitation is not pending");
     }
-    const updated = await this.workspaceInvitationRepository.nativeUpdate(
-      {
-        id: resolved.id,
-        status: "pending",
-        workspace,
-      },
-      { status: "canceled" },
+    const updated = await this.workspaceInvitationRepository.closePending(
+      { id: resolved.id, workspace },
+      "canceled",
     );
     if (updated !== 1) {
       throw new BadRequestException("Workspace invitation is not pending");
@@ -364,13 +357,9 @@ export class WorkspaceInvitationLifecycleService {
       if (resolved.status !== "pending") {
         throw new BadRequestException("Workspace invitation is not pending");
       }
-      const updated = await this.workspaceInvitationRepository.nativeUpdate(
-        {
-          email: user.email.trim().toLowerCase(),
-          id: resolved.id,
-          status: "pending",
-        },
-        { status: "rejected" },
+      const updated = await this.workspaceInvitationRepository.closePending(
+        { id: resolved.id, email: user.email.trim().toLowerCase() },
+        "rejected",
       );
       if (updated !== 1) {
         throw new BadRequestException("Workspace invitation is not pending");

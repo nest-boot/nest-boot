@@ -302,7 +302,10 @@ For other fields, including those covered only by composite or partial unique in
 
 Await all pending repository batches before switching identities. Batches use the schema captured at enqueue time and reject if the manager or session has changed at dispatch or on completion. To change permissions, create a fork with `em.fork({ session })` before the transaction and use `repository.withManager(scopedEm)` for scoped work. Calling `setSessionContext()` or `clearSessionContext()` directly retains the existing identity map and triggers `nest-boot/database-no-session-context-mutation`.
 
-> **Keep custom repositories thin**: Call standard `find`, `findOne`, `findOneOrFail`, `loadOrFail`, `create`, `assign`, `upsertMany`, and `nativeDelete` directly inside your domain Service. Add custom methods on a Repository only when encapsulating custom batch reads, raw SQL / recursive CTEs (`this.getEntityManager().execute(...)`), complex `QueryBuilder` pipelines, or reusable locking primitives.
+- **Read preference** — Repository methods (`findOne`, `find`, `load`) → QueryBuilder → raw SQL.
+- **Write preference** — Unit of Work (managed entities and `flush`) → direct writes (`nativeUpdate`, `nativeDelete`, `upsert`) → QueryBuilder → raw SQL.
+
+Use `this.em` inside repositories. Writes outside the Unit of Work can skip subscribers and leave gaps in history. Explain exceptions on the ESLint suppression line.
 
 ```typescript title="src/app/issue/repositories/issue.repository.ts"
 import { EntityRepository, Repository } from "@nest-boot/database";
@@ -311,15 +314,11 @@ import { Issue } from "../entities/issue.entity.js";
 
 @Repository(Issue)
 export class IssueRepository extends EntityRepository<Issue> {
-  async nextIssueNumber(projectId: string): Promise<number> {
-    const row = await this.getEntityManager().execute<{ next_number: number }>(
-      `select coalesce(max(number), 0) + 1 as next_number
-       from issue
-       where project_id = ?::uuid`,
-      [projectId],
-      "get",
+  findLatestInProject(projectId: string) {
+    return this.findOne(
+      { project: projectId },
+      { orderBy: { number: "desc" } },
     );
-    return Number(row?.next_number ?? 1);
   }
 }
 ```
@@ -341,13 +340,12 @@ import { IssueService } from "./services/issue.service.js";
 export class IssueModule {}
 ```
 
-Inside Services, inject the entity's `*Repository` for queries and entity construction (`find*`, `load*`, `create`, `assign`, `nativeUpdate`, `nativeDelete`) and reserve `em: EntityManager` strictly for Unit-of-Work boundaries (`persist`, `remove`, `flush`, `transactional`):
+Services use repositories to query and create entities. Inject `EntityManager` directly for transactions and managed writes. When using `withManager(fork)`, flush through the same fork.
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import { EntityManager } from "@mikro-orm/core";
 import { Injectable } from "@nestjs/common";
 
-import type { CreateIssueInput } from "../dtos/create-issue.input.js";
 import type { Issue } from "../entities/issue.entity.js";
 import { IssueRepository } from "../repositories/issue.repository.js";
 
@@ -358,24 +356,11 @@ export class IssueService {
     private readonly issueRepository: IssueRepository,
   ) {}
 
-  async getById(id: string): Promise<Issue> {
-    return await this.issueRepository.loadOrFail(id);
-  }
-
-  async create(input: CreateIssueInput): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
-      const number = input.projectId
-        ? await this.issueRepository.nextIssueNumber(input.projectId)
-        : 1;
-      const issue = this.issueRepository.create({
-        number,
-        title: input.title,
-        description: input.description ?? null,
-        project: input.projectId ?? null,
-      });
-      await em.persist(issue).flush();
-      return issue;
-    });
+  async rename(id: string, title: string): Promise<Issue> {
+    const issue = await this.issueRepository.findOneOrFail({ id });
+    issue.title = title;
+    await this.em.flush();
+    return issue;
   }
 }
 ```

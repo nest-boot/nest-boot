@@ -191,7 +191,7 @@ export class SystemAccountService {
     this.assertAccess("write");
     return await runAuthQuery(this.em, (em) =>
       em.transactional(
-        async () => {
+        async (tx) => {
           const account = await this.systemAccountRepository.findOne(
             { id },
             { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -200,7 +200,7 @@ export class SystemAccountService {
             throw new NotFoundException("System account not found");
           }
           authorize("write", account);
-          await this.systemAccountRepository.nativeDelete({ id });
+          tx.remove(account);
           return account;
         },
         { clear: true },

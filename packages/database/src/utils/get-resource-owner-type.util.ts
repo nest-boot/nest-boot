@@ -1,7 +1,7 @@
 import type { EntityClass, EntityCtor } from "@mikro-orm/core";
 
-import { RESOURCE_OWNER_TYPE } from "../database.constants.js";
 import type { BaseEntity } from "../entities/base.entity.js";
+import { getTenantScopes } from "./get-tenant-scopes.util.js";
 
 /**
  * Resolves the owner entity declared by tenant mixins in a resource's class hierarchy.
@@ -13,21 +13,14 @@ export function getResourceOwnerType(
   resource: EntityClass<object>,
 ): EntityCtor<BaseEntity> | undefined {
   let owner: EntityCtor<BaseEntity> | undefined;
-  let current: object | null = resource;
-  while (typeof current === "function") {
-    const resolve = Reflect.getOwnMetadata(RESOURCE_OWNER_TYPE, current) as
-      | (() => EntityCtor<BaseEntity>)
-      | undefined;
-    if (resolve) {
-      const declared = resolve();
-      if (owner && declared !== owner) {
-        throw new Error(
-          `Ambiguous resource ownership: ${owner.name} and ${declared.name}`,
-        );
-      }
-      owner = declared;
+  for (const { entity } of getTenantScopes(resource)) {
+    const declared = entity();
+    if (owner && declared !== owner) {
+      throw new Error(
+        `Ambiguous resource ownership: ${owner.name} and ${declared.name}`,
+      );
     }
-    current = Object.getPrototypeOf(current) as object | null;
+    owner = declared;
   }
   return owner;
 }

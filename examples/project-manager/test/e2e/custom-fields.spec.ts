@@ -13,6 +13,7 @@ describe('Custom fields (e2e)', () => {
     createWorkspace,
     workspaceIssueStatuses,
     addWorkspaceMember,
+    setWorkspaceMemberRoles,
     createWorkspaceApiKey,
   } = createWorkspaceAuthHelpers(ctx);
 
@@ -20,7 +21,7 @@ describe('Custom fields (e2e)', () => {
     const owner = await createAuthenticatedUser('Field administrator');
     const workspace = await createWorkspace(owner, 'Field permissions');
     const member = await createAuthenticatedUser('Field editor');
-    await addWorkspaceMember(owner, workspace.id, member.email);
+    const editor = await addWorkspaceMember(owner, workspace.id, member.email);
     const ownerScope = { workspaceId: workspace.id, cookies: owner.cookies };
     const memberScope = { workspaceId: workspace.id, cookies: member.cookies };
     const issueManager = await createWorkspaceApiKey(owner, workspace.id, {
@@ -82,6 +83,14 @@ describe('Custom fields (e2e)', () => {
     );
     expectNoGraphQLErrors(filled);
     expect(filled.body.data.createProject.customField.jsonValue).toBe('S');
+
+    await setWorkspaceMemberRoles(owner, workspace.id, editor.id, ['ADMIN']);
+    expectNoGraphQLErrors(
+      await gql(update, { ...memberScope, variables: { id: projectId } }),
+    );
+    expectNoGraphQLErrors(
+      await gql(create, { ...memberScope, variables: { type: 'ISSUE' } }),
+    );
   });
 
   it('prices batch custom field reads by key and settles only executed child fields', async () => {
@@ -123,7 +132,7 @@ describe('Custom fields (e2e)', () => {
     const key = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Project writer',
       memberId: null,
-      permissions: ['PROJECT_MANAGEMENT__WRITE'],
+      permissions: ['PROJECT__WRITE'],
     });
     const writer = { workspaceId: workspace.id, bearerToken: key.apiKey };
     const definition = await gql(
@@ -579,7 +588,7 @@ describe('Custom fields (e2e)', () => {
     const editor = await createWorkspaceApiKey(user, alpha.id, {
       name: 'Custom field editor',
       memberId: null,
-      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+      permissions: ['ISSUE__READ', 'ISSUE__WRITE'],
     });
     const clearNote = await gql(updateIssue, {
       workspaceId: alpha.id,
@@ -659,5 +668,27 @@ describe('Custom fields (e2e)', () => {
         [projectId],
       ),
     ).toEqual([{ custom_fields: {} }]);
+
+    // Scheduled cleanup must not be attributed to the member restoring the owner.
+    for (const [mutation, id] of [
+      ['unarchiveIssue', ownerId],
+      ['unarchiveProject', projectId],
+    ] as const) {
+      const restored = await run(
+        `mutation($id: ID!) {
+          ${mutation}(id: $id) {
+            history(first: 1) { edges { node { changedFields } } }
+          }
+        }`,
+        { id },
+      );
+      expectNoGraphQLErrors(restored);
+      const { changedFields } =
+        restored.body.data[mutation].history.edges[0].node;
+      expect(changedFields).toContain(
+        mutation === 'unarchiveIssue' ? 'archivedAt' : 'trashedAt',
+      );
+      expect(changedFields).not.toContain('customFields');
+    }
   });
 });

@@ -118,13 +118,9 @@ export class WorkspaceMemberMutationService {
         });
         authorize("write", member);
         await tx.persist(member).flush();
-        await this.workspaceInvitationRepository.nativeUpdate(
-          {
-            email: user.email.trim().toLowerCase(),
-            status: "pending",
-            workspace,
-          },
-          { status: "canceled" },
+        await this.workspaceInvitationRepository.closePending(
+          { workspace, email: user.email.trim().toLowerCase() },
+          "canceled",
         );
         return member;
       },

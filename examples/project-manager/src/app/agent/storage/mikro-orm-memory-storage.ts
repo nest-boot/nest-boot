@@ -55,6 +55,7 @@ export class MikroORMMemoryStorage extends MemoryStorage {
     if (resourceId) {
       return resourceId;
     }
+    // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Resolve concurrent owner creation using the unique constraint.
     const memory = await this.agentMemoryRepository.upsert(
       getAgentMemoryOwner(),
       {
@@ -125,9 +126,15 @@ export class MikroORMMemoryStorage extends MemoryStorage {
   }
 
   override async deleteThread({ threadId }: { threadId: string }) {
-    await this.agentConversationRepository.nativeDelete({
-      ...(await this.scope()),
-      id: threadId,
+    const scope = await this.scope();
+    await this.em.transactional(async (em) => {
+      const thread = await this.agentConversationRepository.findOne(
+        { ...scope, id: threadId },
+        { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+      if (thread) {
+        em.remove(thread);
+      }
     });
   }
 
@@ -340,10 +347,20 @@ export class MikroORMMemoryStorage extends MemoryStorage {
 
   override async deleteMessages(messageIds: string[]) {
     const scope = await this.scope();
-    await this.agentMessageRepository.nativeDelete({
-      id: { $in: messageIds },
-      workspace: scope.workspace,
-      conversation: scope,
+    await this.em.transactional(async (em) => {
+      const messages = await this.agentMessageRepository.find(
+        {
+          id: { $in: messageIds },
+          workspace: scope.workspace,
+          conversation: scope,
+        },
+        {
+          fields: ['id'],
+          orderBy: { id: 'asc' },
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
+      );
+      em.remove(messages);
     });
   }
 

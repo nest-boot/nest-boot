@@ -49,7 +49,6 @@ describe("session management", () => {
             );
             expect(em.transactional).not.toHaveBeenCalled();
             expect(em.remove).not.toHaveBeenCalled();
-            expect(em.nativeDelete).not.toHaveBeenCalled();
             expect(RequestContext.get(User)).toBe(user);
             expect(RequestContext.get(Session)).toBe(session);
           },
@@ -85,16 +84,13 @@ describe("session management", () => {
             em.isInTransaction.mockReturnValue(true);
             await expect(revoke()).rejects.toThrow("active RLS transaction");
             expect(em.remove).not.toHaveBeenCalled();
-            expect(em.nativeDelete).not.toHaveBeenCalled();
             em.isInTransaction.mockReturnValue(false);
-            const persistence = scope === "one" ? em.flush : em.nativeDelete;
-            persistence.mockRejectedValueOnce(new Error("Persistence failed"));
+            em.flush.mockRejectedValueOnce(new Error("Persistence failed"));
             await expect(revoke()).rejects.toThrow("Persistence failed");
             expect(RequestContext.get(User)).toBe(user);
             expect(RequestContext.get(Session)).toBe(session);
             expect(em.getSessionContext()).toEqual(context);
             expect(em.setSessionContext).not.toHaveBeenCalled();
-            em.nativeDelete.mockResolvedValue(1);
             await revoke();
             expect(RequestContext.get(User)).toBeUndefined();
             expect(RequestContext.get(Session)).toBeUndefined();
@@ -120,7 +116,6 @@ describe("session management", () => {
         Object.assign(new Session(), { id: "one", user }),
         Object.assign(new Session(), { id: "two", user }),
       ]);
-      em.nativeDelete.mockResolvedValue(2);
       await expect(service.revokeUserSessions(user.id)).resolves.toBe(2);
       expect(authorization.authorize).toHaveBeenCalledWith("revoke", Session);
       expect(authorization.authorize).not.toHaveBeenCalledWith("get", User);
@@ -133,7 +128,7 @@ describe("session management", () => {
         throw new ForbiddenException();
       });
       em.findOne.mockClear();
-      em.nativeDelete.mockClear();
+      em.remove.mockClear();
       await expect(service.revokeUserSessions(user.id)).rejects.toThrow(
         ForbiddenException,
       );
@@ -141,7 +136,7 @@ describe("session management", () => {
         ForbiddenException,
       );
       expect(em.findOne).not.toHaveBeenCalled();
-      expect(em.nativeDelete).not.toHaveBeenCalled();
+      expect(em.remove).not.toHaveBeenCalled();
     });
     it("rejects missing revocation targets without deleting any sessions", async () => {
       const { em, service } = createService();
@@ -152,7 +147,6 @@ describe("session management", () => {
       await expect(service.revokeSession("missing", "session")).rejects.toThrow(
         NotFoundException,
       );
-      expect(em.nativeDelete).not.toHaveBeenCalled();
       expect(em.remove).not.toHaveBeenCalled();
     });
     it("authorizes the impersonator profile separately from the parent session", async () => {
@@ -290,7 +284,6 @@ describe("session management", () => {
         session,
         Object.assign(new Session(), { id: "session-2", user }),
       ]);
-      em.nativeDelete.mockResolvedValue(2);
       await expect(service.revokeSession(user, session.id)).resolves.toBe(true);
       em.findOne.mockResolvedValueOnce(null);
       await expect(service.revokeSession(user, "missing")).resolves.toBe(false);
@@ -308,17 +301,14 @@ describe("session management", () => {
         },
         { filters: false, lockMode: LockMode.PESSIMISTIC_WRITE },
       );
-      expect(em.nativeDelete).toHaveBeenCalledWith(
-        Session,
-        {
-          id: { $in: [session.id, "session-2"] },
-        },
-        undefined,
-      );
+      expect(em.remove).toHaveBeenLastCalledWith([
+        session,
+        expect.objectContaining({ id: "session-2" }),
+      ]);
       em.find.mockResolvedValueOnce([]);
-      em.nativeDelete.mockClear();
+      em.remove.mockClear();
       await expect(service.revokeUserSessions(user)).resolves.toBe(0);
-      expect(em.nativeDelete).not.toHaveBeenCalled();
+      expect(em.remove).not.toHaveBeenCalled();
     });
   });
   /**
@@ -337,7 +327,6 @@ describe("session management", () => {
       find: vi.fn(),
       findOne: vi.fn(),
       flush: vi.fn(),
-      nativeDelete: vi.fn(),
       remove: vi.fn(),
       transactional: vi.fn(),
     } as unknown as Mocked<EntityManager>;
@@ -407,7 +396,6 @@ describe("conditional authorization", () => {
               ? sessionService.revokeSession(user, blocked.id)
               : sessionService.revokeUserSessions(user);
           await expect(revoke()).rejects.toThrow(ForbiddenException);
-          expect(em.nativeDelete).not.toHaveBeenCalled();
           expect(em.remove).not.toHaveBeenCalled();
           expect(em.flush).not.toHaveBeenCalled();
         });

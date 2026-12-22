@@ -22,7 +22,7 @@ describe("Job history persistence in PostgreSQL", () => {
       entities: [JobEntity],
     });
     await orm.schema.create();
-    const history = new JobHistoryService(testRepositories(orm.em).job);
+    const history = new JobHistoryService(orm.em, testRepositories(orm.em).job);
     processor = new SyncProcessor(history);
     cleanup = new CleanupProcessor(history);
   });
@@ -106,6 +106,36 @@ describe("Job history persistence in PostgreSQL", () => {
     expect(last.finishedAt).toEqual(new Date(3000));
     expect(last.lastEventSeq).toBe(11n);
     expect(await orm.em.fork().count(JobEntity, { jobId: "ordered" })).toBe(1);
+  });
+  it("merges sparse events in one statement without resetting absent fields", async () => {
+    const job = snapshot("partial", "export");
+    await apply({
+      eventId: "1000-0",
+      data: { ...job, data: { scope: "private" }, failedReason: "retry" },
+    });
+    const execute = vi.spyOn(orm.em.getConnection(), "execute");
+    await apply({
+      eventId: "1001-0",
+      data: {
+        queue: job.queue,
+        jobId: job.jobId,
+        progress: 0,
+        failedReason: null,
+      },
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
+    execute.mockRestore();
+    const updated = await orm.em
+      .fork()
+      .findOneOrFail(JobEntity, { jobId: job.jobId });
+    expect(updated).toMatchObject({
+      name: job.name,
+      status: job.status,
+      createdAt: new Date(job.createdAt),
+      data: { scope: "private" },
+      failedReason: null,
+      progress: 0,
+    });
   });
   it("compares both bigint components atomically under concurrent consumers", async () => {
     await Promise.all(

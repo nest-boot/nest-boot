@@ -20,6 +20,7 @@ export { type MixinTenantOptions } from "./interfaces/mixin-tenant-options.inter
 export { type SearchablePropertyOptions } from "./interfaces/searchable-property-options.interface.js";
 export type { TenantManyToOneOptions } from "./interfaces/tenant-many-to-one-options.interface.js";
 export { type TenantPolicyOptions } from "./interfaces/tenant-policy-options.interface.js";
+export type { TenantScope } from "./interfaces/tenant-scope.interface.js";
 export type { UrlConfig } from "./interfaces/url-config.interface.js";
 export * from "./property-types/index.js";
 export { EntityRepository } from "./repositories/entity.repository.js";
@@ -29,6 +30,7 @@ export type { MixinTenantPropertyOptions } from "./types/mixin-tenant-property-o
 export type { TenantReferentialAction } from "./types/tenant-referential-action.type.js";
 export { generatePositions } from "./utils/generate-positions.util.js";
 export { getResourceOwnerType } from "./utils/get-resource-owner-type.util.js";
+export { getTenantScopes } from "./utils/get-tenant-scopes.util.js";
 export { mixinPosition } from "./utils/mixin-position.util.js";
 export { mixinSharedColumnSchemaGenerator } from "./utils/mixin-shared-column-schema-generator.util.js";
 export { mixinSoftDelete } from "./utils/mixin-soft-delete.util.js";

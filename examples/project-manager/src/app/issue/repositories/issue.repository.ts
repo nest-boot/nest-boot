@@ -1,3 +1,4 @@
+import { LockMode } from '@mikro-orm/core';
 import { EntityRepository, Repository } from '@nest-boot/database';
 
 import { Issue } from '../entities/issue.entity.js';
@@ -16,7 +17,8 @@ export class IssueRepository extends EntityRepository<Issue> {
     startIssueId: string,
     targetAncestorId: string,
   ): Promise<boolean> {
-    const row = await this.getEntityManager().execute<{ found?: number }>(
+    // eslint-disable-next-line nest-boot/database-no-raw-sql -- Walk an arbitrary-depth parent chain with a recursive CTE.
+    const row = await this.em.execute<{ found?: number }>(
       `with recursive ancestors (issue_id) as (
          select ?::uuid
          union
@@ -48,19 +50,20 @@ export class IssueRepository extends EntityRepository<Issue> {
     if (parentIds.length === 0) {
       return;
     }
-    const pgArray = `{${parentIds.join(',')}}`;
-    if (workspaceId) {
-      await this.getEntityManager().execute(
-        'update issue set parent_id = null, sub_issue_position = null where workspace_id = ? and parent_id = any(?::uuid[])',
-        [workspaceId, pgArray],
-        'run',
-      );
-      return;
-    }
-    await this.getEntityManager().execute(
-      'update issue set parent_id = null, sub_issue_position = null where parent_id = any(?::uuid[])',
-      [pgArray],
-      'run',
+    const children = await this.find(
+      {
+        parent: { $in: [...parentIds] },
+        ...(workspaceId ? { workspace: workspaceId } : {}),
+      },
+      {
+        fields: ['id', 'parent', 'subIssuePosition'],
+        orderBy: { id: 'asc' },
+        lockMode: LockMode.PESSIMISTIC_WRITE,
+      },
     );
+    for (const child of children) {
+      child.parent = null;
+      child.subIssuePosition = null;
+    }
   }
 }

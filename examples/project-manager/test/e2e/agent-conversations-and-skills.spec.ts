@@ -264,7 +264,7 @@ describe('Agent conversations and skills (e2e)', () => {
 
     const personal = await createUserApiKey(owner, {
       name: 'Personal assistant',
-      permissions: ['PROJECT_MANAGEMENT__READ'],
+      permissions: ['ISSUE__READ'],
     });
     const secondScript = { scriptId: randomUUID(), calls: [] };
     await request(ctx.baseUrl)

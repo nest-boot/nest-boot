@@ -264,17 +264,21 @@ export class ProjectService {
   }
 
   async purgeDeletedProjects(): Promise<void> {
-    await this.em.transactional(async () => {
+    await this.em.transactional(async (em) => {
       const projects = await this.projectRepository.find(
         { trashedAt: { $lte: trashCutoff() } },
-        { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
+        {
+          fields: ['id'],
+          orderBy: { id: 'asc' },
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
       );
       if (projects.length === 0) {
         return;
       }
       const ids = projects.map(({ id }) => id);
       await this.projectRepository.detachIssues(ids);
-      await this.projectRepository.nativeDelete({ id: { $in: ids } });
+      em.remove(projects);
     });
   }
 

@@ -347,5 +347,5 @@ export class IssueIndexingService {
 
 > **作用域 Fork 注意事项：**
 >
-> - 请始终通过 `EntityRepository` 方法或 `SqlEntityManager.execute(...)` 执行 SQL，以便 MikroORM 自动应用 `EntityManager` 上的会话角色与变量（直接调用 `em.getConnection().execute(...)` 会绕过 `EntityManager` 会话状态）。
+> - 通过仓储读取数据，让 MikroORM 应用当前会话的角色和变量。直接调用 `em.getConnection().execute(...)` 会绕过管理器的会话状态。
 > - 在 `RequestContext.run` 中替换 `EntityManager` 仅切换 PostgreSQL RLS 数据库行级可见性，**不会**自动填充 `RequestContext` 中的 `User`、`Workspace`、`WorkspaceMember` 或 `AuthAbility` Token。
