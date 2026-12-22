@@ -2949,7 +2949,7 @@ type Mutation {
   ): Comment!
 
   """
-  Permanently deletes a comment on an active issue and returns its UUID. Permitted for the comment author or members with workspace update permission.
+  Permanently deletes a comment on an active issue and returns its UUID. Authors need `comment:write`. Deleting another member’s comment requires workspace update permission.
   """
   commentDelete(
     """The UUID of the comment to delete."""
@@ -3112,14 +3112,14 @@ type Mutation {
   ): Issue!
 
   """
-  Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires workspace update permission) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.
+  Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires `issue:manage`) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.
   """
   issueDelete(
     """The UUID of the issue to delete."""
     id: ID!
 
     """
-    When true, skips the 30-day trash retention period and permanently deletes the issue immediately. Requires workspace update permission.
+    When true, skips the 30-day trash retention period and permanently deletes the issue immediately. Requires `issue:manage`.
     """
     permanentlyDelete: Boolean! = false
   ): ID!
@@ -3246,25 +3246,6 @@ type Mutation {
     """The partial fields to update on the issue label."""
     input: LabelUpdateInput!
   ): IssueLabel!
-
-  """
-  Administratively deletes any workspace across the platform by ID. Requires platform `workspace:delete-any` permission.
-  """
-  platformWorkspaceDelete(
-    """ID of the workspace to permanently delete."""
-    id: ID!
-  ): Workspace!
-
-  """
-  Administratively updates any workspace across the platform by ID. Requires platform `workspace:update-any` permission.
-  """
-  platformWorkspaceUpdate(
-    """ID of the workspace to update."""
-    id: ID!
-
-    """Workspace fields to update. Omitted fields stay unchanged."""
-    input: WorkspaceUpdateInput!
-  ): Workspace!
 
   """
   Archives an active project so it is hidden from default project lists while remaining restorable via `projectUnarchive`. Fails if the project is currently in the trash.
@@ -3659,7 +3640,7 @@ type Mutation {
   ): WorkspaceCustomView!
 
   """
-  Permanently deletes the selected workspace and all of its tenant resources.
+  Permanently deletes a workspace and its tenant resources. Requires workspace:delete on the selected workspace or admin.workspace:delete.
   """
   workspaceDelete(
     """ID of the workspace to delete."""
@@ -3782,7 +3763,7 @@ type Mutation {
   ): WorkspaceMemberUpdatePayload
 
   """
-  Updates the name, slug, language or time zone of the selected workspace.
+  Updates a workspace by ID. Requires workspace:update on the selected workspace or admin.workspace:update.
   """
   workspaceUpdate(
     """ID of the workspace to update."""
@@ -3908,6 +3889,187 @@ type PasswordPolicy {
 
   """Minimum character length accepted for a password."""
   minLength: Int!
+}
+
+"""
+Permission identifier. Each role, account and API key accepts only its own permission catalog.
+"""
+enum Permission {
+  """Allows listing and inspecting user sessions."""
+  ADMIN__SESSION__READ
+
+  """Allows revoking active sessions belonging to other users."""
+  ADMIN__SESSION__REVOKE
+
+  """Allows listing and reading system-account API keys."""
+  ADMIN__SYSTEM_ACCOUNT_API_KEY__READ
+
+  """Allows creating, updating, and revoking system-account API keys."""
+  ADMIN__SYSTEM_ACCOUNT_API_KEY__WRITE
+
+  """Allows listing and reading platform system accounts."""
+  ADMIN__SYSTEM_ACCOUNT__READ
+
+  """Allows creating, updating, and deleting platform system accounts."""
+  ADMIN__SYSTEM_ACCOUNT__WRITE
+
+  """Allows banning and unbanning platform user accounts."""
+  ADMIN__USER__BAN
+
+  """Allows creating new platform user accounts."""
+  ADMIN__USER__CREATE
+
+  """Allows permanently deleting platform user accounts."""
+  ADMIN__USER__DELETE
+
+  """Allows impersonating non-administrator user sessions."""
+  ADMIN__USER__IMPERSONATE
+
+  """Allows impersonating administrator user sessions."""
+  ADMIN__USER__IMPERSONATE_ADMIN
+
+  """Allows reading platform user accounts and profiles."""
+  ADMIN__USER__READ
+
+  """Allows changing another user's email address and verification status."""
+  ADMIN__USER__SET_EMAIL
+
+  """Allows setting or resetting another user's password."""
+  ADMIN__USER__SET_PASSWORD
+
+  """
+  Allows granting and revoking explicit platform permissions on user accounts.
+  """
+  ADMIN__USER__SET_PERMISSIONS
+
+  """Allows assigning and modifying platform roles on user accounts."""
+  ADMIN__USER__SET_ROLES
+
+  """Allows updating platform user profile fields."""
+  ADMIN__USER__UPDATE
+
+  """Allows permanently deleting any workspace across the platform."""
+  ADMIN__WORKSPACE__DELETE
+
+  """Allows reading any workspace across the platform."""
+  ADMIN__WORKSPACE__READ
+
+  """Allows updating any workspace across the platform."""
+  ADMIN__WORKSPACE__UPDATE
+
+  """Grants the `agent-skill:read` permission."""
+  AGENT_SKILL__READ
+
+  """Grants the `agent-skill:write` permission."""
+  AGENT_SKILL__WRITE
+
+  """Grants the `comment:read` permission."""
+  COMMENT__READ
+
+  """Grants the `comment:write` permission."""
+  COMMENT__WRITE
+
+  """Grants the `cycle:read` permission."""
+  CYCLE__READ
+
+  """Grants the `issue-history:read` permission."""
+  ISSUE_HISTORY__READ
+
+  """Grants the `issue-label:read` permission."""
+  ISSUE_LABEL__READ
+
+  """Grants the `issue-label:write` permission."""
+  ISSUE_LABEL__WRITE
+
+  """Grants the `issue-status:read` permission."""
+  ISSUE_STATUS__READ
+
+  """Grants the `issue:manage` permission."""
+  ISSUE__MANAGE
+
+  """Grants the `issue:read` permission."""
+  ISSUE__READ
+
+  """Grants the `issue:write` permission."""
+  ISSUE__WRITE
+
+  """Grants the `project-history:read` permission."""
+  PROJECT_HISTORY__READ
+
+  """Grants the `project-label:read` permission."""
+  PROJECT_LABEL__READ
+
+  """Grants the `project-label:write` permission."""
+  PROJECT_LABEL__WRITE
+
+  """Grants the `project-status:read` permission."""
+  PROJECT_STATUS__READ
+
+  """Grants the `project:manage` permission."""
+  PROJECT__MANAGE
+
+  """Grants the `project:read` permission."""
+  PROJECT__READ
+
+  """Grants the `project:write` permission."""
+  PROJECT__WRITE
+
+  """Allows listing and reading your own API keys."""
+  USER_API_KEY__READ
+
+  """Allows creating, updating, and revoking your own API keys."""
+  USER_API_KEY__WRITE
+
+  """Allows listing and reading workspace-scoped API keys."""
+  WORKSPACE_API_KEY__READ
+
+  """Allows creating, updating, and revoking workspace-scoped API keys."""
+  WORKSPACE_API_KEY__WRITE
+
+  """Grants the `workspace-file:read` permission."""
+  WORKSPACE_FILE__READ
+
+  """Grants the `workspace-file:write` permission."""
+  WORKSPACE_FILE__WRITE
+
+  """Allows creating and canceling workspace member invitations."""
+  WORKSPACE_MEMBER__INVITE
+
+  """Allows listing and reading members in the current workspace."""
+  WORKSPACE_MEMBER__READ
+
+  """
+  Allows granting and revoking explicit workspace permissions on members.
+  """
+  WORKSPACE_MEMBER__SET_PERMISSIONS
+
+  """Allows assigning and modifying workspace roles on members."""
+  WORKSPACE_MEMBER__SET_ROLES
+
+  """
+  Allows adding, updating, and removing members in the current workspace.
+  """
+  WORKSPACE_MEMBER__WRITE
+
+  """Allows reading service-account members in the current workspace."""
+  WORKSPACE_SERVICE_ACCOUNT__READ
+
+  """
+  Allows creating, updating, and deleting service-account members in the current workspace.
+  """
+  WORKSPACE_SERVICE_ACCOUNT__WRITE
+
+  """Allows creating new workspaces."""
+  WORKSPACE__CREATE
+
+  """Allows permanently deleting the current workspace."""
+  WORKSPACE__DELETE
+
+  """Allows reading the current workspace's profile and metadata."""
+  WORKSPACE__READ
+
+  """Allows updating the current workspace's settings and configuration."""
+  WORKSPACE__UPDATE
 }
 
 """
@@ -5213,7 +5375,7 @@ type Query {
   passwordPolicy: PasswordPolicy!
 
   """
-  Finds any workspace across the platform by ID, or returns null if not found. Requires platform `workspace:read-any` permission.
+  Finds any workspace across the platform by ID, or returns null if not found. Requires platform `admin.workspace:read` permission.
   """
   platformWorkspace(
     """ID of the workspace to fetch."""
@@ -5651,7 +5813,7 @@ type Query {
   workspaceRoles: [WorkspaceRoleOption!]!
 
   """
-  Lists all workspaces across the platform. Requires platform `workspace:read-any` permission.
+  Lists all workspaces across the platform. Requires platform `admin.workspace:read` permission.
   """
   workspaces(
     """Returns the elements that come after the specified cursor."""
@@ -5685,7 +5847,7 @@ type Query {
   ): WorkspaceConnection!
 
   """
-  Counts workspaces across the platform matching the supplied filters. Requires platform `workspace:read-any` permission.
+  Counts workspaces across the platform matching the supplied filters. Requires platform `admin.workspace:read` permission.
   """
   workspacesCount(
     """Filter workspaces using MongoDB query syntax."""
@@ -5851,7 +6013,7 @@ type SystemAccount {
   name: String!
 
   """Explicit platform permission ceiling granted to this system account."""
-  permissions: [SystemAccountPermission!]!
+  permissions: [Permission!]!
 
   """When the system account was last updated, in UTC."""
   updatedAt: DateTime!
@@ -5878,7 +6040,7 @@ input SystemAccountCreateInput {
   """
   Explicit platform permissions granted to this system account, capping the permissions its API keys may exercise. Defaults to empty when omitted.
   """
-  permissions: [SystemAccountPermission!]
+  permissions: [Permission!]
 }
 
 """
@@ -5917,29 +6079,6 @@ enum SystemAccountOrderField {
 }
 
 """
-Platform-level permissions that can be granted to non-interactive system accounts.
-"""
-enum SystemAccountPermission {
-  """Allows permanently deleting platform user accounts."""
-  USER__DELETE
-
-  """Allows reading platform user accounts and profiles."""
-  USER__READ
-
-  """Allows updating platform user profile fields."""
-  USER__UPDATE
-
-  """Allows permanently deleting any workspace across the platform."""
-  WORKSPACE__DELETE_ANY
-
-  """Allows reading any workspace across the platform."""
-  WORKSPACE__READ_ANY
-
-  """Allows updating any workspace across the platform."""
-  WORKSPACE__UPDATE_ANY
-}
-
-"""
 A platform permission option available for system accounts, indicating whether the caller can grant it.
 """
 type SystemAccountPermissionOption {
@@ -5954,7 +6093,7 @@ type SystemAccountPermissionOption {
   grantable: Boolean!
 
   """Platform permission represented by this option."""
-  permission: SystemAccountPermission!
+  permission: Permission!
 }
 
 """
@@ -5972,7 +6111,7 @@ input SystemAccountUpdateInput {
   """
   Replacement platform permission ceiling for this system account. Pass null or an empty list to remove all grants.
   """
-  permissions: [SystemAccountPermission!]
+  permissions: [Permission!]
 }
 
 """
@@ -6016,7 +6155,7 @@ type SystemApiKey {
   """
   Explicit platform permissions granted to this API key (an empty list grants no operations).
   """
-  permissions: [SystemApiKeyPermission!]!
+  permissions: [Permission!]!
 
   """
   Public prefix prepended to the API key token (such as `nb_`), or null if none was configured.
@@ -6073,7 +6212,7 @@ input SystemApiKeyCreateInput {
   """
   Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations.
   """
-  permissions: [SystemApiKeyPermission!]
+  permissions: [Permission!]
 
   """
   Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise.
@@ -6144,29 +6283,6 @@ enum SystemApiKeyOrderField {
 }
 
 """
-Platform-level permissions that can be scoped onto a system-account API key.
-"""
-enum SystemApiKeyPermission {
-  """Allows permanently deleting platform user accounts."""
-  USER__DELETE
-
-  """Allows reading platform user accounts and profiles."""
-  USER__READ
-
-  """Allows updating platform user profile fields."""
-  USER__UPDATE
-
-  """Allows permanently deleting any workspace across the platform."""
-  WORKSPACE__DELETE_ANY
-
-  """Allows reading any workspace across the platform."""
-  WORKSPACE__READ_ANY
-
-  """Allows updating any workspace across the platform."""
-  WORKSPACE__UPDATE_ANY
-}
-
-"""
 A platform permission option available for system-account API keys, bounded by the caller and owning system account.
 """
 type SystemApiKeyPermissionOption {
@@ -6181,7 +6297,7 @@ type SystemApiKeyPermissionOption {
   grantable: Boolean!
 
   """System API key permission represented by this option."""
-  permission: SystemApiKeyPermission!
+  permission: Permission!
 }
 
 """
@@ -6197,7 +6313,7 @@ input SystemApiKeyUpdateInput {
   """
   Replacement explicit platform permissions for this API key. Pass null or an empty list to remove all permissions.
   """
-  permissions: [SystemApiKeyPermission!]
+  permissions: [Permission!]
 }
 
 """
@@ -6392,7 +6508,7 @@ type User {
   name: String!
 
   """Explicit platform permission grants stored on this user account."""
-  permissions: [UserPermission!]!
+  permissions: [Permission!]!
 
   """Platform roles assigned to this user account."""
   roles: [UserRole!]!
@@ -6505,7 +6621,7 @@ type UserApiKey {
   """
   Scoped permissions granted to this personal API key (an empty list inherits the owner's allowed permissions).
   """
-  permissions: [UserApiKeyPermission!]!
+  permissions: [Permission!]!
 
   """
   Public prefix prepended to the API key token (such as `nb_`), or null if none was configured.
@@ -6560,7 +6676,7 @@ input UserApiKeyCreateInput {
   """
   Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user.
   """
-  permissions: [UserApiKeyPermission!]
+  permissions: [Permission!]
 
   """
   Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `user_` unless configured otherwise.
@@ -6626,187 +6742,6 @@ enum UserApiKeyOrderField {
 }
 
 """
-Platform and workspace permissions that can be scoped onto a user-owned API key.
-"""
-enum UserApiKeyPermission {
-  """Grants the `agent-skill:read` permission."""
-  AGENT_SKILL__READ
-
-  """Grants the `agent-skill:write` permission."""
-  AGENT_SKILL__WRITE
-
-  """Grants the `comment:read` permission."""
-  COMMENT__READ
-
-  """Grants the `comment:write` permission."""
-  COMMENT__WRITE
-
-  """Grants the `cycle:read` permission."""
-  CYCLE__READ
-
-  """Grants the `issue-history:read` permission."""
-  ISSUE_HISTORY__READ
-
-  """Grants the `issue-label:read` permission."""
-  ISSUE_LABEL__READ
-
-  """Grants the `issue-label:write` permission."""
-  ISSUE_LABEL__WRITE
-
-  """Grants the `issue-status:read` permission."""
-  ISSUE_STATUS__READ
-
-  """Grants the `issue:manage` permission."""
-  ISSUE__MANAGE
-
-  """Grants the `issue:read` permission."""
-  ISSUE__READ
-
-  """Grants the `issue:write` permission."""
-  ISSUE__WRITE
-
-  """Grants the `project-history:read` permission."""
-  PROJECT_HISTORY__READ
-
-  """Grants the `project-label:read` permission."""
-  PROJECT_LABEL__READ
-
-  """Grants the `project-label:write` permission."""
-  PROJECT_LABEL__WRITE
-
-  """Grants the `project-status:read` permission."""
-  PROJECT_STATUS__READ
-
-  """Grants the `project:manage` permission."""
-  PROJECT__MANAGE
-
-  """Grants the `project:read` permission."""
-  PROJECT__READ
-
-  """Grants the `project:write` permission."""
-  PROJECT__WRITE
-
-  """Allows listing and inspecting user sessions."""
-  SESSION__READ
-
-  """Allows revoking active sessions belonging to other users."""
-  SESSION__REVOKE
-
-  """Allows listing and reading system-account API keys."""
-  SYSTEM_ACCOUNT_API_KEY__READ
-
-  """Allows creating, updating, and revoking system-account API keys."""
-  SYSTEM_ACCOUNT_API_KEY__WRITE
-
-  """Allows listing and reading platform system accounts."""
-  SYSTEM_ACCOUNT__READ
-
-  """Allows creating, updating, and deleting platform system accounts."""
-  SYSTEM_ACCOUNT__WRITE
-
-  """Allows listing and reading user-scoped API keys across users."""
-  USER_API_KEY__READ
-
-  """Allows creating, updating, and revoking user-scoped API keys."""
-  USER_API_KEY__WRITE
-
-  """Allows banning and unbanning platform user accounts."""
-  USER__BAN
-
-  """Allows creating new platform user accounts."""
-  USER__CREATE
-
-  """Allows permanently deleting platform user accounts."""
-  USER__DELETE
-
-  """Allows impersonating non-administrator user sessions."""
-  USER__IMPERSONATE
-
-  """Allows impersonating administrator user sessions."""
-  USER__IMPERSONATE_ADMIN
-
-  """Allows reading platform user accounts and profiles."""
-  USER__READ
-
-  """Allows changing another user's email address and verification status."""
-  USER__SET_EMAIL
-
-  """Allows setting or resetting another user's password."""
-  USER__SET_PASSWORD
-
-  """
-  Allows granting and revoking explicit platform permissions on user accounts.
-  """
-  USER__SET_PERMISSIONS
-
-  """Allows assigning and modifying platform roles on user accounts."""
-  USER__SET_ROLES
-
-  """Allows updating platform user profile fields."""
-  USER__UPDATE
-
-  """Allows listing and reading workspace-scoped API keys."""
-  WORKSPACE_API_KEY__READ
-
-  """Allows creating, updating, and revoking workspace-scoped API keys."""
-  WORKSPACE_API_KEY__WRITE
-
-  """Grants the `workspace-file:read` permission."""
-  WORKSPACE_FILE__READ
-
-  """Grants the `workspace-file:write` permission."""
-  WORKSPACE_FILE__WRITE
-
-  """Allows creating and canceling workspace member invitations."""
-  WORKSPACE_MEMBER__INVITE
-
-  """Allows listing and reading members in the current workspace."""
-  WORKSPACE_MEMBER__READ
-
-  """
-  Allows granting and revoking explicit workspace permissions on members.
-  """
-  WORKSPACE_MEMBER__SET_PERMISSIONS
-
-  """Allows assigning and modifying workspace roles on members."""
-  WORKSPACE_MEMBER__SET_ROLES
-
-  """
-  Allows adding, updating, and removing members in the current workspace.
-  """
-  WORKSPACE_MEMBER__WRITE
-
-  """Allows reading service-account members in the current workspace."""
-  WORKSPACE_SERVICE_ACCOUNT__READ
-
-  """
-  Allows creating, updating, and deleting service-account members in the current workspace.
-  """
-  WORKSPACE_SERVICE_ACCOUNT__WRITE
-
-  """Allows creating new workspaces."""
-  WORKSPACE__CREATE
-
-  """Allows permanently deleting the current workspace."""
-  WORKSPACE__DELETE
-
-  """Allows permanently deleting any workspace across the platform."""
-  WORKSPACE__DELETE_ANY
-
-  """Allows reading the current workspace's profile and metadata."""
-  WORKSPACE__READ
-
-  """Allows reading any workspace across the platform."""
-  WORKSPACE__READ_ANY
-
-  """Allows updating the current workspace's settings and configuration."""
-  WORKSPACE__UPDATE
-
-  """Allows updating any workspace across the platform."""
-  WORKSPACE__UPDATE_ANY
-}
-
-"""
 A permission option in the personal API-key catalog and whether the current user can grant it.
 """
 type UserApiKeyPermissionOption {
@@ -6821,7 +6756,7 @@ type UserApiKeyPermissionOption {
   grantable: Boolean!
 
   """Personal API key permission represented by this option."""
-  permission: UserApiKeyPermission!
+  permission: Permission!
 }
 
 """
@@ -6837,7 +6772,7 @@ input UserApiKeyUpdateInput {
   """
   Replacement scoped permissions for this API key, or null to inherit all allowed permissions of the owning user.
   """
-  permissions: [UserApiKeyPermission!]
+  permissions: [Permission!]
 }
 
 """
@@ -6886,7 +6821,7 @@ input UserCreateInput {
   password: String!
 
   """Additional explicit platform permissions granted directly to the user."""
-  permissions: [UserPermission!]
+  permissions: [Permission!]
 
   """
   Initial platform roles to assign to the user. Defaults to the configured default user role when omitted.
@@ -6954,82 +6889,6 @@ input UserPasswordSetInput {
 }
 
 """
-Platform-wide permissions that can be granted to user accounts via roles or explicit overrides.
-"""
-enum UserPermission {
-  """Allows listing and inspecting user sessions."""
-  SESSION__READ
-
-  """Allows revoking active sessions belonging to other users."""
-  SESSION__REVOKE
-
-  """Allows listing and reading system-account API keys."""
-  SYSTEM_ACCOUNT_API_KEY__READ
-
-  """Allows creating, updating, and revoking system-account API keys."""
-  SYSTEM_ACCOUNT_API_KEY__WRITE
-
-  """Allows listing and reading platform system accounts."""
-  SYSTEM_ACCOUNT__READ
-
-  """Allows creating, updating, and deleting platform system accounts."""
-  SYSTEM_ACCOUNT__WRITE
-
-  """Allows listing and reading user-scoped API keys across users."""
-  USER_API_KEY__READ
-
-  """Allows creating, updating, and revoking user-scoped API keys."""
-  USER_API_KEY__WRITE
-
-  """Allows banning and unbanning platform user accounts."""
-  USER__BAN
-
-  """Allows creating new platform user accounts."""
-  USER__CREATE
-
-  """Allows permanently deleting platform user accounts."""
-  USER__DELETE
-
-  """Allows impersonating non-administrator user sessions."""
-  USER__IMPERSONATE
-
-  """Allows impersonating administrator user sessions."""
-  USER__IMPERSONATE_ADMIN
-
-  """Allows reading platform user accounts and profiles."""
-  USER__READ
-
-  """Allows changing another user's email address and verification status."""
-  USER__SET_EMAIL
-
-  """Allows setting or resetting another user's password."""
-  USER__SET_PASSWORD
-
-  """
-  Allows granting and revoking explicit platform permissions on user accounts.
-  """
-  USER__SET_PERMISSIONS
-
-  """Allows assigning and modifying platform roles on user accounts."""
-  USER__SET_ROLES
-
-  """Allows updating platform user profile fields."""
-  USER__UPDATE
-
-  """Allows creating new workspaces."""
-  WORKSPACE__CREATE
-
-  """Allows permanently deleting any workspace across the platform."""
-  WORKSPACE__DELETE_ANY
-
-  """Allows reading any workspace across the platform."""
-  WORKSPACE__READ_ANY
-
-  """Allows updating any workspace across the platform."""
-  WORKSPACE__UPDATE_ANY
-}
-
-"""
 A configured platform user permission and whether the current caller is permitted to grant it.
 """
 type UserPermissionOption {
@@ -7039,7 +6898,7 @@ type UserPermissionOption {
   grantable: Boolean!
 
   """Platform user permission represented by this option."""
-  permission: UserPermission!
+  permission: Permission!
 }
 
 """
@@ -7049,7 +6908,7 @@ input UserPermissionsSetInput {
   """
   Complete list of explicit platform permissions to store on the user (an empty list removes all direct grants).
   """
-  permissions: [UserPermission!]!
+  permissions: [Permission!]!
 }
 
 """
@@ -7436,7 +7295,7 @@ type WorkspaceApiKey {
   """
   Scoped workspace permissions granted to this API key (an empty list inherits the owning member's allowed permissions).
   """
-  permissions: [WorkspaceApiKeyPermission!]!
+  permissions: [Permission!]!
 
   """
   Public prefix prepended to the API key token (such as `nb_`), or null if none was configured.
@@ -7491,7 +7350,7 @@ input WorkspaceApiKeyCreateInput {
   """
   Scoped workspace permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning member.
   """
-  permissions: [WorkspaceApiKeyPermission!]
+  permissions: [Permission!]
 
   """
   Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `ws_` unless configured otherwise.
@@ -7556,114 +7415,6 @@ enum WorkspaceApiKeyOrderField {
   REVOKED_AT
 }
 
-"""Workspace permissions that can be scoped onto a workspace API key."""
-enum WorkspaceApiKeyPermission {
-  """Grants the `agent-skill:read` permission."""
-  AGENT_SKILL__READ
-
-  """Grants the `agent-skill:write` permission."""
-  AGENT_SKILL__WRITE
-
-  """Grants the `comment:read` permission."""
-  COMMENT__READ
-
-  """Grants the `comment:write` permission."""
-  COMMENT__WRITE
-
-  """Grants the `cycle:read` permission."""
-  CYCLE__READ
-
-  """Grants the `issue-history:read` permission."""
-  ISSUE_HISTORY__READ
-
-  """Grants the `issue-label:read` permission."""
-  ISSUE_LABEL__READ
-
-  """Grants the `issue-label:write` permission."""
-  ISSUE_LABEL__WRITE
-
-  """Grants the `issue-status:read` permission."""
-  ISSUE_STATUS__READ
-
-  """Grants the `issue:manage` permission."""
-  ISSUE__MANAGE
-
-  """Grants the `issue:read` permission."""
-  ISSUE__READ
-
-  """Grants the `issue:write` permission."""
-  ISSUE__WRITE
-
-  """Grants the `project-history:read` permission."""
-  PROJECT_HISTORY__READ
-
-  """Grants the `project-label:read` permission."""
-  PROJECT_LABEL__READ
-
-  """Grants the `project-label:write` permission."""
-  PROJECT_LABEL__WRITE
-
-  """Grants the `project-status:read` permission."""
-  PROJECT_STATUS__READ
-
-  """Grants the `project:manage` permission."""
-  PROJECT__MANAGE
-
-  """Grants the `project:read` permission."""
-  PROJECT__READ
-
-  """Grants the `project:write` permission."""
-  PROJECT__WRITE
-
-  """Allows listing and reading workspace-scoped API keys."""
-  WORKSPACE_API_KEY__READ
-
-  """Allows creating, updating, and revoking workspace-scoped API keys."""
-  WORKSPACE_API_KEY__WRITE
-
-  """Grants the `workspace-file:read` permission."""
-  WORKSPACE_FILE__READ
-
-  """Grants the `workspace-file:write` permission."""
-  WORKSPACE_FILE__WRITE
-
-  """Allows creating and canceling workspace member invitations."""
-  WORKSPACE_MEMBER__INVITE
-
-  """Allows listing and reading members in the current workspace."""
-  WORKSPACE_MEMBER__READ
-
-  """
-  Allows granting and revoking explicit workspace permissions on members.
-  """
-  WORKSPACE_MEMBER__SET_PERMISSIONS
-
-  """Allows assigning and modifying workspace roles on members."""
-  WORKSPACE_MEMBER__SET_ROLES
-
-  """
-  Allows adding, updating, and removing members in the current workspace.
-  """
-  WORKSPACE_MEMBER__WRITE
-
-  """Allows reading service-account members in the current workspace."""
-  WORKSPACE_SERVICE_ACCOUNT__READ
-
-  """
-  Allows creating, updating, and deleting service-account members in the current workspace.
-  """
-  WORKSPACE_SERVICE_ACCOUNT__WRITE
-
-  """Allows permanently deleting the current workspace."""
-  WORKSPACE__DELETE
-
-  """Allows reading the current workspace's profile and metadata."""
-  WORKSPACE__READ
-
-  """Allows updating the current workspace's settings and configuration."""
-  WORKSPACE__UPDATE
-}
-
 """
 A permission option in the workspace API-key catalog and whether the current caller can grant it.
 """
@@ -7679,7 +7430,7 @@ type WorkspaceApiKeyPermissionOption {
   grantable: Boolean!
 
   """Workspace API key permission represented by this option."""
-  permission: WorkspaceApiKeyPermission!
+  permission: Permission!
 }
 
 """
@@ -7695,7 +7446,7 @@ input WorkspaceApiKeyUpdateInput {
   """
   Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member.
   """
-  permissions: [WorkspaceApiKeyPermission!]
+  permissions: [Permission!]
 }
 
 """A paginated connection of workspaces and pagination metadata."""
@@ -8255,7 +8006,7 @@ type WorkspaceMember {
   """
   Additional explicit workspace permission overrides granted to this member.
   """
-  permissions: [WorkspacePermission!]!
+  permissions: [Permission!]!
 
   """Workspace roles assigned to this member."""
   roles: [WorkspaceRole!]!
@@ -8297,7 +8048,7 @@ input WorkspaceMemberAddInput {
   """
   Additional explicit workspace permissions to grant directly to the member.
   """
-  permissions: [WorkspacePermission!]
+  permissions: [Permission!]
 
   """
   Initial workspace roles to assign. Defaults to the configured default workspace role when omitted; service accounts may pass an empty list.
@@ -8367,7 +8118,7 @@ input WorkspaceMemberPermissionsSetInput {
   """
   Complete list of explicit workspace permissions to store on the member (an empty list removes all direct overrides).
   """
-  permissions: [WorkspacePermission!]!
+  permissions: [Permission!]!
 }
 
 """
@@ -8467,116 +8218,6 @@ enum WorkspaceOrderField {
 }
 
 """
-Workspace-scoped permissions that can be granted to workspace members via roles or explicit overrides.
-"""
-enum WorkspacePermission {
-  """Grants the `agent-skill:read` permission."""
-  AGENT_SKILL__READ
-
-  """Grants the `agent-skill:write` permission."""
-  AGENT_SKILL__WRITE
-
-  """Grants the `comment:read` permission."""
-  COMMENT__READ
-
-  """Grants the `comment:write` permission."""
-  COMMENT__WRITE
-
-  """Grants the `cycle:read` permission."""
-  CYCLE__READ
-
-  """Grants the `issue-history:read` permission."""
-  ISSUE_HISTORY__READ
-
-  """Grants the `issue-label:read` permission."""
-  ISSUE_LABEL__READ
-
-  """Grants the `issue-label:write` permission."""
-  ISSUE_LABEL__WRITE
-
-  """Grants the `issue-status:read` permission."""
-  ISSUE_STATUS__READ
-
-  """Grants the `issue:manage` permission."""
-  ISSUE__MANAGE
-
-  """Grants the `issue:read` permission."""
-  ISSUE__READ
-
-  """Grants the `issue:write` permission."""
-  ISSUE__WRITE
-
-  """Grants the `project-history:read` permission."""
-  PROJECT_HISTORY__READ
-
-  """Grants the `project-label:read` permission."""
-  PROJECT_LABEL__READ
-
-  """Grants the `project-label:write` permission."""
-  PROJECT_LABEL__WRITE
-
-  """Grants the `project-status:read` permission."""
-  PROJECT_STATUS__READ
-
-  """Grants the `project:manage` permission."""
-  PROJECT__MANAGE
-
-  """Grants the `project:read` permission."""
-  PROJECT__READ
-
-  """Grants the `project:write` permission."""
-  PROJECT__WRITE
-
-  """Allows listing and reading workspace-scoped API keys."""
-  WORKSPACE_API_KEY__READ
-
-  """Allows creating, updating, and revoking workspace-scoped API keys."""
-  WORKSPACE_API_KEY__WRITE
-
-  """Grants the `workspace-file:read` permission."""
-  WORKSPACE_FILE__READ
-
-  """Grants the `workspace-file:write` permission."""
-  WORKSPACE_FILE__WRITE
-
-  """Allows creating and canceling workspace member invitations."""
-  WORKSPACE_MEMBER__INVITE
-
-  """Allows listing and reading members in the current workspace."""
-  WORKSPACE_MEMBER__READ
-
-  """
-  Allows granting and revoking explicit workspace permissions on members.
-  """
-  WORKSPACE_MEMBER__SET_PERMISSIONS
-
-  """Allows assigning and modifying workspace roles on members."""
-  WORKSPACE_MEMBER__SET_ROLES
-
-  """
-  Allows adding, updating, and removing members in the current workspace.
-  """
-  WORKSPACE_MEMBER__WRITE
-
-  """Allows reading service-account members in the current workspace."""
-  WORKSPACE_SERVICE_ACCOUNT__READ
-
-  """
-  Allows creating, updating, and deleting service-account members in the current workspace.
-  """
-  WORKSPACE_SERVICE_ACCOUNT__WRITE
-
-  """Allows permanently deleting the current workspace."""
-  WORKSPACE__DELETE
-
-  """Allows reading the current workspace's profile and metadata."""
-  WORKSPACE__READ
-
-  """Allows updating the current workspace's settings and configuration."""
-  WORKSPACE__UPDATE
-}
-
-"""
 A configured workspace permission and whether the current caller is permitted to grant it.
 """
 type WorkspacePermissionOption {
@@ -8586,7 +8227,7 @@ type WorkspacePermissionOption {
   grantable: Boolean!
 
   """Workspace permission represented by this option."""
-  permission: WorkspacePermission!
+  permission: Permission!
 }
 
 """

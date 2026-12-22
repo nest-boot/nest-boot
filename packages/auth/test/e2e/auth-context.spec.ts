@@ -59,7 +59,7 @@ describe("Auth request identity and persistence boundaries", () => {
       user: ref(User, user),
       name: "Original",
       key: crypto.randomUUID(),
-      permissions: ["user-api-key:write", "user:read"],
+      permissions: ["user-api-key:write", "admin.user:read"],
     });
     await em.persist([user, key]).flush();
     await RequestContext.run(
@@ -94,7 +94,7 @@ describe("Auth request identity and persistence boundaries", () => {
   function changeKey(operation: Operation, id: string) {
     switch (operation) {
       case "update":
-        return keys.updateUserApiKey(id, { permissions: ["user:read"] });
+        return keys.updateUserApiKey(id, { permissions: ["admin.user:read"] });
       case "revoke":
         return keys.revokeUserApiKey(id);
     }
@@ -141,7 +141,7 @@ describe("Auth request identity and persistence boundaries", () => {
           name: "Original",
           revokedAt: null,
           lastUsedAt: null,
-          permissions: ["user-api-key:write", "user:read"],
+          permissions: ["user-api-key:write", "admin.user:read"],
         });
         expect(RequestContext.get(ApiKey)).toBe(identity);
         expect(em.getSessionContext()).toEqual(scope);
@@ -159,11 +159,11 @@ describe("Auth request identity and persistence boundaries", () => {
         expect(Reflect.get(result, "key")).toBeUndefined();
         if (operation === "update") {
           expect((await readStoredKey(key.id)).permissions).toEqual([
-            "user:read",
+            "admin.user:read",
           ]);
           expect(RequestContext.get(ApiKey)).not.toBe(identity);
           expect(RequestContext.get<ApiKeyRecord>(ApiKey)?.permissions).toEqual(
-            ["user:read"],
+            ["admin.user:read"],
           );
           expect(RequestContext.get(User)).toBe(user);
           expect(em.getSessionContext()?.role).toBe("authenticated");
@@ -185,7 +185,7 @@ describe("Auth request identity and persistence boundaries", () => {
         user: ref(User, user),
         name: "Other",
         key: crypto.randomUUID(),
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       });
       await em.persist(other).flush();
       const identity = RequestContext.get<ApiKeyRecord>(ApiKey);

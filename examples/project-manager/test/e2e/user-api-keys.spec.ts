@@ -39,7 +39,7 @@ describe('User API keys (e2e)', () => {
         variables: {
           input: {
             name: 'Escalated personal key',
-            permissions: ['USER__READ'],
+            permissions: ['ADMIN__USER__READ'],
           },
         },
       },

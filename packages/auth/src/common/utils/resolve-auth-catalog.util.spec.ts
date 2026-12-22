@@ -49,7 +49,7 @@ describe("additive auth configuration", () => {
       features: {
         workspace: { enabled: true },
         user: {
-          permissions: ["article:read", "user:read"],
+          permissions: ["article:read", "admin.user:read"],
           roles: { admin: ["article:read"], editor: ["article:read"] },
         },
       },
@@ -67,7 +67,7 @@ describe("additive auth configuration", () => {
     expect(options.features.user.roles.admin).toEqual(["article:read"]);
     expect(options.features.user.permissions).toEqual([
       "article:read",
-      "user:read",
+      "admin.user:read",
     ]);
   });
   it.each(["user", "workspace"] as const)(
@@ -122,6 +122,9 @@ describe("optional workspace behavior", () => {
     );
     expect(enabled.permissions).toContain("workspace:create");
     expect(disabled.permissions).not.toContain("workspace:create");
+    expect(enabled.permissions).toContain("admin.workspace:read");
+    expect(disabled.permissions).not.toContain("admin.workspace:read");
+    expect(disabled.roles.admin).not.toContain("admin.workspace:update");
     expect(resolveAuthCatalog({ features: { user } }, "user")).toBe(disabled);
   });
 });

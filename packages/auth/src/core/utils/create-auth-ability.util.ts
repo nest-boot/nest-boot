@@ -66,19 +66,16 @@ export function createAuthAbility(
   const builder = new AbilityBuilder(AuthAbility);
   // Self-service operations are authorized explicitly by their Services.
   const subjects = {
-    user: User,
-    session: Session,
+    "admin.user": User,
+    "admin.session": Session,
     "user-api-key": UserApiKey,
     workspace: Workspace,
-    "system-account": SystemAccount,
-    "system-account-api-key": SystemApiKey,
+    "admin.workspace": Workspace,
+    "admin.system-account": SystemAccount,
+    "admin.system-account-api-key": SystemApiKey,
   };
   for (const permission of DEFAULT_USER_PERMISSIONS) {
-    if (
-      (permission.startsWith("workspace:") &&
-        options.features?.workspace?.enabled !== true) ||
-      !snapshot.userPermissions.includes(permission)
-    ) {
+    if (!snapshot.userPermissions.includes(permission)) {
       continue;
     }
     const [resource, action] = permission.split(":");

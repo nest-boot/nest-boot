@@ -9,7 +9,7 @@ import { getFormErrorMessage } from "@/lib/form-errors";
 
 import { CardContent, CardFooter } from "@/components/ui/card";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { WorkspacePermission } from "@/gql/graphql";
+import { Permission } from "@/gql/graphql";
 import { graphql } from "@/gql";
 import { getPermissionOptions } from "@/lib/permissions";
 import { PermissionCheckboxGroup } from "@/components/permission-checkbox-group";
@@ -53,7 +53,7 @@ export function WorkspaceMemberPermissionsForm({
     validators: {
       onDynamic: z.object({
         permissions: z
-          .array(z.enum(WorkspacePermission))
+          .array(z.enum(Permission))
           .refine(
             (permissions) =>
               permissions.every((permission) =>

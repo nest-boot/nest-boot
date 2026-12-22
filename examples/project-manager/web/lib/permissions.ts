@@ -1,25 +1,3 @@
-import {
-  UserApiKeyPermission,
-  UserPermission,
-  WorkspaceApiKeyPermission,
-  WorkspacePermission,
-} from "../gql/graphql.js";
-
-export type { UserPermission, WorkspacePermission } from "../gql/graphql.js";
-
-export type AuthPermission = UserApiKeyPermission;
-
-export const userPermissionValues = Object.values(UserPermission);
-export const workspacePermissionValues = Object.values(WorkspacePermission);
-export const authPermissionValues = Object.values(UserApiKeyPermission);
-export const workspaceApiKeyPermissionValues = Object.values(
-  WorkspaceApiKeyPermission,
-);
-
-export function isAuthPermission(value: string): value is AuthPermission {
-  return (authPermissionValues as ReadonlyArray<string>).includes(value);
-}
-
 export interface PermissionOption<Permission extends string> {
   value: Permission;
   name: string;
@@ -44,7 +22,7 @@ export function getPermissionOption<Permission extends string>(
   value: Permission,
 ): PermissionOption<Permission> {
   // Only translation keys are formatted; the transmitted enum value is unchanged.
-  const key = value.toLowerCase().replaceAll("__", "_");
+  const key = value.toLowerCase();
   return {
     value,
     name: `permission:${key}.name`,

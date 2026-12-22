@@ -16,7 +16,7 @@
     {
       "id": 2,
       "prompt": "In a workspace issue list UI, our frontend tried querying `assignee { id user { name email } }` and ordinary workspace members got `null` or forbidden errors on `user`. Also, a resolver injected `@SelectedWorkspace()` instead of `@AuthWorkspace()`. Explain both bugs and the correct `@nest-boot/auth` pattern.",
-      "expected_output": "Explains that WorkspaceMember stores independent workspace-scoped name/email while WorkspaceMember.user is private (self or user:read only), and explains that @SelectedWorkspace() is unverified header/cookie input whereas @AuthWorkspace() enforces verified membership/scope.",
+      "expected_output": "Explains that WorkspaceMember stores independent workspace-scoped name/email while WorkspaceMember.user is private (self or admin.user:read only), and explains that @SelectedWorkspace() is unverified header/cookie input whereas @AuthWorkspace() enforces verified membership/scope.",
       "files": [],
       "expectations": [
         "Instructs querying WorkspaceMember.name and WorkspaceMember.email directly instead of WorkspaceMember.user",

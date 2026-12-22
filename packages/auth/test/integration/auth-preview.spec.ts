@@ -44,16 +44,12 @@ it("builds the selected Auth schema in preview without resolving runtime options
     const role = schema.getType("UserRole");
     assert(isEnumType(role));
     expect(role.coerceOutputValue("reviewer")).toBe("REVIEWER");
-    for (const name of [
-      "WorkspacePermission",
-      "WorkspaceApiKeyPermission",
-      "OAuthScope",
-    ]) {
+    for (const name of ["Permission", "OAuthScope"]) {
       const permission = schema.getType(name);
       assert(isEnumType(permission));
       expect(permission.coerceOutputValue("report:read")).toBe("REPORT__READ");
     }
-    expect(schema.getType("SystemAccountPermission")).toBeUndefined();
+    expect(schema.getType("SystemAccount")).toBeUndefined();
   } finally {
     await moduleRef.close();
   }

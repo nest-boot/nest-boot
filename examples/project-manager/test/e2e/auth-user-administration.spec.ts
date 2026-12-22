@@ -77,7 +77,7 @@ describe('Authentication user administration (e2e)', () => {
       grantable: true,
     });
     expect(result.body.data.userApiKeyPermissions).toContainEqual({
-      permission: 'USER__DELETE',
+      permission: 'ADMIN__USER__DELETE',
       grantable: false,
     });
 
@@ -132,14 +132,14 @@ describe('Authentication user administration (e2e)', () => {
       ]),
     );
     expect(catalog.body.data.userPermissions).toContainEqual({
-      permission: 'USER__SET_ROLES',
+      permission: 'ADMIN__USER__SET_ROLES',
       grantable: true,
     });
 
     await ctx.migrationOrm.em
       .getConnection()
       .execute(
-        `update "user" set roles = array['user'], permissions = array['user:set-roles', 'user:set-permissions'] where id = ?`,
+        `update "user" set roles = array['user'], permissions = array['admin.user:set-roles', 'admin.user:set-permissions'] where id = ?`,
         [administrator.user.id],
       );
     const limitedCatalog = await gql(
@@ -154,7 +154,7 @@ describe('Authentication user administration (e2e)', () => {
       ]),
     );
     expect(limitedCatalog.body.data.userPermissions).toContainEqual({
-      permission: 'USER__DELETE',
+      permission: 'ADMIN__USER__DELETE',
       grantable: false,
     });
     await ctx.migrationOrm.em
@@ -252,8 +252,8 @@ describe('Authentication user administration (e2e)', () => {
       [
         'userPermissionsSet',
         'UserPermissionsSetInput!',
-        { permissions: ['USER__READ'] },
-        { permissions: ['user:read'] },
+        { permissions: ['ADMIN__USER__READ'] },
+        { permissions: ['admin.user:read'] },
       ],
       ['userBan', 'UserBanInput', { reason: 'Test ban' }, { banned: true }],
       ['userUnban', null, null, { banned: false }],
@@ -286,10 +286,10 @@ describe('Authentication user administration (e2e)', () => {
     async (authentication) => {
       const issuer = await createAuthenticatedUser('Restricted Grant Issuer');
       const permissions = [
-        'user:read',
-        'user:create',
-        'user:set-roles',
-        'user:set-permissions',
+        'admin.user:read',
+        'admin.user:create',
+        'admin.user:set-roles',
+        'admin.user:set-permissions',
       ];
       const connection = ctx.migrationOrm.em.getConnection();
       await connection.execute(
@@ -308,10 +308,10 @@ describe('Authentication user administration (e2e)', () => {
                 await createUserApiKey(issuer, {
                   name: 'Limited administration',
                   permissions: [
-                    'USER__READ',
-                    'USER__CREATE',
-                    'USER__SET_ROLES',
-                    'USER__SET_PERMISSIONS',
+                    'ADMIN__USER__READ',
+                    'ADMIN__USER__CREATE',
+                    'ADMIN__USER__SET_ROLES',
+                    'ADMIN__USER__SET_PERMISSIONS',
                   ],
                 })
               ).apiKey,
@@ -330,8 +330,8 @@ describe('Authentication user administration (e2e)', () => {
           },
         );
       for (const [permission, enumName] of [
-        ['user:delete', 'USER__DELETE'],
-        ['user:impersonate-admin', 'USER__IMPERSONATE_ADMIN'],
+        ['admin.user:delete', 'ADMIN__USER__DELETE'],
+        ['admin.user:impersonate-admin', 'ADMIN__USER__IMPERSONATE_ADMIN'],
       ]) {
         const denied = await grant([enumName]);
         expect(denied.body.errors).toEqual([
@@ -383,7 +383,7 @@ describe('Authentication user administration (e2e)', () => {
         roles: authentication === 'apiKey' ? ['admin'] : [],
         permissions,
       });
-      expectNoGraphQLErrors(await grant(['USER__READ']));
+      expectNoGraphQLErrors(await grant(['ADMIN__USER__READ']));
     },
   );
 
@@ -591,7 +591,7 @@ describe('Authentication user administration (e2e)', () => {
         cookies: administrator.cookies,
         variables: {
           id: currentWorkspaceMember.body.data.currentWorkspaceMember.id,
-          input: { permissions: ['USER__READ'] },
+          input: { permissions: ['ADMIN__USER__READ'] },
         },
         workspaceId: workspace.id,
       },
@@ -611,7 +611,7 @@ describe('Authentication user administration (e2e)', () => {
         variables: {
           input: {
             name: 'Invalid workspace key',
-            permissions: ['USER__READ'],
+            permissions: ['ADMIN__WORKSPACE__UPDATE'],
           },
         },
         workspaceId: workspace.id,

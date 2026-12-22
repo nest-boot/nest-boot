@@ -1,11 +1,8 @@
 import { defineConfig } from 'i18next-cli';
 
 import { languages } from './i18n.js';
-import { WorkspaceInvitationStatus } from './web/gql/graphql.js';
-import {
-  authPermissionValues,
-  getPermissionOption,
-} from './web/lib/permissions.js';
+import { Permission, WorkspaceInvitationStatus } from './web/gql/graphql.js';
+import { getPermissionOption } from './web/lib/permissions.js';
 
 export default defineConfig({
   locales: languages,
@@ -24,7 +21,7 @@ export default defineConfig({
       ...Object.values(WorkspaceInvitationStatus)
         .filter((status) => status !== WorkspaceInvitationStatus.PENDING)
         .map((status) => `workspace:invite.error.status.${status}`),
-      ...authPermissionValues.flatMap((permission) => {
+      ...Object.values(Permission).flatMap((permission) => {
         const { name, description } = getPermissionOption(permission);
         return [name, description];
       }),

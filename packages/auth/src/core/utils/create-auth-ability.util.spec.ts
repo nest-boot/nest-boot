@@ -154,6 +154,36 @@ describe("permission ability builders", () => {
     },
   );
 
+  it.each(["read", "update", "delete"])(
+    "uses one %s action with distinct workspace boundaries",
+    (action) => {
+      const selected = Object.assign(new Workspace(), { id: "selected" });
+      const other = Object.assign(new Workspace(), { id: "other" });
+      const platform = buildUserPermissionAbility([
+        `admin.workspace:${action}`,
+      ]);
+      const member = createAuthAbility(
+        {
+          user: new User(),
+          member: null,
+          workspace: selected,
+          userPermissions: [],
+          workspacePermissions: [`workspace:${action}`],
+        },
+        withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
+      );
+      expect(platform.can(action, other)).toBe(true);
+      expect(member.can(action, selected)).toBe(true);
+      expect(member.can(action, other)).toBe(false);
+      expect(
+        buildWorkspacePermissionAbility([`admin.workspace:${action}`]).can(
+          action,
+          other,
+        ),
+      ).toBe(false);
+    },
+  );
+
   it("keeps machine platform grants independent from human administrative features", () => {
     const options = { features: { apiKey: { system: { enabled: true } } } };
     const context = {
@@ -161,17 +191,21 @@ describe("permission ability builders", () => {
       systemAccount: new SystemAccount(),
       workspace: null,
       member: null,
-      userPermissions: ["user:read", "workspace:read-any", "user:set-roles"],
+      userPermissions: [
+        "admin.user:read",
+        "admin.workspace:read",
+        "admin.user:set-roles",
+      ],
       workspacePermissions: [],
     };
     const machine = createAuthAbility(context, options);
     expect(machine.can("read", User)).toBe(true);
-    expect(machine.can("read-any", Workspace)).toBe(false);
+    expect(machine.can("read", Workspace)).toBe(false);
     const workspaceMachine = createAuthAbility(context, {
       ...options,
       features: { ...options.features, workspace: { enabled: true } },
     });
-    expect(workspaceMachine.can("read-any", Workspace)).toBe(true);
+    expect(workspaceMachine.can("read", Workspace)).toBe(true);
     expect(machine.can("set-roles", User)).toBe(false);
     const human = createAuthAbility(
       { ...context, user: new User(), systemAccount: null },
@@ -366,11 +400,11 @@ describe("permission ability builders", () => {
   it("does not grant private user reads from ordinary membership or workspace permissions", () => {
     expect(buildUserPermissionAbility([]).can("read", User)).toBe(false);
     expect(
-      buildWorkspacePermissionAbility(["user:read"]).can("read", User),
+      buildWorkspacePermissionAbility(["admin.user:read"]).can("read", User),
     ).toBe(false);
-    expect(buildUserPermissionAbility(["user:read"]).can("read", User)).toBe(
-      true,
-    );
+    expect(
+      buildUserPermissionAbility(["admin.user:read"]).can("read", User),
+    ).toBe(true);
   });
   it.each(["read", "write"])(
     "grants only the requested API-key %s action",
@@ -399,7 +433,7 @@ describe("permission ability builders", () => {
     }
   });
   it("builds user permissions independently of workspace membership", () => {
-    const ability = buildUserPermissionAbility(["user:delete"]);
+    const ability = buildUserPermissionAbility(["admin.user:delete"]);
     expect(ability.can("read", User)).toBe(false);
     expect(ability.can("create", Workspace)).toBe(false);
     expect(ability.can("manage", UserApiKey)).toBe(false);
@@ -618,7 +652,7 @@ describe("optional workspace behavior", () => {
           user: new User(),
           workspace: new Workspace(),
           member: new WorkspaceMember(),
-          userPermissions: ["user:read", "workspace:create"],
+          userPermissions: ["admin.user:read", "workspace:create"],
           workspacePermissions: ["workspace:delete"],
         },
         withAuthTestFeatures(options),

@@ -1,11 +1,11 @@
 import { Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { GraphQLResolveInfo } from "graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserService } from "../../core/services/user.service.js";
 import { UserApiKey } from "../entities/user-api-key.entity.js";
-import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
@@ -18,7 +18,7 @@ export class UserApiKeyRelationResolver {
    * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [UserApiKeyPermission], {
+  @ResolveField(() => [Permission], {
     description:
       "Scoped permissions granted to this personal API key (an empty list inherits the owner's allowed permissions).",
   })

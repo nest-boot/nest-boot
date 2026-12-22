@@ -10,6 +10,7 @@ describe('Workspaces (e2e)', () => {
   const { gql } = ctx;
   const {
     createAuthenticatedUser,
+    createUserApiKey,
     createWorkspace,
     addWorkspaceMember,
     setWorkspaceMemberRoles,
@@ -190,6 +191,183 @@ describe('Workspaces (e2e)', () => {
     expectGraphQLError(denied);
     expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
     expect(other.id).not.toBe(id);
+  });
+
+  it('keeps platform reads independent of the selected membership and write grants', async () => {
+    const user = await createAuthenticatedUser('Platform reader');
+    const other = await createAuthenticatedUser('Other owner');
+    const selected = await createWorkspace(user, 'Selected');
+    const target = await createWorkspace(other, 'Read only');
+    await ctx.migrationOrm.em
+      .getConnection()
+      .execute(
+        `update "user" set permissions = array['admin.workspace:read'] where id = ?`,
+        [user.user.id],
+      );
+    const options = {
+      cookies: user.cookies,
+      workspaceId: selected.id,
+      variables: { id: target.id },
+    };
+    const result = await gql(
+      `query ($id: ID!) {
+        platformWorkspace(id: $id) { id }
+        workspaces(first: 1, filter: {name: "Read only"}) { edges { node { id } } }
+        currentUser { workspaces(first: 10) { edges { node { id } } } }
+        currentWorkspace { id }
+        workspacesCount { count }
+      }`,
+      options,
+    );
+    expectNoGraphQLErrors(result);
+    expect(result.body.data.platformWorkspace.id).toBe(target.id);
+    expect(result.body.data.workspaces.edges).toEqual([
+      { node: { id: target.id } },
+    ]);
+    expect(result.body.data.currentUser.workspaces.edges).toEqual([
+      { node: { id: selected.id } },
+    ]);
+    expect(result.body.data.currentWorkspace.id).toBe(selected.id);
+    expect(result.body.data.workspacesCount.count).toBeGreaterThanOrEqual(2);
+    const denied = await gql(
+      'mutation ($id: ID!) { workspaceUpdate(id: $id, input: { name: "Denied" }) { id } }',
+      options,
+    );
+    expectGraphQLError(denied);
+    expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+  });
+
+  it('isolates platform writes from the selected workspace and checks each action independently', async () => {
+    const owner = await createAuthenticatedUser('Selected owner');
+    const other = await createAuthenticatedUser('Target owner');
+    const selected = await createWorkspace(owner, 'Selected');
+    const target = await createWorkspace(other, 'Target');
+    const options = {
+      cookies: owner.cookies,
+      workspaceId: selected.id,
+      variables: { id: target.id },
+    };
+    const update =
+      'mutation ($id: ID!) { workspaceUpdate(id: $id, input: { name: "Updated" }) { id } }';
+    const remove = 'mutation ($id: ID!) { workspaceDelete(id: $id) { id } }';
+    for (const mutation of [update, remove]) {
+      const denied = await gql(mutation, options);
+      expectGraphQLError(denied);
+      expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    }
+
+    for (const query of [
+      '{ workspaces(first: 1) { edges { node { id } } } }',
+      '{ workspacesCount { count } }',
+      'query ($id: ID!) { platformWorkspace(id: $id) { id } }',
+    ]) {
+      const denied = await gql(query, options);
+      expectGraphQLError(denied);
+      expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    }
+
+    const connection = ctx.migrationOrm.em.getConnection();
+    await connection.execute(
+      `update "user" set permissions = array['admin.workspace:update'] where id = ?`,
+      [owner.user.id],
+    );
+    const key = await createUserApiKey(owner, {
+      name: 'Member updates only',
+      permissions: ['WORKSPACE__UPDATE'],
+    });
+    const asMember = { bearerToken: key.apiKey, workspaceId: selected.id };
+    expectNoGraphQLErrors(
+      await gql(update, { ...asMember, variables: { id: selected.id } }),
+    );
+    const blocked = await gql(update, {
+      ...asMember,
+      variables: options.variables,
+    });
+    expectGraphQLError(blocked);
+    expect(blocked.body.errors[0].extensions.code).toBe('FORBIDDEN');
+
+    const adminKey = await createUserApiKey(owner, {
+      name: 'Workspace metadata only',
+      permissions: ['ADMIN__WORKSPACE__UPDATE'],
+    });
+    const asAdmin = { bearerToken: adminKey.apiKey, workspaceId: selected.id };
+    const settings = await gql(
+      'mutation { issueStatusCreate(input: {type: TRIAGE, name: "Incoming"}) { id } }',
+      asAdmin,
+    );
+    expectGraphQLError(settings);
+    expect(settings.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    expectNoGraphQLErrors(
+      await gql(update, { ...asAdmin, variables: options.variables }),
+    );
+    const updated = await gql(update, {
+      cookies: owner.cookies,
+      variables: options.variables,
+    });
+    expectNoGraphQLErrors(updated);
+    expect(updated.body.data.workspaceUpdate).toEqual({ id: target.id });
+    const denied = await gql(remove, options);
+    expectGraphQLError(denied);
+    expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+
+    await connection.execute(
+      `update "user" set permissions = array['admin.workspace:delete'] where id = ?`,
+      [owner.user.id],
+    );
+    const deleted = await gql(
+      `mutation ($id: ID!, $selected: ID!) {
+        workspaceDelete(id: $id) { id }
+        workspaceUpdate(id: $selected, input: { name: "Still selected" }) { id }
+      }`,
+      { ...options, variables: { id: target.id, selected: selected.id } },
+    );
+    expectNoGraphQLErrors(deleted);
+    expect(deleted.body.data).toEqual({
+      workspaceDelete: { id: target.id },
+      workspaceUpdate: { id: selected.id },
+    });
+    expect(
+      await connection.execute(
+        'select id, name from workspace where id in (?, ?)',
+        [selected.id, target.id],
+      ),
+    ).toEqual([{ id: selected.id, name: 'Still selected' }]);
+  });
+
+  it('limits system workspace grants to metadata even with a verified RLS scope', async () => {
+    const admin = await createAuthenticatedUser('System key issuer');
+    const owner = await createAuthenticatedUser('Tenant owner');
+    const workspace = await createWorkspace(owner, 'System key target');
+    await ctx.migrationOrm.em.execute(
+      `update "user" set roles = array['admin'] where id = ?`,
+      [admin.user.id],
+    );
+    const created = await gql(
+      'mutation { systemApiKeyCreate(input: { name: "Metadata", permissions: [ADMIN__WORKSPACE__READ, ADMIN__WORKSPACE__UPDATE] }) { apiKey } }',
+      { cookies: admin.cookies },
+    );
+    expectNoGraphQLErrors(created);
+    const options = {
+      bearerToken: created.body.data.systemApiKeyCreate.apiKey as string,
+      workspaceId: workspace.id,
+    };
+    const scope = await gql(
+      '{ currentWorkspace { id } currentWorkspaceMember { id } }',
+      options,
+    );
+    expectNoGraphQLErrors(scope);
+    expect(scope.body.data).toEqual({
+      currentWorkspace: { id: workspace.id },
+      currentWorkspaceMember: null,
+    });
+    for (const operation of [
+      '{ issues(first: 1) { edges { node { id } } } }',
+      'mutation { issueStatusCreate(input: {type: TRIAGE, name: "Incoming"}) { id } }',
+    ]) {
+      const denied = await gql(operation, options);
+      expectGraphQLError(denied);
+      expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    }
   });
 
   it('clears the parent workspace scope after deletion before the next mutation', async () => {

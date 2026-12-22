@@ -3,11 +3,11 @@ import { Entity, Index, Property, Unique } from "@mikro-orm/decorators/legacy";
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import {
   DEFAULT_LANGUAGE,
   DEFAULT_TIMEZONE,
 } from "../../common/schemas/regional-preferences.schema.js";
-import { UserPermission } from "../enums/user-permission.enum.js";
 import { UserRole } from "../enums/user-role.enum.js";
 
 /** Built-in User entity with authentication persistence and access policies. */
@@ -108,7 +108,7 @@ export class User extends BaseEntity {
 
   /** User-administration and session permissions granted to this identity. */
   @Property({ type: t.array })
-  @Field(() => [UserPermission], {
+  @Field(() => [Permission], {
     description:
       "Explicit platform permission grants stored on this user account.",
   })

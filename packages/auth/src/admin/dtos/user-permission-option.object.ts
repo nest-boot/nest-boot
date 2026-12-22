@@ -1,6 +1,6 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-import { UserPermission } from "../../core/enums/user-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** Configured user permission and its grant availability for the current principal. */
 @ObjectType({
@@ -9,7 +9,7 @@ import { UserPermission } from "../../core/enums/user-permission.enum.js";
 })
 export class UserPermissionOption {
   /** Configured permission value. */
-  @Field(() => UserPermission, {
+  @Field(() => Permission, {
     description: "Platform user permission represented by this option.",
   })
   permission!: string;

@@ -42,10 +42,10 @@ describe("WorkspaceService and cross-domain coordination", () => {
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           await expect(
             operation === "update"
-              ? workspaceService.updatePlatformWorkspace(workspace.id, {
+              ? workspaceService.updateWorkspace(workspace.id, {
                   name: "Denied",
                 })
-              : workspaceService.deletePlatformWorkspace(workspace.id),
+              : workspaceService.deleteWorkspace(workspace.id),
           ).rejects.toThrow(
             "Change the current workspace outside an active transaction",
           );
@@ -78,13 +78,17 @@ describe("WorkspaceService and cross-domain coordination", () => {
           RequestContext.set(SELECTED_WORKSPACE, current);
           await expect(
             operation === "update"
-              ? workspaceService.updatePlatformWorkspace(target.id, {
+              ? workspaceService.updateWorkspace(target.id, {
                   name: "Updated",
                 })
-              : workspaceService.deletePlatformWorkspace(target.id),
+              : workspaceService.deleteWorkspace(target.id),
           ).resolves.toBe(target);
           if (operation === "delete") {
-            expect(em.remove).toHaveBeenCalledExactlyOnceWith(target);
+            expect(em.nativeDelete).toHaveBeenCalledExactlyOnceWith(
+              Workspace,
+              { id: target.id },
+              undefined,
+            );
           }
           expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)).toBe(
             current,
@@ -301,13 +305,22 @@ describe("WorkspaceService and cross-domain coordination", () => {
       await expect(operations[operation]()).rejects.toThrow(
         "Workspace not found",
       );
-      expect(em.refreshOrFail).toHaveBeenCalledWith(
-        workspace,
-        expect.objectContaining({
-          filters: false,
-          lockMode: LockMode.PESSIMISTIC_WRITE,
-        }),
-      );
+      if (operation === "delete") {
+        expect(em.findOne).toHaveBeenCalledWith(
+          Workspace,
+          { id: workspace.id },
+          { refresh: true, lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
+        expect(em.nativeDelete).not.toHaveBeenCalled();
+      } else {
+        expect(em.refreshOrFail).toHaveBeenCalledWith(
+          workspace,
+          expect.objectContaining({
+            filters: false,
+            lockMode: LockMode.PESSIMISTIC_WRITE,
+          }),
+        );
+      }
       expect(em.create).not.toHaveBeenCalled();
       expect(em.nativeUpdate).not.toHaveBeenCalled();
       expect(em.flush).not.toHaveBeenCalled();
@@ -425,29 +438,24 @@ describe("WorkspaceService and cross-domain coordination", () => {
       { ignoreUndefined: true },
     );
     expect(em.flush).toHaveBeenCalledTimes(1);
-    expect(authorization.assertCurrentWorkspace).toHaveBeenCalledWith(
-      workspace,
-    );
+    expect(authorization.assertCurrentWorkspace).toHaveBeenCalledWith({
+      id: workspace.id,
+    });
     await expect(
       workspaceService.updateWorkspace(workspace, { slug: "invalid/slug" }),
     ).rejects.toBeInstanceOf(BadRequestException);
-    for (const update of [
-      () => workspaceService.updateWorkspace(workspace, { slug: "taken-slug" }),
-      () =>
-        workspaceService.updatePlatformWorkspace(workspace.id, {
-          slug: "taken-slug",
-        }),
-    ]) {
-      em.flush.mockRejectedValueOnce(
-        new UniqueConstraintViolationException(new Error("duplicate")),
-      );
-      await expect(update()).rejects.toBeInstanceOf(ConflictException);
-    }
+    em.flush.mockRejectedValueOnce(
+      new UniqueConstraintViolationException(new Error("duplicate")),
+    );
+    await expect(
+      workspaceService.updateWorkspace(workspace.id, { slug: "taken-slug" }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it("rejects deletion in an outer transaction and leaves the scope unchanged after a failed commit", async () => {
     const { em, workspaceService } = createWorkspaceServices();
     const workspace = createTestWorkspace();
+    em.findOne.mockResolvedValue(workspace);
     await RequestContext.run(
       async () => {
         RequestContext.set(SELECTED_WORKSPACE, workspace);

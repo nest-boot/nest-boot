@@ -4,227 +4,227 @@
     "description": "一键选择或取消所有权限",
     "name": "所有权限"
   },
-  "issue_read": {
+  "issue__read": {
     "name": "查看议题",
     "description": "查看议题及其共享视图，管理自己的私人视图"
   },
-  "issue_write": {
+  "issue__write": {
     "name": "编辑议题",
-    "description": "创建、查看、编辑、归档、恢复和删除议题，查看共享视图并管理自己的私人视图"
+    "description": "查看、创建、编辑、归档和恢复议题，将议题移入回收站，查看共享视图并管理自己的私人视图"
   },
-  "issue_history_read": {
+  "issue_history__read": {
     "name": "查看议题历史",
     "description": "查看议题历史快照，包括过去的描述正文"
   },
-  "issue_label_read": {
+  "issue_label__read": {
     "name": "查看议题标签",
     "description": "查看议题标签"
   },
-  "issue_label_write": {
+  "issue_label__write": {
     "name": "编辑议题标签",
     "description": "创建、查看、编辑和删除议题标签"
   },
-  "cycle_read": {
+  "cycle__read": {
     "name": "查看迭代",
     "description": "查看工作区迭代计划和事项分配"
   },
-  "issue_status_read": {
+  "issue_status__read": {
     "name": "查看议题状态",
     "description": "查看议题状态"
   },
-  "project_read": {
+  "project__read": {
     "name": "查看项目",
     "description": "查看项目及其共享视图，管理自己的私人视图"
   },
-  "project_write": {
+  "project__write": {
     "name": "编辑项目",
     "description": "创建、查看、编辑、归档、恢复和删除项目，查看共享视图并管理自己的私人视图"
   },
-  "project_history_read": {
+  "project_history__read": {
     "name": "查看项目历史",
     "description": "查看项目历史快照，包括过去的描述正文"
   },
-  "project_label_read": {
+  "project_label__read": {
     "name": "查看项目标签",
     "description": "查看项目标签"
   },
-  "project_label_write": {
+  "project_label__write": {
     "name": "编辑项目标签",
     "description": "创建、查看、编辑和删除项目标签"
   },
-  "project_status_read": {
+  "project_status__read": {
     "name": "查看项目状态",
     "description": "查看项目状态"
   },
-  "comment_read": {
+  "comment__read": {
     "name": "查看评论",
     "description": "查看议题评论"
   },
-  "comment_write": {
+  "comment__write": {
     "name": "编辑评论",
-    "description": "创建、查看、编辑和删除议题评论"
+    "description": "查看评论，创建、编辑和删除自己的评论"
   },
-  "agent_skill_read": {
+  "agent_skill__read": {
     "name": "查看 Agent 技能",
     "description": "查看个人和共享的 Agent 技能"
   },
-  "agent_skill_write": {
+  "agent_skill__write": {
     "name": "编辑 Agent 技能",
     "description": "查看个人和共享的 Agent 技能，创建、编辑和删除个人 Agent 技能"
   },
-  "workspace_file_read": {
+  "workspace_file__read": {
     "name": "查看工作区文件",
     "description": "查看工作区文件及其共享视图，管理自己的私人视图"
   },
-  "workspace_file_write": {
+  "workspace_file__write": {
     "name": "编辑工作区文件",
     "description": "上传、查看、编辑和删除工作区文件，查看共享视图并管理自己的私人视图"
   },
-  "issue_manage": {
+  "issue__manage": {
     "name": "管理议题",
-    "description": "管理当前工作区的议题及其自定义字段定义"
+    "description": "管理议题，包括永久删除议题和管理自定义字段定义"
   },
-  "project_manage": {
+  "project__manage": {
     "name": "管理项目",
     "description": "管理当前工作区的项目及其自定义字段定义"
   },
-  "user_create": {
+  "admin__user__create": {
     "name": "创建用户",
     "description": "创建用户账号"
   },
-  "user_read": {
+  "admin__user__read": {
     "name": "查看用户",
     "description": "查看用户账号和资料"
   },
-  "user_update": {
+  "admin__user__update": {
     "name": "更新用户",
     "description": "修改用户资料"
   },
-  "user_delete": {
+  "admin__user__delete": {
     "name": "删除用户",
     "description": "永久删除用户账号"
   },
-  "user_set_roles": {
+  "admin__user__set_roles": {
     "name": "设置用户角色",
     "description": "在可授予范围内设置用户角色"
   },
-  "user_set_permissions": {
+  "admin__user__set_permissions": {
     "name": "设置用户权限",
     "description": "在可授予范围内设置用户直接权限"
   },
-  "user_set_email": {
+  "admin__user__set_email": {
     "name": "设置用户邮箱",
     "description": "替换用户邮箱地址"
   },
-  "user_set_password": {
+  "admin__user__set_password": {
     "name": "设置用户密码",
     "description": "替换用户密码"
   },
-  "user_ban": {
+  "admin__user__ban": {
     "name": "封禁用户",
     "description": "封禁或解除封禁用户账号"
   },
-  "user_impersonate": {
+  "admin__user__impersonate": {
     "name": "模拟用户",
     "description": "以其他用户身份创建会话"
   },
-  "user_impersonate_admin": {
+  "admin__user__impersonate_admin": {
     "name": "模拟管理员",
     "description": "允许将管理员作为模拟登录目标"
   },
-  "session_read": {
+  "admin__session__read": {
     "name": "查看会话",
     "description": "查看用户会话"
   },
-  "session_revoke": {
+  "admin__session__revoke": {
     "name": "撤销会话",
     "description": "撤销用户会话"
   },
-  "user_api_key_read": {
+  "user_api_key__read": {
     "name": "查看个人 API Key",
-    "description": "查看授权范围内的个人 API Key"
+    "description": "查看本人的 API Key"
   },
-  "user_api_key_write": {
+  "user_api_key__write": {
     "name": "管理个人 API Key",
-    "description": "创建、更新、启用、禁用和删除个人 API Key"
+    "description": "创建、更新和撤销个人 API Key"
   },
-  "workspace_create": {
+  "workspace__create": {
     "name": "创建工作区",
     "description": "为当前用户创建工作区"
   },
-  "workspace_read": {
+  "workspace__read": {
     "name": "查看工作区",
     "description": "查看当前选择的工作区"
   },
-  "workspace_update": {
+  "workspace__update": {
     "name": "更新工作区",
-    "description": "修改工作区设置"
+    "description": "修改工作区名称、网址标识、语言和时区"
   },
-  "workspace_delete": {
+  "workspace__delete": {
     "name": "删除工作区",
     "description": "永久删除工作区"
   },
-  "workspace_member_read": {
+  "workspace_member__read": {
     "name": "查看成员",
     "description": "查看工作区用户成员资料"
   },
-  "workspace_member_write": {
+  "workspace_member__write": {
     "name": "管理成员",
     "description": "添加、更新、禁用和移除用户成员，不含角色和权限修改"
   },
-  "workspace_member_set_roles": {
+  "workspace_member__set_roles": {
     "name": "设置成员角色",
     "description": "在可授予范围内设置成员角色"
   },
-  "workspace_member_set_permissions": {
+  "workspace_member__set_permissions": {
     "name": "设置成员权限",
     "description": "在可授予范围内设置成员直接权限"
   },
-  "workspace_member_invite": {
+  "workspace_member__invite": {
     "name": "管理成员邀请",
     "description": "查看、创建和取消工作区邀请"
   },
-  "workspace_api_key_read": {
+  "workspace_api_key__read": {
     "name": "查看成员 API Key",
     "description": "查看当前工作区的 API Key"
   },
-  "workspace_api_key_write": {
+  "workspace_api_key__write": {
     "name": "管理成员 API Key",
-    "description": "创建、更新、启用、禁用和删除成员 API Key"
+    "description": "创建、更新和撤销成员 API Key"
   },
-  "workspace_service_account_read": {
+  "workspace_service_account__read": {
     "name": "查看服务账号",
     "description": "查看当前工作区的服务账号资料"
   },
-  "workspace_service_account_write": {
+  "workspace_service_account__write": {
     "name": "管理服务账号",
     "description": "创建、更新、禁用和移除服务账号；修改角色或权限还需对应的成员权限"
   },
-  "system_account_read": {
+  "admin__system_account__read": {
     "name": "查看系统账户",
     "description": "查看独立的平台系统账户"
   },
-  "system_account_write": {
+  "admin__system_account__write": {
     "name": "管理系统账户",
     "description": "通过管理员会话创建、更新、启用、禁用和删除系统账户"
   },
-  "system_account_api_key_read": {
+  "admin__system_account_api_key__read": {
     "name": "查看系统账户 API Key",
     "description": "通过管理员会话查看系统账户 API Key 元数据"
   },
-  "system_account_api_key_write": {
+  "admin__system_account_api_key__write": {
     "name": "管理系统账户 API Key",
-    "description": "通过管理员会话创建、更新、启用、禁用和删除系统账户 API Key"
+    "description": "通过管理员会话创建、更新和撤销系统账户 API Key"
   },
-  "workspace_read_any": {
+  "admin__workspace__read": {
     "name": "查看所有工作区",
     "description": "无需成员身份即可查看工作区"
   },
-  "workspace_update_any": {
+  "admin__workspace__update": {
     "name": "更新任意工作区",
     "description": "通过平台管理修改任意工作区"
   },
-  "workspace_delete_any": {
+  "admin__workspace__delete": {
     "name": "删除任意工作区",
     "description": "通过平台管理永久删除任意工作区"
   }

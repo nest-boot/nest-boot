@@ -129,7 +129,7 @@ export class AgentSkillService {
     return await this.save(async () => {
       const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
-        authorize('update', currentWorkspace);
+        authorize('manage', AgentSkill);
       }
       return this.agentSkillRepository.assign(skill, {
         ...fields,
@@ -149,7 +149,7 @@ export class AgentSkillService {
     return await this.em.transactional(async (em) => {
       const skill = await this.findForWrite(currentWorkspace.id, id);
       if (!skill.member) {
-        authorize('update', currentWorkspace);
+        authorize('manage', AgentSkill);
       }
       em.remove(skill);
       return skill.id;
@@ -158,7 +158,7 @@ export class AgentSkillService {
 
   private resolveMember(workspace: Workspace, shared: boolean) {
     if (shared) {
-      authorize('update', workspace);
+      authorize('manage', AgentSkill);
       return null;
     }
     const member = RequestContext.isActive()

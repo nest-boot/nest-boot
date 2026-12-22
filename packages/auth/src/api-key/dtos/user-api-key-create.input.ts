@@ -1,7 +1,7 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /**
  * Input for creating an API key.
@@ -45,7 +45,7 @@ export class UserApiKeyCreateInput {
 
   /** API key permissions; null inherits all owner permissions. */
   @ZodField((z) => z.array(z.string()).nullish())
-  @Field(() => [UserApiKeyPermission], {
+  @Field(() => [Permission], {
     nullable: true,
     description:
       "Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user.",

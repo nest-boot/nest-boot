@@ -2,7 +2,7 @@ import { type EntityManager } from '@mikro-orm/core';
 import { authorize, Workspace } from '@nest-boot/auth';
 import { ConflictException } from '@nestjs/common';
 
-import type { Issue } from '../entities/issue.entity.js';
+import { Issue } from '../entities/issue.entity.js';
 import type { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueLifecycleService } from './issue-lifecycle.service.js';
 
@@ -75,7 +75,7 @@ describe('IssueLifecycleService', () => {
 
     const deletedId = await service.deleteIssue(workspace, issueId, true);
     expect(deletedId).toBe(issueId);
-    expect(authorize).toHaveBeenCalledExactlyOnceWith('update', workspace);
+    expect(authorize).toHaveBeenCalledExactlyOnceWith('manage', Issue);
     expect(issueRepository.detachChildrenFromParents).toHaveBeenCalledWith(
       [issueId],
       workspace.id,

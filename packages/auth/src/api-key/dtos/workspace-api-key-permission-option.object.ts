@@ -1,6 +1,6 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** A member API-key permission and whether the caller may grant it. */
 @ObjectType({
@@ -9,7 +9,7 @@ import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission
 })
 export class WorkspaceApiKeyPermissionOption {
   /** Permission from the complete member API-key catalog. */
-  @Field(() => WorkspaceApiKeyPermission, {
+  @Field(() => Permission, {
     description: "Workspace API key permission represented by this option.",
   })
   permission!: string;

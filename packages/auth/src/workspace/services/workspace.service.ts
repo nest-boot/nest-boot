@@ -31,7 +31,7 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
-import { isSystemApiKey } from "../../common/utils/is-system-api-key.util.js";
+import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -40,6 +40,7 @@ import { AuthContextService } from "../../core/services/auth-context.service.js"
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
+import { createAuthDatabaseSession } from "../../core/utils/create-auth-database-session.util.js";
 import { DEFAULT_WORKSPACE_CREATOR_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceConnection } from "../dtos/workspace.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
@@ -70,26 +71,38 @@ export class WorkspaceService {
     private readonly authContextService: AuthContextService,
   ) {}
 
+  private assertPlatformRead(): void {
+    // A workspace member can pass a type-level read check for one row.
+    if (
+      !resolveRequestPermissions(this.authOptions).user.includes(
+        "admin.workspace:read",
+      )
+    ) {
+      throw new ForbiddenException(
+        "You are not allowed to read all workspaces",
+      );
+    }
+  }
+
   /**
    * Lists every workspace after an explicit platform read grant.
    * @param args - Cursor pagination, ordering and filtering arguments.
    * @returns Page of workspaces authorized for platform access.
    */
-  @PreAuthorize("read-any", Workspace)
+  @PreAuthorize("read", Workspace)
   async getPlatformWorkspaceConnection(
     args: ConnectionArgsInterface<Workspace>,
   ): Promise<ConnectionResult<Workspace>> {
-    return await runAuthQuery(this.em, async (em) => {
-      const page = await new ConnectionManager(em as SqlEntityManager).find(
-        WorkspaceConnection,
-        args,
-        { where: {} },
-      );
-      for (const { node } of page.edges) {
-        authorize("read-any", node);
-      }
-      return page;
-    });
+    this.assertPlatformRead();
+    const page = await new ConnectionManager(this.em as SqlEntityManager).find(
+      WorkspaceConnection,
+      args,
+      { where: {} },
+    );
+    for (const { node } of page.edges) {
+      authorize("read", node);
+    }
+    return page;
   }
 
   /**
@@ -100,13 +113,12 @@ export class WorkspaceService {
   async getPlatformWorkspaceCount(
     args: CountArgsInterface<Workspace>,
   ): Promise<Count> {
-    const assertMatch = getCountAuthorization("read-any", Workspace);
-    return await runAuthQuery(this.em, (em) =>
-      new ConnectionManager(em as SqlEntityManager).count(
-        WorkspaceConnection,
-        args,
-        { where: {}, assertMatch },
-      ),
+    this.assertPlatformRead();
+    const assertMatch = getCountAuthorization("read", Workspace);
+    return await new ConnectionManager(this.em as SqlEntityManager).count(
+      WorkspaceConnection,
+      args,
+      { where: {}, assertMatch },
     );
   }
 
@@ -115,106 +127,11 @@ export class WorkspaceService {
    * @param id - Identifier of the target record.
    * @returns Authorized workspace, or null when it is unavailable.
    */
-  @PreAuthorize("read-any", Workspace)
-  @PostAuthorize("read-any")
+  @PreAuthorize("read", Workspace)
+  @PostAuthorize("read")
   async getPlatformWorkspace(id: string): Promise<Workspace | null> {
-    return await runAuthQuery(
-      this.em,
-      async () => await this.workspaceRepository.findOne({ id }),
-    );
-  }
-
-  /**
-   * Updates a named workspace through the separate platform permission boundary.
-   * @param id - Identifier of the target record.
-   * @param input - Requested metadata and permission changes.
-   * @returns Persisted workspace after the platform-authorized change.
-   */
-  @PreAuthorize("update-any", Workspace)
-  async updatePlatformWorkspace(
-    id: string,
-    input: UpdateWorkspaceOptions,
-  ): Promise<Workspace> {
-    input = this.normalizeWorkspaceChanges(input);
-    this.assertCurrentWorkspaceCanChange(id);
-    const workspace = await runAuthQuery(this.em, (em) =>
-      em.transactional(
-        async (tx) => {
-          const workspace = await this.workspaceRepository.findOne(
-            { id },
-            { lockMode: LockMode.PESSIMISTIC_WRITE },
-          );
-          if (!workspace) {
-            throw new NotFoundException("Workspace not found");
-          }
-          authorize("update-any", workspace);
-          // Conditional field rules must see the original record as well.
-          for (const [field, value] of Object.entries(input)) {
-            if (value !== undefined) {
-              authorize("update-any", workspace, field);
-            }
-          }
-          this.workspaceRepository.assign(workspace, input, {
-            ignoreUndefined: true,
-          });
-          authorize("update-any", workspace);
-          for (const [field, value] of Object.entries(input)) {
-            if (value !== undefined) {
-              authorize("update-any", workspace, field);
-            }
-          }
-          await tx.flush();
-          return workspace;
-        },
-        { clear: true },
-      ),
-    ).catch((error: unknown) => {
-      if (error instanceof UniqueConstraintViolationException) {
-        throw new ConflictException("Workspace slug is already taken");
-      }
-      throw error;
-    });
-    if (
-      RequestContext.isActive() &&
-      RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id
-    ) {
-      this.authContextService.update({ selectedWorkspace: workspace });
-    }
-    return workspace;
-  }
-
-  /**
-   * Deletes a named workspace using platform authorization and database cascades.
-   * @param id - Identifier of the target record.
-   * @returns Metadata of the deleted workspace.
-   */
-  @PreAuthorize("delete-any", Workspace)
-  async deletePlatformWorkspace(id: string): Promise<Workspace> {
-    this.assertCurrentWorkspaceCanChange(id);
-    const workspace = await runAuthQuery(this.em, (em) =>
-      em.transactional(
-        async (tx) => {
-          const workspace = await this.workspaceRepository.findOne(
-            { id },
-            { lockMode: LockMode.PESSIMISTIC_WRITE },
-          );
-          if (!workspace) {
-            throw new NotFoundException("Workspace not found");
-          }
-          authorize("delete-any", workspace);
-          tx.remove(workspace);
-          return workspace;
-        },
-        { clear: true },
-      ),
-    );
-    if (
-      RequestContext.isActive() &&
-      RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id
-    ) {
-      this.authContextService.clearWorkspace();
-    }
-    return workspace;
+    this.assertPlatformRead();
+    return await this.workspaceRepository.findOne({ id });
   }
 
   /**
@@ -234,24 +151,9 @@ export class WorkspaceService {
       );
     }
     if (workspace) {
-      authorize(
-        isSystemApiKey(getCurrentAccessCredential()) ? "read-any" : "read",
-        workspace,
-      );
+      authorize("read", workspace);
     }
     return workspace ?? null;
-  }
-
-  private assertCurrentWorkspaceCanChange(id: string): void {
-    if (
-      RequestContext.isActive() &&
-      RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id === id &&
-      this.em.isInTransaction()
-    ) {
-      throw new BadRequestException(
-        "Change the current workspace outside an active transaction",
-      );
-    }
   }
 
   /**
@@ -409,85 +311,117 @@ export class WorkspaceService {
     });
   }
 
-  private async resolveWorkspace(
-    workspace: Workspace | string,
-  ): Promise<Workspace> {
-    if (typeof workspace !== "string") {
-      return workspace;
-    }
-    const entity = await this.workspaceRepository.findOne(
-      { id: workspace },
-      { refresh: true },
-    );
-    if (!entity) {
-      throw new NotFoundException("Workspace not found");
-    }
-    return entity;
-  }
-
   /**
    * Updates mutable workspace fields.
-   * @param workspace - The workspace that scopes this operation.
+   * @param workspace - Target workspace or its ID.
    * @param input - Requested field values for the operation.
    * @returns Workspace after the requested changes.
    */
-  @PreAuthorize("update", Workspace)
   async updateWorkspace(
     workspace: Workspace | string,
     input: UpdateWorkspaceOptions,
   ): Promise<Workspace> {
-    workspace = await this.resolveWorkspace(workspace);
-    assertCurrentWorkspace(workspace);
-    authorize("update", workspace);
-    input = this.normalizeWorkspaceChanges(input);
-    if (this.em.isInTransaction()) {
-      throw new BadRequestException(
-        "Change the current workspace outside an active transaction",
-      );
-    }
-    const id = workspace.id;
     try {
-      workspace = await this.em.transactional(
-        async (em) => {
-          // Check and write the same locked, transaction-managed record.
-          const entity = await this.workspaceRepository.findOne(
-            { id },
-            {
-              refresh: true,
-              lockMode: LockMode.PESSIMISTIC_WRITE,
-            },
-          );
-          if (!entity) {
-            throw new NotFoundException("Workspace not found");
-          }
-          authorize("update", entity);
-          for (const [field, value] of Object.entries(input)) {
-            if (value !== undefined) {
-              authorize("update", entity, field);
-            }
-          }
-          this.workspaceRepository.assign(entity, input, {
-            ignoreUndefined: true,
-          });
-          authorize("update", entity);
-          for (const [field, value] of Object.entries(input)) {
-            if (value !== undefined) {
-              authorize("update", entity, field);
-            }
-          }
-          await em.flush();
-          return entity;
-        },
-        { clear: true },
-      );
+      return await this.writeWorkspace(workspace, "update", input);
     } catch (error) {
       if (error instanceof UniqueConstraintViolationException) {
         throw new ConflictException("Workspace slug is already taken");
       }
       throw error;
     }
-    if (RequestContext.isActive()) {
-      this.authContextService.update({ selectedWorkspace: workspace });
+  }
+
+  /**
+   * Permanently deletes a workspace and its dependent records.
+   * @param workspace - Target workspace or its ID.
+   * @returns Metadata of the deleted workspace.
+   */
+  async deleteWorkspace(workspace: Workspace | string): Promise<Workspace> {
+    return await this.writeWorkspace(workspace, "delete");
+  }
+
+  private async writeWorkspace(
+    target: Workspace | string,
+    operation: "update" | "delete",
+    input: UpdateWorkspaceOptions = {},
+  ): Promise<Workspace> {
+    const id = typeof target === "string" ? target : target.id;
+    const selected = RequestContext.isActive()
+      ? RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)
+      : null;
+    authorize(operation, Workspace);
+    const platform = resolveRequestPermissions(this.authOptions).user.includes(
+      `admin.workspace:${operation}`,
+    );
+    if (!platform) {
+      assertCurrentWorkspace({ id });
+    }
+
+    const current = this.em.getContext(false);
+    const session = current.getSessionContext();
+    if (current.isInTransaction() && (selected?.id === id || session)) {
+      throw new BadRequestException(
+        "Change the current workspace outside an active transaction",
+      );
+    }
+    const changes =
+      operation === "update" ? this.normalizeWorkspaceChanges(input) : {};
+    // A platform grant targets one row. Never widen the caller's RLS session
+    // or carry its membership and pending application writes to another tenant.
+    const em =
+      platform && session && session.variables?.["app.auth.workspace.id"] !== id
+        ? current.fork({
+            session: createAuthDatabaseSession({
+              authenticated: true,
+              workspaceId: id,
+              selectedWorkspaceId: id,
+            }),
+          })
+        : current;
+    const workspace = await em.transactional(
+      async (tx) => {
+        const entity = await this.workspaceRepository.findOne(
+          { id },
+          {
+            refresh: true,
+            lockMode: LockMode.PESSIMISTIC_WRITE,
+          },
+        );
+        if (!entity) {
+          throw new NotFoundException("Workspace not found");
+        }
+        const check = () => {
+          authorize(operation, entity);
+          for (const field of Object.keys(changes)) {
+            authorize(operation, entity, field);
+          }
+        };
+        check();
+        if (operation === "delete") {
+          // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Clear the request scope only after exactly one row was deleted.
+          const count = await this.workspaceRepository.nativeDelete({ id });
+          if (count !== 1) {
+            throw new NotFoundException("Workspace not found");
+          }
+        } else {
+          this.workspaceRepository.assign(entity, changes, {
+            ignoreUndefined: true,
+          });
+          // Conditional CASL rules must also allow the proposed row.
+          check();
+          await tx.flush();
+        }
+        return entity;
+      },
+      { clear: true },
+    );
+
+    if (selected?.id === id) {
+      if (operation === "delete") {
+        this.authContextService.clearWorkspace();
+      } else {
+        this.authContextService.update({ selectedWorkspace: workspace });
+      }
     }
     return workspace;
   }
@@ -513,40 +447,6 @@ export class WorkspaceService {
       ...(parsed.data !== undefined && { slug: parsed.data }),
       ...preferences.data,
     };
-  }
-
-  /**
-   * Permanently deletes a workspace and cascades its dependent authentication records.
-   * @param workspace - The workspace that scopes this operation.
-   * @returns Metadata of the deleted workspace.
-   */
-  @PreAuthorize("delete", Workspace)
-  async deleteWorkspace(workspace: Workspace | string): Promise<Workspace> {
-    workspace = await this.resolveWorkspace(workspace);
-    assertCurrentWorkspace(workspace);
-    authorize("delete", workspace);
-
-    if (this.em.isInTransaction()) {
-      throw new BadRequestException(
-        "Delete the workspace outside an active transaction",
-      );
-    }
-    await this.em.transactional(
-      async (em) => {
-        await this.workspaceRepository.lockForUpdate(workspace, em);
-        authorize("delete", workspace);
-        // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Verify exactly one workspace was deleted before completing cleanup.
-        const count = await this.workspaceRepository.nativeDelete({
-          id: workspace.id,
-        });
-        if (count !== 1) {
-          throw new NotFoundException("Workspace not found");
-        }
-      },
-      { clear: true },
-    );
-    this.authContextService.clearWorkspace();
-    return workspace;
   }
 
   /**

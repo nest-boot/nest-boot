@@ -130,7 +130,7 @@ describe("atomic API key and service-account creation", () => {
   it("creates a system account and key from one input", async () => {
     const name = crypto.randomUUID();
     const result = await inRequest(({ system }) =>
-      system.createSystemApiKey({ name, permissions: ["user:read"] }),
+      system.createSystemApiKey({ name, permissions: ["admin.user:read"] }),
     );
     const account = await reader().findOneOrFail(
       SystemAccount,
@@ -139,7 +139,7 @@ describe("atomic API key and service-account creation", () => {
     expect(account).toMatchObject({
       name,
       enabled: true,
-      permissions: ["user:read"],
+      permissions: ["admin.user:read"],
     });
     expect(account.createdBy?.id).toBe(user.id);
     expect(Object.hasOwn(result.entity, "key")).toBe(false);
@@ -182,7 +182,7 @@ describe("atomic API key and service-account creation", () => {
         (
           await system.createSystemApiKey({
             name: crypto.randomUUID(),
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           })
         ).entity.systemAccountId,
     );
@@ -196,7 +196,7 @@ describe("atomic API key and service-account creation", () => {
           await system.createSystemApiKey({
             systemAccountId: account,
             name: "Existing",
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           })
         ).entity.systemAccountId,
       ).toBe(account);
@@ -223,7 +223,7 @@ describe("atomic API key and service-account creation", () => {
             (
               await system.createSystemApiKey({
                 name: crypto.randomUUID(),
-                permissions: ["user:read"],
+                permissions: ["admin.user:read"],
               })
             ).entity.systemAccountId,
         );
@@ -239,7 +239,7 @@ describe("atomic API key and service-account creation", () => {
           await system.createSystemApiKey({
             systemAccountId: accountId,
             name: "Existing owner allowed",
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           });
         } else {
           await keys.createWorkspaceApiKey(workspace, {
@@ -255,7 +255,7 @@ describe("atomic API key and service-account creation", () => {
           if (scope === "system") {
             await system.createSystemApiKey({
               name,
-              permissions: ["user:read"],
+              permissions: ["admin.user:read"],
             });
           } else {
             await keys.createWorkspaceApiKey(workspace, {
@@ -292,7 +292,7 @@ describe("atomic API key and service-account creation", () => {
             await system.createSystemApiKey({
               name,
               prefix: "restricted_",
-              permissions: ["user:read"],
+              permissions: ["admin.user:read"],
             });
           } else {
             await keys.createWorkspaceApiKey(workspace, {
@@ -322,7 +322,7 @@ describe("atomic API key and service-account creation", () => {
             if (scope === "system") {
               await system.createSystemApiKey({
                 name,
-                permissions: ["user:read"],
+                permissions: ["admin.user:read"],
               });
             } else {
               await keys.createWorkspaceApiKey(workspace, {

@@ -1,11 +1,11 @@
 import { Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { GraphQLResolveInfo } from "graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
 import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
-import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
@@ -18,7 +18,7 @@ export class WorkspaceApiKeyRelationResolver {
    * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [WorkspaceApiKeyPermission], {
+  @ResolveField(() => [Permission], {
     description:
       "Scoped workspace permissions granted to this API key (an empty list inherits the owning member's allowed permissions).",
   })

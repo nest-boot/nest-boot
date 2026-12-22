@@ -12,23 +12,24 @@ description: "结合 CASL buildAbility、@GuardAuthorize、@PreAuthorize、命�
 
 在 [`AuthModule.forRootAsync`](/docs/auth/configuration) 中注册 `buildAbility` 回调。该函数在内置平台与工作区规则构建完成后**同步执行**（若返回 `Promise` 会直接抛出 `TypeError("buildAbility must be synchronous")`），并接收只读的 `BuildAbilityContext` 上下文：
 
-| 上下文属性             | 类型                                                 | 各认证主体与密钥层级的精确语义                                                                                                                                                                                                                   |
-| ---------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `builder`              | `AbilityBuilder<AuthAbility>`                        | 原生 CASL 规则构建器（`builder.can(...)`、`builder.cannot(...)`）。                                                                                                                                                                              |
-| `permissions`          | `readonly (UserPermission \| WorkspacePermission)[]` | 完成角色展开且与当前认证 API Key 权限上限取交集后的 `userPermissions ∪ workspacePermissions` 去重并集。**请始终通过 `permissions.includes(...)` 判断授权，切勿直接读取 `user.roles` 或 `member.roles`**，以确保受限 API Key 的权限上限自动生效。 |
-| `userPermissions`      | `readonly UserPermission[]`                          | 当前请求的有效平台级用户权限（`WorkspaceApiKey` 与匿名请求下为 `[]`）。                                                                                                                                                                          |
-| `workspacePermissions` | `readonly WorkspacePermission[]`                     | 当前已验证 `workspace` 内的有效工作区权限（`workspace` 为 `null` 或 `SystemApiKey` 请求下为 `[]`）。                                                                                                                                             |
-| `user`                 | `User \| null`                                       | Cookie 会话与 `UserApiKey` 下为当前 `User`；**所有 `WorkspaceApiKey` 请求下固定为 `null`**（防止用户的全局个人权限泄漏至工作区密钥），`SystemApiKey` 与匿名请求下亦为 `null`。                                                                   |
-| `workspace`            | `Workspace \| null`                                  | 已通过成员或平台授权校验的 `@AuthWorkspace()`（未选择工作区或无权访问时为 `null`）。                                                                                                                                                             |
-| `member`               | `WorkspaceMember \| null`                            | 调用者在 `workspace` 内的活跃 `USER` 或 `SERVICE_ACCOUNT` 成员。**`SystemApiKey` 请求下即使通过 `workspace:*-any` 激活了 `workspace`，`member` 仍为 `null`**。                                                                                   |
-| `systemAccount`        | `SystemAccount \| null \| undefined`                 | 通过 `SystemApiKey` 认证时为所属 `SystemAccount`；其他认证方式下为 `undefined`。                                                                                                                                                                 |
-| `selectedWorkspace`    | `Workspace \| null \| undefined`                     | 未经成员校验的 `X-Workspace` / `workspace` Cookie 目标工作区。切勿仅凭 `selectedWorkspace` 授予租户私有数据权限。                                                                                                                                |
+| 上下文属性             | 类型                                 | 各认证主体与密钥层级的精确语义                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `builder`              | `AbilityBuilder<AuthAbility>`        | 原生 CASL 规则构建器（`builder.can(...)`、`builder.cannot(...)`）。                                                                                                                                                                              |
+| `permissions`          | `readonly Permission[]`              | 完成角色展开且与当前认证 API Key 权限上限取交集后的 `userPermissions ∪ workspacePermissions` 去重并集。**请始终通过 `permissions.includes(...)` 判断授权，切勿直接读取 `user.roles` 或 `member.roles`**，以确保受限 API Key 的权限上限自动生效。 |
+| `userPermissions`      | `readonly Permission[]`              | 当前请求的有效平台级用户权限（`WorkspaceApiKey` 与匿名请求下为 `[]`）。                                                                                                                                                                          |
+| `workspacePermissions` | `readonly Permission[]`              | 当前已验证 `workspace` 内的有效工作区权限（`workspace` 为 `null` 或 `SystemApiKey` 请求下为 `[]`）。                                                                                                                                             |
+| `user`                 | `User \| null`                       | Cookie 会话与 `UserApiKey` 下为当前 `User`；**所有 `WorkspaceApiKey` 请求下固定为 `null`**（防止用户的全局个人权限泄漏至工作区密钥），`SystemApiKey` 与匿名请求下亦为 `null`。                                                                   |
+| `workspace`            | `Workspace \| null`                  | 已通过成员或平台授权校验的 `@AuthWorkspace()`（未选择工作区或无权访问时为 `null`）。                                                                                                                                                             |
+| `member`               | `WorkspaceMember \| null`            | 调用者在 `workspace` 内的活跃 `USER` 或 `SERVICE_ACCOUNT` 成员。**`SystemApiKey` 请求下即使通过 `admin.workspace:*` 激活了 `workspace`，`member` 仍为 `null`**。                                                                                 |
+| `systemAccount`        | `SystemAccount \| null \| undefined` | 通过 `SystemApiKey` 认证时为所属 `SystemAccount`；其他认证方式下为 `undefined`。                                                                                                                                                                 |
+| `selectedWorkspace`    | `Workspace \| null \| undefined`     | 未经成员校验的 `X-Workspace` / `workspace` Cookie 目标工作区。切勿仅凭 `selectedWorkspace` 授予租户私有数据权限。                                                                                                                                |
+
+`workspace:update` 和 `admin.workspace:update` 都映射到 CASL 的 `update`。前者带当前工作区的 ID 条件，后者允许跨工作区操作。类型级 `can("update", Workspace)` 无法区分这两种范围。跨区时先检查有效的平台权限，再对目标实例和修改字段授权。在 `buildAbility` 中用 `workspacePermissions` 判断租户内的业务权限。平台修改工作区资料的权限不代表成员身份。
 
 ```ts title="src/app/common/utils/build-app-ability.util.ts"
 import type { BuildAbilityContext } from "@nest-boot/auth";
 
 import { Issue } from "@/app/issue/entities/issue.entity.js";
-import { Project } from "@/app/project/entities/project.entity.js";
 
 type AppUserPermission = "audit-log:read";
 type AppWorkspacePermission = "issue:read" | "issue:write" | "issue:manage";
@@ -37,9 +38,10 @@ export function buildAppAbility({
   builder,
   workspace,
   member,
-  permissions,
+  userPermissions,
+  workspacePermissions,
 }: BuildAbilityContext<AppUserPermission, AppWorkspacePermission>): void {
-  if (permissions.includes("audit-log:read")) {
+  if (userPermissions.includes("audit-log:read")) {
     builder.can("read", "AuditLog");
   }
 
@@ -47,20 +49,20 @@ export function buildAppAbility({
     return;
   }
 
-  if (permissions.includes("issue:read")) {
-    builder.can("read", [Issue, Project]);
+  if (workspacePermissions.includes("issue:read")) {
+    builder.can("read", Issue);
   }
 
   // 要求存在真实的工作区成员（SystemApiKey 请求下 member 为 null）
-  if (permissions.includes("issue:write") && member) {
-    builder.can("create", Issue);
+  if (workspacePermissions.includes("issue:write") && member) {
+    builder.can(["read", "create"], Issue);
     builder.can("update", Issue, ["title", "description"], {
       reporterId: member.id,
     });
   }
 
-  if (permissions.includes("issue:manage")) {
-    builder.can("manage", [Issue, Project]);
+  if (workspacePermissions.includes("issue:manage")) {
+    builder.can("manage", Issue);
   }
 }
 ```
@@ -73,7 +75,7 @@ export function buildAppAbility({
 - **`authorize(action, subject, field?) => void`** —— 当 `can(action, subject, field)` 为 `false` 时抛出 `ForbiddenException`（`403`）。
 - **`getAuthAbility().canUnrestricted(action, SubjectClass) => boolean`** 与 **`getAuthAbility().authorizeUnrestricted(action, SubjectClass) => void`** —— 要求调用者对 `SubjectClass` 拥有**显式、无条件（无 `conditions`）且不限字段（无 `fields`）的全类型授权**（且未被更高优先级的 `cannot` 规则否决）。适用于修改自定义字段元数据、全量导出等架构级操作，防止仅拥有 `{ reporterId: member.id }` 等局部条件权限的调用者通过类级别检查。
 
-> **切勿跨身份变更缓存 `getAuthAbility()` 实例：** `authSignIn`、`userImpersonationStart`、`workspaceUpdate` 等操作会实时在 `RequestContext` 中重建 `AuthAbility`，请在每次校验时直接调用 `can()`、`authorize()` 或 `getAuthAbility()`。
+> **切勿跨身份变更缓存 `getAuthAbility()` 实例：** `authSignIn`、`userImpersonationStart`、对当前工作区执行 `workspaceUpdate` 等操作会实时在 `RequestContext` 中重建 `AuthAbility`，请在每次校验时直接调用 `can()`、`authorize()` 或 `getAuthAbility()`。
 
 ## 授权装饰器对比：`@GuardAuthorize`、`@PreAuthorize` 与 `@PostAuthorize`
 

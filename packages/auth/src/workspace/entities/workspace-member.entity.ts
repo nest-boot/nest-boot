@@ -14,10 +14,10 @@ import {
 } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMemberStatus } from "../enums/workspace-member-status.enum.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
-import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../enums/workspace-role.enum.js";
 import type { AuthWorkspaceMemberStatus } from "../types/auth-workspace-member-status.type.js";
 import type { AuthWorkspaceMemberType } from "../types/auth-workspace-member-type.type.js";
@@ -126,7 +126,7 @@ export class WorkspaceMember extends BaseEntity {
 
   /** Additional permissions granted inside the workspace. */
   @Property({ type: t.array, defaultRaw: "'{}'" })
-  @Field(() => [WorkspacePermission], {
+  @Field(() => [Permission], {
     description:
       "Additional explicit workspace permission overrides granted to this member.",
   })

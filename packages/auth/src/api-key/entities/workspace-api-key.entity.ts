@@ -2,8 +2,8 @@ import { type Opt, type Ref, Reference } from "@mikro-orm/core";
 import { Entity, ManyToOne } from "@mikro-orm/decorators/legacy";
 import { Field, HideField, ObjectType } from "@nest-boot/graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
 import { ApiKey } from "./api-key.entity.js";
 
 const kind = "workspace_member";
@@ -28,7 +28,7 @@ export class WorkspaceApiKey extends ApiKey {
   declare member: Ref<WorkspaceMember>;
 
   /** Operations allowed by this credential. */
-  @Field(() => [WorkspaceApiKeyPermission], {
+  @Field(() => [Permission], {
     description:
       "Scoped workspace permissions granted to this API key (an empty list inherits the owning member's allowed permissions).",
   })

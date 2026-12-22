@@ -62,7 +62,9 @@ describe("authenticated workspace scope", () => {
       () => {
         const workspace = persistedEntity(new Workspace());
         const grants =
-          state === "user-only" ? ["user:read"] : ["workspace:read-any"];
+          state === "user-only"
+            ? ["admin.user:read"]
+            : ["admin.workspace:read"];
         const account = Object.assign(persistedEntity(new SystemAccount()), {
           permissions: state === "empty-account" ? [] : grants,
         });
@@ -80,7 +82,9 @@ describe("authenticated workspace scope", () => {
               system: {
                 enabled: true,
                 allowedPermissions:
-                  state === "configuration-ceiling" ? ["user:read"] : undefined,
+                  state === "configuration-ceiling"
+                    ? ["admin.user:read"]
+                    : undefined,
               },
             },
           },

@@ -127,7 +127,7 @@ describe("API-key management permissions", () => {
             roles: { owner: ["Workspace:UPDATE", "workspace:update"] },
           },
           user: {
-            permissions: ["User:READ", "user:read"],
+            permissions: ["User:READ", "admin.user:read"],
             roles: { user: [] },
           },
           apiKey: {
@@ -135,7 +135,7 @@ describe("API-key management permissions", () => {
               enabled: true,
               allowedPermissions: [
                 "User:READ",
-                "user:read",
+                "admin.user:read",
                 "Workspace:UPDATE",
                 "workspace:update",
               ],
@@ -144,7 +144,7 @@ describe("API-key management permissions", () => {
               enabled: true,
               allowedPermissions: [
                 "User:READ",
-                "user:read",
+                "admin.user:read",
                 "Workspace:UPDATE",
                 "workspace:update",
               ],
@@ -170,10 +170,10 @@ describe("API-key management permissions", () => {
       });
       await expect(
         service.updateUserApiKey(personal.entity.id, {
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         }),
       ).rejects.toThrow(
-        "User API key permissions exceed owner permissions: user:read",
+        "User API key permissions exceed owner permissions: admin.user:read",
       );
       const workspace = await service.createWorkspaceApiKey(
         createTestWorkspace(),
@@ -236,10 +236,10 @@ describe("API-key management permissions", () => {
       await expect(
         service.createUserApiKey(user, {
           name: "Disallowed user key",
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         }),
       ).rejects.toThrow(
-        "API key permissions exceed configured allowedPermissions: user:read",
+        "API key permissions exceed configured allowedPermissions: admin.user:read",
       );
       expect(em.create).toHaveBeenCalledOnce();
     },
@@ -253,10 +253,10 @@ describe("API-key management permissions", () => {
         service.createWorkspaceApiKey(workspace, {
           member: RequestContext.get(WorkspaceMember),
           name: "Invalid workspace key",
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         }),
       ).rejects.toThrow(
-        "WorkspaceMember API key contains unknown permissions: user:read",
+        "WorkspaceMember API key contains unknown permissions: admin.user:read",
       );
       await expect(
         service.createUserApiKey(createTestUser(), {
@@ -346,10 +346,10 @@ describe("API-key management permissions", () => {
       em.findOne.mockResolvedValue(memberKey);
       await expect(
         service.updateWorkspaceApiKey(memberKey.id, {
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         }),
       ).rejects.toThrow(
-        "WorkspaceMember API key contains unknown permissions: user:read",
+        "WorkspaceMember API key contains unknown permissions: admin.user:read",
       );
       const user = createTestUser();
       const userKey = Object.assign(persistedEntity(new UserApiKey()), {
@@ -390,10 +390,10 @@ describe("API-key management permissions", () => {
       em.findOne.mockResolvedValue(userKey);
       await expect(
         service.updateUserApiKey(userKey.id, {
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         }),
       ).rejects.toThrow(
-        "User API key permissions exceed owner permissions: user:read",
+        "User API key permissions exceed owner permissions: admin.user:read",
       );
       expect(userKey.permissions).toEqual([]);
       expect(em.flush).not.toHaveBeenCalled();

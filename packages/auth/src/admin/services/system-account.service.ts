@@ -50,17 +50,14 @@ export class SystemAccountService {
    */
   getSystemAccountPermissions(): SystemAccountPermissionOption[] {
     this.assertAccess("read");
-    return resolveApiKeyPermissionCatalog(this.options, "systemAccount")
-      .permissions.filter(
-        (permission) =>
-          this.options.features?.workspace?.enabled === true ||
-          !permission.startsWith("workspace:"),
-      )
-      .map((permission) => ({
-        permission,
-        default: false,
-        grantable: canGrantPermissions(this.options, "user", [permission]),
-      }));
+    return resolveApiKeyPermissionCatalog(
+      this.options,
+      "systemAccount",
+    ).permissions.map((permission) => ({
+      permission,
+      default: false,
+      grantable: canGrantPermissions(this.options, "user", [permission]),
+    }));
   }
 
   /**

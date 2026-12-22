@@ -1,6 +1,6 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** Platform grant choice bounded by the administrator and target account. */
 @ObjectType({
@@ -9,7 +9,7 @@ import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.
 })
 export class SystemApiKeyPermissionOption {
   /** Stored platform permission represented by this option. */
-  @Field(() => SystemApiKeyPermission, {
+  @Field(() => Permission, {
     description: "System API key permission represented by this option.",
   })
   permission!: string;

@@ -13,7 +13,7 @@ describe("auth input contracts", () => {
   const contracts: InputContract[] = [
     {
       name: "SystemAccountCreateInput",
-      values: { name: "Integration", permissions: ["user:read"] },
+      values: { name: "Integration", permissions: ["admin.user:read"] },
       required: ["name"],
       nullable: ["permissions"],
     },
@@ -22,7 +22,7 @@ describe("auth input contracts", () => {
       values: {
         name: "Integration",
         enabled: false,
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       },
       required: [],
       nullable: ["permissions"],
@@ -32,7 +32,7 @@ describe("auth input contracts", () => {
       values: {
         systemAccountId: "account-1",
         name: "Key",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
         prefix: "sys_",
         expiresAt: new Date("2030-01-01T00:00:00Z"),
       },
@@ -43,7 +43,7 @@ describe("auth input contracts", () => {
       name: "SystemApiKeyUpdateInput",
       values: {
         name: "Key",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
         expiresAt: new Date("2030-01-01T00:00:00Z"),
       },
       required: [],
@@ -324,7 +324,11 @@ describe("auth input contracts", () => {
   it.each([
     ["UserBanInput", "expiresIn", { expiresIn: 0 }],
     ["UserBanInput", "expiresIn", { expiresIn: 1.5 }],
-    ["UserPermissionsSetInput", "permissions", { permissions: "user:read" }],
+    [
+      "UserPermissionsSetInput",
+      "permissions",
+      { permissions: "admin.user:read" },
+    ],
     ["UserApiKeyCreateInput", "name", { name: "x".repeat(256) }],
     ["UserApiKeyCreateInput", "prefix", { name: "Key", prefix: "" }],
     [

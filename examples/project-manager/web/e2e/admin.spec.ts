@@ -40,7 +40,10 @@ for (const change of [
           {
             id: currentUser.id,
             input: {
-              permissions: ["USER__READ", "USER__SET_PERMISSIONS"],
+              permissions: [
+                "ADMIN__USER__READ",
+                "ADMIN__USER__SET_PERMISSIONS",
+              ],
             },
           },
         );
@@ -78,7 +81,10 @@ for (const change of [
           .getByRole("button", { name: "Save", exact: true })
           .click();
       } else if (change === "permissions") {
-        for (const permission of ["USER__READ", "USER__SET_PERMISSIONS"])
+        for (const permission of [
+          "ADMIN__USER__READ",
+          "ADMIN__USER__SET_PERMISSIONS",
+        ])
           await getPermissionCheckbox(page, permission).uncheck();
         await page
           .locator('[data-slot="card"]')

@@ -1,14 +1,14 @@
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
-import { Workspace } from "../../workspace/entities/workspace.entity.js";
+import type { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
 
 /**
  * Validates the identity bound to a self-service operation.
  * @param workspace - Value used for this operation.
  */
-export function assertCurrentWorkspace(workspace: Workspace): void {
+export function assertCurrentWorkspace(workspace: Pick<Workspace, "id">): void {
   const selectedWorkspace = RequestContext.isActive()
     ? RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)
     : undefined;

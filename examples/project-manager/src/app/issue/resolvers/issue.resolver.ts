@@ -376,7 +376,7 @@ export class IssueResolver extends mixinTrashResolver(
   @PreAuthorize('delete', Issue)
   @Mutation(() => ID, {
     description:
-      'Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires workspace update permission) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.',
+      'Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires `issue:manage`) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.',
   })
   async issueDelete(
     @AuthWorkspace() workspace: Workspace | null,
@@ -390,7 +390,7 @@ export class IssueResolver extends mixinTrashResolver(
       type: () => Boolean,
       defaultValue: false,
       description:
-        'When true, skips the 30-day trash retention period and permanently deletes the issue immediately. Requires workspace update permission.',
+        'When true, skips the 30-day trash retention period and permanently deletes the issue immediately. Requires `issue:manage`.',
     })
     permanentlyDelete: boolean,
   ) {

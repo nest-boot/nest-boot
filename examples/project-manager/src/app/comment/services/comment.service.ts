@@ -21,7 +21,7 @@ import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-u
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
-import type { Issue } from '@/app/issue/entities/issue.entity.js';
+import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueService } from '@/app/issue/services/issue.service.js';
 
 import { CommentConnection } from '../dtos/comment.connection.js';
@@ -159,7 +159,7 @@ export class CommentService {
         ? RequestContext.get(WorkspaceMember)?.id
         : undefined;
       if (!memberId || comment.createdBy?.id !== memberId) {
-        authorize('update', current);
+        authorize('manage', Comment);
       }
       em.remove(comment);
       return comment.id;

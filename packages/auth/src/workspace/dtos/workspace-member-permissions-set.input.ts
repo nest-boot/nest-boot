@@ -1,7 +1,7 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** Replaces direct permissions assigned to a workspace member. */
 @InputType({
@@ -11,7 +11,7 @@ import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
 export class WorkspaceMemberPermissionsSetInput {
   /** Complete replacement direct-permission list. */
   @ZodField((z) => z.array(z.string()))
-  @Field(() => [WorkspacePermission], {
+  @Field(() => [Permission], {
     description:
       "Complete list of explicit workspace permissions to store on the member (an empty list removes all direct overrides).",
   })

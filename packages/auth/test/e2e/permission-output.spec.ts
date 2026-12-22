@@ -178,7 +178,7 @@ describe("permission output after catalog removal", () => {
     });
     account = em.create(SystemAccount, {
       name: "Permission system",
-      permissions: ["user:read", "retired:system"],
+      permissions: ["admin.user:read", "retired:system"],
     });
     userKey = em.create(UserApiKey, {
       name: "User output",
@@ -196,7 +196,7 @@ describe("permission output after catalog removal", () => {
       name: "System output",
       key: hashApiKey("system-output"),
       systemAccount: account,
-      permissions: ["user:read", "retired:key"],
+      permissions: ["admin.user:read", "retired:key"],
     });
     await em
       .persist([
@@ -242,10 +242,14 @@ describe("permission output after catalog removal", () => {
         },
       },
       systemAccounts: {
-        edges: [{ node: { id: account.id, permissions: ["USER__READ"] } }],
+        edges: [
+          { node: { id: account.id, permissions: ["ADMIN__USER__READ"] } },
+        ],
       },
       systemApiKeys: {
-        edges: [{ node: { id: systemKey.id, permissions: ["USER__READ"] } }],
+        edges: [
+          { node: { id: systemKey.id, permissions: ["ADMIN__USER__READ"] } },
+        ],
       },
     });
     const em = orm.em.fork();
@@ -258,7 +262,7 @@ describe("permission output after catalog removal", () => {
     ).toEqual(["task:read", "retired:workspace"]);
     expect(
       (await em.findOneOrFail(SystemAccount, account.id)).permissions,
-    ).toEqual(["user:read", "retired:system"]);
+    ).toEqual(["admin.user:read", "retired:system"]);
     for (const key of [userKey, workspaceKey, systemKey]) {
       expect((await em.findOneOrFail(ApiKey, key.id)).permissions).toEqual(
         key.permissions,

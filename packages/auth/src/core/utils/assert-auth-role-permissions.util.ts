@@ -2,7 +2,10 @@ import type { AuthModuleRoles } from "../types/auth-module-roles.type.js";
 
 const identifier = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*";
 const rolePattern = new RegExp(`^${identifier}$`, "u");
-const permissionPattern = new RegExp(`^${identifier}:${identifier}$`, "u");
+const permissionPattern = new RegExp(
+  `^(?:${identifier}[.])?${identifier}:${identifier}$`,
+  "u",
+);
 
 /**
  * Ensures every role grant belongs to its scope's permission catalog.
@@ -16,7 +19,11 @@ export function assertAuthRolePermissions(
   scope: "user" | "workspace",
 ): void {
   for (const permission of permissions) {
-    if (typeof permission !== "string" || !permissionPattern.test(permission)) {
+    if (
+      typeof permission !== "string" ||
+      !permissionPattern.test(permission) ||
+      (scope === "workspace" && permission.startsWith("admin."))
+    ) {
       throw new Error(
         `Invalid ${scope} permission name: ${JSON.stringify(permission)}`,
       );

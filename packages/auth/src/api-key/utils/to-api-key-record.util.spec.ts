@@ -53,7 +53,7 @@ describe("toApiKeyRecord", () => {
       start: "abc",
       prefix: "user_",
       user: actor,
-      permissions: ["user:read"],
+      permissions: ["admin.user:read"],
       createdAt: new Date(1),
       updatedAt: new Date(2),
       lastModifiedAt: new Date(3),

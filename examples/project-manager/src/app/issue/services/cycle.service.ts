@@ -54,13 +54,12 @@ export class CycleService {
     );
   }
 
-  @PreAuthorize('read', Cycle)
+  @PreAuthorize('write', Cycle)
   async enable(
     workspace: Workspace | null,
     input: CyclesEnableInput,
   ): Promise<Cycle> {
     const current = requireWorkspace(workspace);
-    authorize('update', current);
     return await this.em.transactional(async () => {
       const locked = await this.workspaceRepository.findOneOrFail(current.id, {
         lockMode: LockMode.PESSIMISTIC_WRITE,

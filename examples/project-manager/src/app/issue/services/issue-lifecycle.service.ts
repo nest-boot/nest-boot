@@ -71,7 +71,7 @@ export class IssueLifecycleService {
   ): Promise<string> {
     const current = requireWorkspace(workspace);
     if (permanentlyDelete) {
-      authorize('update', current);
+      authorize('manage', Issue);
     }
     return await this.em.transactional(async (em) => {
       const issue = await this.findLockedIssue(current.id, id);

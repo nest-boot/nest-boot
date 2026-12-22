@@ -16,7 +16,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel, FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { createAbilitySubject } from "@/lib/ability";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import {
   formValue,
@@ -101,10 +100,7 @@ function WorkspaceSkills() {
   const workspace = useSelectedWorkspaceContext();
   const member = useAuthWorkspaceMemberContext();
   const ability = useAbility();
-  const canShare = ability.can(
-    "update",
-    createAbilitySubject("Workspace", workspace),
-  );
+  const canShare = ability.can("manage", "AgentSkill");
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [editing, setEditing] = useState<Skill | null>();
   const [removeFailed, setRemoveFailed] = useState(false);

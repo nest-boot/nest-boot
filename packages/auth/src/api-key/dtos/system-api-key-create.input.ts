@@ -1,7 +1,7 @@
 import { Field, ID, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /**
  * Input for creating an API key.
@@ -54,7 +54,7 @@ export class SystemApiKeyCreateInput {
 
   /** API key permissions; null grants no operations. */
   @ZodField((z) => z.array(z.string()).nullish())
-  @Field(() => [SystemApiKeyPermission], {
+  @Field(() => [Permission], {
     nullable: true,
     description:
       "Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations.",

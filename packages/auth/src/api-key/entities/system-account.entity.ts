@@ -8,7 +8,7 @@ import {
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
-import { SystemAccountPermission } from "../../admin/enums/system-account-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 import { User } from "../../core/entities/user.entity.js";
 
 /** Platform identity owned independently of the administrator that created it. */
@@ -58,7 +58,7 @@ export class SystemAccount extends BaseEntity {
 
   /** Explicit maximum grants for credentials owned by this account. */
   @Property({ type: t.array, defaultRaw: "'{}'" })
-  @Field(() => [SystemAccountPermission], {
+  @Field(() => [Permission], {
     description:
       "Explicit platform permission ceiling granted to this system account.",
   })

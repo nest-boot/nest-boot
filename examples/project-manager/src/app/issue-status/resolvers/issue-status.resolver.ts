@@ -1,4 +1,4 @@
-import { AuthWorkspace, PreAuthorize, Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import {
   Args,
   ID,
@@ -28,7 +28,7 @@ export class IssueStatusResolver {
     return status.position;
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', IssueStatus)
   @Mutation(() => IssueStatus, {
     description:
       'Creates a new issue status in the current workspace. Requires workspace update permission.',
@@ -41,7 +41,7 @@ export class IssueStatusResolver {
     return await this.issueStatusService.create(workspace, input);
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', IssueStatus)
   @Mutation(() => IssueStatus, {
     description:
       'Updates an issue status’s name, color, or description. Requires workspace update permission.',
@@ -65,7 +65,7 @@ export class IssueStatusResolver {
     return await this.issueStatusService.update(workspace, id, input);
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', IssueStatus)
   @Mutation(() => IssueStatus, {
     description:
       'Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission.',

@@ -1,4 +1,4 @@
-import { AuthWorkspace, PreAuthorize, Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { Args, ID, Mutation, Resolver } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
@@ -13,7 +13,7 @@ import { ProjectStatusService } from '../services/project-status.service.js';
 export class ProjectStatusResolver {
   constructor(private readonly projectStatusService: ProjectStatusService) {}
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
       'Creates a new project status in the current workspace. Requires workspace update permission.',
@@ -26,7 +26,7 @@ export class ProjectStatusResolver {
     return await this.projectStatusService.create(workspace, input);
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
       'Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.',
@@ -50,7 +50,7 @@ export class ProjectStatusResolver {
     return await this.projectStatusService.update(workspace, id, input);
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
       'Reorders a project status relative to another project status in the same `type` category. Requires workspace update permission.',
@@ -75,7 +75,7 @@ export class ProjectStatusResolver {
     return await this.projectStatusService.move(workspace, id, input);
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
       'Archives a project status with no active projects assigned. Each category must retain an active status.',
@@ -95,7 +95,7 @@ export class ProjectStatusResolver {
     return await this.projectStatusService.archive(workspace, id);
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
       'Restores an archived project status so projects can be assigned to it again.',

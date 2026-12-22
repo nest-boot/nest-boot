@@ -126,7 +126,7 @@ export class WorkspaceResolver {
    */
   @Query(() => WorkspaceConnection, {
     description:
-      "Lists all workspaces across the platform. Requires platform `workspace:read-any` permission.",
+      "Lists all workspaces across the platform. Requires platform `admin.workspace:read` permission.",
   })
   workspaces(
     @Args({ type: () => WorkspaceConnectionArgs })
@@ -142,7 +142,7 @@ export class WorkspaceResolver {
    */
   @Query(() => Count, {
     description:
-      "Counts workspaces across the platform matching the supplied filters. Requires platform `workspace:read-any` permission.",
+      "Counts workspaces across the platform matching the supplied filters. Requires platform `admin.workspace:read` permission.",
   })
   async workspacesCount(
     @Args({ type: () => WorkspaceCountArgs })
@@ -159,7 +159,7 @@ export class WorkspaceResolver {
   @Query(() => Workspace, {
     nullable: true,
     description:
-      "Finds any workspace across the platform by ID, or returns null if not found. Requires platform `workspace:read-any` permission.",
+      "Finds any workspace across the platform by ID, or returns null if not found. Requires platform `admin.workspace:read` permission.",
   })
   platformWorkspace(
     @Args("id", {
@@ -169,49 +169,6 @@ export class WorkspaceResolver {
     id: string,
   ) {
     return this.workspaceService.getPlatformWorkspace(id);
-  }
-
-  /**
-   * Updates any workspace only with the platform write permission.
-   * @param id - Identifier of the target record.
-   * @param input - Workspace fields to update.
-   * @returns Persisted workspace after the platform-authorized change.
-   */
-  @Mutation(() => Workspace, {
-    description:
-      "Administratively updates any workspace across the platform by ID. Requires platform `workspace:update-any` permission.",
-  })
-  platformWorkspaceUpdate(
-    @Args("id", {
-      type: () => ID,
-      description: "ID of the workspace to update.",
-    })
-    id: string,
-    @Args("input", {
-      description: "Workspace fields to update. Omitted fields stay unchanged.",
-    })
-    input: WorkspaceUpdateInput,
-  ) {
-    return this.workspaceService.updatePlatformWorkspace(id, input);
-  }
-
-  /**
-   * Deletes any workspace only with the platform delete permission.
-   * @param id - Identifier of the target record.
-   * @returns Metadata of the deleted workspace.
-   */
-  @Mutation(() => Workspace, {
-    description:
-      "Administratively deletes any workspace across the platform by ID. Requires platform `workspace:delete-any` permission.",
-  })
-  platformWorkspaceDelete(
-    @Args("id", {
-      type: () => ID,
-      description: "ID of the workspace to permanently delete.",
-    })
-    id: string,
-  ) {
-    return this.workspaceService.deletePlatformWorkspace(id);
   }
 
   /**
@@ -330,14 +287,14 @@ export class WorkspaceResolver {
   }
 
   /**
-   * Updates the current workspace.
-   * @param id - Current workspace identifier.
+   * Updates a workspace by ID.
+   * @param id - Target workspace identifier.
    * @param input - Workspace update input.
    * @returns Updated workspace identifier.
    */
   @Mutation(() => WorkspaceUpdatePayload, {
     description:
-      "Updates the name, slug, language or time zone of the selected workspace.",
+      "Updates a workspace by ID. Requires workspace:update on the selected workspace or admin.workspace:update.",
   })
   async workspaceUpdate(
     @Args("id", {
@@ -355,13 +312,13 @@ export class WorkspaceResolver {
   }
 
   /**
-   * Permanently deletes the current workspace.
-   * @param id - Current workspace identifier.
+   * Permanently deletes a workspace by ID.
+   * @param id - Target workspace identifier.
    * @returns Identifier of the permanently deleted workspace.
    */
   @Mutation(() => WorkspaceDeletePayload, {
     description:
-      "Permanently deletes the selected workspace and all of its tenant resources.",
+      "Permanently deletes a workspace and its tenant resources. Requires workspace:delete on the selected workspace or admin.workspace:delete.",
   })
   async workspaceDelete(
     @Args("id", {

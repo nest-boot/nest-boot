@@ -17,7 +17,9 @@ it("keeps disabled features out of the schema and database even with configured 
       features: {
         admin: { enabled: false },
         workspace: { enabled: false, roles: { guest: [] } },
-        apiKey: { user: { enabled: false, allowedPermissions: ["user:read"] } },
+        apiKey: {
+          user: { enabled: false, allowedPermissions: ["admin.user:read"] },
+        },
         oauthProvider: {
           enabled: false,
           allowedPermissions: ["workspace:read"],

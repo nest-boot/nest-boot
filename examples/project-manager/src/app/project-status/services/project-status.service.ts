@@ -1,5 +1,5 @@
 import { EntityManager, LockMode } from '@mikro-orm/core';
-import { authorize, PreAuthorize, Workspace } from '@nest-boot/auth';
+import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { generatePositions } from '@nest-boot/database';
 import {
   ConnectionManager,
@@ -226,7 +226,7 @@ export class ProjectStatusService {
     ) => T | Promise<T>,
   ): Promise<T> {
     const current = requireWorkspace(workspace);
-    authorize('update', current);
+    authorize('write', ProjectStatus);
     return await this.em.transactional(async (em) => {
       await this.projectStatusRepository.lockWorkspaceConfiguration(current.id);
       const statuses = await this.projectStatusRepository.find(

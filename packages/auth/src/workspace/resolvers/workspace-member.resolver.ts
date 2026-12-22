@@ -12,6 +12,7 @@ import {
 import { BadRequestException } from "@nestjs/common";
 import type { GraphQLResolveInfo } from "graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthWorkspaceMember } from "../decorators/auth-workspace-member.decorator.js";
@@ -30,7 +31,6 @@ import { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
-import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
 import { WorkspaceMemberService } from "../services/workspace-member.service.js";
 
 /** Workspace membership API. */
@@ -42,7 +42,7 @@ export class WorkspaceMemberResolver {
    * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [WorkspacePermission], {
+  @ResolveField(() => [Permission], {
     description:
       "Additional explicit workspace permission overrides granted to this member.",
   })

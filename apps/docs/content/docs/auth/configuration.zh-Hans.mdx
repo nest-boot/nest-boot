@@ -17,10 +17,12 @@ import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { Mailer } from "@nest-boot/mailer";
 import { RequestContext } from "@nest-boot/request-context";
+import { Cycle } from "@/app/issue/entities/cycle.entity.js";
 import { Issue } from "@/app/issue/entities/issue.entity.js";
 import { Project } from "@/app/project/entities/project.entity.js";
 
 const memberPermissions = [
+  "cycle:read",
   "project:read",
   "issue:read",
   "issue:write",
@@ -28,6 +30,7 @@ const memberPermissions = [
 
 const managerPermissions = [
   ...memberPermissions,
+  "cycle:write",
   "project:manage",
   "issue:manage",
 ] as const;
@@ -92,23 +95,32 @@ const managerPermissions = [
               });
             },
           },
-          buildAbility: ({ builder, workspace, permissions }) => {
+          buildAbility: ({ builder, workspace, workspacePermissions }) => {
             if (!workspace) {
               return;
             }
-            if (permissions.includes("project:read")) {
+            if (workspacePermissions.includes("cycle:read")) {
+              builder.can("read", Cycle);
+            }
+            if (workspacePermissions.includes("cycle:write")) {
+              builder.can(["read", "write"], Cycle);
+            }
+            if (workspacePermissions.includes("project:read")) {
               builder.can("read", Project);
             }
-            if (permissions.includes("issue:read")) {
+            if (workspacePermissions.includes("issue:read")) {
               builder.can("read", Issue);
             }
-            if (permissions.includes("issue:write")) {
-              builder.can(["create", "update", "delete"], Issue);
+            if (workspacePermissions.includes("issue:write")) {
+              builder.can(
+                ["read", "write", "create", "update", "delete"],
+                Issue,
+              );
             }
-            if (permissions.includes("project:manage")) {
+            if (workspacePermissions.includes("project:manage")) {
               builder.can("manage", Project);
             }
-            if (permissions.includes("issue:manage")) {
+            if (workspacePermissions.includes("issue:manage")) {
               builder.can("manage", Issue);
             }
           },
@@ -170,15 +182,15 @@ AuthModule.forRoot({
 
 `AuthModule` 仅根据已开启的功能开关动态注册对应的 MikroORM 实体、GraphQL 类型/枚举/Resolver 与领域服务：
 
-| 功能开关                            | 默认值   | 自动注册的实体                                                 | 解锁的能力                                                                                                                                          |
-| ----------------------------------- | -------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `features.user`                     | 始终开启 | `User`、`Account`、`Session`、`Verification`                   | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                               |
-| `features.workspace.enabled`        | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation`          | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。  |
-| `features.oauthProvider.enabled`    | `false`  | `jwk`, `oauth_*`                                               | 依赖 `features.workspace.enabled`，启用工作区 OAuth 授权和 CIMD。                                                                                   |
-| `features.admin.enabled`            | `false`  | `SystemAccount`                                                | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                   |
-| `features.apiKey.user.enabled`      | `false`  | `UserApiKey`                                                   | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                            |
-| `features.apiKey.workspace.enabled` | `false`  | `WorkspaceApiKey`（要求同时开启 `features.workspace.enabled`） | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                             |
-| `features.apiKey.system.enabled`    | `false`  | `SystemApiKey`、`SystemAccount`                                | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。 |
+| 功能开关                            | 默认值   | 自动注册的实体                                                 | 解锁的能力                                                                                                                                                                 |
+| ----------------------------------- | -------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `features.user`                     | 始终开启 | `User`、`Account`、`Session`、`Verification`                   | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                                                      |
+| `features.workspace.enabled`        | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation`          | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:create` 和 `admin.workspace:*` 权限。 |
+| `features.oauthProvider.enabled`    | `false`  | `jwk`, `oauth_*`                                               | 依赖 `features.workspace.enabled`，启用工作区 OAuth 授权和 CIMD。                                                                                                          |
+| `features.admin.enabled`            | `false`  | `SystemAccount`                                                | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                                          |
+| `features.apiKey.user.enabled`      | `false`  | `UserApiKey`                                                   | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                                                   |
+| `features.apiKey.workspace.enabled` | `false`  | `WorkspaceApiKey`（要求同时开启 `features.workspace.enabled`） | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                                                    |
+| `features.apiKey.system.enabled`    | `false`  | `SystemApiKey`、`SystemAccount`                                | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。                        |
 
 ## 工作区 OAuth 授权（`oauthProvider`）
 
@@ -294,9 +306,9 @@ export function createAuthProviders(
 
 ### 权限命名与角色结构（`AuthModuleRoles`）
 
-角色名和权限的两部分都遵循 `KebabCaseIdentifier`。首字符必须是小写 ASCII 字母，其余字符可以是小写 ASCII 字母或数字，单个短横线只能用于分隔非空片段。角色名还须避开 `true`、`false` 和 `null`。
+角色名和权限的各个部分都遵循 `KebabCaseIdentifier`。首字符必须是小写 ASCII 字母，其余字符可以是小写 ASCII 字母或数字，单个短横线只能用于分隔非空片段。角色名还须避开 `true`、`false` 和 `null`。
 
-1. **权限标识符格式**：所有自定义权限字符串必须遵循小写短横线格式的 `resource:action`（如 `"issue:manage"` 或 `"billing-plan:read"`）。在自动注册的 GraphQL 枚举中，`:` 会映射为双下划线大写形式（例如 `ISSUE__MANAGE`、`BILLING_PLAN__READ`）。
+1. 权限格式为 `[namespace.]resource:action`。`admin.` 保留给平台管理权限，工作区角色不能授予。GraphQL `Permission` 枚举使用大写，`.` 和 `:` 转成 `__`，`-` 转成 `_`。例如 `admin.system-account:read` 对应 `ADMIN__SYSTEM_ACCOUNT__READ`。
 2. **角色映射类型**：`AuthModuleRoles` 是扁平的 `Record<Role, readonly Permission[]>`，直接将角色名映射为权限字符串数组：
 
 ```ts
@@ -322,33 +334,33 @@ const roles: AuthModuleRoles = {
 
 ### 平台用户权限（23 项）
 
-> **注意：** 表中 4 项 `workspace:*` 平台权限仅在 `features.workspace.enabled` 时激活。**`SystemAccount` 可用**列标出了 `SystemAccount` 与 `SystemApiKey` 唯一支持的 **6 项平台级权限**。
+> **注意：** 表中 `workspace:create` 和三项 `admin.workspace:*` 权限仅在 `features.workspace.enabled` 时激活。**`SystemAccount` 可用**列标出了 `SystemAccount` 与 `SystemApiKey` 唯一支持的 **6 项平台级权限**。
 
-| 权限标识符                     | GraphQL 枚举值                  | 默认授予的用户角色 | `SystemAccount` 可用 | 说明                                                                                       |
-| ------------------------------ | ------------------------------- | ------------------ | -------------------- | ------------------------------------------------------------------------------------------ |
-| `user:create`                  | `USER__CREATE`                  | `admin`            | 否                   | 管理员创建平台用户账号（`userCreate`）。                                                   |
-| `user:read`                    | `USER__READ`                    | `admin`            | **是**               | 读取任意平台 `User` 资料、分页查询 `users` 及解析他人 `WorkspaceMember.user`。             |
-| `user:update`                  | `USER__UPDATE`                  | `admin`            | **是**               | 修改平台用户的个人资料字段（`userUpdate`）。                                               |
-| `user:delete`                  | `USER__DELETE`                  | `admin`            | **是**               | 永久删除平台用户账号（`userDelete`）。                                                     |
-| `user:set-roles`               | `USER__SET_ROLES`               | `admin`            | 否                   | 查询 `userRoles` 并替换用户的平台角色（`userRolesSet`）。                                  |
-| `user:set-permissions`         | `USER__SET_PERMISSIONS`         | `admin`            | 否                   | 查询 `userPermissions` 并替换用户的直接附加权限（`userPermissionsSet`）。                  |
-| `user:set-password`            | `USER__SET_PASSWORD`            | `admin`            | 否                   | 管理员直接设置或重置用户密码（`userPasswordSet`）。                                        |
-| `user:set-email`               | `USER__SET_EMAIL`               | `admin`            | 否                   | 管理员在 `userUpdate` 中修改 `email` 或 `emailVerified`。                                  |
-| `user:ban`                     | `USER__BAN`                     | `admin`            | 否                   | 封禁或解封用户并立即吊销其会话（`userBan`、`userUnban`）。                                 |
-| `user:impersonate`             | `USER__IMPERSONATE`             | `admin`            | 否                   | 以非管理员用户身份开启模拟会话（`userImpersonationStart`）。                               |
-| `user:impersonate-admin`       | `USER__IMPERSONATE_ADMIN`       | `admin`            | 否                   | 模拟另一名管理员用户时，除 `user:impersonate` 外额外要求的权限。                           |
-| `session:read`                 | `SESSION__READ`                 | `admin`            | 否                   | 查看其他用户的活跃 `Session` 会话列表。                                                    |
-| `session:revoke`               | `SESSION__REVOKE`               | `admin`            | 否                   | 管理员强制吊销指定用户会话（`sessionRevoke`、`userSessionsRevoke`）。                      |
-| `user-api-key:read`            | `USER_API_KEY__READ`            | `admin`            | 否                   | 读取与分页查询当前用户自己的 `UserApiKey`。                                                |
-| `user-api-key:write`           | `USER_API_KEY__WRITE`           | `admin`            | 否                   | 创建、更新与永久吊销当前用户自己的 `UserApiKey`。                                          |
-| `workspace:create`             | `WORKSPACE__CREATE`             | `admin`、`user`    | 否                   | 创建新工作区及检查 slug 占用（`workspaceCreate`、`workspaceExists`）。                     |
-| `workspace:read-any`           | `WORKSPACE__READ_ANY`           | `admin`            | **是**               | 跨租户读取与统计全平台所有工作区（`workspaces`、`workspacesCount`、`platformWorkspace`）。 |
-| `workspace:update-any`         | `WORKSPACE__UPDATE_ANY`         | `admin`            | **是**               | 管理员跨租户更新任意工作区（`platformWorkspaceUpdate`）。                                  |
-| `workspace:delete-any`         | `WORKSPACE__DELETE_ANY`         | `admin`            | **是**               | 管理员跨租户永久删除任意工作区（`platformWorkspaceDelete`）。                              |
-| `system-account:read`          | `SYSTEM_ACCOUNT__READ`          | `admin`            | 否                   | 查看 `SystemAccount` 列表/详情及 `systemAccountPermissions`。                              |
-| `system-account:write`         | `SYSTEM_ACCOUNT__WRITE`         | `admin`            | 否                   | 创建、修改、启停与删除 `SystemAccount`。                                                   |
-| `system-account-api-key:read`  | `SYSTEM_ACCOUNT_API_KEY__READ`  | `admin`            | 否                   | 查看 `SystemApiKey` 元数据与 `systemApiKeyPermissions`。                                   |
-| `system-account-api-key:write` | `SYSTEM_ACCOUNT_API_KEY__WRITE` | `admin`            | 否                   | 签发、更新与永久吊销 `SystemApiKey`。                                                      |
+| 权限标识符                           | GraphQL 枚举值                         | 默认授予的用户角色 | `SystemAccount` 可用 | 说明                                                                                       |
+| ------------------------------------ | -------------------------------------- | ------------------ | -------------------- | ------------------------------------------------------------------------------------------ |
+| `admin.user:create`                  | `ADMIN__USER__CREATE`                  | `admin`            | 否                   | 管理员创建平台用户账号（`userCreate`）。                                                   |
+| `admin.user:read`                    | `ADMIN__USER__READ`                    | `admin`            | **是**               | 读取任意平台 `User` 资料、分页查询 `users` 及解析他人 `WorkspaceMember.user`。             |
+| `admin.user:update`                  | `ADMIN__USER__UPDATE`                  | `admin`            | **是**               | 修改平台用户的个人资料字段（`userUpdate`）。                                               |
+| `admin.user:delete`                  | `ADMIN__USER__DELETE`                  | `admin`            | **是**               | 永久删除平台用户账号（`userDelete`）。                                                     |
+| `admin.user:set-roles`               | `ADMIN__USER__SET_ROLES`               | `admin`            | 否                   | 查询 `userRoles` 并替换用户的平台角色（`userRolesSet`）。                                  |
+| `admin.user:set-permissions`         | `ADMIN__USER__SET_PERMISSIONS`         | `admin`            | 否                   | 查询 `userPermissions` 并替换用户的直接附加权限（`userPermissionsSet`）。                  |
+| `admin.user:set-password`            | `ADMIN__USER__SET_PASSWORD`            | `admin`            | 否                   | 管理员直接设置或重置用户密码（`userPasswordSet`）。                                        |
+| `admin.user:set-email`               | `ADMIN__USER__SET_EMAIL`               | `admin`            | 否                   | 管理员在 `userUpdate` 中修改 `email` 或 `emailVerified`。                                  |
+| `admin.user:ban`                     | `ADMIN__USER__BAN`                     | `admin`            | 否                   | 封禁或解封用户并立即吊销其会话（`userBan`、`userUnban`）。                                 |
+| `admin.user:impersonate`             | `ADMIN__USER__IMPERSONATE`             | `admin`            | 否                   | 以非管理员用户身份开启模拟会话（`userImpersonationStart`）。                               |
+| `admin.user:impersonate-admin`       | `ADMIN__USER__IMPERSONATE_ADMIN`       | `admin`            | 否                   | 模拟另一名管理员用户时，除 `admin.user:impersonate` 外额外要求的权限。                     |
+| `admin.session:read`                 | `ADMIN__SESSION__READ`                 | `admin`            | 否                   | 查看其他用户的活跃 `Session` 会话列表。                                                    |
+| `admin.session:revoke`               | `ADMIN__SESSION__REVOKE`               | `admin`            | 否                   | 管理员强制吊销指定用户会话（`sessionRevoke`、`userSessionsRevoke`）。                      |
+| `user-api-key:read`                  | `USER_API_KEY__READ`                   | `admin`            | 否                   | 读取与分页查询当前用户自己的 `UserApiKey`。                                                |
+| `user-api-key:write`                 | `USER_API_KEY__WRITE`                  | `admin`            | 否                   | 创建、更新与永久吊销当前用户自己的 `UserApiKey`。                                          |
+| `workspace:create`                   | `WORKSPACE__CREATE`                    | `admin`、`user`    | 否                   | 创建新工作区及检查 slug 占用（`workspaceCreate`、`workspaceExists`）。                     |
+| `admin.workspace:read`               | `ADMIN__WORKSPACE__READ`               | `admin`            | **是**               | 跨租户读取与统计全平台所有工作区（`workspaces`、`workspacesCount`、`platformWorkspace`）。 |
+| `admin.workspace:update`             | `ADMIN__WORKSPACE__UPDATE`             | `admin`            | **是**               | 管理员跨租户更新任意工作区（`workspaceUpdate`）。                                          |
+| `admin.workspace:delete`             | `ADMIN__WORKSPACE__DELETE`             | `admin`            | **是**               | 管理员跨租户永久删除任意工作区（`workspaceDelete`）。                                      |
+| `admin.system-account:read`          | `ADMIN__SYSTEM_ACCOUNT__READ`          | `admin`            | 否                   | 查看 `SystemAccount` 列表/详情及 `systemAccountPermissions`。                              |
+| `admin.system-account:write`         | `ADMIN__SYSTEM_ACCOUNT__WRITE`         | `admin`            | 否                   | 创建、修改、启停与删除 `SystemAccount`。                                                   |
+| `admin.system-account-api-key:read`  | `ADMIN__SYSTEM_ACCOUNT_API_KEY__READ`  | `admin`            | 否                   | 查看 `SystemApiKey` 元数据与 `systemApiKeyPermissions`。                                   |
+| `admin.system-account-api-key:write` | `ADMIN__SYSTEM_ACCOUNT_API_KEY__WRITE` | `admin`            | 否                   | 签发、更新与永久吊销 `SystemApiKey`。                                                      |
 
 ### 工作区权限（12 项）
 

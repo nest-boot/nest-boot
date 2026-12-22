@@ -54,16 +54,14 @@ export function resolveAuthCatalog(
   if (cached) {
     return cached;
   }
+  const withoutWorkspace = (permission: string) =>
+    permission !== "workspace:create" &&
+    !permission.startsWith("admin.workspace:");
   const builtInRoles: AuthModuleRoles = enabled
     ? defaults.roles
     : Object.fromEntries(
         Object.entries(defaults.roles as AuthModuleRoles).map(
-          ([role, permissions]) => [
-            role,
-            permissions.filter(
-              (permission) => !permission.startsWith("workspace:"),
-            ),
-          ],
+          ([role, permissions]) => [role, permissions.filter(withoutWorkspace)],
         ),
       );
   const roleNames = new Set([
@@ -75,9 +73,7 @@ export function resolveAuthCatalog(
       ...new Set([
         ...(enabled
           ? defaults.permissions
-          : defaults.permissions.filter(
-              (permission) => !permission.startsWith("workspace:"),
-            )),
+          : defaults.permissions.filter(withoutWorkspace)),
         ...(configured?.permissions ?? []),
       ]),
     ]),

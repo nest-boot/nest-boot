@@ -183,13 +183,13 @@ describe("AdminUserService", () => {
     "refreshes own %s and abilities only after persistence succeeds",
     async (field) => {
       const { service, em, enableRlsContext } = createService(true, {
-        permissions: ["user:delete"],
-        roles: { admin: ["user:delete"], user: [] },
+        permissions: ["admin.user:delete"],
+        roles: { admin: ["admin.user:delete"], user: [] },
       });
       const current = createUser({
         id: "self",
         roles: field === "roles" ? ["admin"] : ["user"],
-        permissions: field === "permissions" ? ["user:delete"] : [],
+        permissions: field === "permissions" ? ["admin.user:delete"] : [],
       });
       const stored =
         field === "permissions" ? current : createUser({ ...current });
@@ -212,7 +212,7 @@ describe("AdminUserService", () => {
           expect(RequestContext.get(AuthAbility)).toBe(ability);
           expect(em.setSessionContext).not.toHaveBeenCalled();
           expect(stored[field]).toEqual(
-            field === "roles" ? ["admin"] : ["user:delete"],
+            field === "roles" ? ["admin"] : ["admin.user:delete"],
           );
           await update();
           expect(RequestContext.get(User)).toBe(stored);
@@ -317,7 +317,7 @@ describe("AdminUserService", () => {
     >().toEqualTypeOf<never>();
   });
 
-  it("loads mutation targets by ID without requiring user:read and preserves RLS", async () => {
+  it("loads mutation targets by ID without requiring admin.user:read and preserves RLS", async () => {
     const { service, em, authorization, enableRlsContext } = createService();
     const user = createUser({ id: "target" });
     em.findOne.mockResolvedValue(user);
@@ -346,8 +346,11 @@ describe("AdminUserService", () => {
   it("checks direct and inherited grants before mutation or hashing", async () => {
     const { service, authorization, em, hash } = createService(true, {
       defaultRole: "reader",
-      permissions: ["user:read", "user:delete"],
-      roles: { reader: ["user:read"], administrator: ["user:delete"] },
+      permissions: ["admin.user:read", "admin.user:delete"],
+      roles: {
+        reader: ["admin.user:read"],
+        administrator: ["admin.user:delete"],
+      },
     });
     const user = createUser({
       roles: ["reader"],
@@ -357,12 +360,12 @@ describe("AdminUserService", () => {
       throw new ForbiddenException("grant denied");
     });
     await expect(
-      service.setUserPermissions(user, ["user:delete"]),
+      service.setUserPermissions(user, ["admin.user:delete"]),
     ).rejects.toThrow("grant denied");
     expect(authorization.assertCanGrantPermissions).toHaveBeenLastCalledWith(
       expect.anything(),
       "user",
-      ["user:delete"],
+      ["admin.user:delete"],
     );
     await expect(service.setUserRoles(user, "administrator")).rejects.toThrow(
       "grant denied",
@@ -370,20 +373,20 @@ describe("AdminUserService", () => {
     expect(authorization.assertCanGrantPermissions).toHaveBeenLastCalledWith(
       expect.anything(),
       "user",
-      ["user:delete"],
+      ["admin.user:delete"],
     );
     await expect(
       service.createUser({
         name: "New",
         email: "new@example.com",
         password: "password",
-        permissions: ["user:delete"],
+        permissions: ["admin.user:delete"],
       }),
     ).rejects.toThrow("grant denied");
     expect(authorization.assertCanGrantPermissions).toHaveBeenLastCalledWith(
       expect.anything(),
       "user",
-      ["user:read", "user:delete"],
+      ["admin.user:read", "admin.user:delete"],
     );
     expect(user.roles).toEqual(["reader"]);
     expect(user.permissions).toEqual([]);
@@ -426,7 +429,7 @@ describe("AdminUserService", () => {
                 password: "password",
                 ...(field === "roles"
                   ? { roles: ["user"] }
-                  : { permissions: ["user:read"] }),
+                  : { permissions: ["admin.user:read"] }),
               }),
             ).rejects.toThrow(ForbiddenException);
           },
@@ -478,7 +481,7 @@ describe("AdminUserService", () => {
       email: " Alice@Example.com ",
       name: "Alice",
       password: "password",
-      permissions: ["user:read"],
+      permissions: ["admin.user:read"],
     });
     expect(hash).toHaveBeenCalledWith("password");
     expect(em.create).toHaveBeenNthCalledWith(
@@ -488,7 +491,7 @@ describe("AdminUserService", () => {
         email: "alice@example.com",
         emailVerified: false,
         name: "Alice",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       }),
       undefined,
     );
@@ -617,7 +620,7 @@ describe("AdminUserService", () => {
 
   it("validates direct user permissions against the configured catalog and preserves exact casing", async () => {
     const { service: cased } = createService(true, {
-      permissions: ["User:READ", "user:read"],
+      permissions: ["User:READ", "admin.user:read"],
       roles: { user: [] },
     });
     const casedUser = createUser();
@@ -641,30 +644,30 @@ describe("AdminUserService", () => {
 
     const user = createUser();
     await expect(
-      service.setUserPermissions(user, ["user:read", "user:read"]),
-    ).rejects.toThrow("User contains duplicate permissions: user:read");
-    await expect(service.setUserPermissions(user, ["user:read"])).resolves.toBe(
-      user,
-    );
-    expect(user.permissions).toEqual(["user:read"]);
+      service.setUserPermissions(user, ["admin.user:read", "admin.user:read"]),
+    ).rejects.toThrow("User contains duplicate permissions: admin.user:read");
+    await expect(
+      service.setUserPermissions(user, ["admin.user:read"]),
+    ).resolves.toBe(user);
+    expect(user.permissions).toEqual(["admin.user:read"]);
   });
 
   it("lists configured roles and permissions with grant availability and assigns only known roles", async () => {
     const { service, authorization } = createService(true, {
       permissions: [
-        "user:create",
-        "user:set-roles",
-        "user:read",
-        "user:delete",
+        "admin.user:create",
+        "admin.user:set-roles",
+        "admin.user:read",
+        "admin.user:delete",
       ],
       roles: {
-        admin: ["user:create", "user:set-roles"],
-        auditor: ["user:read"],
+        admin: ["admin.user:create", "admin.user:set-roles"],
+        auditor: ["admin.user:read"],
         user: [],
       },
     });
     const user = createUser({
-      permissions: ["session:read"],
+      permissions: ["admin.session:read"],
       roles: ["user"],
     });
     expect(service.listRoles()).toEqual([
@@ -688,7 +691,7 @@ describe("AdminUserService", () => {
 
     authorization.canGrantPermissions.mockImplementation(
       (_options, _scope, permissions) =>
-        permissions.every((permission) => permission === "user:read"),
+        permissions.every((permission) => permission === "admin.user:read"),
     );
     expect(service.listRoles()).toEqual([
       { role: "admin", grantable: false },
@@ -698,7 +701,7 @@ describe("AdminUserService", () => {
     expect(service.listPermissions()).toEqual(
       DEFAULT_USER_PERMISSIONS.map((permission) => ({
         permission,
-        grantable: permission === "user:read",
+        grantable: permission === "admin.user:read",
       })),
     );
     authorization.authorize.mockImplementation(() => {

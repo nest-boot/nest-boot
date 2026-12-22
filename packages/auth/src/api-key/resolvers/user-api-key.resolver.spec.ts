@@ -55,14 +55,14 @@ describe("UserApiKeyResolver", () => {
       resolver.userApiKeyCreate(
         {
           name: "Deploy key",
-          permissions: ["user:update"],
+          permissions: ["admin.user:update"],
         },
         user,
       ),
     ).resolves.toBe(result);
     expect(apiKeyService.createUserApiKey).toHaveBeenCalledWith(user, {
       name: "Deploy key",
-      permissions: ["user:update"],
+      permissions: ["admin.user:update"],
     });
   });
 
@@ -76,13 +76,13 @@ describe("UserApiKeyResolver", () => {
     await expect(
       resolver.userApiKeyUpdate("api_key_1", {
         name: "New",
-        permissions: ["user:update"],
+        permissions: ["admin.user:update"],
       }),
     ).resolves.toBe(apiKey);
     await expect(resolver.userApiKeyRevoke("api_key_1")).resolves.toBe(apiKey);
     expect(apiKeyService.updateUserApiKey).toHaveBeenCalledWith("api_key_1", {
       name: "New",
-      permissions: ["user:update"],
+      permissions: ["admin.user:update"],
     });
     expect(apiKeyService.revokeUserApiKey).toHaveBeenCalledWith("api_key_1");
   });

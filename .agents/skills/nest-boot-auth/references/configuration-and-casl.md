@@ -4,7 +4,7 @@
 
 Set `primaryKey` on `AuthModule.forRoot` or return it in the async factory to apply one `{ type, generate }` strategy to all enabled Auth entities. The default is UUIDv7. For `bigint`, return signed int64 decimal strings. Review existing rows, foreign keys, external references and custom RLS SQL before migrating.
 
-Role names and both parts of `resource:action` follow `KebabCaseIdentifier`. Start with a lowercase ASCII letter and use lowercase ASCII letters or digits, with single hyphens only between groups. Role names also exclude `true`, `false` and `null`. GraphQL exposes `billing-plan:read` as `BILLING_PLAN__READ`.
+Use kebab-case for roles and each part of `[namespace.]resource:action`. Reserve `admin.` for platform grants. Keep `workspace:create` and personal `user-api-key:*` grants unprefixed. GraphQL uppercases names, maps `.` and `:` to `__` and `-` to `_` (`admin.system-account:read` → `ADMIN__SYSTEM_ACCOUNT__READ`). Use each owner’s permission options and check `workspacePermissions` for tenant rules.
 
 ```ts
 import { Module } from "@nestjs/common";
@@ -12,7 +12,6 @@ import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { Mailer, MailerModule } from "@nest-boot/mailer";
 import { Issue } from "@/app/issue/entities/issue.entity.js";
-import { Project } from "@/app/project/entities/project.entity.js";
 
 @Module({
   imports: [
@@ -20,21 +19,11 @@ import { Project } from "@/app/project/entities/project.entity.js";
       features: {
         workspace: {
           enabled: true,
-          permissions: [
-            "project-management:read",
-            "project-management:write",
-            "issue:manage",
-            "project:manage",
-          ] as const,
+          permissions: ["issue:read", "issue:write", "issue:manage"] as const,
           roles: {
-            // Same-name roles extend DEFAULT_WORKSPACE_ROLES ("owner" and "member")
-            owner: [
-              "project-management:read",
-              "project-management:write",
-              "issue:manage",
-              "project:manage",
-            ],
-            member: ["project-management:read", "project-management:write"],
+            owner: ["issue:read", "issue:write", "issue:manage"],
+            admin: ["issue:read", "issue:write", "issue:manage"],
+            member: ["issue:read", "issue:write"],
           },
         },
         admin: { enabled: true },
@@ -64,21 +53,18 @@ import { Project } from "@/app/project/entities/project.entity.js";
               });
             },
           },
-          buildAbility: ({ builder, permissions, workspace, member }) => {
-            if (!workspace) {
-              return;
+          buildAbility: ({ builder, workspacePermissions }) => {
+            if (workspacePermissions.includes("issue:read")) {
+              builder.can("read", Issue);
             }
-            if (permissions.includes("project-management:read")) {
-              builder.can("read", [Issue, Project]);
+            if (workspacePermissions.includes("issue:write")) {
+              builder.can(
+                ["read", "write", "create", "update", "delete"],
+                Issue,
+              );
             }
-            if (permissions.includes("project-management:write")) {
-              builder.can(["create", "update", "delete"], [Issue, Project]);
-            }
-            if (permissions.includes("issue:manage") && member) {
+            if (workspacePermissions.includes("issue:manage")) {
               builder.can("manage", Issue);
-            }
-            if (permissions.includes("project:manage") && member) {
-              builder.can("manage", Project);
             }
           },
         };

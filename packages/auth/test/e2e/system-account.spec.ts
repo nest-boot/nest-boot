@@ -132,7 +132,7 @@ describe("independent system accounts with real persistence and authentication",
       expect(ability.can("read", User)).toBe(true);
       expect(ability.can("update", User)).toBe(false);
       await expect(
-        service.updatePlatformWorkspace(workspace.id, { name: "Denied" }),
+        service.updateWorkspace(workspace.id, { name: "Denied" }),
       ).rejects.toThrow(/not allowed/i);
       expect(
         resolveRequestPermissions(withAuthTestFeatures(options)).workspace,
@@ -150,7 +150,7 @@ describe("independent system accounts with real persistence and authentication",
         await expect(
           accounts.createSystemAccount({
             name: "Escalation",
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           }),
         ).rejects.toThrow(/administrator session/i);
         await expect(
@@ -160,7 +160,7 @@ describe("independent system accounts with real persistence and authentication",
           keys.createSystemApiKey({
             systemAccountId: "00000000-0000-4000-8000-000000000001",
             name: "Escalation",
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           }),
         ).rejects.toThrow(/administrator session/i);
       };
@@ -201,37 +201,37 @@ describe("independent system accounts with real persistence and authentication",
     await harness.asAdministrator(async (accounts, keys) => {
       const account = await accounts.createSystemAccount({
         name: "Limited",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       });
       await expect(
         keys.createSystemApiKey({
           systemAccountId: account.id,
           name: "Too broad",
-          permissions: ["workspace:read-any"],
+          permissions: ["admin.workspace:read"],
         }),
       ).rejects.toThrow(/exceed system account/i);
       await expect(
         keys.createSystemApiKey({
           systemAccountId: account.id,
           name: "Config",
-          permissions: ["user:delete"],
+          permissions: ["admin.user:delete"],
         }),
       ).rejects.toThrow(/configured allowedPermissions/i);
       const created = await keys.createSystemApiKey({
         systemAccountId: account.id,
         name: "Valid",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       });
       await expect(
         keys.updateSystemApiKey(created.entity.id, {
-          permissions: ["workspace:read-any"],
+          permissions: ["admin.workspace:read"],
         }),
       ).rejects.toThrow(/exceed system account/i);
       const metadata = await keys.getSystemApiKey(created.entity.id);
       if (metadata?.kind !== "system_account") {
         throw new Error("Expected a system API key");
       }
-      expect(metadata.permissions).toEqual(["user:read"]);
+      expect(metadata.permissions).toEqual(["admin.user:read"]);
       expect(Object.hasOwn(metadata, "key")).toBe(false);
       expect(Reflect.get(metadata, "key")).toBeUndefined();
     });
@@ -240,9 +240,8 @@ describe("independent system accounts with real persistence and authentication",
   it("applies platform write grants independently of membership and keeps the system identity after tenant deletion", async () => {
     const { orm, issue, withKey } = harness;
     const { apiKey } = await issue([
-      "workspace:read-any",
-      "workspace:update-any",
-      "workspace:delete-any",
+      "admin.workspace:update",
+      "admin.workspace:delete",
     ]);
     const admin = orm.em.fork();
     const tenant = admin.create(Workspace, {
@@ -260,25 +259,54 @@ describe("independent system accounts with real persistence and authentication",
       name: "Tenant key",
     });
     await admin.persist(memberKey).flush();
-    await withKey(apiKey, async (_em, activeModule) => {
+    await withKey(apiKey, async (em, activeModule) => {
       const service = activeModule.get(WorkspaceService);
+      const session = em.getSessionContext();
+      const selected = RequestContext.get(SELECTED_WORKSPACE);
+      const scopes: unknown[] = [];
+      em.getEventManager().registerSubscriber({
+        getSubscribedEntities: () => [Workspace],
+        async beforeUpdate({ entity, em: tx }) {
+          if (entity.id === tenant.id) {
+            scopes.push(
+              ...(await tx.getConnection().execute(
+                `select current_user as role,
+                current_setting('app.auth.workspace.id') as workspace,
+                current_setting('app.auth.workspace_member.id') as member`,
+                [],
+                "all",
+                tx.getTransactionContext(),
+              )),
+            );
+          }
+        },
+      });
+      await expect(
+        em.transactional(() => service.deleteWorkspace(tenant.id)),
+      ).rejects.toThrow(/outside an active transaction/i);
+      await expect(service.getPlatformWorkspace(tenant.id)).rejects.toThrow(
+        /not allowed/i,
+      );
       expect(
         (
-          await service.updatePlatformWorkspace(tenant.id, {
+          await service.updateWorkspace(tenant.id, {
             name: "Renamed tenant",
           })
         ).name,
       ).toBe("Renamed tenant");
-      expect((await service.deletePlatformWorkspace(tenant.id)).id).toBe(
-        tenant.id,
-      );
+      expect(scopes).toEqual([
+        { role: "authenticated", workspace: tenant.id, member: "" },
+      ]);
+      expect((await service.deleteWorkspace(tenant.id)).id).toBe(tenant.id);
       expect(getCurrentApiKey()).toBeInstanceOf(SystemApiKey);
       expect(getCurrentApiKey()?.kind).toBe("system_account");
-      expect(await service.getPlatformWorkspace(tenant.id)).toBeNull();
+      expect(em.getSessionContext()).toEqual(session);
+      expect(RequestContext.get(SELECTED_WORKSPACE)).toBe(selected);
+      expect(await admin.count(Workspace, tenant.id)).toBe(0);
       await expect(
-        service.updatePlatformWorkspace(tenant.id, { name: "Missing" }),
+        service.updateWorkspace(tenant.id, { name: "Missing" }),
       ).rejects.toThrow(/not found/i);
-      await expect(service.deletePlatformWorkspace(tenant.id)).rejects.toThrow(
+      await expect(service.deleteWorkspace(tenant.id)).rejects.toThrow(
         /not found/i,
       );
     });
@@ -325,9 +353,9 @@ describe("independent system accounts with real persistence and authentication",
           adminRoles: ["operator"],
           roles: {
             operator: [
-              "system-account:write",
-              "system-account-api-key:write",
-              "user:read",
+              "admin.system-account:write",
+              "admin.system-account-api-key:write",
+              "admin.user:read",
             ],
           },
         },
@@ -341,18 +369,18 @@ describe("independent system accounts with real persistence and authentication",
         await expect(
           accounts.createSystemAccount({
             name: "Excessive",
-            permissions: ["workspace:read-any"],
+            permissions: ["admin.workspace:read"],
           }),
         ).rejects.toThrow(/exceed issuer permissions/i);
         const account = await accounts.createSystemAccount({
           name: "Limited issuer",
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         });
         await expect(
           keys.createSystemApiKey({
             systemAccountId: account.id,
             name: "Excessive",
-            permissions: ["workspace:read-any"],
+            permissions: ["admin.workspace:read"],
           }),
         ).rejects.toThrow(/exceed issuer permissions/i);
       },
@@ -506,7 +534,7 @@ describe("independent system accounts with real persistence and authentication",
     const configuration: AuthModuleOptions = {
       ...options,
       buildAbility: ({ builder: { cannot } }) => {
-        cannot("update-any", Workspace, { name: "Blocked" });
+        cannot("update", Workspace, { name: "Blocked" });
       },
     };
     await asAdministrator(
@@ -514,7 +542,7 @@ describe("independent system accounts with real persistence and authentication",
         await expect(
           activeModule
             .get(WorkspaceService)
-            .updatePlatformWorkspace(otherWorkspace.id, { name: "Blocked" }),
+            .updateWorkspace(otherWorkspace.id, { name: "Blocked" }),
         ).rejects.toThrow(/not allowed/i);
       },
       undefined,
@@ -532,7 +560,7 @@ describe("independent system accounts with real persistence and authentication",
       expect(await em.find(SystemAccount, {})).toEqual([]);
       expect(await em.find(ApiKey, {})).toEqual([]);
       await em.execute(
-        "update api_key set permissions = array['user:delete'] where id = ?",
+        "update api_key set permissions = array['admin.user:delete'] where id = ?",
         [issued.entity.id],
       );
       await em.nativeDelete(ApiKey, issued.entity.id);
@@ -544,7 +572,10 @@ describe("independent system accounts with real persistence and authentication",
       ).rejects.toThrow(/row.level security/i);
     });
     const stored = await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id);
-    expect(stored.permissions).toEqual(["user:read", "workspace:read-any"]);
+    expect(stored.permissions).toEqual([
+      "admin.user:read",
+      "admin.workspace:read",
+    ]);
     expect(stored.lastUsedAt).toBeInstanceOf(Date);
   });
 

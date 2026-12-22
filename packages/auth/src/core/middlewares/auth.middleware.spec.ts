@@ -177,11 +177,11 @@ describe("AuthMiddleware", () => {
     async (selected) => {
       const workspace = selected ? persistedEntity(new Workspace()) : null;
       const account = Object.assign(persistedEntity(new SystemAccount()), {
-        permissions: ["workspace:read-any"],
+        permissions: ["admin.workspace:read"],
       });
       const apiKey = Object.assign(persistedEntity(new SystemApiKey()), {
         systemAccount: { id: account.id, unwrap: () => account },
-        permissions: ["workspace:read-any"],
+        permissions: ["admin.workspace:read"],
       });
       const findOne = vi.fn().mockResolvedValue(workspace);
       const { middleware, em } = await createMiddleware(
@@ -227,7 +227,7 @@ describe("AuthMiddleware", () => {
       const user = Object.assign(persistedEntity(new User()), {
         id: "user-1",
         roles: ["editor"],
-        permissions: ["User:read", "user:read"],
+        permissions: ["User:read", "admin.user:read"],
       });
       const workspace = Object.assign(persistedEntity(new Workspace()), {
         id: "00000000-0000-4000-8000-000000000101",
@@ -240,7 +240,7 @@ describe("AuthMiddleware", () => {
       });
       const apiKey = Object.assign(persistedEntity(new UserApiKey()), {
         user,
-        permissions: ["user:read", "Workspace:UPDATE"],
+        permissions: ["admin.user:read", "Workspace:UPDATE"],
       });
       const { middleware, em } = await createMiddleware(
         vi
@@ -296,7 +296,7 @@ describe("AuthMiddleware", () => {
       const user = Object.assign(persistedEntity(new User()), {
         id: "user-1",
         roles: ["editor"],
-        permissions: ["user:read", "user:delete"],
+        permissions: ["admin.user:read", "admin.user:delete"],
       });
       const workspace = Object.assign(persistedEntity(new Workspace()), {
         id: "00000000-0000-4000-8000-000000000101",
@@ -318,7 +318,7 @@ describe("AuthMiddleware", () => {
           permissions:
             kind === "member-key"
               ? ["workspace:update"]
-              : ["user:read", "workspace:update", "session:read"],
+              : ["admin.user:read", "workspace:update", "admin.session:read"],
         },
       );
       const { middleware, em } = await createMiddleware(
@@ -345,7 +345,7 @@ describe("AuthMiddleware", () => {
               roles: { manager: ["workspace-member:read", "workspace:update"] },
             },
             user: {
-              roles: { editor: ["user:read", "user:update"] },
+              roles: { editor: ["admin.user:read", "admin.user:update"] },
             },
           },
         },

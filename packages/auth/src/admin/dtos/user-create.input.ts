@@ -1,7 +1,7 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { UserPermission } from "../../core/enums/user-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 import { UserRole } from "../../core/enums/user-role.enum.js";
 
 /** User created through the user-management API. */
@@ -43,7 +43,7 @@ export class UserCreateInput {
 
   /** Direct user-administration permissions. */
   @ZodField((z) => z.array(z.string()).optional())
-  @Field(() => [UserPermission], {
+  @Field(() => [Permission], {
     nullable: true,
     description:
       "Additional explicit platform permissions granted directly to the user.",

@@ -25,27 +25,27 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 export class AppModule {}
 ```
 
-默认情况下，拥有 `admin` 角色（由 `features.user.adminRoles` 配置，默认为 `["admin"]`）的用户具备全部 23 项内置平台用户权限。你也可以通过 `user.roles` 定义职责更收敛的运营角色（例如仅拥有 `["user:read", "session:read", "user:impersonate"]` 的 `support` 客服角色）。
+默认情况下，拥有 `admin` 角色（由 `features.user.adminRoles` 配置，默认为 `["admin"]`）的用户具备全部 23 项内置平台用户权限。你也可以通过 `user.roles` 定义职责更收敛的运营角色（例如仅拥有 `["admin.user:read", "admin.session:read", "admin.user:impersonate"]` 的 `support` 客服角色）。
 
 ## 用户增删改查、角色、权限与密码管理
 
 `AdminUserResolver` 与 `AdminUserService`（配合 `UserService` 处理读取查询）在每一项用户管理操作上均强制执行细粒度 CASL 授权与防越权委托校验：
 
-- **用户目录与检索**：调用 `users(first: 30, query: "alice")`（返回 `UserConnection`）、`usersCount(query: "alice")`（返回 `Count`）以及 `user(id)`（返回 `User`），均要求 `user:read` 权限。
-- **创建用户**：`userCreate(input: { email, name, password, roles, permissions })` 要求 `user:create`（传入初始 `roles` 时额外要求 `user:set-roles`，传入初始 `permissions` 时额外要求 `user:set-permissions`）。密码自动对照 `passwordPolicy` 校验并通过 [`HashService`](/docs/hash) 进行 Argon2id 哈希。
-- **修改用户资料与邮箱**：`userUpdate(id, input: { name, image, email, emailVerified })` 要求 `user:update`；只要修改了 `email` 或 `emailVerified`，**还必须同时具备 `user:set-email` 权限**。
+- **用户目录与检索**：调用 `users(first: 30, query: "alice")`（返回 `UserConnection`）、`usersCount(query: "alice")`（返回 `Count`）以及 `user(id)`（返回 `User`），均要求 `admin.user:read` 权限。
+- **创建用户**：`userCreate(input: { email, name, password, roles, permissions })` 要求 `admin.user:create`（传入初始 `roles` 时额外要求 `admin.user:set-roles`，传入初始 `permissions` 时额外要求 `admin.user:set-permissions`）。密码自动对照 `passwordPolicy` 校验并通过 [`HashService`](/docs/hash) 进行 Argon2id 哈希。
+- **修改用户资料与邮箱**：`userUpdate(id, input: { name, image, email, emailVerified })` 要求 `admin.user:update`；只要修改了 `email` 或 `emailVerified`，**还必须同时具备 `admin.user:set-email` 权限**。
 - **分配平台角色与直接附加权限**：
-  - `userRoles`（需 `user:set-roles`）与 `userPermissions`（需 `user:set-permissions`）返回全部已配置的角色/权限目录及对照当前调用者权限上限计算的 `{ grantable: boolean }`。
+  - `userRoles`（需 `admin.user:set-roles`）与 `userPermissions`（需 `admin.user:set-permissions`）返回全部已配置的角色/权限目录及对照当前调用者权限上限计算的 `{ grantable: boolean }`。
   - `userRolesSet(id, input: { roles })` 与 `userPermissionsSet(id, input: { permissions })` 完整替换目标用户的角色或直接权限。管理员绝无法授予超出自身有效权限上限的角色或权限。
 - **重置密码与永久删除用户**：
-  - `userPasswordSet(id, input: { password })`（需 `user:set-password`）由管理员直接设置或替换目标用户的登录密码。
-  - `userDelete(id)`（需 `user:delete`）永久删除目标 `User`，并级联清理其所有会话、关联第三方账号、工作区成员身份与个人 API Key。
+  - `userPasswordSet(id, input: { password })`（需 `admin.user:set-password`）由管理员直接设置或替换目标用户的登录密码。
+  - `userDelete(id)`（需 `admin.user:delete`）永久删除目标 `User`，并级联清理其所有会话、关联第三方账号、工作区成员身份与个人 API Key。
 
 ## 用户封禁与会话强制下线
 
 ### 封禁与解封（`userBan` / `userUnban`）
 
-`userBan`（需 `user:ban`）可对指定账号实施临时或永久封禁，并在同一数据库事务内**原子删除该用户名下的所有活跃会话**（包括该用户曾发起的身份模拟会话）：
+`userBan`（需 `admin.user:ban`）可对指定账号实施临时或永久封禁，并在同一数据库事务内**原子删除该用户名下的所有活跃会话**（包括该用户曾发起的身份模拟会话）：
 
 ```graphql
 mutation UserBan($id: ID!, $input: UserBanInput) {
@@ -61,7 +61,7 @@ mutation UserBan($id: ID!, $input: UserBanInput) {
 
 ### 查看他人会话与强制下线
 
-具备 `session:read` 权限的管理员可通过 `user(id) { sessions(first: 20) { edges { node { id ipAddress userAgent expiresAt } } } }` 查看目标用户的活跃登录设备；具备 `session:revoke` 权限的管理员可通过 `AdminSessionResolver` 强制吊销会话：
+具备 `admin.session:read` 权限的管理员可通过 `user(id) { sessions(first: 20) { edges { node { id ipAddress userAgent expiresAt } } } }` 查看目标用户的活跃登录设备；具备 `admin.session:revoke` 权限的管理员可通过 `AdminSessionResolver` 强制吊销会话：
 
 - `sessionRevoke(userId, id)` —— 吊销指定 `userId` 名下的单个会话。
 - `userSessionsRevoke(userId)` —— 吊销指定 `userId` 的全部活跃会话（含其发起的身份模拟会话）。
@@ -91,8 +91,8 @@ mutation UserImpersonationStop {
 ### 安全边界与上下文切换机制
 
 1. **严格的权限校验**：
-   - 调用者必须通过有效的 **Cookie 用户会话**认证，且持有 `user:impersonate` 权限。
-   - 若目标用户拥有 `features.user.adminRoles`（默认为 `["admin"]`）中的任何管理员角色，调用者**还必须同时持有 `user:impersonate-admin` 权限**。
+   - 调用者必须通过有效的 **Cookie 用户会话**认证，且持有 `admin.user:impersonate` 权限。
+   - 若目标用户拥有 `features.user.adminRoles`（默认为 `["admin"]`）中的任何管理员角色，调用者**还必须同时持有 `admin.user:impersonate-admin` 权限**。
    - 处于封禁状态的用户不允许被模拟（抛出 `ForbiddenException("Banned users cannot be impersonated")`）。
 2. **同请求内即时接管身份与 Cookie**：`userImpersonationStart(id)`（底层调用 `AdminUserService.impersonateUserSession(id)`）会为目标用户创建一条独立的 `Session` 记录，将 `Session.impersonatedBy` 指向操作管理员，向 HTTP 响应写入新的签名会话 Cookie，并在当前请求内立即刷新 `RequestContext`（`@AuthUser()`、`@AuthSession()`、工作区成员、`AuthAbility` 以及 PostgreSQL RLS `app.auth.*` 会话变量）。
 3. **审计可见性**：处于模拟期间时，查询 `currentSession { impersonatedById impersonatedBy { id name } }` 可识别正在执行模拟操作的真实管理员身份。
@@ -100,7 +100,9 @@ mutation UserImpersonationStop {
 
 ## 跨租户平台工作区管理
 
-当启用 `features: { workspace: { enabled: true } }` 时，`WorkspaceResolver` 与 `WorkspaceService` 提供受 `workspace:read-any`、`workspace:update-any`、`workspace:delete-any` 保护的跨租户平台管理能力——无论人工管理员还是持有上述权限的 [`SystemApiKey`](/docs/auth/api-keys)，无需加入目标工作区也无需携带 `X-Workspace` 请求头即可直接操作：
+顶层 `workspaces` 查询所有工作区。`currentUser.workspaces` 只列出当前用户以活跃成员身份加入的工作区，管理员也一样。两者复用 `Workspace` 类型。
+
+启用工作区功能后，管理员和 [系统 API 密钥](/docs/auth/api-keys) 可凭 `admin.workspace:read` 跨工作区查询。更新和删除与成员共用 `workspaceUpdate` 和 `workspaceDelete`，分别需要 `admin.workspace:update` 和 `admin.workspace:delete`。两者都只返回 ID，无需读取权限、目标工作区成员身份或 `X-Workspace`。
 
 ```graphql
 query ListAllPlatformWorkspaces {
@@ -119,7 +121,7 @@ query ListAllPlatformWorkspaces {
     }
   }
   workspacesCount {
-    value
+    count
     precision
   }
 }
@@ -127,30 +129,30 @@ query ListAllPlatformWorkspaces {
 
 ## 内置后台管理 GraphQL 操作一览
 
-| 操作名称                  | 类型     | 依赖开关    | 所需权限                                                             | 参数                                       | 返回类型                     | 说明                                                              |
-| ------------------------- | -------- | ----------- | -------------------------------------------------------------------- | ------------------------------------------ | ---------------------------- | ----------------------------------------------------------------- |
-| `userRoles`               | Query    | `admin`     | `user:set-roles`                                                     | —                                          | `[UserRoleOption!]!`         | 列出平台用户角色目录及 `{ role, grantable }`。                    |
-| `userPermissions`         | Query    | `admin`     | `user:set-permissions`                                               | —                                          | `[UserPermissionOption!]!`   | 列出平台用户权限目录及 `{ permission, grantable }`。              |
-| `users`                   | Query    | `admin`     | `user:read`                                                          | `UserConnectionArgs`                       | `UserConnection!`            | 游标分页查询全平台 `User` 账号。                                  |
-| `usersCount`              | Query    | `admin`     | `user:read`                                                          | `UserCountArgs`                            | `Count!`                     | 按过滤条件统计全平台 `User` 账号数量。                            |
-| `user`                    | Query    | `admin`     | `user:read`                                                          | `id: ID!`                                  | `User`                       | 按 ID 查询单个平台 `User`。                                       |
-| `userCreate`              | Mutation | `admin`     | `user:create`（含初始角色/权限时需 `set-roles` / `set-permissions`） | `input: UserCreateInput!`                  | `UserCreatePayload!`         | 管理员创建带密码凭证的用户账号（返回 `{ id }`）。                 |
-| `userUpdate`              | Mutation | `admin`     | `user:update`（改邮箱字段还需 `user:set-email`）                     | `id: ID!, input: UserUpdateInput!`         | `UserUpdatePayload!`         | 管理员修改用户资料或邮箱字段（返回 `{ id }`）。                   |
-| `userRolesSet`            | Mutation | `admin`     | `user:set-roles`                                                     | `id: ID!, input: UserRolesSetInput!`       | `UserRolesSetPayload!`       | 完整替换目标用户的平台角色列表（返回 `{ id }`）。                 |
-| `userPermissionsSet`      | Mutation | `admin`     | `user:set-permissions`                                               | `id: ID!, input: UserPermissionsSetInput!` | `UserPermissionsSetPayload!` | 完整替换目标用户的直接平台权限列表（返回 `{ id }`）。             |
-| `userPasswordSet`         | Mutation | `admin`     | `user:set-password`                                                  | `id: ID!, input: UserPasswordSetInput!`    | `Boolean!`                   | 管理员直接设置或重置目标用户的密码。                              |
-| `userBan`                 | Mutation | `admin`     | `user:ban`                                                           | `id: ID!, input?: UserBanInput`            | `UserBanPayload!`            | 封禁用户并原子吊销其全部活跃会话（返回 `{ id }`）。               |
-| `userUnban`               | Mutation | `admin`     | `user:ban`                                                           | `id: ID!`                                  | `UserUnbanPayload!`          | 解除用户的封禁状态（返回 `{ id }`）。                             |
-| `userDelete`              | Mutation | `admin`     | `user:delete`                                                        | `id: ID!`                                  | `UserDeletePayload!`         | 永久删除平台用户账号并级联清理关联数据（返回 `{ id }`）。         |
-| `sessionRevoke`           | Mutation | `admin`     | `session:revoke`                                                     | `userId: ID!, id: ID!`                     | `Boolean!`                   | 吊销 `userId` 名下的单个活跃会话。                                |
-| `userSessionsRevoke`      | Mutation | `admin`     | `session:revoke`                                                     | `userId: ID!`                              | `Boolean!`                   | 吊销 `userId` 名下的全部活跃会话。                                |
-| `userImpersonationStart`  | Mutation | `admin`     | `user:impersonate`（目标为管理员时还需 `user:impersonate-admin`）    | `id: ID!`                                  | `User!`                      | 开启作为目标用户 `id` 的模拟会话并写入会话 Cookie。               |
-| `userImpersonationStop`   | Mutation | `admin`     | 活跃 Cookie 会话                                                     | —                                          | `User`                       | 结束当前模拟会话并恢复原管理员会话；非模拟状态返回 `null`。       |
-| `workspaces`              | Query    | `workspace` | `workspace:read-any`                                                 | `WorkspaceConnectionArgs`                  | `WorkspaceConnection!`       | 跨租户游标分页查询全平台所有工作区。                              |
-| `workspacesCount`         | Query    | `workspace` | `workspace:read-any`                                                 | `WorkspaceCountArgs`                       | `Count!`                     | 跨租户统计满足过滤条件的工作区数量。                              |
-| `platformWorkspace`       | Query    | `workspace` | `workspace:read-any`                                                 | `id: ID!`                                  | `Workspace`                  | 无需成员身份，按 ID 查询任意工作区。                              |
-| `platformWorkspaceUpdate` | Mutation | `workspace` | `workspace:update-any`                                               | `id: ID!, input: WorkspaceUpdateInput!`    | `Workspace!`                 | 跨租户修改任意工作区的 `name`、`slug`、`language` 或 `timezone`。 |
-| `platformWorkspaceDelete` | Mutation | `workspace` | `workspace:delete-any`                                               | `id: ID!`                                  | `Workspace!`                 | 跨租户永久删除任意工作区并级联清理租户数据。                      |
+| 操作名称                 | 类型     | 依赖开关    | 所需权限                                                                      | 参数                                       | 返回类型                     | 说明                                                              |
+| ------------------------ | -------- | ----------- | ----------------------------------------------------------------------------- | ------------------------------------------ | ---------------------------- | ----------------------------------------------------------------- |
+| `userRoles`              | Query    | `admin`     | `admin.user:set-roles`                                                        | —                                          | `[UserRoleOption!]!`         | 列出平台用户角色目录及 `{ role, grantable }`。                    |
+| `userPermissions`        | Query    | `admin`     | `admin.user:set-permissions`                                                  | —                                          | `[UserPermissionOption!]!`   | 列出平台用户权限目录及 `{ permission, grantable }`。              |
+| `users`                  | Query    | `admin`     | `admin.user:read`                                                             | `UserConnectionArgs`                       | `UserConnection!`            | 游标分页查询全平台 `User` 账号。                                  |
+| `usersCount`             | Query    | `admin`     | `admin.user:read`                                                             | `UserCountArgs`                            | `Count!`                     | 按过滤条件统计全平台 `User` 账号数量。                            |
+| `user`                   | Query    | `admin`     | `admin.user:read`                                                             | `id: ID!`                                  | `User`                       | 按 ID 查询单个平台 `User`。                                       |
+| `userCreate`             | Mutation | `admin`     | `admin.user:create`（含初始角色/权限时需 `set-roles` / `set-permissions`）    | `input: UserCreateInput!`                  | `UserCreatePayload!`         | 管理员创建带密码凭证的用户账号（返回 `{ id }`）。                 |
+| `userUpdate`             | Mutation | `admin`     | `admin.user:update`（改邮箱字段还需 `admin.user:set-email`）                  | `id: ID!, input: UserUpdateInput!`         | `UserUpdatePayload!`         | 管理员修改用户资料或邮箱字段（返回 `{ id }`）。                   |
+| `userRolesSet`           | Mutation | `admin`     | `admin.user:set-roles`                                                        | `id: ID!, input: UserRolesSetInput!`       | `UserRolesSetPayload!`       | 完整替换目标用户的平台角色列表（返回 `{ id }`）。                 |
+| `userPermissionsSet`     | Mutation | `admin`     | `admin.user:set-permissions`                                                  | `id: ID!, input: UserPermissionsSetInput!` | `UserPermissionsSetPayload!` | 完整替换目标用户的直接平台权限列表（返回 `{ id }`）。             |
+| `userPasswordSet`        | Mutation | `admin`     | `admin.user:set-password`                                                     | `id: ID!, input: UserPasswordSetInput!`    | `Boolean!`                   | 管理员直接设置或重置目标用户的密码。                              |
+| `userBan`                | Mutation | `admin`     | `admin.user:ban`                                                              | `id: ID!, input?: UserBanInput`            | `UserBanPayload!`            | 封禁用户并原子吊销其全部活跃会话（返回 `{ id }`）。               |
+| `userUnban`              | Mutation | `admin`     | `admin.user:ban`                                                              | `id: ID!`                                  | `UserUnbanPayload!`          | 解除用户的封禁状态（返回 `{ id }`）。                             |
+| `userDelete`             | Mutation | `admin`     | `admin.user:delete`                                                           | `id: ID!`                                  | `UserDeletePayload!`         | 永久删除平台用户账号并级联清理关联数据（返回 `{ id }`）。         |
+| `sessionRevoke`          | Mutation | `admin`     | `admin.session:revoke`                                                        | `userId: ID!, id: ID!`                     | `Boolean!`                   | 吊销 `userId` 名下的单个活跃会话。                                |
+| `userSessionsRevoke`     | Mutation | `admin`     | `admin.session:revoke`                                                        | `userId: ID!`                              | `Boolean!`                   | 吊销 `userId` 名下的全部活跃会话。                                |
+| `userImpersonationStart` | Mutation | `admin`     | `admin.user:impersonate`（目标为管理员时还需 `admin.user:impersonate-admin`） | `id: ID!`                                  | `User!`                      | 开启作为目标用户 `id` 的模拟会话并写入会话 Cookie。               |
+| `userImpersonationStop`  | Mutation | `admin`     | 活跃 Cookie 会话                                                              | —                                          | `User`                       | 结束当前模拟会话并恢复原管理员会话；非模拟状态返回 `null`。       |
+| `workspaces`             | Query    | `workspace` | `admin.workspace:read`                                                        | `WorkspaceConnectionArgs`                  | `WorkspaceConnection!`       | 跨租户游标分页查询全平台所有工作区。                              |
+| `workspacesCount`        | Query    | `workspace` | `admin.workspace:read`                                                        | `WorkspaceCountArgs`                       | `Count!`                     | 跨租户统计满足过滤条件的工作区数量。                              |
+| `platformWorkspace`      | Query    | `workspace` | `admin.workspace:read`                                                        | `id: ID!`                                  | `Workspace`                  | 无需成员身份，按 ID 查询任意工作区。                              |
+| `workspaceUpdate`        | Mutation | `workspace` | `admin.workspace:update`                                                      | `id: ID!, input: WorkspaceUpdateInput!`    | `WorkspaceUpdatePayload!`    | 跨租户修改任意工作区的 `name`、`slug`、`language` 或 `timezone`。 |
+| `workspaceDelete`        | Mutation | `workspace` | `admin.workspace:delete`                                                      | `id: ID!`                                  | `WorkspaceDeletePayload!`    | 跨租户永久删除任意工作区并级联清理租户数据。                      |
 
 ## 服务 API 参考
 
@@ -158,8 +160,8 @@ query ListAllPlatformWorkspaces {
 
 | 方法                                                                   | 签名                                                                              | 说明                                                                        |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `UserService.getUser` / `getUserByEmail`                               | `(idOrEmail: string) => Promise<User \| null>`                                    | 在调用者 RLS 与 `user:read` 权限范围内按 ID 或邮箱查询用户。                |
-| `UserService.getUserConnection` / `getUserCount`                       | `(args) => Promise<ConnectionResult<User> \| Count>`                              | 游标分页查询或统计平台 `User` 记录（需 `user:read`）。                      |
+| `UserService.getUser` / `getUserByEmail`                               | `(idOrEmail: string) => Promise<User \| null>`                                    | 在调用者 RLS 与 `admin.user:read` 权限范围内按 ID 或邮箱查询用户。          |
+| `UserService.getUserConnection` / `getUserCount`                       | `(args) => Promise<ConnectionResult<User> \| Count>`                              | 游标分页查询或统计平台 `User` 记录（需 `admin.user:read`）。                |
 | `UserService.isAdmin`                                                  | `(user: User) => boolean`                                                         | 判断 `user.roles` 是否包含 `features.user.adminRoles` 中的管理员角色。      |
 | `AdminUserService.listRoles` / `listPermissions`                       | `() => UserRoleOption[] \| UserPermissionOption[]`                                | 列出平台角色或权限目录及当前调用者的 `{ grantable }` 状态。                 |
 | `AdminUserService.createUser`                                          | `(input: CreateUserOptions) => Promise<User>`                                     | 原子创建 `User` 与 Argon2id 密码凭证 `Account`。                            |
@@ -174,9 +176,9 @@ query ListAllPlatformWorkspaces {
 
 ### `WorkspaceService` 平台级管理方法
 
-| 方法                                                           | 签名                                                                | 说明                                                                                           |
-| -------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `getPlatformWorkspaceConnection` / `getPlatformWorkspaceCount` | `(args) => Promise<ConnectionResult<Workspace> \| Count>`           | 跨租户分页查询或统计全平台工作区（需 `workspace:read-any`）。                                  |
-| `getPlatformWorkspace`                                         | `(id: string) => Promise<Workspace \| null>`                        | 无需成员身份，按 ID 读取任意工作区（需 `workspace:read-any`）。                                |
-| `updatePlatformWorkspace`                                      | `(id: string, input: UpdateWorkspaceOptions) => Promise<Workspace>` | 跨租户更新任意工作区的 `name`、`slug`、`language` 或 `timezone`（需 `workspace:update-any`）。 |
-| `deletePlatformWorkspace`                                      | `(id: string) => Promise<Workspace>`                                | 跨租户永久删除任意工作区并级联清理依赖数据（需 `workspace:delete-any`）。                      |
+| 方法                                                           | 签名                                                                                    | 说明                                                                                             |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `getPlatformWorkspaceConnection` / `getPlatformWorkspaceCount` | `(args) => Promise<ConnectionResult<Workspace> \| Count>`                               | 跨租户分页查询或统计全平台工作区（需 `admin.workspace:read`）。                                  |
+| `getPlatformWorkspace`                                         | `(id: string) => Promise<Workspace \| null>`                                            | 无需成员身份，按 ID 读取任意工作区（需 `admin.workspace:read`）。                                |
+| `updateWorkspace`                                              | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>` | 跨租户更新任意工作区的 `name`、`slug`、`language` 或 `timezone`（需 `admin.workspace:update`）。 |
+| `deleteWorkspace`                                              | `(workspace: Workspace \| string) => Promise<Workspace>`                                | 跨租户永久删除任意工作区并级联清理依赖数据（需 `admin.workspace:delete`）。                      |

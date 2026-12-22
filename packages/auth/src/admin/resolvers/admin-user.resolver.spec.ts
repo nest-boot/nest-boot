@@ -96,11 +96,11 @@ describe("AdminUserResolver", () => {
     });
     await expect(
       resolver.userPermissionsSet(user.id, {
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       }),
     ).resolves.toEqual({ id: user.id });
     expect(adminUserService.setUserPermissions).toHaveBeenCalledWith(user.id, [
-      "user:read",
+      "admin.user:read",
     ]);
     await expect(
       resolver.userPasswordSet(user.id, { password: "new-password" }),
@@ -114,7 +114,7 @@ describe("AdminUserResolver", () => {
   it("lists configured roles and updates a user role", async () => {
     const user = { id: "user-1" } as User;
     const roles = [{ role: "admin", grantable: false }];
-    const permissions = [{ permission: "user:read", grantable: true }];
+    const permissions = [{ permission: "admin.user:read", grantable: true }];
     const { resolver, adminUserService } = createResolver({
       listPermissions: vi.fn(() => permissions),
       listRoles: vi.fn(() => roles),

@@ -1,4 +1,3 @@
-import { Workspace } from '@nest-boot/auth';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
@@ -8,6 +7,7 @@ import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
 import { IssueStatusMoveInput } from '../dtos/issue-status-move.input.js';
+import { IssueStatus } from '../entities/issue-status.entity.js';
 import { IssueStatusService } from '../services/issue-status.service.js';
 import {
   issueStatusToolResultSchema,
@@ -19,7 +19,7 @@ const inputSchema = z.strictObject({
   input: toZodSchema(IssueStatusMoveInput).strict(),
 });
 
-@MastraAuthorize('update', Workspace)
+@MastraAuthorize('write', IssueStatus)
 @Injectable()
 export class MoveIssueStatusTool extends BaseTool({
   description:

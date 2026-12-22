@@ -5,19 +5,31 @@ describe("createPermissionEnum", () => {
     expect(
       createPermissionEnum([
         "user-api-key:read",
-        "user:set-roles",
-        "user:set-roles",
+        "admin.user:set-roles",
+        "admin.user:set-roles",
       ]),
     ).toEqual({
       USER_API_KEY__READ: {
         value: "user-api-key:read",
         description: expect.any(String),
       },
-      USER__SET_ROLES: {
-        value: "user:set-roles",
+      ADMIN__USER__SET_ROLES: {
+        value: "admin.user:set-roles",
         description: expect.any(String),
       },
     });
+  });
+  it("keeps namespaces separate from compound resource names", () => {
+    const values = createPermissionEnum([
+      "admin.workspace:read",
+      "admin-workspace:read",
+      "admin.system-account:set-roles",
+    ]);
+    expect(values.ADMIN__WORKSPACE__READ.value).toBe("admin.workspace:read");
+    expect(values.ADMIN_WORKSPACE__READ.value).toBe("admin-workspace:read");
+    expect(values.ADMIN__SYSTEM_ACCOUNT__SET_ROLES.value).toBe(
+      "admin.system-account:set-roles",
+    );
   });
   it.each([
     ["user-api-key:read", "user_api_key:read"],

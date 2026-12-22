@@ -17,10 +17,7 @@ import { createAbilitySubject } from "@/lib/ability";
 import { createConnectionCursor } from "@/lib/graphql-connection";
 import { apiKeySearchSchema } from "@/schemas/api-key-search-schema";
 import { getWorkspaceApiKeysResourceKey } from "@/lib/resource-keys";
-import {
-  getPermissionOptions,
-  workspaceApiKeyPermissionValues,
-} from "@/lib/permissions";
+import { getPermissionOptions } from "@/lib/permissions";
 import { isAccessDenied } from "@/lib/auth-errors";
 import type { ResourceNavigationQueryOptions } from "@/hooks/use-resource-navigation";
 
@@ -226,7 +223,6 @@ function ApiKeyDetailsPage() {
           ) : undefined,
         },
       }}
-      permissionValues={workspaceApiKeyPermissionValues}
       permissionOptions={getPermissionOptions(permissionOptions)}
       canRevoke={ability.can(
         "write",

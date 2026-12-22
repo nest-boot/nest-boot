@@ -12,13 +12,13 @@ import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 import type { GraphQLResolveInfo } from "graphql";
 
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { SystemAccountConnection } from "../dtos/system-account.connection.js";
 import { SystemAccountConnectionArgs } from "../dtos/system-account-connection.args.js";
 import { SystemAccountCreateInput } from "../dtos/system-account-create.input.js";
 import { SystemAccountPermissionOption } from "../dtos/system-account-permission-option.object.js";
 import { SystemAccountUpdateInput } from "../dtos/system-account-update.input.js";
-import { SystemAccountPermission } from "../enums/system-account-permission.enum.js";
 import { SystemAccountService } from "../services/system-account.service.js";
 
 /** Optional independent system-account administration. */
@@ -30,7 +30,7 @@ export class SystemAccountResolver {
    * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [SystemAccountPermission], {
+  @ResolveField(() => [Permission], {
     description:
       "Explicit platform permission ceiling granted to this system account.",
   })

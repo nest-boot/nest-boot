@@ -47,24 +47,41 @@ export function createAuthOptions(
 ): AuthModuleOptions<string, (typeof projectManagementPermissions)[number]> {
   const appUrl = configService.get('APP_URL', 'http://localhost:3000');
   return {
-    buildAbility: ({ builder, workspace, permissions }) => {
+    buildAbility: ({ builder, workspace, workspacePermissions }) => {
       if (!workspace) {
         return;
       }
-      if (permissions.includes('issue:manage')) {
+      // Platform metadata access must never grant tenant business privileges.
+      if (workspacePermissions.includes('workspace:update')) {
+        for (const resource of [
+          'issue-status',
+          'project-status',
+          'cycle',
+        ] as const) {
+          if (workspacePermissions.includes(`${resource}:read`)) {
+            builder.can('write', subjects[resource]);
+          }
+        }
+        for (const resource of ['comment', 'agent-skill'] as const) {
+          if (workspacePermissions.includes(`${resource}:write`)) {
+            builder.can('manage', subjects[resource]);
+          }
+        }
+      }
+      if (workspacePermissions.includes('issue:manage')) {
         builder.can('manage', Issue);
       }
-      if (permissions.includes('project:manage')) {
+      if (workspacePermissions.includes('project:manage')) {
         builder.can('manage', Project);
         builder.can('read', [ProjectLabel, ProjectStatus]);
       }
       for (const resource of readableResources) {
-        if (permissions.includes(`${resource}:read`)) {
+        if (workspacePermissions.includes(`${resource}:read`)) {
           builder.can('read', subjects[resource]);
         }
       }
       for (const resource of writableResources) {
-        if (permissions.includes(`${resource}:write`)) {
+        if (workspacePermissions.includes(`${resource}:write`)) {
           builder.can(
             ['read', 'create', 'update', 'delete'],
             subjects[resource],

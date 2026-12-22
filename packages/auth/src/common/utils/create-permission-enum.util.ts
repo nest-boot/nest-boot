@@ -3,37 +3,42 @@ import type { GraphQLEnumValueConfigMap } from "graphql";
 const BUILTIN_PERMISSION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   offline_access:
     "Allows refreshing OAuth tokens without an active browser session.",
-  "user:create": "Allows creating new platform user accounts.",
-  "user:read": "Allows reading platform user accounts and profiles.",
-  "user:set-roles":
+  "admin.user:create": "Allows creating new platform user accounts.",
+  "admin.user:read": "Allows reading platform user accounts and profiles.",
+  "admin.user:set-roles":
     "Allows assigning and modifying platform roles on user accounts.",
-  "user:set-permissions":
+  "admin.user:set-permissions":
     "Allows granting and revoking explicit platform permissions on user accounts.",
-  "user:ban": "Allows banning and unbanning platform user accounts.",
-  "user:impersonate": "Allows impersonating non-administrator user sessions.",
-  "user:impersonate-admin": "Allows impersonating administrator user sessions.",
-  "user:delete": "Allows permanently deleting platform user accounts.",
-  "user:set-password": "Allows setting or resetting another user's password.",
-  "user:set-email":
+  "admin.user:ban": "Allows banning and unbanning platform user accounts.",
+  "admin.user:impersonate":
+    "Allows impersonating non-administrator user sessions.",
+  "admin.user:impersonate-admin":
+    "Allows impersonating administrator user sessions.",
+  "admin.user:delete": "Allows permanently deleting platform user accounts.",
+  "admin.user:set-password":
+    "Allows setting or resetting another user's password.",
+  "admin.user:set-email":
     "Allows changing another user's email address and verification status.",
-  "user:update": "Allows updating platform user profile fields.",
-  "session:read": "Allows listing and inspecting user sessions.",
-  "session:revoke": "Allows revoking active sessions belonging to other users.",
-  "user-api-key:read":
-    "Allows listing and reading user-scoped API keys across users.",
+  "admin.user:update": "Allows updating platform user profile fields.",
+  "admin.session:read": "Allows listing and inspecting user sessions.",
+  "admin.session:revoke":
+    "Allows revoking active sessions belonging to other users.",
+  "user-api-key:read": "Allows listing and reading your own API keys.",
   "user-api-key:write":
-    "Allows creating, updating, and revoking user-scoped API keys.",
+    "Allows creating, updating, and revoking your own API keys.",
   "workspace:create": "Allows creating new workspaces.",
-  "workspace:read-any": "Allows reading any workspace across the platform.",
-  "workspace:update-any": "Allows updating any workspace across the platform.",
-  "workspace:delete-any":
+  "admin.workspace:read": "Allows reading any workspace across the platform.",
+  "admin.workspace:update":
+    "Allows updating any workspace across the platform.",
+  "admin.workspace:delete":
     "Allows permanently deleting any workspace across the platform.",
-  "system-account:read": "Allows listing and reading platform system accounts.",
-  "system-account:write":
+  "admin.system-account:read":
+    "Allows listing and reading platform system accounts.",
+  "admin.system-account:write":
     "Allows creating, updating, and deleting platform system accounts.",
-  "system-account-api-key:read":
+  "admin.system-account-api-key:read":
     "Allows listing and reading system-account API keys.",
-  "system-account-api-key:write":
+  "admin.system-account-api-key:write":
     "Allows creating, updating, and revoking system-account API keys.",
   "workspace:read":
     "Allows reading the current workspace's profile and metadata.",
@@ -72,7 +77,7 @@ export function createPermissionEnum(
   const values: Record<string, { value: string; description: string }> = {};
   for (const permission of permissions) {
     const name = permission
-      .replaceAll(":", "__")
+      .replaceAll(/[.:]/gu, "__")
       .replaceAll("-", "_")
       .toUpperCase();
     if (Object.hasOwn(values, name) && values[name].value !== permission) {

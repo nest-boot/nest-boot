@@ -74,7 +74,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 - **管理职责拆分**：开启 `features.admin.enabled` 后，`AdminUserService` 负责管理员用户增删改、角色/权限分配、密码设置、封禁/解封与 `impersonateUser` / `stopImpersonating`；`UserService` 保留核心用户查询、密码策略、有效权限与 `isAdmin()`。`User.members` 已移除，成员查询统一走 `WorkspaceMemberService`。
 - **工作区永久删除**：工作区删除现为物理级联删除（已移除 `Workspace.deletedAt` 与 `app.operation` 软删除策略），升级存量数据库前请先备份并迁移历史软删除工作区数据。
 - **权限目录与原生 CASL `buildAbility`**：
-  - 内置权限前缀包括 `user:*`、`session:*`、`user-api-key:*`、`workspace:*`、`workspace-member:*`（含 `workspace-member:invite`）、`workspace-api-key:*`、`system-account:*` 与 `system-account-api-key:*`。
+  - 内置权限前缀包括 `admin.user:*`、`admin.session:*`、`admin.workspace:*`、`user-api-key:*`、`workspace:*`、`workspace-member:*`（含 `workspace-member:invite`）、`workspace-service-account:*`、`workspace-api-key:*`、`admin.system-account:*` 与 `admin.system-account-api-key:*`。
   - 用户与工作区 `permissions` / `roles` 配置会与内置默认目录合并去重。
   - `buildAbility` 升级为单上下文对象签名 `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`；使用 `authorize()`、`can()`、`@PreAuthorize()` 或 `@GuardAuthorize()` 替代已移除的 `assertCan` / `getAbility`。
 - **三级 API Key**：

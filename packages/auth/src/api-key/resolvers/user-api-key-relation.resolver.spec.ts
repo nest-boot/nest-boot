@@ -30,17 +30,19 @@ describe("UserApiKeyRelationResolver", () => {
 
     const entity = Object.assign(persistedEntity(new UserApiKey()), {
       user: ref(User, owner),
-      permissions: ["user:read", "retired:grant"],
+      permissions: ["admin.user:read", "retired:grant"],
       createdByUser: ref(User, creator),
       lastModifiedByUser: ref(User, modifier),
       revokedByUser: ref(User, revoker),
     });
 
     const returnType = new GraphQLEnumType({
-      name: "UserApiKeyPermission",
-      values: { READ: { value: "user:read" } },
+      name: "Permission",
+      values: { READ: { value: "admin.user:read" } },
     });
-    expect(resolver.permissions(entity, { returnType })).toEqual(["user:read"]);
+    expect(resolver.permissions(entity, { returnType })).toEqual([
+      "admin.user:read",
+    ]);
     await expect(resolver.user(entity)).resolves.toBe(owner);
     await expect(resolver.createdBy(entity)).resolves.toBe(creator);
     await expect(resolver.lastModifiedBy(entity)).resolves.toBe(modifier);

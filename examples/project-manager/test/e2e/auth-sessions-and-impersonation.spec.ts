@@ -230,7 +230,7 @@ describe('Authentication sessions and impersonation (e2e)', () => {
 
     const restrictedKey = await createUserApiKey(administrator, {
       name: 'Restricted impersonation key',
-      permissions: ['USER__IMPERSONATE'],
+      permissions: ['ADMIN__USER__IMPERSONATE'],
     });
     const rejectedAdminImpersonation = await gql(
       /* GraphQL */ `

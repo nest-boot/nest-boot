@@ -1,4 +1,4 @@
-import { AuthWorkspace, PreAuthorize, Workspace } from '@nest-boot/auth';
+import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import {
   Args,
   Mutation,
@@ -61,7 +61,7 @@ export class CycleResolver {
     return await this.cycleService.list(workspace, args);
   }
 
-  @PreAuthorize('update', Workspace)
+  @PreAuthorize('write', Cycle)
   @Mutation(() => Cycle, {
     description:
       'Starts recurring cycles in the current workspace and returns cycle one. Requires workspace update and cycle read permissions.',

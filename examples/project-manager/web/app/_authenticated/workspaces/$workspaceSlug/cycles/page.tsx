@@ -13,7 +13,6 @@ import {
 } from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { createAbilitySubject } from "@/lib/ability";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import { WorkspaceDate } from "../components/workspace-date";
 import {
@@ -112,8 +111,7 @@ function CycleSchedule() {
   if (loading || !data) return <p role="status">{t("loading")}</p>;
   const cycles = data.cycles.edges.map(({ node }) => node).reverse();
   if (!cycles.length) {
-    if (!ability.can("update", createAbilitySubject("Workspace", workspace)))
-      return <p>{t("disabled")}</p>;
+    if (!ability.can("write", "Cycle")) return <p>{t("disabled")}</p>;
     return (
       <form
         className="max-w-lg space-y-4 rounded-lg border p-5"
