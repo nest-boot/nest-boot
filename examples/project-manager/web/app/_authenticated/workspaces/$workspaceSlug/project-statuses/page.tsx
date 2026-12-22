@@ -17,7 +17,6 @@ import { Field, FieldLabel, FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { ProjectStatusType } from "@/gql/graphql";
-import { createAbilitySubject } from "@/lib/ability";
 
 import {
   formValue,
@@ -107,10 +106,7 @@ function ProjectStatusesPage() {
           {ability.can("read", "ProjectStatus") ? (
             <ProjectStatusSettings
               key={workspace.id}
-              canEdit={ability.can(
-                "update",
-                createAbilitySubject("Workspace", workspace),
-              )}
+              canEdit={ability.can("write", "ProjectStatus")}
             />
           ) : (
             <p>{t("status_settings.read_denied")}</p>

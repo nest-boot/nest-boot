@@ -232,7 +232,7 @@ describe('Authentication serial mutations (e2e)', () => {
           })
         : await createUserApiKey(owner, {
             name: 'Switch key',
-            permissions: ['USER__IMPERSONATE'],
+            permissions: ['ADMIN__USER__IMPERSONATE'],
           });
       const table = 'api_key';
       expect(
@@ -285,7 +285,7 @@ describe('Authentication serial mutations (e2e)', () => {
     );
     const key = await createUserApiKey(user, {
       name: 'Ban key',
-      permissions: ['USER__BAN'],
+      permissions: ['ADMIN__USER__BAN'],
     });
     expect(
       await connection.execute(
@@ -454,7 +454,7 @@ describe('Authentication serial mutations (e2e)', () => {
       await ctx.migrationOrm.em.execute(
         field === 'roles'
           ? `update "user" set roles = array['admin'] where id = ?`
-          : `update "user" set permissions = array['user:set-permissions'] where id = ?`,
+          : `update "user" set permissions = array['admin.user:set-permissions'] where id = ?`,
         [user.user.id],
       );
       const first =

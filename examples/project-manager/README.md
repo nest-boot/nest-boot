@@ -104,6 +104,8 @@ For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-sl
 
 ## Workspace resource permissions
 
+`currentUser.workspaces` lists the signed-in user's active memberships. Top-level `workspaces` requires `admin.workspace:read`. Only workspace member grants authorize business operations.
+
 Workspace roles grant the following application permissions automatically. Members can work with all resources below. Admins and owners also get `issue:manage` and `project:manage` to manage custom field definitions. Editing issue and project status definitions requires `workspace:update`, granted to admins and owners by the built-in workspace roles. Selecting an existing status is part of editing the issue or project.
 
 | Resources                                                                                      | Member, admin, and owner permissions |
@@ -472,7 +474,7 @@ a history snapshot with a null actor.
 `issueArchive(id)` records `archivedAt`. `issueDelete(id)` records `trashedAt`
 and allows recovery for 30 days. `issueUnarchive(id)` restores archived issues
 and issues still within the recovery period. Pass `permanentlyDelete: true`
-with workspace update permission to delete an issue immediately.
+with `issue:manage` to delete an issue immediately.
 
 `projectDelete(id)` allows recovery for 30 days. `projectUnarchive(id)`
 restores the project and its associations. Cleanup removes project links from

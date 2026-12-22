@@ -36,7 +36,9 @@ export function resolveApiKeyPermissionCatalog(
   const permissions = [
     ...new Set(
       scope === "systemAccount"
-        ? DEFAULT_SYSTEM_ACCOUNT_PERMISSIONS
+        ? DEFAULT_SYSTEM_ACCOUNT_PERMISSIONS.filter((permission) =>
+            users.includes(permission),
+          )
         : scope === "user"
           ? [...users, ...workspaces]
           : workspaces,
@@ -55,13 +57,7 @@ export function resolveApiKeyPermissionCatalog(
     permissions: Object.freeze(permissions),
     defaults: Object.freeze([...(configured?.defaultPermissions ?? [])]),
     allowed: Object.freeze(
-      permissions.filter(
-        (permission) =>
-          allowlist.has(permission) &&
-          (scope !== "systemAccount" ||
-            options.features?.workspace?.enabled === true ||
-            !permission.startsWith("workspace:")),
-      ),
+      permissions.filter((permission) => allowlist.has(permission)),
     ),
   });
   scopes[scope] = catalog;

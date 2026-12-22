@@ -12,23 +12,24 @@ description: "Defense-in-depth authorization combining CASL buildAbility, @Guard
 
 Configure `buildAbility` in [`AuthModule.forRootAsync`](/docs/auth/configuration). It runs **synchronously** (returning a `Promise` throws `TypeError("buildAbility must be synchronous")`) after built-in platform and workspace permission rules have been registered, receiving a frozen `BuildAbilityContext`:
 
-| Context Property       | Type                                                 | Principal & Credential Nuances                                                                                                                                                                                                                                                    |
-| ---------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `builder`              | `AbilityBuilder<AuthAbility>`                        | Native CASL builder (`builder.can(...)`, `builder.cannot(...)`).                                                                                                                                                                                                                  |
-| `permissions`          | `readonly (UserPermission \| WorkspacePermission)[]` | Deduplicated union of `userPermissions` and `workspacePermissions` **after** role expansion and API-key ceiling intersection. **Always branch on `permissions.includes(...)` rather than raw `user.roles` or `member.roles`** so restricted API keys never bypass their ceilings. |
-| `userPermissions`      | `readonly UserPermission[]`                          | Effective platform grants for the request (`[]` for `WorkspaceApiKey` and anonymous requests).                                                                                                                                                                                    |
-| `workspacePermissions` | `readonly WorkspacePermission[]`                     | Effective workspace grants in the verified `workspace` (`[]` when `workspace` is `null` or for `SystemApiKey`).                                                                                                                                                                   |
-| `user`                 | `User \| null`                                       | Authenticated `User` for Cookie sessions and `UserApiKey`. **`null` for all `WorkspaceApiKey` requests** (preventing personal user grants from leaking into workspace keys), `SystemApiKey`, and anonymous requests.                                                              |
-| `workspace`            | `Workspace \| null`                                  | Verified `@AuthWorkspace()` (`null` when no workspace is selected or membership/platform access is absent).                                                                                                                                                                       |
-| `member`               | `WorkspaceMember \| null`                            | Active `USER` or `SERVICE_ACCOUNT` membership in `workspace`. **`null` for `SystemApiKey` requests** even when `workspace` is non-null via `workspace:read-any` / `update-any` / `delete-any`.                                                                                    |
-| `systemAccount`        | `SystemAccount \| null \| undefined`                 | Owning `SystemAccount` when authenticated via `SystemApiKey`; `undefined` otherwise.                                                                                                                                                                                              |
-| `selectedWorkspace`    | `Workspace \| null \| undefined`                     | Unverified `X-Workspace` / `workspace` cookie target. Never grant private tenant rules from `selectedWorkspace` alone.                                                                                                                                                            |
+| Context Property       | Type                                 | Principal & Credential Nuances                                                                                                                                                                                                                                                    |
+| ---------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `builder`              | `AbilityBuilder<AuthAbility>`        | Native CASL builder (`builder.can(...)`, `builder.cannot(...)`).                                                                                                                                                                                                                  |
+| `permissions`          | `readonly Permission[]`              | Deduplicated union of `userPermissions` and `workspacePermissions` **after** role expansion and API-key ceiling intersection. **Always branch on `permissions.includes(...)` rather than raw `user.roles` or `member.roles`** so restricted API keys never bypass their ceilings. |
+| `userPermissions`      | `readonly Permission[]`              | Effective platform grants for the request (`[]` for `WorkspaceApiKey` and anonymous requests).                                                                                                                                                                                    |
+| `workspacePermissions` | `readonly Permission[]`              | Effective workspace grants in the verified `workspace` (`[]` when `workspace` is `null` or for `SystemApiKey`).                                                                                                                                                                   |
+| `user`                 | `User \| null`                       | Authenticated `User` for Cookie sessions and `UserApiKey`. **`null` for all `WorkspaceApiKey` requests** (preventing personal user grants from leaking into workspace keys), `SystemApiKey`, and anonymous requests.                                                              |
+| `workspace`            | `Workspace \| null`                  | Verified `@AuthWorkspace()` (`null` when no workspace is selected or membership/platform access is absent).                                                                                                                                                                       |
+| `member`               | `WorkspaceMember \| null`            | Active `USER` or `SERVICE_ACCOUNT` membership in `workspace`. **`null` for `SystemApiKey` requests** even when `workspace` is non-null via `admin.workspace:read` / `admin.workspace:update` / `admin.workspace:delete`.                                                          |
+| `systemAccount`        | `SystemAccount \| null \| undefined` | Owning `SystemAccount` when authenticated via `SystemApiKey`; `undefined` otherwise.                                                                                                                                                                                              |
+| `selectedWorkspace`    | `Workspace \| null \| undefined`     | Unverified `X-Workspace` / `workspace` cookie target. Never grant private tenant rules from `selectedWorkspace` alone.                                                                                                                                                            |
+
+Both `workspace:update` and `admin.workspace:update` map to CASL `update`. The first rule matches the current workspace ID. The second permits cross-workspace access. A type-level `can("update", Workspace)` cannot distinguish them. Check the effective platform grant before crossing scopes, then authorize the target instance and fields. In `buildAbility`, use `workspacePermissions` for tenant business rules. A platform grant to edit workspace metadata does not establish membership.
 
 ```ts title="src/app/common/utils/build-app-ability.util.ts"
 import type { BuildAbilityContext } from "@nest-boot/auth";
 
 import { Issue } from "@/app/issue/entities/issue.entity.js";
-import { Project } from "@/app/project/entities/project.entity.js";
 
 type AppUserPermission = "audit-log:read";
 type AppWorkspacePermission = "issue:read" | "issue:write" | "issue:manage";
@@ -37,9 +38,10 @@ export function buildAppAbility({
   builder,
   workspace,
   member,
-  permissions,
+  userPermissions,
+  workspacePermissions,
 }: BuildAbilityContext<AppUserPermission, AppWorkspacePermission>): void {
-  if (permissions.includes("audit-log:read")) {
+  if (userPermissions.includes("audit-log:read")) {
     builder.can("read", "AuditLog");
   }
 
@@ -47,20 +49,20 @@ export function buildAppAbility({
     return;
   }
 
-  if (permissions.includes("issue:read")) {
-    builder.can("read", [Issue, Project]);
+  if (workspacePermissions.includes("issue:read")) {
+    builder.can("read", Issue);
   }
 
   // Require an actual workspace member (`member` is null for SystemApiKey)
-  if (permissions.includes("issue:write") && member) {
-    builder.can("create", Issue);
+  if (workspacePermissions.includes("issue:write") && member) {
+    builder.can(["read", "create"], Issue);
     builder.can("update", Issue, ["title", "description"], {
       reporterId: member.id,
     });
   }
 
-  if (permissions.includes("issue:manage")) {
-    builder.can("manage", [Issue, Project]);
+  if (workspacePermissions.includes("issue:manage")) {
+    builder.can("manage", Issue);
   }
 }
 ```
@@ -73,7 +75,7 @@ Retrieve the active request's `AuthAbility` anywhere inside an active [`RequestC
 - **`authorize(action, subject, field?) => void`** — Throws `ForbiddenException` (`403`) unless `can(action, subject, field)` returns `true`.
 - **`getAuthAbility().canUnrestricted(action, SubjectClass) => boolean`** & **`getAuthAbility().authorizeUnrestricted(action, SubjectClass) => void`** — Requires an **explicit, unconditional, non-field-restricted** grant across every record and field of `SubjectClass` (unaffected by higher-priority `cannot` denials). Use `authorizeUnrestricted` for type-wide operations—such as modifying workspace schema definitions or bulk exports—where a conditional grant like `{ reporterId: member.id }` must not pass.
 
-> **Do not cache `getAuthAbility()` across identity transitions:** Operations like `authSignIn`, `userImpersonationStart`, or `workspaceUpdate` rebuild `AuthAbility` in `RequestContext`. Call `can()`, `authorize()`, or `getAuthAbility()` at check time.
+> **Do not cache `getAuthAbility()` across identity transitions:** Operations like `authSignIn`, `userImpersonationStart`, or `workspaceUpdate` on the selected workspace rebuild `AuthAbility` in `RequestContext`. Call `can()`, `authorize()`, or `getAuthAbility()` at check time.
 
 ## Authorization Decorators: `@GuardAuthorize`, `@PreAuthorize` & `@PostAuthorize`
 

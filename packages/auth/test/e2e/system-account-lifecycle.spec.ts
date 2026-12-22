@@ -42,13 +42,13 @@ describe("system account and API-key lifecycle", () => {
     const issued = await issue();
     await asAdministrator((accounts) =>
       accounts.updateSystemAccount(issued.account.id, {
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       }),
     );
     await withKey(issued.apiKey, async (_em, activeModule) => {
       expect(
         resolveRequestPermissions(withAuthTestFeatures(options)).user,
-      ).toEqual(["user:read"]);
+      ).toEqual(["admin.user:read"]);
       await expect(
         activeModule
           .get(WorkspaceService)
@@ -92,14 +92,14 @@ describe("system account and API-key lifecycle", () => {
     const issued = await asAdministrator(async (accounts, keys) => {
       const account = await accounts.createSystemAccount({
         name: "Independent",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       });
       return {
         account,
         ...(await keys.createSystemApiKey({
           systemAccountId: account.id,
           name: "Independent",
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         })),
       };
     }, creator);
@@ -132,7 +132,9 @@ describe("system account and API-key lifecycle", () => {
         ...options.features,
         user: {
           adminRoles: ["operator"],
-          roles: { operator: ["system-account:write", "user:read"] },
+          roles: {
+            operator: ["admin.system-account:write", "admin.user:read"],
+          },
         },
       },
     };
@@ -153,10 +155,10 @@ describe("system account and API-key lifecycle", () => {
         ).toBe(false);
         const narrowed = await accounts.updateSystemAccount(issued.account.id, {
           enabled: true,
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         });
         expect(narrowed.enabled).toBe(true);
-        expect(narrowed.permissions).toEqual(["user:read"]);
+        expect(narrowed.permissions).toEqual(["admin.user:read"]);
         await accounts.updateSystemAccount(issued.account.id, {
           enabled: false,
         });
@@ -168,7 +170,7 @@ describe("system account and API-key lifecycle", () => {
     await asAdministrator((accounts) =>
       accounts.updateSystemAccount(issued.account.id, {
         enabled: true,
-        permissions: ["user:read", "workspace:read-any"],
+        permissions: ["admin.user:read", "admin.workspace:read"],
       }),
     );
     await asAdministrator(
@@ -197,7 +199,7 @@ describe("system account and API-key lifecycle", () => {
     const issued = await issue();
     await asAdministrator((_accounts, keys) =>
       keys.updateSystemApiKey(issued.entity.id, {
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       }),
     );
     const configuration: AuthModuleOptions = {
@@ -206,7 +208,9 @@ describe("system account and API-key lifecycle", () => {
         ...options.features,
         user: {
           adminRoles: ["operator"],
-          roles: { operator: ["system-account-api-key:write", "user:read"] },
+          roles: {
+            operator: ["admin.system-account-api-key:write", "admin.user:read"],
+          },
         },
       },
     };
@@ -227,7 +231,7 @@ describe("system account and API-key lifecycle", () => {
                 // Reproduce a stored key changing after hydration, before the account lock.
                 // This uses a database write so a stale managed instance cannot satisfy the check.
                 await em.nativeUpdate(ApiKey, issued.entity.id, {
-                  permissions: ["workspace:read-any"],
+                  permissions: ["admin.workspace:read"],
                 });
               }
             },
@@ -270,7 +274,7 @@ describe("system account and API-key lifecycle", () => {
           : kind === "system_account"
             ? em.create(SystemAccount, {
                 name: "Cascade system",
-                permissions: ["user:read"],
+                permissions: ["admin.user:read"],
               })
             : em.create(WorkspaceMember, {
                 workspace: tenant,
@@ -340,7 +344,7 @@ describe("system account and API-key lifecycle", () => {
 
   it("preserves the first revocation during concurrent requests and refreshes warmed authentication state", async () => {
     const { orm, administrator, asAdministrator, issue } = harness;
-    const issued = await issue(["user:read"]);
+    const issued = await issue(["admin.user:read"]);
     const auth = harness.module.get(ApiKeyAuthenticationService);
     const apiKeys = harness.module.get(ApiKeyService);
     await expect(auth.validate(issued.apiKey)).resolves.toMatchObject({
@@ -397,7 +401,7 @@ describe("system account and API-key lifecycle", () => {
 
   it("removes system keys on direct deletion of their system account", async () => {
     const { orm, asAdministrator, issue, withKey } = harness;
-    const issued = await issue(["user:read"]);
+    const issued = await issue(["admin.user:read"]);
     await orm.em.fork().nativeDelete(SystemAccount, issued.account.id);
     expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(0);
     await asAdministrator(async (_accounts, keys) => {
@@ -412,7 +416,7 @@ describe("system account and API-key lifecycle", () => {
 
   it("rejects revocation when the record was deleted after it was read", async () => {
     const { orm, asAdministrator, issue } = harness;
-    const issued = await issue(["user:read"]);
+    const issued = await issue(["admin.user:read"]);
     const em = orm.em.fork();
     const snapshot = await em.findOneOrFail(SystemApiKey, issued.entity.id);
     await orm.em.fork().nativeDelete(ApiKey, issued.entity.id);
@@ -429,7 +433,7 @@ describe("system account and API-key lifecycle", () => {
 
   it("enforces revocation field restrictions before writing an audit timestamp", async () => {
     const { orm, asAdministrator, issue, withKey } = harness;
-    const issued = await issue(["user:read"]);
+    const issued = await issue(["admin.user:read"]);
     const configuration: AuthModuleOptions = {
       ...options,
       buildAbility: ({ builder: { cannot } }) => {
@@ -458,7 +462,7 @@ describe("system account and API-key lifecycle", () => {
 
   it("rolls back account deletion and cascaded key deletion together with the surrounding transaction", async () => {
     const { orm, asAdministrator, issue, withKey } = harness;
-    const issued = await issue(["user:read"]);
+    const issued = await issue(["admin.user:read"]);
     await asAdministrator(async (accounts) => {
       const em = orm.em.fork({ disableContextResolution: true });
       RequestContext.set(EntityManager, em);
@@ -480,8 +484,8 @@ describe("system account and API-key lifecycle", () => {
 
   it("cascades only keys matching the deleted system account discriminator even when UUIDs collide across owner types", async () => {
     const { orm, asAdministrator, issue, withKey } = harness;
-    const issued = await issue(["user:read"]);
-    const unrelated = await issue(["user:read"]);
+    const issued = await issue(["admin.user:read"]);
+    const unrelated = await issue(["admin.user:read"]);
     const seed = orm.em.fork();
     const collidingUser = seed.create(User, {
       id: issued.account.id,
@@ -493,7 +497,7 @@ describe("system account and API-key lifecycle", () => {
       name: "Sibling credential",
       key: hashApiKey(randomUUID()),
       systemAccount: issued.account,
-      permissions: ["user:read"],
+      permissions: ["admin.user:read"],
     });
     const otherScope = seed.create(UserApiKey, {
       name: "Other owner type",
@@ -529,7 +533,7 @@ describe("system account and API-key lifecycle", () => {
 
   it("enforces field restrictions when renaming a system key while still allowing revocation", async () => {
     const { orm, asAdministrator, issue } = harness;
-    const issued = await issue(["user:read"]);
+    const issued = await issue(["admin.user:read"]);
     const configuration: AuthModuleOptions = {
       ...options,
       buildAbility: ({ builder: { cannot } }) => {

@@ -21,14 +21,14 @@ describe("framework-owned request abilities", () => {
     (enabled) => {
       const workspace = new Workspace();
       const account = Object.assign(new SystemAccount(), {
-        permissions: ["workspace:update-any"],
+        permissions: ["admin.workspace:update"],
       });
       const apiKey = Object.assign(new SystemApiKey(), {
         systemAccount: {
           id: account.id,
           unwrap: () => account,
         } as ApiKey["systemAccount"],
-        permissions: ["workspace:update-any"],
+        permissions: ["admin.workspace:update"],
       });
       stageIdentity({ apiKey, user: null, member: null, workspace });
       const configure = vi.fn(
@@ -40,7 +40,7 @@ describe("framework-owned request abilities", () => {
           expect(context.workspacePermissions).toEqual([]);
           if (
             context.workspace &&
-            permissions.includes("workspace:update-any")
+            permissions.includes("admin.workspace:update")
           ) {
             can("write", "Report", {
               workspaceId: context.workspace.id,
@@ -130,7 +130,7 @@ describe("framework-owned request abilities", () => {
       member,
       apiKey: Object.assign(new UserApiKey(), {
         user,
-        permissions: ["user:read", "workspace:update"],
+        permissions: ["admin.user:read", "workspace:update"],
       }),
     });
     const ability = buildRequestAbility(
@@ -238,7 +238,7 @@ describe("framework-owned request abilities", () => {
     "provides credential-limited unified permissions for %s",
     (KeyType) => {
       const readPermission =
-        KeyType === SystemApiKey ? "workspace:read-any" : "article:read";
+        KeyType === SystemApiKey ? "admin.workspace:read" : "article:read";
       const user = Object.assign(new User(), {
         roles: [],
         permissions: ["article:read", "article:delete"],
@@ -252,7 +252,7 @@ describe("framework-owned request abilities", () => {
       });
       const account = Object.assign(new SystemAccount(), {
         enabled: true,
-        permissions: [readPermission, "user:delete"],
+        permissions: [readPermission, "admin.user:delete"],
       });
       const key = Object.assign(
         KeyType === UserApiKey
@@ -261,7 +261,7 @@ describe("framework-owned request abilities", () => {
             ? new WorkspaceApiKey()
             : new SystemApiKey(),
         {
-          permissions: [readPermission, "user:update"],
+          permissions: [readPermission, "admin.user:update"],
           ...(KeyType === UserApiKey
             ? { user }
             : KeyType === WorkspaceApiKey

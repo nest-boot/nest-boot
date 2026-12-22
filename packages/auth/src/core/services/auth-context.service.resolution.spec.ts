@@ -193,7 +193,7 @@ describe("unified request abilities", () => {
           expect(configure).toHaveBeenCalledOnce();
           expect(configure.mock.calls[0][0]).toMatchObject(current);
           expect(configure.mock.calls[0][0].userPermissions).toContain(
-            "user:read",
+            "admin.user:read",
           );
           expect(configure.mock.calls[0][0].workspacePermissions).toContain(
             "workspace-member:write",
@@ -206,65 +206,80 @@ describe("unified request abilities", () => {
       );
     });
 
-    it("keeps workspace conditions on entities and serialized client subjects", async () => {
-      await RequestContext.run(
-        () => {
-          const current = identity();
-          stageIdentity(current);
-          const ability = buildRequestAbility(
-            withAuthTestFeatures({
-              features: { workspace: { enabled: true } },
-            }),
-          );
-          const restored = createMongoAbility(serializeAbilityRules(ability));
-          for (const Entity of [
-            WorkspaceMember,
-            WorkspaceInvitation,
-            WorkspaceApiKey,
-          ]) {
-            const own = Object.assign(new Entity(), {
-              ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
-              workspace: ref(Workspace, current.workspace),
-              member: ref(WorkspaceMember, current.member),
-            });
-            const other = Object.assign(new Entity(), {
-              ...(Entity === WorkspaceMember ? { type: "USER" as const } : {}),
-              workspace: ref(Workspace, persistedEntity(new Workspace())),
-              member: ref(
-                WorkspaceMember,
-                Object.assign(persistedEntity(new WorkspaceMember()), {
-                  type: "USER" as const,
-                  workspace: ref(Workspace, persistedEntity(new Workspace())),
-                }),
-              ),
-            });
-            expect(ability.can("write", Entity)).toBe(true);
-            expect(ability.can("write", own)).toBe(true);
-            expect(ability.can("write", other)).toBe(false);
+    it.each(["user", "admin"])(
+      "keeps workspace conditions on entities and serialized client subjects for %s",
+      async (role) => {
+        await RequestContext.run(
+          () => {
+            const current = identity();
+            current.user.roles = [role];
+            stageIdentity(current);
+            const ability = buildRequestAbility(
+              withAuthTestFeatures({
+                features: { workspace: { enabled: true } },
+              }),
+            );
+            const restored = createMongoAbility(serializeAbilityRules(ability));
+            for (const Entity of [
+              WorkspaceMember,
+              WorkspaceInvitation,
+              WorkspaceApiKey,
+            ]) {
+              const own = Object.assign(new Entity(), {
+                ...(Entity === WorkspaceMember
+                  ? { type: "USER" as const }
+                  : {}),
+                workspace: ref(Workspace, current.workspace),
+                member: ref(WorkspaceMember, current.member),
+              });
+              const other = Object.assign(new Entity(), {
+                ...(Entity === WorkspaceMember
+                  ? { type: "USER" as const }
+                  : {}),
+                workspace: ref(Workspace, persistedEntity(new Workspace())),
+                member: ref(
+                  WorkspaceMember,
+                  Object.assign(persistedEntity(new WorkspaceMember()), {
+                    type: "USER" as const,
+                    workspace: ref(Workspace, persistedEntity(new Workspace())),
+                  }),
+                ),
+              });
+              expect(ability.can("write", Entity)).toBe(true);
+              expect(ability.can("write", own)).toBe(true);
+              expect(ability.can("write", other)).toBe(false);
+              expect(
+                restored.can(
+                  "write",
+                  subject(Entity.name, {
+                    workspaceId: own.workspaceId,
+                    type: "USER",
+                  }),
+                ),
+              ).toBe(true);
+              expect(
+                restored.can(
+                  "write",
+                  subject(Entity.name, { workspaceId: other.workspaceId }),
+                ),
+              ).toBe(false);
+            }
+            expect(ability.can("update", current.workspace)).toBe(true);
+            const otherWorkspace = persistedEntity(new Workspace());
+            expect(ability.can("update", otherWorkspace)).toBe(
+              role === "admin",
+            );
             expect(
               restored.can(
-                "write",
-                subject(Entity.name, {
-                  workspaceId: own.workspaceId,
-                  type: "USER",
-                }),
+                "update",
+                subject("Workspace", { id: otherWorkspace.id }),
               ),
-            ).toBe(true);
-            expect(
-              restored.can(
-                "write",
-                subject(Entity.name, { workspaceId: other.workspaceId }),
-              ),
-            ).toBe(false);
-          }
-          expect(ability.can("update", current.workspace)).toBe(true);
-          expect(ability.can("update", persistedEntity(new Workspace()))).toBe(
-            false,
-          );
-        },
-        { type: "test" },
-      );
-    });
+            ).toBe(role === "admin");
+          },
+          { type: "test" },
+        );
+      },
+    );
 
     it.each(["missing", "disabled", "other-workspace", "other-user"])(
       "omits workspace grants for a %s membership",

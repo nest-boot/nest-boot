@@ -2,8 +2,8 @@ import { type Opt, type Ref } from "@mikro-orm/core";
 import { Entity, ManyToOne } from "@mikro-orm/decorators/legacy";
 import { Field, HideField, ObjectType } from "@nest-boot/graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { User } from "../../core/entities/user.entity.js";
-import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
 import { ApiKey } from "./api-key.entity.js";
 
 const kind = "user";
@@ -28,7 +28,7 @@ export class UserApiKey extends ApiKey {
   declare user: Ref<User>;
 
   /** Operations allowed by this credential. */
-  @Field(() => [UserApiKeyPermission], {
+  @Field(() => [Permission], {
     description:
       "Scoped permissions granted to this personal API key (an empty list inherits the owner's allowed permissions).",
   })

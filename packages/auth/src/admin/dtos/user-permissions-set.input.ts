@@ -1,7 +1,7 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { UserPermission } from "../../core/enums/user-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** Replaces application permissions on a user. */
 @InputType({
@@ -11,7 +11,7 @@ import { UserPermission } from "../../core/enums/user-permission.enum.js";
 export class UserPermissionsSetInput {
   /** Complete replacement permission list. */
   @ZodField((z) => z.array(z.string()))
-  @Field(() => [UserPermission], {
+  @Field(() => [Permission], {
     description:
       "Complete list of explicit platform permissions to store on the user (an empty list removes all direct grants).",
   })

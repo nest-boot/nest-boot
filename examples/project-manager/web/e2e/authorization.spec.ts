@@ -44,7 +44,7 @@ test("limits user detail queries and actions to the administrator's abilities", 
         { id: currentUser.id, input: { permissions } },
       );
     };
-    await setPermissions(["USER__READ"]);
+    await setPermissions(["ADMIN__USER__READ"]);
     await page.goto("/admin/users/create");
     await expect(page).toHaveURL(/\/admin\/users(?:\?.*)?$/);
     await expect(
@@ -73,7 +73,7 @@ test("limits user detail queries and actions to the administrator's abilities", 
     for (const button of await buttons.all())
       await expect(button).toBeDisabled();
 
-    await setPermissions(["USER__READ", "USER__UPDATE"]);
+    await setPermissions(["ADMIN__USER__READ", "ADMIN__USER__UPDATE"]);
     await page.reload();
     await expect(page.getByLabel("Name", { exact: true })).toBeEnabled();
     await expect(page.getByLabel("Email", { exact: true })).toBeDisabled();
@@ -105,9 +105,9 @@ test("limits user detail queries and actions to the administrator's abilities", 
     );
 
     await setPermissions([
-      "USER__READ",
-      "USER__SET_ROLES",
-      "USER__SET_PERMISSIONS",
+      "ADMIN__USER__READ",
+      "ADMIN__USER__SET_ROLES",
+      "ADMIN__USER__SET_PERMISSIONS",
     ]);
     await page.reload();
     await expect(
@@ -145,7 +145,7 @@ test("limits user detail queries and actions to the administrator's abilities", 
     await graphqlRequest(
       adminPage.request,
       "mutation ($id: ID!, $input: UserPermissionsSetInput!) { userPermissionsSet(id: $id, input: $input) { id } }",
-      { id: target.id, input: { permissions: ["USER__DELETE"] } },
+      { id: target.id, input: { permissions: ["ADMIN__USER__DELETE"] } },
     );
     await page.reload();
     await expect(

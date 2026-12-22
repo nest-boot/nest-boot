@@ -18,12 +18,12 @@ description: "多租户工作区请求解析、已验证与未验证工作区作
 
 `@nest-boot/auth` 在**选择目标工作区**与**拥有该工作区访问权限**之间划定了严格的安全边界：
 
-| 对比维度                | `@SelectedWorkspace()`（`selectedWorkspace` 查询）                                                                       | `@AuthWorkspace()`（`currentWorkspace` 查询）                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RequestContext` Token  | `SELECTED_WORKSPACE`                                                                                                     | `Workspace`                                                                                                                                              |
-| PostgreSQL RLS 会话变量 | `app.selected.workspace.id`                                                                                              | `app.auth.workspace.id`                                                                                                                                  |
-| 何时非空                | 只要 `X-Workspace` 或 `workspace` Cookie 匹配到已存在的 `Workspace` 记录即非空——**即使调用者未登录或并非该工作区成员**。 | **仅当**调用者在该工作区拥有 `ACTIVE` 成员身份（或使用具备有效 `workspace:*` 平台权限的 `SystemApiKey`，或使用归属该工作区的 `WorkspaceApiKey`）时非空。 |
-| 适用场景                | 公开的工作区切换外壳页、登录引导提示。                                                                                   | **所有租户领域业务逻辑、GraphQL Resolver、CASL 权限规则与 `mixinWorkspace` RLS 策略。**                                                                  |
+| 对比维度                | `@SelectedWorkspace()`（`selectedWorkspace` 查询）                                                                       | `@AuthWorkspace()`（`currentWorkspace` 查询）                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RequestContext` Token  | `SELECTED_WORKSPACE`                                                                                                     | `Workspace`                                                                                                                                                    |
+| PostgreSQL RLS 会话变量 | `app.selected.workspace.id`                                                                                              | `app.auth.workspace.id`                                                                                                                                        |
+| 何时非空                | 只要 `X-Workspace` 或 `workspace` Cookie 匹配到已存在的 `Workspace` 记录即非空——**即使调用者未登录或并非该工作区成员**。 | **仅当**调用者在该工作区拥有 `ACTIVE` 成员身份（或使用具备有效 `admin.workspace:*` 平台权限的 `SystemApiKey`，或使用归属该工作区的 `WorkspaceApiKey`）时非空。 |
+| 适用场景                | 公开的工作区切换外壳页、登录引导提示。                                                                                   | **所有租户领域业务逻辑、GraphQL Resolver、CASL 权限规则与 `mixinWorkspace` RLS 策略。**                                                                        |
 
 > **核心准则：** 在业务 Resolver 与 Controller 中请始终注入 `@AuthWorkspace()`（切勿使用 `@SelectedWorkspace()` 作为授权依据），并在租户实体上组合 `mixinWorkspace(BaseEntity)` 以自动绑定 `app.auth.workspace.id`。
 
@@ -41,7 +41,7 @@ description: "多租户工作区请求解析、已验证与未验证工作区作
 `WorkspaceMember` 独立存储工作区作用域内的显示名称 `name` 与可空联系邮箱 `email`（人工成员加入时从 `User` 初始化拷贝一份，后续可通过 `workspaceMemberUpdate` 在单个工作区内独立修改，不影响全局账号资料）。
 
 - **在工作区成员列表、负责人选择器与动态流中，请始终展示和检索 `WorkspaceMember.name` 与 `WorkspaceMember.email`**。
-- `WorkspaceMember.user` 指向全局平台 `User` 账号，受隐私保护——**仅当**用户通过 Cookie 会话查看自己的成员记录，或调用者拥有全局平台权限 `user:read` 时才允许解析。
+- `WorkspaceMember.user` 指向全局平台 `User` 账号，受隐私保护——**仅当**用户通过 Cookie 会话查看自己的成员记录，或调用者拥有全局平台权限 `admin.user:read` 时才允许解析。
 - 内置的 CASL 后置否定规则 `cannot("write", WorkspaceMember, ["status"], { id: member.id })` 确保任何成员都无法自行禁用或恢复自己的成员状态。
 
 ## `WorkspaceInvitation` 邮件邀请生命周期
@@ -112,13 +112,13 @@ mutation WorkspaceInvitationAccept($id: ID!) {
 ## `workspaceLeave` 与 `workspaceDelete` 的区别
 
 - **`workspaceLeave`（返回 `WorkspaceLeavePayload { memberId }`）**：任何当前活跃的人工成员均可主动退出所选工作区（不受工作区角色限制）。该操作**仅移除**当前调用者自己的 `WorkspaceMember` 记录（并级联清理该成员名下的 `WorkspaceApiKey`），同时清除 `RequestContext` 中的当前成员作用域。
-- **`workspaceDelete(id)`（返回 `WorkspaceDeletePayload { id }`）**：要求在当前工作区内拥有 `workspace:delete` 权限（默认仅授予 `owner`）。该操作从 PostgreSQL 中**永久物理删除** `Workspace` 记录，级联清理所有关联的 `WorkspaceMember`、`WorkspaceInvitation`、`WorkspaceApiKey` 以及配置了 `ON DELETE CASCADE` 的租户业务数据，并清空 `RequestContext` 中的工作区上下文。
+- **`workspaceDelete(id)`** 需要当前工作区的 `workspace:delete`（默认授予 `owner`）或平台的 `admin.workspace:delete`。此操作永久删除工作区，级联清理成员、邀请、成员密钥及配置了 `ON DELETE CASCADE` 的业务数据，返回 `WorkspaceDeletePayload { id }`。
 
 ## 内置工作区 GraphQL 操作一览
 
 `workspaceCreate` 和 `workspaceUpdate` 接受 `language` 和 `timezone`。数据库默认语言为 `en`，采用 ISO 639-1 代码，默认时区为 `UTC`，采用 IANA 时区名称。更新时省略字段会保留当前设置。
 
-> 关于跨租户平台级工作区管理操作（`workspaces`、`workspacesCount`、`platformWorkspace`、`platformWorkspaceUpdate`、`platformWorkspaceDelete`），请参阅[后台管理](/docs/auth/admin)。
+成员只能写入当前工作区。拥有[平台权限](/docs/auth/admin)的调用方可按 ID 跨工作区写入，操作使用独立的目标工作区 RLS 会话。只有目标为当前工作区时，提交后才会刷新或清除请求中的工作区上下文。
 
 | 操作名称                             | 类型     | 权限 / 身份要求                                               | 参数                                                  | 返回类型                                | 说明                                                                                                              |
 | ------------------------------------ | -------- | ------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -132,8 +132,8 @@ mutation WorkspaceInvitationAccept($id: ID!) {
 | `workspacePermissions`               | Query    | 成员读取或 `set-permissions`                                  | —                                                     | `[WorkspacePermissionOption!]!`         | 列出工作区权限目录及当前调用者是否可授予（`{ permission, grantable }`）。                                         |
 | `workspaceInvitation`                | Query    | 受邀者会话或 `workspace-member:invite`                        | `id: ID!`                                             | `WorkspaceInvitation`                   | 按 ID 查询工作区邀请（受邀者在加入前即可读取）。                                                                  |
 | `workspaceCreate`                    | Mutation | `workspace:create`                                            | `input: WorkspaceCreateInput!`                        | `WorkspaceCreatePayload!`               | 创建新工作区（`{ name, slug?, language?, timezone? }`），并将 `@AuthUser()` 设为 `creatorRole`（返回 `{ id }`）。 |
-| `workspaceUpdate`                    | Mutation | `workspace:update`                                            | `id: ID!, input: WorkspaceUpdateInput!`               | `WorkspaceUpdatePayload!`               | 更新所选工作区的 `name`、`slug`、`language` 或 `timezone`（返回 `{ id }`）。                                      |
-| `workspaceDelete`                    | Mutation | `workspace:delete`                                            | `id: ID!`                                             | `WorkspaceDeletePayload!`               | 永久删除所选工作区并级联清理租户资源（返回 `{ id }`）。                                                           |
+| `workspaceUpdate`                    | Mutation | `workspace:update` 或 `admin.workspace:update`                | `id: ID!, input: WorkspaceUpdateInput!`               | `WorkspaceUpdatePayload!`               | 更新目标工作区的 `name`、`slug`、`language` 或 `timezone`（返回 `{ id }`）。                                      |
+| `workspaceDelete`                    | Mutation | `workspace:delete` 或 `admin.workspace:delete`                | `id: ID!`                                             | `WorkspaceDeletePayload!`               | 永久删除目标工作区并级联清理租户资源（返回 `{ id }`）。                                                           |
 | `workspaceLeave`                     | Mutation | 活跃 `@AuthWorkspaceMember()`                                 | —                                                     | `WorkspaceLeavePayload!`                | 退出当前所选工作区，移除自身成员关系（返回 `{ memberId }`）。                                                     |
 | `workspaceMemberAdd`                 | Mutation | `workspace-member:write` 或 `workspace-service-account:write` | `input: WorkspaceMemberAddInput!`                     | `WorkspaceMemberAddPayload!`            | 按邮箱直接添加已有 `USER` 或创建 `SERVICE_ACCOUNT` 成员（返回 `{ id }`）。                                        |
 | `workspaceMemberUpdate`              | Mutation | `workspace-member:write` 或 `workspace-service-account:write` | `id: ID!, input: WorkspaceMemberUpdateInput!`         | `WorkspaceMemberUpdatePayload`          | 更新成员在工作区内的 `name`、`email` 或 `status`（返回 `{ id }`）。                                               |
@@ -153,15 +153,15 @@ mutation WorkspaceInvitationAccept($id: ID!) {
 
 ### `WorkspaceService`
 
-| 方法                                          | 签名                                                                                             | 说明                                                                                    |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                                        | 校验读取权限并返回当前活跃工作区；未选择时返回 `null`。                                 |
-| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                                   | 按 ID 或 slug 查找 `user` 拥有 `ACTIVE` 成员身份的工作区。                              |
-| `getWorkspaceConnectionByUser`                | `(user: User, args: ConnectionArgsInterface<Workspace>) => Promise<ConnectionResult<Workspace>>` | 游标分页查询当前会话用户已加入的工作区。                                                |
-| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                                 | 检查工作区 `slug` 是否已被占用（需 `workspace:create`）。                               |
-| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                              | 原子创建 `Workspace` 及初始 `ACTIVE` 所有者 `WorkspaceMember`。                         |
-| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>`          | 更新当前工作区的 `name`、`slug`、`language` 或 `timezone` 并同步刷新 `RequestContext`。 |
-| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                         | 永久物理删除当前工作区并清理上下文状态。                                                |
+| 方法                                          | 签名                                                                                             | 说明                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                                        | 校验读取权限并返回当前活跃工作区；未选择时返回 `null`。         |
+| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                                   | 按 ID 或 slug 查找 `user` 拥有 `ACTIVE` 成员身份的工作区。      |
+| `getWorkspaceConnectionByUser`                | `(user: User, args: ConnectionArgsInterface<Workspace>) => Promise<ConnectionResult<Workspace>>` | 游标分页查询当前会话用户已加入的工作区。                        |
+| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                                 | 检查工作区 `slug` 是否已被占用（需 `workspace:create`）。       |
+| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                              | 原子创建 `Workspace` 及初始 `ACTIVE` 所有者 `WorkspaceMember`。 |
+| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>`          | 更新目标工作区的 `name`、`slug`、`language` 或 `timezone`。     |
+| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                         | 永久删除目标工作区并级联清理租户资源。                          |
 
 ### `WorkspaceMemberService`
 

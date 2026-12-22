@@ -132,10 +132,10 @@ describe("WorkspaceMemberService", () => {
     em.findOne.mockResolvedValue(null);
     await expect(
       workspaceMemberService.addWorkspaceMember(workspace, user, {
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       }),
     ).rejects.toThrow(
-      "Workspace member contains unknown permissions: user:read",
+      "Workspace member contains unknown permissions: admin.user:read",
     );
     const member = createTestWorkspaceMember();
     await expect(

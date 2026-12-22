@@ -14,7 +14,6 @@ import { getWorkspaceApiKeysResourceKey } from "@/lib/resource-keys";
 import {
   getDefaultApiKeyPermissions,
   getPermissionOptions,
-  workspaceApiKeyPermissionValues,
 } from "@/lib/permissions";
 import { isAccessDenied } from "@/lib/auth-errors";
 import { useAuthWorkspaceMemberContext } from "../../contexts/auth-workspace-member-context";
@@ -166,7 +165,6 @@ function CreateApiKeyPage() {
       canCreateWorkspaceServiceAccount={canCreateWorkspaceServiceAccount}
       listPath={`/workspaces/${workspaceSlug}/api-keys`}
       listSearch={backSearch}
-      permissionValues={workspaceApiKeyPermissionValues}
       permissionOptions={getPermissionOptions(permissionOptions)}
       defaultPermissions={getDefaultApiKeyPermissions(permissionOptions)}
       onSave={async (input) => {

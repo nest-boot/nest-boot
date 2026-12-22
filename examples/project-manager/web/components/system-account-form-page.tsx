@@ -9,7 +9,7 @@ import {
   submitForm,
 } from "@/lib/form";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
-import { SystemAccountPermission } from "@/gql/graphql";
+import { Permission } from "@/gql/graphql";
 import { Page } from "@/components/thread-ui/page";
 import {
   PageLayout,
@@ -38,7 +38,7 @@ interface Account {
   name: string;
   enabled: boolean;
   updatedAt: string;
-  permissions: Array<SystemAccountPermission>;
+  permissions: Array<Permission>;
   createdById?: string | null;
 }
 interface Props {
@@ -48,15 +48,15 @@ interface Props {
   canEditPermissions?: boolean;
   canToggle?: boolean;
   canReadKeys?: boolean;
-  options: ReadonlyArray<PermissionOption<SystemAccountPermission>>;
+  options: ReadonlyArray<PermissionOption<Permission>>;
   onSave: (
     input: {
       name: string;
-      permissions: Array<SystemAccountPermission>;
+      permissions: Array<Permission>;
     },
     changes: Partial<{
       name: string;
-      permissions: Array<SystemAccountPermission>;
+      permissions: Array<Permission>;
     }>,
   ) => Promise<void>;
   onToggle?: () => Promise<void>;
@@ -87,8 +87,7 @@ export function SystemAccountFormPage({
   const metadataChanges = useFormChanges(
     {
       name: account?.name.trim() ?? "",
-      permissions:
-        account?.permissions ?? ([] as Array<SystemAccountPermission>),
+      permissions: account?.permissions ?? ([] as Array<Permission>),
     },
     {
       revision: account?.updatedAt,
@@ -106,7 +105,7 @@ export function SystemAccountFormPage({
           .trim()
           .min(1, t("api-key:form.name.required"))
           .max(255, t("api-key:form.name.too_long")),
-        permissions: z.array(z.enum(SystemAccountPermission)),
+        permissions: z.array(z.enum(Permission)),
       }),
     },
 

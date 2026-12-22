@@ -270,10 +270,10 @@ describe("session transitions and profile reloads", () => {
     const user = Object.assign(persistedEntity(new User()), {
       id: "user",
       name: "New name",
-      permissions: ["user:read", "user:delete"],
+      permissions: ["admin.user:read", "admin.user:delete"],
     });
     const key = Object.assign(persistedEntity(new UserApiKey()), {
-      permissions: ["user:read"],
+      permissions: ["admin.user:read"],
     });
     const findOne = vi.fn().mockResolvedValue(user);
     const { service, em } = createTransitionMocks(findOne);
@@ -342,7 +342,7 @@ describe("session transitions and profile reloads", () => {
   it("replaces stale identity and abilities when adopting a newly issued session and rejects invalid/banned sessions", async () => {
     const user = Object.assign(persistedEntity(new User()), {
       id: "new-user",
-      permissions: ["user:read"],
+      permissions: ["admin.user:read"],
     });
     const session = Object.assign(persistedEntity(new Session()), {
       user: { id: user.id },

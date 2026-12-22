@@ -82,9 +82,9 @@ const start = async (name: string, fail = false) => {
   containers.add(fail ? module : app);
   await app.init();
   const sdl = await readFile(autoSchemaFile, "utf8");
-  expect(sdl).toContain("enum UserPermission");
+  expect(sdl).toContain("enum Permission");
   expect(sdl).toContain(name.toUpperCase() + "__READ");
-  expect(sdl).not.toContain("scalar UserPermission");
+  expect(sdl).not.toContain("scalar Permission");
   return app;
 };
 
@@ -124,7 +124,7 @@ async function check(app: INestApplication, name: string, other: string) {
   expect(
     coerceInputValue({ roles: [other.toUpperCase()] }, input),
   ).toBeUndefined();
-  const permission = schema.getType("UserPermission");
+  const permission = schema.getType("Permission");
   assert(isEnumType(permission));
   expect(permission.coerceOutputValue(`${name}:read`)).toBe(
     `${name.toUpperCase()}__READ`,

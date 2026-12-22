@@ -13,7 +13,7 @@ test("preserves a system-account name draft while toggling its enabled state", a
     systemAccountCreate: { id: string };
   }>(
     page.request,
-    'mutation { systemAccountCreate(input: {name: "Original account", permissions: [USER__READ]}) { id } }',
+    'mutation { systemAccountCreate(input: {name: "Original account", permissions: [ADMIN__USER__READ]}) { id } }',
   );
   await page.goto(`/admin/system-accounts/${account.id}`);
   const name = page.getByLabel("Name", { exact: true });
@@ -45,7 +45,7 @@ test("preserves a system-account name draft while toggling its enabled state", a
   expect(data.systemAccount).toEqual({
     name: "Unsaved account draft",
     enabled: false,
-    permissions: ["USER__READ"],
+    permissions: ["ADMIN__USER__READ"],
   });
 });
 
@@ -66,7 +66,7 @@ test("manages system identities and credentials under admin, with one-time secre
     0,
   );
   await page.getByLabel("Name", { exact: true }).fill(initialName);
-  await getPermissionCheckbox(page, "USER__READ").check();
+  await getPermissionCheckbox(page, "ADMIN__USER__READ").check();
   let attempts = 0;
   let accountsCreated = 0;
   await page.route("**/graphql", async (route) => {
@@ -88,7 +88,7 @@ test("manages system identities and credentials under admin, with one-time secre
     initialName,
   );
   await page.getByLabel("Name", { exact: true }).fill(name);
-  await getPermissionCheckbox(page, "WORKSPACE__READ_ANY").check();
+  await getPermissionCheckbox(page, "ADMIN__WORKSPACE__READ").check();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const secretField = page.getByLabel("Key", { exact: true });
   await expect(secretField).toHaveValue(/^sys_[A-Za-z0-9_-]{64}$/);
@@ -117,7 +117,7 @@ test("manages system identities and credentials under admin, with one-time secre
     systemAccounts.edges[0].node.apiKeys.edges.map(({ node }) => node.id),
   ).toContain(keyId);
   await expect(
-    getPermissionCheckbox(page, "WORKSPACE__UPDATE_ANY"),
+    getPermissionCheckbox(page, "ADMIN__WORKSPACE__UPDATE"),
   ).toBeDisabled();
 
   const keyPath = new URL(page.url()).pathname;
@@ -150,14 +150,14 @@ test("manages system identities and credentials under admin, with one-time secre
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
       "Renamed deployment",
     );
-    await getPermissionCheckbox(page, "USER__READ").uncheck();
+    await getPermissionCheckbox(page, "ADMIN__USER__READ").uncheck();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect
       .poll(
         async () => (await (await read()).json()).errors?.[0]?.extensions.code,
       )
       .toBe("FORBIDDEN");
-    await getPermissionCheckbox(page, "USER__READ").check();
+    await getPermissionCheckbox(page, "ADMIN__USER__READ").check();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect
       .poll(async () => (await (await read()).json()).errors)
@@ -194,7 +194,7 @@ test("manages system identities and credentials under admin, with one-time secre
       systemApiKeyCreate: { apiKey: string; entity: { id: string } };
     }>(
       page.request,
-      'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "Cascaded system credential", permissions: [USER__READ]}) { apiKey entity { id } } }',
+      'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "Cascaded system credential", permissions: [ADMIN__USER__READ]}) { apiKey entity { id } } }',
       { id: accountId },
     );
     const activeCredential = await read(dependent.apiKey);
@@ -307,7 +307,7 @@ test("respects permission-field restrictions and sends only edited account field
     systemAccountCreate: { id: string };
   }>(
     page.request,
-    'mutation { systemAccountCreate(input: {name: "Field restricted", permissions: [USER__READ]}) { id } }',
+    'mutation { systemAccountCreate(input: {name: "Field restricted", permissions: [ADMIN__USER__READ]}) { id } }',
   );
   try {
     await page.route("**/graphql", async (route) => {
@@ -327,7 +327,9 @@ test("respects permission-field restrictions and sends only edited account field
       await route.fulfill({ response, json: body });
     });
     await page.goto(`/admin/system-accounts/${account.id}`);
-    await expect(getPermissionCheckbox(page, "USER__READ")).toBeDisabled();
+    await expect(
+      getPermissionCheckbox(page, "ADMIN__USER__READ"),
+    ).toBeDisabled();
     await page.getByLabel("Name", { exact: true }).fill("Updated name only");
     const request = page.waitForRequest(
       (request) =>
@@ -358,7 +360,7 @@ test("selects an existing system account and refreshes its key permission ceilin
   const keyName = uniqueSeed("existing-account-key");
   await page.goto("/admin/system-accounts/create");
   await page.getByLabel("Name", { exact: true }).fill(name);
-  await getPermissionCheckbox(page, "USER__READ").check();
+  await getPermissionCheckbox(page, "ADMIN__USER__READ").check();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   const accountId = new URL(page.url()).pathname
@@ -368,7 +370,7 @@ test("selects an existing system account and refreshes its key permission ceilin
   try {
     await page.goto("/admin/api-keys/create");
     await page.getByLabel("Name", { exact: true }).fill(keyName);
-    await getPermissionCheckbox(page, "WORKSPACE__READ_ANY").check();
+    await getPermissionCheckbox(page, "ADMIN__WORKSPACE__READ").check();
     const select = page.getByRole("combobox", {
       name: "System account",
       exact: true,
@@ -376,12 +378,12 @@ test("selects an existing system account and refreshes its key permission ceilin
     await select.fill(name);
     await page.getByRole("option", { name, exact: true }).click();
     await expect(
-      getPermissionCheckbox(page, "WORKSPACE__READ_ANY"),
+      getPermissionCheckbox(page, "ADMIN__WORKSPACE__READ"),
     ).toBeDisabled();
     await expect(
-      getPermissionCheckbox(page, "WORKSPACE__READ_ANY"),
+      getPermissionCheckbox(page, "ADMIN__WORKSPACE__READ"),
     ).not.toBeChecked();
-    await getPermissionCheckbox(page, "USER__READ").check();
+    await getPermissionCheckbox(page, "ADMIN__USER__READ").check();
     let createdAccounts = 0;
     page.on("request", (request) => {
       if (

@@ -14,7 +14,6 @@ import {
 } from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { createAbilitySubject } from "@/lib/ability";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import {
   formValue,
@@ -175,10 +174,7 @@ function WorkspaceTriage() {
     return (
       <div className="space-y-3 rounded-md border p-4">
         <p>{t("triage.setup")}</p>
-        {ability.can(
-          "update",
-          createAbilitySubject("Workspace", workspace),
-        ) && (
+        {ability.can("write", "IssueStatus") && (
           <Button
             loading={enabling.loading}
             onClick={() =>

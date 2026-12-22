@@ -1,6 +1,6 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** A user API-key permission and whether the caller may grant it. */
 @ObjectType({
@@ -9,7 +9,7 @@ import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
 })
 export class UserApiKeyPermissionOption {
   /** Permission from the complete API-key catalog. */
-  @Field(() => UserApiKeyPermission, {
+  @Field(() => Permission, {
     description: "Personal API key permission represented by this option.",
   })
   permission!: string;

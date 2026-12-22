@@ -1,17 +1,12 @@
 import type { DynamicEnumType } from "@nest-boot/graphql";
 import * as fc from "fast-check";
 
-import { SystemAccountPermission } from "../../admin/enums/system-account-permission.enum.js";
-import { SystemApiKeyPermission } from "../../api-key/enums/system-api-key-permission.enum.js";
-import { UserApiKeyPermission } from "../../api-key/enums/user-api-key-permission.enum.js";
-import { WorkspaceApiKeyPermission } from "../../api-key/enums/workspace-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 import { OAuthScope } from "../../oauth-provider/enums/oauth-scope.enum.js";
 import { WorkspaceInvitationStatus } from "../../workspace/enums/workspace-invitation-status.enum.js";
 import { WorkspaceMemberStatus } from "../../workspace/enums/workspace-member-status.enum.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
-import { WorkspacePermission } from "../../workspace/enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../../workspace/enums/workspace-role.enum.js";
-import { UserPermission } from "../enums/user-permission.enum.js";
 import { UserRole } from "../enums/user-role.enum.js";
 import type { AuthFeatureOptions } from "../interfaces/auth-feature-options.interface.js";
 import { createAuthEnums } from "./create-auth-enums.util.js";
@@ -23,7 +18,7 @@ const expectCatalogs = (
   const types = createAuthEnums(features)
     .filter((entry) => "values" in entry)
     .map(({ type }) => type);
-  const expected = [UserPermission, UserRole, ...extra];
+  const expected = [Permission, UserRole, ...extra];
   expect(types).toHaveLength(expected.length);
   for (const type of expected) {
     expect(types).toContain(type);
@@ -35,11 +30,11 @@ it("omits disabled catalogs even before schema reachability is evaluated", () =>
   expectCatalogs({
     apiKey: { workspace: { enabled: true }, system: { enabled: true } },
   });
-  expectCatalogs({ admin: { enabled: true } }, SystemAccountPermission);
-  expectCatalogs({ apiKey: { user: { enabled: true } } }, UserApiKeyPermission);
+  expectCatalogs({ admin: { enabled: true } });
+  expectCatalogs({ apiKey: { user: { enabled: true } } });
 });
 
-it("registers workspace and system key permissions only with their management features", () => {
+it("shares Permission across credential types and gates workspace types by feature", () => {
   const staticEnums = [
     WorkspaceInvitationStatus,
     WorkspaceMemberStatus,
@@ -51,11 +46,7 @@ it("registers workspace and system key permissions only with their management fe
     expect(enabled).toContain(type);
     expect(disabled).not.toContain(type);
   }
-  expectCatalogs(
-    { workspace: { enabled: true } },
-    WorkspaceRole,
-    WorkspacePermission,
-  );
+  expectCatalogs({ workspace: { enabled: true } }, WorkspaceRole);
   expectCatalogs(
     {
       workspace: { enabled: true },
@@ -63,14 +54,10 @@ it("registers workspace and system key permissions only with their management fe
       apiKey: { workspace: { enabled: true }, system: { enabled: true } },
     },
     WorkspaceRole,
-    WorkspacePermission,
-    WorkspaceApiKeyPermission,
-    SystemAccountPermission,
-    SystemApiKeyPermission,
   );
 });
 
-it("keeps user, workspace and delegated grants separate when applications share user options", async () => {
+it("unifies enabled grants and isolates delegated scopes when applications share user options", async () => {
   const grants = fc.subarray([
     "report:read",
     "report:write",
@@ -106,15 +93,11 @@ it("keeps user, workspace and delegated grants separate when applications share 
                 .sort()
             );
           };
-          expect(reportGrants(UserPermission)).toEqual([...userGrants].sort());
-          expect(reportGrants(UserApiKeyPermission)).toEqual(
+          expect(reportGrants(Permission)).toEqual(
             [
               ...new Set([...userGrants, ...(enabled ? workspaceGrants : [])]),
             ].sort(),
           );
-          const workspace = enabled ? [...workspaceGrants].sort() : undefined;
-          expect(reportGrants(WorkspacePermission)).toEqual(workspace);
-          expect(reportGrants(WorkspaceApiKeyPermission)).toEqual(workspace);
           expect(reportGrants(OAuthScope)).toEqual(
             enabled ? delegated : undefined,
           );

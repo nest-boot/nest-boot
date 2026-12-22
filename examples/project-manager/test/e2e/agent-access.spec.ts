@@ -36,7 +36,7 @@ describe('Agent access (e2e)', () => {
       [owner.user.id],
     );
     const system = await ctx.gql(
-      'mutation { systemApiKeyCreate(input: { name: "System agent", permissions: [WORKSPACE__READ_ANY] }) { apiKey } }',
+      'mutation { systemApiKeyCreate(input: { name: "System agent", permissions: [ADMIN__WORKSPACE__READ] }) { apiKey } }',
       { cookies: owner.cookies },
     );
     expectNoGraphQLErrors(system);

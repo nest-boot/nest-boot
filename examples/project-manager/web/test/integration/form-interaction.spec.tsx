@@ -8,11 +8,7 @@ import { LoginForm } from "@/app/auth/components/login-form";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
 import { SystemAccountFormPage } from "@/components/system-account-form-page";
 import { WorkspaceServiceAccountForm } from "@/components/workspace-service-account-form";
-import {
-  SystemApiKeyPermission,
-  WorkspacePermission,
-  WorkspaceRole,
-} from "@/gql/graphql";
+import { Permission, WorkspaceRole } from "@/gql/graphql";
 import { graphql } from "@/gql";
 import { createAbility, createAbilitySubject } from "@/lib/ability";
 import { ensureTestI18n, renderWithRouter } from "./test-providers";
@@ -209,7 +205,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
               type: "SERVICE_ACCOUNT",
               name: "CI Runner",
               roles: [WorkspaceRole.MEMBER],
-              permissions: [WorkspacePermission.WORKSPACE__READ],
+              permissions: [Permission.WORKSPACE__READ],
             },
           },
         },
@@ -228,7 +224,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
               type: "SERVICE_ACCOUNT",
               name: "CI Runner",
               roles: [WorkspaceRole.MEMBER],
-              permissions: [WorkspacePermission.WORKSPACE__READ],
+              permissions: [Permission.WORKSPACE__READ],
             },
           },
         },
@@ -259,7 +255,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
             ]}
             permissionOptions={[
               {
-                permission: WorkspacePermission.WORKSPACE__READ,
+                permission: Permission.WORKSPACE__READ,
                 grantable: true,
               },
             ]}
@@ -324,9 +320,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
     const baseKey = {
       id: "key-1",
       name: "Initial key",
-      permissions: [
-        SystemApiKeyPermission.USER__READ,
-      ] as Array<SystemApiKeyPermission>,
+      permissions: [Permission.ADMIN__USER__READ] as Array<Permission>,
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
       revokedAt: null,
@@ -354,15 +348,14 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
         <ApiKeyFormPage
           apiKey={keyState}
           listPath="/admin/api-keys"
-          permissionValues={Object.values(SystemApiKeyPermission)}
           permissionOptions={[
             {
-              value: SystemApiKeyPermission.USER__READ,
+              value: Permission.ADMIN__USER__READ,
               name: "Read Users",
               description: "",
             },
             {
-              value: SystemApiKeyPermission.USER__UPDATE,
+              value: Permission.ADMIN__USER__UPDATE,
               name: "Update Users",
               description: "",
             },
@@ -388,8 +381,8 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
     updateServerKey({
       ...baseKey,
       permissions: [
-        SystemApiKeyPermission.USER__READ,
-        SystemApiKeyPermission.USER__UPDATE,
+        Permission.ADMIN__USER__READ,
+        Permission.ADMIN__USER__UPDATE,
       ],
       updatedAt: "2026-01-02T00:00:00.000Z",
     });

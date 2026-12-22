@@ -4,7 +4,6 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { t } from "i18next";
 import { adminApiKeysResourceKey } from "@/lib/resource-keys";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
-import { SystemApiKeyPermission } from "@/gql/graphql";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
 import {
   SYSTEM_API_KEY_DETAILS,
@@ -92,7 +91,6 @@ function Details() {
       )}
       listPath="/admin/api-keys"
       listSearch={backSearch}
-      permissionValues={Object.values(SystemApiKeyPermission)}
       permissionOptions={getPermissionOptions(permissionOptions)}
       permissionsHint={t("admin:system_accounts.key_permissions_hint")}
       onSave={async (_values, changes) => {

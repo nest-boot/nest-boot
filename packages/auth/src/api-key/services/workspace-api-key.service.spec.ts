@@ -450,8 +450,8 @@ describe("API-key management", () => {
                 enabled: true,
                 allowedPermissions: [
                   "workspace-member:write",
-                  "user:read",
-                  "user:delete",
+                  "admin.user:read",
+                  "admin.user:delete",
                   "workspace-member:invite",
                 ],
               },
@@ -459,8 +459,8 @@ describe("API-key management", () => {
                 enabled: true,
                 allowedPermissions: [
                   "workspace-member:write",
-                  "user:read",
-                  "user:delete",
+                  "admin.user:read",
+                  "admin.user:delete",
                   "workspace-member:invite",
                 ],
               },
@@ -469,7 +469,7 @@ describe("API-key management", () => {
         });
         const user = Object.assign(createTestUser(), {
           roles: ["user"],
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         });
         RequestContext.set(User, user);
         RequestContext.set(
@@ -494,12 +494,12 @@ describe("API-key management", () => {
         });
         const userOptions = service.getUserApiKeyPermissions(user);
         expect(userOptions).toContainEqual({
-          permission: "user:read",
+          permission: "admin.user:read",
           grantable: true,
           default: false,
         });
         expect(userOptions).toContainEqual({
-          permission: "user:delete",
+          permission: "admin.user:delete",
           grantable: false,
           default: false,
         });
@@ -516,7 +516,7 @@ describe("API-key management", () => {
         stageIdentity({
           apiKey: Object.assign(persistedEntity(new UserApiKey()), {
             user: ref(User, user),
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           }),
         });
         expect(
@@ -524,7 +524,7 @@ describe("API-key management", () => {
             .getUserApiKeyPermissions(user)
             .filter((option) => option.grantable)
             .map((option) => option.permission),
-        ).toEqual(["user:read"]);
+        ).toEqual(["admin.user:read"]);
       },
     );
     apiKeyTest(
@@ -715,7 +715,7 @@ describe("API-key management", () => {
         const { em, service } = createService({
           features: {
             apiKey: {
-              user: { enabled: true, defaultPermissions: ["user:read"] },
+              user: { enabled: true, defaultPermissions: ["admin.user:read"] },
               workspace: {
                 enabled: true,
                 defaultPermissions: ["workspace:update"],
@@ -734,7 +734,7 @@ describe("API-key management", () => {
           permissions: null,
         });
         await service.createUserApiKey(
-          Object.assign(createTestUser(), { permissions: ["user:read"] }),
+          Object.assign(createTestUser(), { permissions: ["admin.user:read"] }),
           {
             name: "Independent defaults for user keys",
           },
@@ -754,7 +754,7 @@ describe("API-key management", () => {
         expect(em.create).toHaveBeenNthCalledWith(
           3,
           UserApiKey,
-          expect.objectContaining({ permissions: ["user:read"] }),
+          expect.objectContaining({ permissions: ["admin.user:read"] }),
           undefined,
         );
       },

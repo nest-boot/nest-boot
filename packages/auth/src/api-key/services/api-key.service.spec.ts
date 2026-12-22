@@ -133,8 +133,8 @@ for (const [Entity, Owner, relation, subject] of [
       await expect(
         createTestApiKeyService(em).update(
           record,
-          { permissions: ["user:read"] },
-          ["user:read"],
+          { permissions: ["admin.user:read"] },
+          ["admin.user:read"],
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(writeQuery.execute.mock.calls).toHaveLength(0);

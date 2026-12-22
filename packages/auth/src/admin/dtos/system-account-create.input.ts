@@ -1,7 +1,8 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { SystemAccountPermission } from "../enums/system-account-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
+
 /** Administrator input for creating a system identity. */
 @InputType({
   description:
@@ -17,7 +18,7 @@ export class SystemAccountCreateInput {
   name!: string;
   /** Explicit platform grant ceiling; omitted grants no operations. */
   @ZodField((z) => z.array(z.string()).nullish())
-  @Field(() => [SystemAccountPermission], {
+  @Field(() => [Permission], {
     nullable: true,
     description:
       "Explicit platform permissions granted to this system account, capping the permissions its API keys may exercise. Defaults to empty when omitted.",

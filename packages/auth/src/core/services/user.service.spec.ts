@@ -198,29 +198,32 @@ describe("UserService", () => {
       features: {
         workspace: { enabled: true },
         user: {
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
           roles: {
-            auditor: ["user:read"],
+            auditor: ["admin.user:read"],
             user: [],
           },
         },
       },
     });
     const user = createUser({
-      permissions: ["session:read"],
+      permissions: ["admin.session:read"],
       roles: ["auditor", "user"],
     });
     expect(service.getEffectiveUserPermissions(user)).toEqual([
-      "user:read",
+      "admin.user:read",
       "workspace:create",
-      "session:read",
+      "admin.session:read",
     ]);
   });
 
   it("compares flattened permissions with exact permission casing", () => {
     const { service } = createService({
       features: {
-        user: { permissions: ["User:READ", "user:read"], roles: { user: [] } },
+        user: {
+          permissions: ["User:READ", "user:read"],
+          roles: { user: [] },
+        },
       },
     });
     const casedUser = createUser({
@@ -236,16 +239,16 @@ describe("UserService", () => {
 
     const multiUser = createUser({
       roles: ["user"],
-      permissions: ["user:read", "session:revoke"],
+      permissions: ["admin.user:read", "admin.session:revoke"],
     });
     expect(
       service.hasPermissions(multiUser, {
-        permissions: { session: ["revoke"], user: ["read"] },
+        permissions: { "admin.session": ["revoke"], "admin.user": ["read"] },
       }),
     ).toBe(true);
     expect(
       service.hasPermissions(multiUser, {
-        permissions: { user: ["delete"] },
+        permissions: { "admin.user": ["delete"] },
       }),
     ).toBe(false);
   });

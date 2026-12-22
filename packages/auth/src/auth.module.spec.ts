@@ -338,7 +338,7 @@ describe("AuthModule", () => {
   it("preserves hyphenated lifecycle roles in the auth adapter configuration", () => {
     createAuthWithFeatures({
       user: {
-        roles: { "super-admin": ["user:read"] },
+        roles: { "super-admin": ["admin.user:read"] },
         defaultRole: "super-admin",
         adminRoles: ["super-admin"],
       },
@@ -358,7 +358,7 @@ describe("AuthModule", () => {
         apiKey: {
           user: {
             enabled: true,
-            allowedPermissions: ["user:read", "workspace:update"],
+            allowedPermissions: ["admin.user:read", "workspace:update"],
             defaultPermissions: ["workspace:update"],
           },
           workspace: {
@@ -372,7 +372,7 @@ describe("AuthModule", () => {
     {
       features: {
         apiKey: {
-          user: { enabled: true, allowedPermissions: ["user:read"] },
+          user: { enabled: true, allowedPermissions: ["admin.user:read"] },
           workspace: { enabled: true, allowedPermissions: [] },
         },
       },
@@ -382,7 +382,7 @@ describe("AuthModule", () => {
         apiKey: {
           user: {
             enabled: true,
-            defaultPermissions: ["user:read", "workspace-member:invite"],
+            defaultPermissions: ["admin.user:read", "workspace-member:invite"],
           },
           workspace: {
             enabled: true,
@@ -396,8 +396,8 @@ describe("AuthModule", () => {
     ({ features: { apiKey } }) => {
       createAuthWithFeatures({
         user: {
-          permissions: ["user:read", "report:export"],
-          roles: { user: [], admin: ["user:read"] },
+          permissions: ["admin.user:read", "report:export"],
+          roles: { user: [], admin: ["admin.user:read"] },
         },
         workspace: {
           enabled: true,
@@ -415,7 +415,7 @@ describe("AuthModule", () => {
       {
         features: {
           user: {
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
             roles: { admin: ["unknown:delete"] },
           },
         },
@@ -517,12 +517,15 @@ describe("AuthModule", () => {
       {
         features: {
           apiKey: {
-            user: { enabled: true, defaultPermissions: ["user:read"] },
-            workspace: { enabled: true, defaultPermissions: ["user:read"] },
+            user: { enabled: true, defaultPermissions: ["admin.user:read"] },
+            workspace: {
+              enabled: true,
+              defaultPermissions: ["admin.user:read"],
+            },
           },
         },
       },
-      "features.apiKey.workspace.defaultPermissions contains unknown permissions: user:read",
+      "features.apiKey.workspace.defaultPermissions contains unknown permissions: admin.user:read",
     ],
     [
       "allowed permissions outside the configured catalogs",

@@ -677,7 +677,7 @@ describe('Workspace members (e2e)', () => {
     await ctx.migrationOrm.em
       .getConnection()
       .execute(
-        'update "user" set permissions = array[\'user:read\']::text[] where id = ?',
+        'update "user" set permissions = array[\'admin.user:read\']::text[] where id = ?',
         [owner.user.id],
       );
     const administrator = await gql(

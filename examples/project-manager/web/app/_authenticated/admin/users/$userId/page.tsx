@@ -14,7 +14,7 @@ import {
   resetFormAfterSave,
   submitForm,
 } from "@/lib/form";
-import { UserPermission, UserRole } from "@/gql/graphql";
+import { Permission, UserRole } from "@/gql/graphql";
 import { usePasswordPolicy } from "@/hooks/use-password-policy";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
@@ -365,7 +365,7 @@ function AdminUserDetails() {
         (option) => option.role === role && option.grantable,
       ),
     );
-  const canGrantPermissions = (permissions: Array<UserPermission>) =>
+  const canGrantPermissions = (permissions: Array<Permission>) =>
     permissions.every((permission) =>
       data?.userPermissions?.some(
         (option) => option.permission === permission && option.grantable,
@@ -478,7 +478,7 @@ function AdminUserDetails() {
     validators: {
       onDynamic: z.object({
         permissions: z
-          .array(z.enum(UserPermission))
+          .array(z.enum(Permission))
           .refine(canGrantPermissions, t("admin:user.permissions.invalid")),
       }),
     },

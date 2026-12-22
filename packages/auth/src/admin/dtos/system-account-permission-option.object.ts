@@ -1,6 +1,6 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-import { SystemAccountPermission } from "../enums/system-account-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** Platform grant choice bounded by the administrator and target account. */
 @ObjectType({
@@ -9,7 +9,7 @@ import { SystemAccountPermission } from "../enums/system-account-permission.enum
 })
 export class SystemAccountPermissionOption {
   /** Stored platform permission represented by this option. */
-  @Field(() => SystemAccountPermission, {
+  @Field(() => Permission, {
     description: "Platform permission represented by this option.",
   })
   permission!: string;

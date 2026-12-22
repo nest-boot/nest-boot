@@ -23,10 +23,13 @@ export function isAuthPermissionEnabled(
       DEFAULT_SYSTEM_ACCOUNT_PERMISSIONS.some(
         (allowed) => allowed === permission,
       ) &&
-      (features.workspace || !permission.startsWith("workspace:"))
+      (features.workspace || !permission.startsWith("admin.workspace:"))
     );
   }
-  if (scope === "workspace" && !features.workspace) {
+  if (
+    scope === "workspace" &&
+    (!features.workspace || permission.startsWith("admin."))
+  ) {
     return false;
   }
   if (permission.startsWith("user-api-key:")) {
@@ -35,22 +38,19 @@ export function isAuthPermissionEnabled(
   if (permission.startsWith("workspace-api-key:")) {
     return features.workspaceApiKey;
   }
-  if (permission.startsWith("system-account-api-key:")) {
+  if (permission.startsWith("admin.system-account-api-key:")) {
     return features.systemApiKeyManagement;
   }
-  if (
-    permission.startsWith("system-account:") ||
-    permission.startsWith("user:") ||
-    permission.startsWith("session:")
-  ) {
+  if (permission.startsWith("admin.workspace:")) {
+    return features.admin && features.workspace;
+  }
+  if (permission.startsWith("admin.")) {
     return features.admin;
   }
   if (permission.startsWith("workspace:")) {
     return (
       features.workspace &&
-      (scope === "workspace" ||
-        permission === "workspace:create" ||
-        features.admin)
+      (scope === "workspace" || permission === "workspace:create")
     );
   }
   return true;

@@ -4,227 +4,227 @@
     "description": "Select or deselect all permissions at once",
     "name": "All Permissions"
   },
-  "issue_read": {
+  "issue__read": {
     "name": "View Issues",
     "description": "View issues and shared views, and manage your private views for this resource"
   },
-  "issue_write": {
+  "issue__write": {
     "name": "Edit Issues",
-    "description": "Create, view, edit, archive, restore, and delete issues. View shared issue views and manage your private ones."
+    "description": "View, create, edit, archive, restore, and move issues to trash. View shared issue views and manage your private ones."
   },
-  "issue_history_read": {
+  "issue_history__read": {
     "name": "View Issue History",
     "description": "View past issue snapshots, including previous descriptions"
   },
-  "issue_label_read": {
+  "issue_label__read": {
     "name": "View Issue Labels",
     "description": "View issue labels"
   },
-  "issue_label_write": {
+  "issue_label__write": {
     "name": "Edit Issue Labels",
     "description": "Create, view, edit, and delete issue labels"
   },
-  "cycle_read": {
+  "cycle__read": {
     "name": "View Cycles",
     "description": "View the workspace cycle schedule and issue assignments"
   },
-  "issue_status_read": {
+  "issue_status__read": {
     "name": "View Issue Statuses",
     "description": "View issue statuses"
   },
-  "project_read": {
+  "project__read": {
     "name": "View Projects",
     "description": "View projects and shared views, and manage your private views for this resource"
   },
-  "project_write": {
+  "project__write": {
     "name": "Edit Projects",
     "description": "Create, view, edit, archive, restore, and delete projects. View shared project views and manage your private ones."
   },
-  "project_history_read": {
+  "project_history__read": {
     "name": "View Project History",
     "description": "View past project snapshots, including previous descriptions"
   },
-  "project_label_read": {
+  "project_label__read": {
     "name": "View Project Labels",
     "description": "View project labels"
   },
-  "project_label_write": {
+  "project_label__write": {
     "name": "Edit Project Labels",
     "description": "Create, view, edit, and delete project labels"
   },
-  "project_status_read": {
+  "project_status__read": {
     "name": "View Project Statuses",
     "description": "View project statuses"
   },
-  "comment_read": {
+  "comment__read": {
     "name": "View Comments",
     "description": "View issue comments"
   },
-  "comment_write": {
+  "comment__write": {
     "name": "Edit Comments",
-    "description": "Create, view, edit, and delete issue comments"
+    "description": "View comments and create, edit, or delete your own comments"
   },
-  "agent_skill_read": {
+  "agent_skill__read": {
     "name": "View Agent Skills",
     "description": "View personal and shared agent skills"
   },
-  "agent_skill_write": {
+  "agent_skill__write": {
     "name": "Edit Agent Skills",
     "description": "View personal and shared agent skills. Create, edit, and delete your personal agent skills."
   },
-  "workspace_file_read": {
+  "workspace_file__read": {
     "name": "View Workspace Files",
     "description": "View workspace files and shared views, and manage your private views for this resource"
   },
-  "workspace_file_write": {
+  "workspace_file__write": {
     "name": "Edit Workspace Files",
     "description": "Upload, view, edit, and delete workspace files. View shared file views and manage your private ones."
   },
-  "issue_manage": {
+  "issue__manage": {
     "name": "Manage Issues",
-    "description": "Manage issues and their custom field definitions in the current workspace"
+    "description": "Manage issues, including permanent deletion and custom field definitions"
   },
-  "project_manage": {
+  "project__manage": {
     "name": "Manage Projects",
     "description": "Manage projects and their custom field definitions in the current workspace"
   },
-  "user_create": {
+  "admin__user__create": {
     "name": "Create Users",
     "description": "Create user accounts"
   },
-  "user_read": {
+  "admin__user__read": {
     "name": "Read Users",
     "description": "View user accounts and profiles"
   },
-  "user_update": {
+  "admin__user__update": {
     "name": "Update Users",
     "description": "Change user profile details"
   },
-  "user_delete": {
+  "admin__user__delete": {
     "name": "Delete Users",
     "description": "Permanently delete user accounts"
   },
-  "user_set_roles": {
+  "admin__user__set_roles": {
     "name": "Set User Roles",
     "description": "Replace user roles within the grant ceiling"
   },
-  "user_set_permissions": {
+  "admin__user__set_permissions": {
     "name": "Set User Permissions",
     "description": "Replace direct user permissions within the grant ceiling"
   },
-  "user_set_email": {
+  "admin__user__set_email": {
     "name": "Set User Emails",
     "description": "Replace user email addresses"
   },
-  "user_set_password": {
+  "admin__user__set_password": {
     "name": "Set User Passwords",
     "description": "Replace user passwords"
   },
-  "user_ban": {
+  "admin__user__ban": {
     "name": "Ban Users",
     "description": "Ban or unban user accounts"
   },
-  "user_impersonate": {
+  "admin__user__impersonate": {
     "name": "Impersonate Users",
     "description": "Start sessions as other users"
   },
-  "user_impersonate_admin": {
+  "admin__user__impersonate_admin": {
     "name": "Impersonate Administrators",
     "description": "Allow administrator targets when impersonating users"
   },
-  "session_read": {
+  "admin__session__read": {
     "name": "Read Sessions",
     "description": "View user sessions"
   },
-  "session_revoke": {
+  "admin__session__revoke": {
     "name": "Revoke Sessions",
     "description": "Revoke user sessions"
   },
-  "user_api_key_read": {
+  "user_api_key__read": {
     "name": "Read Personal API Keys",
-    "description": "View personal API keys within the authorized scope"
+    "description": "View your own API keys"
   },
-  "user_api_key_write": {
+  "user_api_key__write": {
     "name": "Manage Personal API Keys",
-    "description": "Create, update, enable, disable, and delete personal API keys"
+    "description": "Create, update, and revoke personal API keys"
   },
-  "workspace_create": {
+  "workspace__create": {
     "name": "Create Workspaces",
     "description": "Create workspaces for the current user"
   },
-  "workspace_read": {
+  "workspace__read": {
     "name": "Read Workspace",
     "description": "View the selected workspace"
   },
-  "workspace_update": {
+  "workspace__update": {
     "name": "Update Workspace",
-    "description": "Change workspace settings"
+    "description": "Change the workspace name, URL slug, language, and time zone"
   },
-  "workspace_delete": {
+  "workspace__delete": {
     "name": "Delete Workspace",
     "description": "Permanently delete the workspace"
   },
-  "workspace_member_read": {
+  "workspace_member__read": {
     "name": "Read Members",
     "description": "View workspace user member profiles"
   },
-  "workspace_member_write": {
+  "workspace_member__write": {
     "name": "Manage Members",
     "description": "Add, update, disable, and remove user members; excludes changing roles and permissions"
   },
-  "workspace_member_set_roles": {
+  "workspace_member__set_roles": {
     "name": "Set Member Roles",
     "description": "Replace member roles within the grant ceiling"
   },
-  "workspace_member_set_permissions": {
+  "workspace_member__set_permissions": {
     "name": "Set Member Permissions",
     "description": "Replace direct member permissions within the grant ceiling"
   },
-  "workspace_member_invite": {
+  "workspace_member__invite": {
     "name": "Manage Member Invitations",
     "description": "View, create, and cancel workspace invitations"
   },
-  "workspace_api_key_read": {
+  "workspace_api_key__read": {
     "name": "Read Member API Keys",
     "description": "View API keys in the selected workspace"
   },
-  "workspace_api_key_write": {
+  "workspace_api_key__write": {
     "name": "Manage Member API Keys",
-    "description": "Create, update, enable, disable, and delete member API keys"
+    "description": "Create, update, and revoke member API keys"
   },
-  "workspace_service_account_read": {
+  "workspace_service_account__read": {
     "name": "Read Service Accounts",
     "description": "View service account profiles in the selected workspace"
   },
-  "workspace_service_account_write": {
+  "workspace_service_account__write": {
     "name": "Manage Service Accounts",
     "description": "Create, update, disable, and remove service accounts; changing roles or permissions also requires the corresponding member permission"
   },
-  "system_account_read": {
+  "admin__system_account__read": {
     "name": "Read System Accounts",
     "description": "View independent platform system accounts"
   },
-  "system_account_write": {
+  "admin__system_account__write": {
     "name": "Manage System Accounts",
     "description": "Create, update, enable, disable, and delete system accounts through an administrator session"
   },
-  "system_account_api_key_read": {
+  "admin__system_account_api_key__read": {
     "name": "Read System Account API Keys",
     "description": "View system account API key metadata through an administrator session"
   },
-  "system_account_api_key_write": {
+  "admin__system_account_api_key__write": {
     "name": "Manage System Account API Keys",
-    "description": "Create, update, enable, disable, and delete system account API keys through an administrator session"
+    "description": "Create, update, and revoke system account API keys through an administrator session"
   },
-  "workspace_read_any": {
+  "admin__workspace__read": {
     "name": "Read All Workspaces",
     "description": "View workspaces without requiring membership"
   },
-  "workspace_update_any": {
+  "admin__workspace__update": {
     "name": "Update Any Workspace",
     "description": "Change any workspace through platform administration"
   },
-  "workspace_delete_any": {
+  "admin__workspace__delete": {
     "name": "Delete Any Workspace",
     "description": "Permanently delete any workspace through platform administration"
   }

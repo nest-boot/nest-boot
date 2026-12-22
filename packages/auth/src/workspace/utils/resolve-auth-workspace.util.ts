@@ -37,7 +37,7 @@ export function resolveAuthWorkspace(
   }
   return getCurrentApiKey()?.kind === "system_account" &&
     resolveRequestPermissions(options).user.some((permission) =>
-      permission.startsWith("workspace:"),
+      permission.startsWith("admin.workspace:"),
     )
     ? workspace
     : null;

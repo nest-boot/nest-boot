@@ -9,7 +9,7 @@ import {
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { SystemApiKeyPermission } from "@/gql/graphql";
+import { Permission } from "@/gql/graphql";
 import { createAbility, createAbilitySubject } from "@/lib/ability";
 import apiKeyMessages from "../../locales/en/api-key.json";
 import common from "../../locales/en/common.json";
@@ -57,7 +57,7 @@ function wrapper({ children }: { children: ReactNode }) {
 const apiKey = {
   id: "key",
   name: "Deployment",
-  permissions: [] as Array<SystemApiKeyPermission>,
+  permissions: [] as Array<Permission>,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   revokedAt: null,
@@ -90,7 +90,6 @@ function access(fields: Array<string>) {
 const props = {
   apiKey,
   listPath: "/admin/api-keys",
-  permissionValues: Object.values(SystemApiKeyPermission),
   permissionOptions: [],
 };
 
@@ -106,8 +105,8 @@ describe("ApiKeyFormPage field authorization", () => {
           }),
       )
       .mockResolvedValue(undefined);
-    const read = SystemApiKeyPermission.USER__READ;
-    const update = SystemApiKeyPermission.USER__UPDATE;
+    const read = Permission.ADMIN__USER__READ;
+    const update = Permission.ADMIN__USER__UPDATE;
     const editor = (key: typeof apiKey) => (
       <ApiKeyFormPage
         {...props}
@@ -254,7 +253,7 @@ describe("ApiKeyFormPage field authorization", () => {
   it("renders a revoked key in a strictly read-only terminal state without Save, Revoke, or Delete actions", () => {
     const onSave = vi.fn();
     const onRevoke = vi.fn();
-    const read = SystemApiKeyPermission.USER__READ;
+    const read = Permission.ADMIN__USER__READ;
     render(
       <ApiKeyFormPage
         {...props}

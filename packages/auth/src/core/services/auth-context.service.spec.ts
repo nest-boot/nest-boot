@@ -44,7 +44,10 @@ describe("AuthContextService", () => {
         const user =
           credential === "service-account-key"
             ? null
-            : Object.assign(persistedEntity(new User()), { roles: ["admin"] });
+            : Object.assign(persistedEntity(new User()), {
+                roles: ["user"],
+                permissions: ["admin.user:read"],
+              });
         const member = Object.assign(persistedEntity(new WorkspaceMember()), {
           user,
           workspace,
@@ -280,7 +283,8 @@ describe("AuthContextService", () => {
           });
           const context = createTestAuthContext(em, options);
           const user = Object.assign(persistedEntity(new User()), {
-            roles: ["admin"],
+            roles: ["user"],
+            permissions: ["admin.user:read"],
           });
           const workspace = persistedEntity(new Workspace());
           const member = Object.assign(persistedEntity(new WorkspaceMember()), {

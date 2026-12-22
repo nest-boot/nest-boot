@@ -1,7 +1,7 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /**
  * Input for updating an API key.
@@ -30,7 +30,7 @@ export class WorkspaceApiKeyUpdateInput {
 
   /** API key permissions. */
   @ZodField((z) => z.array(z.string()).nullish())
-  @Field(() => [WorkspaceApiKeyPermission], {
+  @Field(() => [Permission], {
     nullable: true,
     description:
       "Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member.",

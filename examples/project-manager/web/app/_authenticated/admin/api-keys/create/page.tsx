@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useMutation } from "@apollo/client/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { t } from "i18next";
-import { SystemApiKeyPermission } from "@/gql/graphql";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
 import {
   SYSTEM_API_KEY_ACCOUNTS,
@@ -77,7 +76,6 @@ function Create() {
       canWrite
       listPath="/admin/api-keys"
       listSearch={backSearch}
-      permissionValues={Object.values(SystemApiKeyPermission)}
       permissionOptions={getPermissionOptions(permissionOptions)}
       defaultPermissions={getDefaultApiKeyPermissions(permissionOptions)}
       permissionsHint={t("admin:system_accounts.key_permissions_hint")}

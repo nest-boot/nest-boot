@@ -33,10 +33,10 @@ export const SYSTEM_ACCOUNT_TEST_OPTIONS: AuthModuleOptions = {
         enabled: true,
         defaultPrefix: "machine_",
         allowedPermissions: [
-          "user:read",
-          "workspace:read-any",
-          "workspace:update-any",
-          "workspace:delete-any",
+          "admin.user:read",
+          "admin.workspace:read",
+          "admin.workspace:update",
+          "admin.workspace:delete",
         ],
       },
     },
@@ -167,7 +167,9 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
       return await runAsAdministrator(module, user, callback);
     };
 
-    const issue = async (permissions = ["user:read", "workspace:read-any"]) =>
+    const issue = async (
+      permissions = ["admin.user:read", "admin.workspace:read"],
+    ) =>
       await asAdministrator(async (accounts, keys) => {
         const account = await accounts.createSystemAccount({
           name: randomUUID(),

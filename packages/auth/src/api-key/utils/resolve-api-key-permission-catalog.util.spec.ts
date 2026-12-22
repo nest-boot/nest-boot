@@ -2,10 +2,21 @@ import { normalizeApiKeyPermissions } from "./normalize-api-key-permissions.util
 import { resolveApiKeyPermissionCatalog } from "./resolve-api-key-permission-catalog.util.js";
 
 describe("API key catalog snapshots", () => {
+  it("omits workspace grants from system options when workspaces are disabled", () => {
+    const catalog = resolveApiKeyPermissionCatalog({}, "systemAccount");
+    expect(catalog.permissions).toEqual([
+      "admin.user:read",
+      "admin.user:update",
+      "admin.user:delete",
+    ]);
+    expect(catalog.allowed).toEqual(catalog.permissions);
+  });
+
   it.each(["user", "member", "systemAccount"] as const)(
     "normalizes %s grants with defaults and explicit empty values",
     (scope) => {
-      const permission = scope === "member" ? "workspace:update" : "user:read";
+      const permission =
+        scope === "member" ? "workspace:update" : "admin.user:read";
       const options = {
         features: {
           workspace: { enabled: true },
@@ -32,7 +43,7 @@ describe("API key catalog snapshots", () => {
       ).toThrow("duplicate permissions");
       expect(() =>
         normalizeApiKeyPermissions(options, scope, [
-          scope === "systemAccount" ? "user:delete" : "workspace:delete",
+          scope === "systemAccount" ? "admin.user:delete" : "workspace:delete",
         ]),
       ).toThrow("configured allowedPermissions");
       expect(() =>
@@ -82,6 +93,6 @@ describe("API key catalog snapshots", () => {
         { features: { workspace: { enabled: true } } },
         "user",
       ).allowed,
-    ).toContain("user:read");
+    ).toContain("admin.user:read");
   });
 });

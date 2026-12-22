@@ -6,11 +6,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { defaultFormOptions, handleFieldBlur, submitForm } from "@/lib/form";
 import { graphql } from "@/gql";
-import {
-  WorkspaceMemberType,
-  WorkspacePermission,
-  WorkspaceRole,
-} from "@/gql/graphql";
+import { Permission, WorkspaceMemberType, WorkspaceRole } from "@/gql/graphql";
 import { RoleCheckboxGroup } from "@/components/role-checkbox-group";
 import { PermissionCheckboxGroup } from "@/components/permission-checkbox-group";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
@@ -58,7 +54,7 @@ export function WorkspaceServiceAccountForm({
     defaultValues: {
       name: "",
       roles: [] as Array<WorkspaceRole>,
-      permissions: [] as Array<WorkspacePermission>,
+      permissions: [] as Array<Permission>,
     },
     validators: {
       onDynamic: z.object({
@@ -68,7 +64,7 @@ export function WorkspaceServiceAccountForm({
           .min(1, t("auth:form.name.required"))
           .max(255, t("common:validation.max_length", { max: 255 })),
         roles: z.array(z.enum(WorkspaceRole)),
-        permissions: z.array(z.enum(WorkspacePermission)),
+        permissions: z.array(z.enum(Permission)),
       }),
     },
 

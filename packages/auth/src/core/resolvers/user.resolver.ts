@@ -2,6 +2,7 @@ import { Args, Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 import type { GraphQLResolveInfo } from "graphql";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { AccountConnection } from "../dtos/account.connection.js";
 import { AccountConnectionArgs } from "../dtos/account-connection.args.js";
@@ -10,7 +11,6 @@ import { SessionConnectionArgs } from "../dtos/session-connection.args.js";
 import type { Account } from "../entities/account.entity.js";
 import type { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
-import { UserPermission } from "../enums/user-permission.enum.js";
 import { AccountService } from "../services/account.service.js";
 import { SessionService } from "../services/session.service.js";
 
@@ -23,7 +23,7 @@ export class UserResolver {
    * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [UserPermission], {
+  @ResolveField(() => [Permission], {
     description:
       "Explicit platform permission grants stored on this user account.",
   })

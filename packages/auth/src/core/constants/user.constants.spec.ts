@@ -14,36 +14,36 @@ describe("DEFAULT_USER_ROLES", () => {
   });
 
   it("declares the complete default user permission catalog", () => {
-    expect(DEFAULT_USER_PERMISSIONS).toContain("user:set-roles");
-    expect(DEFAULT_USER_PERMISSIONS).toContain("session:revoke");
+    expect(DEFAULT_USER_PERMISSIONS).toContain("admin.user:set-roles");
+    expect(DEFAULT_USER_PERMISSIONS).toContain("admin.session:revoke");
   });
 
   it("grants administration to admins and explicit workspace creation to users", () => {
     expect(DEFAULT_USER_ROLES).toEqual({
       admin: [
-        "user:create",
-        "user:read",
-        "user:set-roles",
-        "user:set-permissions",
-        "user:ban",
-        "user:impersonate",
-        "user:impersonate-admin",
-        "user:delete",
-        "user:set-password",
-        "user:set-email",
-        "user:update",
-        "session:read",
-        "session:revoke",
+        "admin.user:create",
+        "admin.user:read",
+        "admin.user:set-roles",
+        "admin.user:set-permissions",
+        "admin.user:ban",
+        "admin.user:impersonate",
+        "admin.user:impersonate-admin",
+        "admin.user:delete",
+        "admin.user:set-password",
+        "admin.user:set-email",
+        "admin.user:update",
+        "admin.session:read",
+        "admin.session:revoke",
         "user-api-key:read",
         "user-api-key:write",
         "workspace:create",
-        "workspace:read-any",
-        "workspace:update-any",
-        "workspace:delete-any",
-        "system-account:read",
-        "system-account:write",
-        "system-account-api-key:read",
-        "system-account-api-key:write",
+        "admin.workspace:read",
+        "admin.workspace:update",
+        "admin.workspace:delete",
+        "admin.system-account:read",
+        "admin.system-account:write",
+        "admin.system-account-api-key:read",
+        "admin.system-account-api-key:write",
       ],
       user: ["workspace:create"],
     });

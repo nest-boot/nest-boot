@@ -1,8 +1,8 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
+import { Permission } from "../../common/enums/permission.enum.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
-import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../enums/workspace-role.enum.js";
 
 /** Input for directly adding a workspace member. */
@@ -40,7 +40,7 @@ export class WorkspaceMemberAddInput {
 
   /** Initial direct permissions, limited to the issuer's workspace grants. */
   @ZodField((z) => z.array(z.string()).optional())
-  @Field(() => [WorkspacePermission], {
+  @Field(() => [Permission], {
     nullable: true,
     description:
       "Additional explicit workspace permissions to grant directly to the member.",

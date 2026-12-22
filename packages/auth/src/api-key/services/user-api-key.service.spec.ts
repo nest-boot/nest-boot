@@ -177,7 +177,7 @@ describe("API-key management", () => {
             undefined,
             withAuthTestFeatures(options),
           ).refresh();
-          const permissions = ["user:read"];
+          const permissions = ["admin.user:read"];
           const key = Object.assign(new UserApiKey(), {
             id: "stale-key",
             permissions,
@@ -393,10 +393,10 @@ describe("API-key management", () => {
       async () => {
         const { em, service } = createService();
         const user = createTestUser();
-        user.permissions = ["user:read"];
+        user.permissions = ["admin.user:read"];
         const created = await service.createUserApiKey(user, {
           name: "Personal automation",
-          permissions: ["user:read", "workspace:update"],
+          permissions: ["admin.user:read", "workspace:update"],
         });
         expect(em.create).toHaveBeenCalledWith(
           UserApiKey,
@@ -451,9 +451,9 @@ describe("API-key management", () => {
       "allows user keys to combine configured user and workspace permissions",
       async () => {
         const { em, service } = createService();
-        const permissions = ["user:read", "workspace:update"];
+        const permissions = ["admin.user:read", "workspace:update"];
         const user = createTestUser();
-        user.permissions = ["user:read"];
+        user.permissions = ["admin.user:read"];
         await service.createUserApiKey(user, {
           name: "Cross-scope automation",
           permissions,
@@ -479,16 +479,16 @@ describe("API-key management", () => {
         await expect(
           service.createUserApiKey(user, {
             name: "Escalated user key",
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           }),
         ).rejects.toThrow(
-          "User API key permissions exceed owner permissions: user:read",
+          "User API key permissions exceed owner permissions: admin.user:read",
         );
         user.roles = ["admin"];
         await expect(
           service.createUserApiKey(user, {
             name: "Administrator key",
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           }),
         ).resolves.toBeDefined();
         expect(em.create).toHaveBeenCalledTimes(2);
@@ -501,46 +501,46 @@ describe("API-key management", () => {
         const user = Object.assign(createTestUser(), { roles: ["admin"] });
         const targetKey = Object.assign(new UserApiKey(), {
           user: ref(User, user),
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         });
         em.findOne.mockResolvedValue(targetKey);
         const authenticatingKey = Object.assign(new UserApiKey(), {
           user: ref(User, user),
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
         });
         await RequestContext.run(async () => {
           RequestContext.set<ApiKeyRecord | null>(ApiKey, authenticatingKey);
           await expect(
             service.createUserApiKey(user, {
               name: "Escalated delegated key",
-              permissions: ["user:delete"],
+              permissions: ["admin.user:delete"],
             }),
           ).rejects.toThrow(
-            "API key permissions exceed authenticating API key permissions: user:delete",
+            "API key permissions exceed authenticating API key permissions: admin.user:delete",
           );
           await expect(
             service.updateUserApiKey(targetKey.id, {
-              permissions: ["user:delete"],
+              permissions: ["admin.user:delete"],
             }),
           ).rejects.toThrow(
-            "API key permissions exceed authenticating API key permissions: user:delete",
+            "API key permissions exceed authenticating API key permissions: admin.user:delete",
           );
-          targetKey.permissions = ["user:delete"];
+          targetKey.permissions = ["admin.user:delete"];
           await expect(service.revokeUserApiKey(targetKey.id)).rejects.toThrow(
-            "API key permissions exceed authenticating API key permissions: user:delete",
+            "API key permissions exceed authenticating API key permissions: admin.user:delete",
           );
           await expect(
             service.updateUserApiKey(targetKey.id, {
               name: "Still escalated",
             }),
           ).rejects.toThrow(
-            "API key permissions exceed authenticating API key permissions: user:delete",
+            "API key permissions exceed authenticating API key permissions: admin.user:delete",
           );
           targetKey.permissions = [];
           await expect(
             service.createUserApiKey(user, {
               name: "Allowed delegated key",
-              permissions: ["user:read"],
+              permissions: ["admin.user:read"],
             }),
           ).resolves.toBeDefined();
         });
@@ -566,7 +566,7 @@ describe("API-key management", () => {
           ApiKey,
           Object.assign(new UserApiKey(), {
             user: user,
-            permissions: ["user:read"],
+            permissions: ["admin.user:read"],
           }),
         );
         const find = vi
@@ -579,7 +579,7 @@ describe("API-key management", () => {
           {
             where: {
               user,
-              permissions: { $contained: ["user:read"], $ne: [] },
+              permissions: { $contained: ["admin.user:read"], $ne: [] },
             },
             exclude: ["key"],
           },
@@ -593,7 +593,7 @@ describe("API-key management", () => {
         const user = Object.assign(createTestUser(), { roles: ["admin"] });
         const target = Object.assign(new UserApiKey(), {
           user: user,
-          permissions: ["user:delete"],
+          permissions: ["admin.user:delete"],
         });
         em.findOne.mockResolvedValue(target);
         await RequestContext.run(async () => {
@@ -601,7 +601,7 @@ describe("API-key management", () => {
             ApiKey,
             Object.assign(new UserApiKey(), {
               user: user,
-              permissions: ["user:read"],
+              permissions: ["admin.user:read"],
             }),
           );
           await expect(service.getUserApiKey(target.id, user)).rejects.toThrow(
@@ -614,7 +614,7 @@ describe("API-key management", () => {
             ForbiddenException,
           );
           expect(em.flush).not.toHaveBeenCalled();
-          expect(target.permissions).toEqual(["user:delete"]);
+          expect(target.permissions).toEqual(["admin.user:delete"]);
         });
       },
     );

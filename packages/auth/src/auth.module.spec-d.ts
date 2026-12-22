@@ -59,6 +59,8 @@ expectTypeOf<RoleName<`admin${string}`>>().toEqualTypeOf<never>();
 expectTypeOf<RoleName<never>>().toEqualTypeOf<never>();
 
 type ValidPermissions =
+  | "admin.workspace:read"
+  | "my-app.report:read-own"
   | "user:read"
   | "user-api-key:read"
   | "user:set-roles"
@@ -74,7 +76,18 @@ type InvalidPermissions =
   | "user:Read"
   | "user:"
   | ":read"
-  | "user:read:extra"
+  | "workspace:read:all"
+  | "report:read:own-team"
+  | "Admin.user:read"
+  | "admin..user:read"
+  | "admin.user.extra:read"
+  | "admin.:read"
+  | ".user:read"
+  | "user:admin.read"
+  | "user:read:all:extra"
+  | "user:read:"
+  | "user:read:Bad"
+  | "user:read:bad_scope"
   | "user :read"
   | "user:read "
   | "user:read\n"
@@ -129,7 +142,7 @@ AuthModule.forRoot({
     user: {
       permissions: ["report:read"],
       roles: {
-        "super-admin": ["report:read", "user:read"],
+        "super-admin": ["report:read", "admin.user:read"],
         admin: ["report:read"],
       },
       defaultRole: "super-admin",
@@ -141,7 +154,7 @@ AuthModule.forRoot({
         allowedPermissions: [
           "report:read",
           "workspace-api-key:write",
-          "user:read",
+          "admin.user:read",
         ],
       },
     },
@@ -221,7 +234,7 @@ AuthModule.forRoot({
     apiKey: {
       user: {
         enabled: true,
-        defaultPermissions: ["user:read", "report:read", "project:read"],
+        defaultPermissions: ["admin.user:read", "report:read", "project:read"],
       },
       workspace: { enabled: true, defaultPermissions: ["project:read"] },
     },
@@ -295,7 +308,7 @@ AuthModule.forRoot({
       system: {
         enabled: true,
         defaultPrefix: "machine_",
-        defaultPermissions: ["user:read"],
+        defaultPermissions: ["admin.user:read"],
         // @ts-expect-error System keys accept only platform permissions.
         allowedPermissions: ["report:read"],
       },

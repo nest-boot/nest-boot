@@ -28,6 +28,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
 import { SubmitButton } from "@/components/form/submit-button";
+import { Permission } from "@/gql/graphql";
 import { ApiKeyMetadata } from "./api-key-metadata";
 import { ApiKeySecretField } from "./api-key-secret-field";
 import {
@@ -38,20 +39,10 @@ import type { PermissionOption } from "@/lib/permissions";
 import type { ApiKeySearch } from "@/schemas/api-key-search-schema";
 import type { ApiKeyRow } from "@/components/api-keys-page";
 import type { PagePaginationActionsConfig } from "@/components/thread-ui/page";
-import type {
-  SystemApiKeyPermission,
-  UserApiKeyPermission,
-  WorkspaceApiKeyPermission,
-} from "@/gql/graphql";
 import type { ApiKeyAccountOption } from "./api-key-owner-fields";
 
-type CredentialPermission =
-  | UserApiKeyPermission
-  | WorkspaceApiKeyPermission
-  | SystemApiKeyPermission;
-
-interface ApiKeyFormPageProps<Permission extends CredentialPermission> {
-  apiKey?: Omit<ApiKeyRow<Permission>, "owner"> & { updatedAt: string };
+interface ApiKeyFormPageProps {
+  apiKey?: Omit<ApiKeyRow, "owner"> & { updatedAt: string };
   ownerName?: string;
   canWrite: boolean;
   canEditName?: boolean;
@@ -60,7 +51,6 @@ interface ApiKeyFormPageProps<Permission extends CredentialPermission> {
   listSearch?: ApiKeySearch;
   paginationActions?: PagePaginationActionsConfig;
   permissionsHint?: string;
-  permissionValues: ReadonlyArray<Permission>;
   permissionOptions: ReadonlyArray<PermissionOption<Permission>>;
   memberOptions?: Array<ApiKeyAccountOption>;
   systemAccountOptions?: Array<ApiKeyAccountOption>;
@@ -83,7 +73,7 @@ interface ApiKeyFormPageProps<Permission extends CredentialPermission> {
 }
 
 /** All owner scopes use the same editor; only creation can reveal the full secret. */
-export function ApiKeyFormPage<Permission extends CredentialPermission>({
+export function ApiKeyFormPage({
   apiKey,
   ownerName,
   canWrite,
@@ -92,7 +82,6 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
   listPath,
   listSearch,
   paginationActions,
-  permissionValues,
   permissionsHint,
   permissionOptions,
   defaultPermissions = [],
@@ -105,7 +94,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
   onSave,
   canRevoke = canWrite,
   onRevoke,
-}: ApiKeyFormPageProps<Permission>) {
+}: ApiKeyFormPageProps) {
   const { t } = useTranslation();
   const isRevoked = Boolean(apiKey?.revokedAt);
   const canSave =
@@ -122,9 +111,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
   const canCreateAccount = systemOwner
     ? canCreateSystemAccount
     : canCreateWorkspaceServiceAccount;
-  const isPermission = (value: string): value is Permission =>
-    permissionValues.some((permission) => permission === value);
-  const initialPermissions: Array<CredentialPermission> =
+  const initialPermissions: Array<Permission> =
     apiKey?.permissions ??
     defaultPermissions.filter((permission) =>
       permissionOptions.some(
@@ -155,7 +142,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
           .max(255, t("api-key:form.name.too_long")),
         memberId: z.string(),
         systemAccountId: z.string(),
-        permissions: z.array(z.enum(permissionValues)),
+        permissions: z.array(z.enum(Permission)),
       }),
     },
 
@@ -190,16 +177,10 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
         ...(systemOwner && value.systemAccountId
           ? { systemAccountId: value.systemAccountId }
           : {}),
-        permissions: normalized.permissions.filter(isPermission),
+        permissions: normalized.permissions,
       };
       const values = { name: input.name, permissions: input.permissions };
-      const changed = metadataChanges.getChanges(values);
-      const changes = {
-        ...(changed.name !== undefined ? { name: changed.name } : {}),
-        ...(changed.permissions !== undefined
-          ? { permissions: changed.permissions.filter(isPermission) }
-          : {}),
-      };
+      const changes = metadataChanges.getChanges(values);
       if (apiKey && !Object.keys(changes).length) return;
       try {
         await onSave(input, changes);

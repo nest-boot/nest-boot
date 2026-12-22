@@ -145,7 +145,17 @@ describe("auth-names.util.spec.ts", () => {
       "read",
       "user:",
       ":read",
-      "user:read:extra",
+      "user:read:",
+      "user:read:bad_scope",
+      "workspace:read:all",
+      "report:read:own-team",
+      "Admin.user:read",
+      "admin..user:read",
+      "admin.user.extra:read",
+      "admin.:read",
+      ".user:read",
+      "user:admin.read",
+      "user:read:all:extra",
       "user:read\n",
       "2user:read",
       "user:_read",
@@ -161,6 +171,18 @@ describe("auth-names.util.spec.ts", () => {
       expect(() => {
         assertAuthRolePermissions({ user: [] }, [permission], "user");
       }).toThrow("Invalid user permission name");
+    });
+    it.each(["admin.workspace:read", "my-app.report:read-own"])(
+      "accepts namespaced permission %s",
+      (permission) => {
+        assertAuthRolePermissions({ user: [permission] }, [permission], "user");
+      },
+    );
+    it("reserves admin permissions for the platform catalog", () => {
+      expect(() => {
+        assertAuthRolePermissions({}, ["admin.workspace:read"], "workspace");
+      }).toThrow("Invalid workspace permission");
+      assertAuthRolePermissions({}, ["billing.invoice:read"], "workspace");
     });
     it("accepts exact lowercase identifiers", () => {
       expect(() => {

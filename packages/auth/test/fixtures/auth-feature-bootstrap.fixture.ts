@@ -498,12 +498,12 @@ export async function verifyAuthFeatures(
       );
       expect(assigned.errors).toBeUndefined();
       const account = await graphql(
-        'mutation { systemAccountCreate(input: {name: "System", permissions: [USER__READ]}) {id} }',
+        'mutation { systemAccountCreate(input: {name: "System", permissions: [ADMIN__USER__READ]}) {id} }',
       );
       expect(account.errors).toBeUndefined();
       if (expected.owners.includes("SystemAccount")) {
         const key = await graphql(
-          'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "System key", permissions: [USER__READ]}) {apiKey entity {id systemAccount { __typename id }}}}',
+          'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "System key", permissions: [ADMIN__USER__READ]}) {apiKey entity {id systemAccount { __typename id }}}}',
           { id: account.data?.systemAccountCreate.id },
         );
         expect(key.errors).toBeUndefined();
@@ -523,14 +523,14 @@ export async function verifyAuthFeatures(
       const em = orm.em.fork();
       const account = em.create(SystemAccount, {
         name: "Provisioned machine",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       });
       const plaintext = "pre-provisioned-system-key";
       const key = em.create(SystemApiKey, {
         systemAccount: account,
         name: "Provisioned key",
         key: hashApiKey(plaintext),
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       });
       await em.persist([account, key]).flush();
       const machineRequest = () =>

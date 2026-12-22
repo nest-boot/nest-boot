@@ -310,7 +310,7 @@ describe("AuthModule lifecycle", () => {
           apiKey: {
             user: {
               enabled: true,
-              allowedPermissions: ["user:read"],
+              allowedPermissions: ["admin.user:read"],
               defaultPermissions: [],
             },
             workspace: {
@@ -351,7 +351,7 @@ describe("AuthModule lifecycle", () => {
             apiKey: {
               user: {
                 enabled: true,
-                allowedPermissions: ["user:read"],
+                allowedPermissions: ["admin.user:read"],
                 defaultPermissions: [],
               },
               workspace: {

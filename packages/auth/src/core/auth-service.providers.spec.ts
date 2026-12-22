@@ -178,6 +178,7 @@ describe("auth service execution boundaries", () => {
         variables: { "app.auth.workspace.id": "workspace-1" },
       });
       const workspace = createTestWorkspace();
+      em.findOne.mockResolvedValue(workspace);
       const member = createTestWorkspaceMember();
       const ability = new AuthAbility([
         { action: "delete", subject: Workspace },

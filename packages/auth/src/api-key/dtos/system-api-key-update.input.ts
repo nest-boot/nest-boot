@@ -1,7 +1,7 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
-import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /**
  * Input for updating an API key.
@@ -30,7 +30,7 @@ export class SystemApiKeyUpdateInput {
 
   /** API key permissions. */
   @ZodField((z) => z.array(z.string()).nullish())
-  @Field(() => [SystemApiKeyPermission], {
+  @Field(() => [Permission], {
     nullable: true,
     description:
       "Replacement explicit platform permissions for this API key. Pass null or an empty list to remove all permissions.",

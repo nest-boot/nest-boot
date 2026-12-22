@@ -83,6 +83,14 @@ describe("auth GraphQL schema", () => {
     expect(signUpFields.token.type.toString()).toBe("String");
   });
 
+  it("exposes one workspace update and delete mutation for all callers", () => {
+    expect(
+      Object.keys(mutations)
+        .filter((name) => /workspace(Update|Delete)$/i.test(name))
+        .sort(),
+    ).toEqual(["workspaceDelete", "workspaceUpdate"]);
+  });
+
   it("returns a single non-null ID for user and workspace changes", () => {
     for (const [operation, payload, field] of [
       ["userCreate", "UserCreatePayload", "id"],
@@ -155,7 +163,7 @@ describe("auth GraphQL schema", () => {
     }
   });
 
-  it("uses scope-specific role and permission enums in options and inputs", () => {
+  it("uses one permission enum and distinct role enums in options and inputs", () => {
     for (const type of [
       "UserApiKeyPermissionOption",
       "WorkspaceApiKeyPermissionOption",
@@ -166,17 +174,12 @@ describe("auth GraphQL schema", () => {
     for (const [query, type, field, enumName] of [
       ["userRoles", "UserRoleOption", "role", "UserRole"],
       ["workspaceRoles", "WorkspaceRoleOption", "role", "WorkspaceRole"],
-      [
-        "userPermissions",
-        "UserPermissionOption",
-        "permission",
-        "UserPermission",
-      ],
+      ["userPermissions", "UserPermissionOption", "permission", "Permission"],
       [
         "workspacePermissions",
         "WorkspacePermissionOption",
         "permission",
-        "WorkspacePermission",
+        "Permission",
       ],
     ]) {
       expect(queries[query].type.toString()).toBe(`[${type}!]!`);
@@ -186,37 +189,25 @@ describe("auth GraphQL schema", () => {
     }
     for (const [type, field, enumName] of [
       ["User", "roles", "UserRole"],
-      ["User", "permissions", "UserPermission"],
+      ["User", "permissions", "Permission"],
       ["WorkspaceMember", "roles", "WorkspaceRole"],
-      ["WorkspaceMember", "permissions", "WorkspacePermission"],
+      ["WorkspaceMember", "permissions", "Permission"],
       ["WorkspaceInvitation", "roles", "WorkspaceRole"],
-      ["UserApiKey", "permissions", "UserApiKeyPermission"],
-      ["WorkspaceApiKey", "permissions", "WorkspaceApiKeyPermission"],
-      ["SystemApiKey", "permissions", "SystemApiKeyPermission"],
+      ["UserApiKey", "permissions", "Permission"],
+      ["WorkspaceApiKey", "permissions", "Permission"],
+      ["SystemApiKey", "permissions", "Permission"],
 
-      [
-        "WorkspaceApiKeyCreateInput",
-        "permissions",
-        "WorkspaceApiKeyPermission",
-      ],
-      [
-        "WorkspaceApiKeyUpdateInput",
-        "permissions",
-        "WorkspaceApiKeyPermission",
-      ],
+      ["WorkspaceApiKeyCreateInput", "permissions", "Permission"],
+      ["WorkspaceApiKeyUpdateInput", "permissions", "Permission"],
       ["UserCreateInput", "roles", "UserRole"],
-      ["UserCreateInput", "permissions", "UserPermission"],
+      ["UserCreateInput", "permissions", "Permission"],
       ["WorkspaceInvitationCreateInput", "roles", "WorkspaceRole"],
       ["UserRolesSetInput", "roles", "UserRole"],
       ["WorkspaceMemberRolesSetInput", "roles", "WorkspaceRole"],
-      ["UserPermissionsSetInput", "permissions", "UserPermission"],
-      [
-        "WorkspaceMemberPermissionsSetInput",
-        "permissions",
-        "WorkspacePermission",
-      ],
-      ["UserApiKeyCreateInput", "permissions", "UserApiKeyPermission"],
-      ["UserApiKeyUpdateInput", "permissions", "UserApiKeyPermission"],
+      ["UserPermissionsSetInput", "permissions", "Permission"],
+      ["WorkspaceMemberPermissionsSetInput", "permissions", "Permission"],
+      ["UserApiKeyCreateInput", "permissions", "Permission"],
+      ["UserApiKeyUpdateInput", "permissions", "Permission"],
     ]) {
       expect(
         (schema.getType(type) as GraphQLObjectType)

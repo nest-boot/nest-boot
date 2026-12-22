@@ -20,12 +20,7 @@ import type { PageInfo } from "@/lib/graphql-connection";
 import type { ApiKeySearch } from "@/schemas/api-key-search-schema";
 import type { DataFilterField } from "@/components/thread-ui/data-filter";
 import type { ComponentProps } from "react";
-import type {
-  GetUserApiKeysQuery,
-  SystemApiKeyPermission,
-  UserApiKeyPermission,
-  WorkspaceApiKeyPermission,
-} from "@/gql/graphql";
+import type { GetUserApiKeysQuery } from "@/gql/graphql";
 
 export type ApiKeyOwnerRow = {
   __typename?: string;
@@ -39,28 +34,17 @@ export type UserApiKeyRow = NonNullable<
   GetUserApiKeysQuery["currentUser"]
 >["apiKeys"]["edges"][number]["node"];
 
-export type ApiKeyRow<
-  Permission extends
-    | UserApiKeyPermission
-    | WorkspaceApiKeyPermission
-    | SystemApiKeyPermission,
-> = Omit<UserApiKeyRow, "permissions"> & {
-  permissions: Array<Permission>;
+export type ApiKeyRow = UserApiKeyRow & {
   owner?: ApiKeyOwnerRow | null;
 };
 
-interface ApiKeysPageProps<
-  Permission extends
-    | UserApiKeyPermission
-    | WorkspaceApiKeyPermission
-    | SystemApiKeyPermission,
-> {
+interface ApiKeysPageProps {
   subject: "UserApiKey" | "WorkspaceApiKey" | "SystemApiKey";
   ability: ReturnType<typeof createAbility>;
   title: string;
   description: string;
   search: ApiKeySearch;
-  apiKeys: Array<ApiKeyRow<Permission>>;
+  apiKeys: Array<ApiKeyRow>;
   pageInfo?: PageInfo;
   queryState?: {
     loading: boolean;
@@ -76,12 +60,7 @@ interface ApiKeysPageProps<
 }
 
 /** Shared API-key management UI; routes supply authorization and data. */
-export function ApiKeysPage<
-  Permission extends
-    | UserApiKeyPermission
-    | WorkspaceApiKeyPermission
-    | SystemApiKeyPermission,
->({
+export function ApiKeysPage({
   subject,
   ability,
   title,
@@ -96,7 +75,7 @@ export function ApiKeysPage<
   showOwner = false,
   ownerPath,
   detailPath,
-}: ApiKeysPageProps<Permission>) {
+}: ApiKeysPageProps) {
   const { t, i18n } = useTranslation();
   const apiKeysColumnHelper =
     createDataTableColumnHelper<(typeof apiKeys)[number]>();

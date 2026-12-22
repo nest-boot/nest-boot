@@ -249,7 +249,7 @@ describe("AdminUserService moderation and impersonation", () => {
     );
   });
 
-  it("resolves administration targets by ID with action permissions, not user:read", async () => {
+  it("resolves administration targets by ID with action permissions, not admin.user:read", async () => {
     const { em, service, authorization } = createService();
     const user = Object.assign(new User(), { id: "user-1" });
     em.findOne.mockResolvedValue(user);
@@ -538,7 +538,7 @@ describe("AdminUserService moderation and impersonation", () => {
       const user = Object.assign(new User(), {
         id: "self",
         roles: ["admin"],
-        permissions: ["user:delete"],
+        permissions: ["admin.user:delete"],
         emailVerified: true,
         banned: true,
       });
@@ -556,7 +556,7 @@ describe("AdminUserService moderation and impersonation", () => {
                   : service.unbanUser(user);
           await expect(result).rejects.toThrow("outside an active transaction");
           expect(user.roles).toEqual(["admin"]);
-          expect(user.permissions).toEqual(["user:delete"]);
+          expect(user.permissions).toEqual(["admin.user:delete"]);
           expect(user.emailVerified).toBe(true);
           expect(user.banned).toBe(true);
           expect(em.flush).not.toHaveBeenCalled();

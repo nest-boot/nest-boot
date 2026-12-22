@@ -227,10 +227,10 @@ describe("workspace selection independently of authentication", () => {
               if (permissions.includes("resource:write")) {
                 can("write", WorkspaceResource, condition);
               }
-              if (permissions.includes("workspace:read-any")) {
+              if (permissions.includes("admin.workspace:read")) {
                 can("read", WorkspaceResource, condition);
               }
-              if (permissions.includes("workspace:update-any")) {
+              if (permissions.includes("admin.workspace:update")) {
                 can("write", WorkspaceResource, condition);
               }
             },
@@ -289,17 +289,17 @@ describe("workspace selection independently of authentication", () => {
     ];
     account = em.create(SystemAccount, {
       name: "Machine",
-      permissions: ["workspace:read-any", "workspace:update-any"],
+      permissions: ["admin.workspace:read", "admin.workspace:update"],
     });
     const reader = em.create(SystemAccount, {
       name: "Reader",
-      permissions: ["workspace:read-any"],
+      permissions: ["admin.workspace:read"],
     });
     const credentials = [
-      [account, ["workspace:read-any", "workspace:update-any"]],
-      [account, ["workspace:read-any"]],
+      [account, ["admin.workspace:read", "admin.workspace:update"]],
+      [account, ["admin.workspace:read"]],
       [account, []],
-      [reader, ["workspace:read-any", "workspace:update-any"]],
+      [reader, ["admin.workspace:read", "admin.workspace:update"]],
     ] as const;
     const plaintexts = credentials.map(() => "sys_" + crypto.randomUUID());
     [key, readKey, emptyKey, oversizedKey] = plaintexts;

@@ -3,20 +3,20 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup } from "vitest-browser-react";
 import { ApiKeysPage } from "@/components/api-keys-page";
-import { UserApiKeyPermission } from "@/gql/graphql";
+import { Permission } from "@/gql/graphql";
 import { createAbility } from "@/lib/ability";
 import { ensureTestI18n, renderWithRouter } from "./test-providers";
 import type { ApiKeyRow } from "@/components/api-keys-page";
 import type { ApiKeySearch } from "@/schemas/api-key-search-schema";
 
-const sampleKeys: Array<ApiKeyRow<UserApiKeyPermission>> = [
+const sampleKeys: Array<ApiKeyRow> = [
   {
     id: "key-1",
     name: "Production deploy",
     start: "user_live12",
     prefix: "user_",
     revokedAt: null,
-    permissions: [UserApiKeyPermission.USER_API_KEY__READ],
+    permissions: [Permission.USER_API_KEY__READ],
     createdAt: "2026-01-15",
     lastUsedAt: null,
     expiresAt: null,

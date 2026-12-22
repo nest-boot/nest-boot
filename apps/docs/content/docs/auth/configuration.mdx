@@ -17,10 +17,12 @@ import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { Mailer } from "@nest-boot/mailer";
 import { RequestContext } from "@nest-boot/request-context";
+import { Cycle } from "@/app/issue/entities/cycle.entity.js";
 import { Issue } from "@/app/issue/entities/issue.entity.js";
 import { Project } from "@/app/project/entities/project.entity.js";
 
 const memberPermissions = [
+  "cycle:read",
   "project:read",
   "issue:read",
   "issue:write",
@@ -28,6 +30,7 @@ const memberPermissions = [
 
 const managerPermissions = [
   ...memberPermissions,
+  "cycle:write",
   "project:manage",
   "issue:manage",
 ] as const;
@@ -92,23 +95,32 @@ const managerPermissions = [
               });
             },
           },
-          buildAbility: ({ builder, workspace, permissions }) => {
+          buildAbility: ({ builder, workspace, workspacePermissions }) => {
             if (!workspace) {
               return;
             }
-            if (permissions.includes("project:read")) {
+            if (workspacePermissions.includes("cycle:read")) {
+              builder.can("read", Cycle);
+            }
+            if (workspacePermissions.includes("cycle:write")) {
+              builder.can(["read", "write"], Cycle);
+            }
+            if (workspacePermissions.includes("project:read")) {
               builder.can("read", Project);
             }
-            if (permissions.includes("issue:read")) {
+            if (workspacePermissions.includes("issue:read")) {
               builder.can("read", Issue);
             }
-            if (permissions.includes("issue:write")) {
-              builder.can(["create", "update", "delete"], Issue);
+            if (workspacePermissions.includes("issue:write")) {
+              builder.can(
+                ["read", "write", "create", "update", "delete"],
+                Issue,
+              );
             }
-            if (permissions.includes("project:manage")) {
+            if (workspacePermissions.includes("project:manage")) {
               builder.can("manage", Project);
             }
-            if (permissions.includes("issue:manage")) {
+            if (workspacePermissions.includes("issue:manage")) {
               builder.can("manage", Issue);
             }
           },
@@ -170,15 +182,15 @@ User identity is always enabled. Omit `features.user` to use the built-in roles 
 
 `AuthModule` registers only the MikroORM entities, GraphQL types/enums/resolvers, and domain services needed by your enabled feature flags:
 
-| Feature Switch                      | Default   | Entities Registered                                       | Capabilities Unlocked                                                                                                                                                                    |
-| ----------------------------------- | --------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `features.user`                     | Always on | `User`, `Account`, `Session`, `Verification`              | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                     |
-| `features.workspace.enabled`        | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation`     | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, and `workspace:*` platform permissions. |
-| `features.oauthProvider.enabled`    | `false`   | `jwk`, `oauth_*`                                          | Requires `features.workspace.enabled`. Enables workspace OAuth authorization and CIMD.                                                                                                   |
-| `features.admin.enabled`            | `false`   | `SystemAccount`                                           | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                |
-| `features.apiKey.user.enabled`      | `false`   | `UserApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                  |
-| `features.apiKey.workspace.enabled` | `false`   | `WorkspaceApiKey` (requires `features.workspace.enabled`) | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                    |
-| `features.apiKey.system.enabled`    | `false`   | `SystemApiKey`, `SystemAccount`                           | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `features.admin.enabled`.   |
+| Feature Switch                      | Default   | Entities Registered                                       | Capabilities Unlocked                                                                                                                                                                        |
+| ----------------------------------- | --------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `features.user`                     | Always on | `User`, `Account`, `Session`, `Verification`              | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                         |
+| `features.workspace.enabled`        | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation`     | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, `workspace:create` and `admin.workspace:*`. |
+| `features.oauthProvider.enabled`    | `false`   | `jwk`, `oauth_*`                                          | Requires `features.workspace.enabled`. Enables workspace OAuth authorization and CIMD.                                                                                                       |
+| `features.admin.enabled`            | `false`   | `SystemAccount`                                           | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                    |
+| `features.apiKey.user.enabled`      | `false`   | `UserApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                      |
+| `features.apiKey.workspace.enabled` | `false`   | `WorkspaceApiKey` (requires `features.workspace.enabled`) | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                        |
+| `features.apiKey.system.enabled`    | `false`   | `SystemApiKey`, `SystemAccount`                           | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `features.admin.enabled`.       |
 
 ## Workspace OAuth authorization (`oauthProvider`)
 
@@ -294,9 +306,9 @@ Use `@Field(() => WorkspaceRole)` on a `string` property. The exported `Workspac
 
 ### Permission & Role Shape (`AuthModuleRoles`)
 
-Role names and both parts of a permission follow `KebabCaseIdentifier`. Start with a lowercase ASCII letter and use lowercase ASCII letters or digits, with single hyphens only between groups. Role names also exclude `true`, `false` and `null`.
+Role names and each permission segment follow `KebabCaseIdentifier`. Start with a lowercase ASCII letter and use lowercase ASCII letters or digits, with single hyphens only between groups. Role names also exclude `true`, `false` and `null`.
 
-1. **Permission format**: Every custom permission string must follow `resource:action` in lowercase kebab-case (such as `"issue:manage"` or `"billing-plan:read"`). In GraphQL enums, `:` is mapped to `__` in screaming snake case (for example, `ISSUE__MANAGE` or `BILLING_PLAN__READ`).
+1. Use `[namespace.]resource:action`. Reserve `admin.` for platform administration. Workspace roles cannot grant it. The GraphQL `Permission` enum uppercases names, maps `.` and `:` to `__` and maps `-` to `_`. For example, `admin.system-account:read` becomes `ADMIN__SYSTEM_ACCOUNT__READ`.
 2. **Role map shape**: `AuthModuleRoles` is a flat `Record<Role, readonly Permission[]>` mapping each role name directly to an array of permission strings:
 
 ```ts
@@ -322,33 +334,33 @@ const roles: AuthModuleRoles = {
 
 ### Platform User Permissions (23)
 
-> **Note:** The 4 `workspace:*` platform permissions below are active in the user catalog only when `features.workspace.enabled`. The **System Account** column marks the **6 platform permissions** supported by `SystemAccount` and `SystemApiKey`.
+> **Note:** `workspace:create` and the three `admin.workspace:*` permissions are active in the user catalog only when `features.workspace.enabled`. The **System Account** column marks the **6 platform permissions** supported by `SystemAccount` and `SystemApiKey`.
 
-| Permission                     | GraphQL Enum Value              | Default User Roles | Allowed on `SystemAccount` | Description                                                                                              |
-| ------------------------------ | ------------------------------- | ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `user:create`                  | `USER__CREATE`                  | `admin`            | No                         | Administratively create user accounts (`userCreate`).                                                    |
-| `user:read`                    | `USER__READ`                    | `admin`            | **Yes**                    | Read any platform `User` profile, list `users`, and resolve `WorkspaceMember.user`.                      |
-| `user:update`                  | `USER__UPDATE`                  | `admin`            | **Yes**                    | Update mutable profile fields on platform users (`userUpdate`).                                          |
-| `user:delete`                  | `USER__DELETE`                  | `admin`            | **Yes**                    | Permanently delete platform user accounts (`userDelete`).                                                |
-| `user:set-roles`               | `USER__SET_ROLES`               | `admin`            | No                         | View `userRoles` and replace a user's platform roles (`userRolesSet`).                                   |
-| `user:set-permissions`         | `USER__SET_PERMISSIONS`         | `admin`            | No                         | View `userPermissions` and replace a user's direct permissions (`userPermissionsSet`).                   |
-| `user:set-password`            | `USER__SET_PASSWORD`            | `admin`            | No                         | Administratively set or replace a user's password (`userPasswordSet`).                                   |
-| `user:set-email`               | `USER__SET_EMAIL`               | `admin`            | No                         | Modify `email` or `emailVerified` during administrative `userUpdate`.                                    |
-| `user:ban`                     | `USER__BAN`                     | `admin`            | No                         | Ban or unban users and revoke their sessions (`userBan`, `userUnban`).                                   |
-| `user:impersonate`             | `USER__IMPERSONATE`             | `admin`            | No                         | Start an impersonation session as a non-admin user (`userImpersonationStart`).                           |
-| `user:impersonate-admin`       | `USER__IMPERSONATE_ADMIN`       | `admin`            | No                         | Additional permission required alongside `user:impersonate` to impersonate an admin user.                |
-| `session:read`                 | `SESSION__READ`                 | `admin`            | No                         | List active `Session` records belonging to other users.                                                  |
-| `session:revoke`               | `SESSION__REVOKE`               | `admin`            | No                         | Administratively revoke user sessions (`sessionRevoke`, `userSessionsRevoke`).                           |
-| `user-api-key:read`            | `USER_API_KEY__READ`            | `admin`            | No                         | Read and paginate the caller's personal `UserApiKey` records.                                            |
-| `user-api-key:write`           | `USER_API_KEY__WRITE`           | `admin`            | No                         | Create, update, and revoke the caller's personal `UserApiKey` records.                                   |
-| `workspace:create`             | `WORKSPACE__CREATE`             | `admin`, `user`    | No                         | Create new workspaces (`workspaceCreate`, `workspaceExists`).                                            |
-| `workspace:read-any`           | `WORKSPACE__READ_ANY`           | `admin`            | **Yes**                    | Read and count any workspace across the platform (`workspaces`, `workspacesCount`, `platformWorkspace`). |
-| `workspace:update-any`         | `WORKSPACE__UPDATE_ANY`         | `admin`            | **Yes**                    | Administratively update any workspace (`platformWorkspaceUpdate`).                                       |
-| `workspace:delete-any`         | `WORKSPACE__DELETE_ANY`         | `admin`            | **Yes**                    | Administratively delete any workspace (`platformWorkspaceDelete`).                                       |
-| `system-account:read`          | `SYSTEM_ACCOUNT__READ`          | `admin`            | No                         | Inspect `SystemAccount` records and `systemAccountPermissions`.                                          |
-| `system-account:write`         | `SYSTEM_ACCOUNT__WRITE`         | `admin`            | No                         | Create, update, enable/disable, and delete `SystemAccount` records.                                      |
-| `system-account-api-key:read`  | `SYSTEM_ACCOUNT_API_KEY__READ`  | `admin`            | No                         | Inspect `SystemApiKey` metadata and `systemApiKeyPermissions`.                                           |
-| `system-account-api-key:write` | `SYSTEM_ACCOUNT_API_KEY__WRITE` | `admin`            | No                         | Issue, update, and revoke `SystemApiKey` credentials.                                                    |
+| Permission                           | GraphQL Enum Value                     | Default User Roles | Allowed on `SystemAccount` | Description                                                                                              |
+| ------------------------------------ | -------------------------------------- | ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `admin.user:create`                  | `ADMIN__USER__CREATE`                  | `admin`            | No                         | Administratively create user accounts (`userCreate`).                                                    |
+| `admin.user:read`                    | `ADMIN__USER__READ`                    | `admin`            | **Yes**                    | Read any platform `User` profile, list `users`, and resolve `WorkspaceMember.user`.                      |
+| `admin.user:update`                  | `ADMIN__USER__UPDATE`                  | `admin`            | **Yes**                    | Update mutable profile fields on platform users (`userUpdate`).                                          |
+| `admin.user:delete`                  | `ADMIN__USER__DELETE`                  | `admin`            | **Yes**                    | Permanently delete platform user accounts (`userDelete`).                                                |
+| `admin.user:set-roles`               | `ADMIN__USER__SET_ROLES`               | `admin`            | No                         | View `userRoles` and replace a user's platform roles (`userRolesSet`).                                   |
+| `admin.user:set-permissions`         | `ADMIN__USER__SET_PERMISSIONS`         | `admin`            | No                         | View `userPermissions` and replace a user's direct permissions (`userPermissionsSet`).                   |
+| `admin.user:set-password`            | `ADMIN__USER__SET_PASSWORD`            | `admin`            | No                         | Administratively set or replace a user's password (`userPasswordSet`).                                   |
+| `admin.user:set-email`               | `ADMIN__USER__SET_EMAIL`               | `admin`            | No                         | Modify `email` or `emailVerified` during administrative `userUpdate`.                                    |
+| `admin.user:ban`                     | `ADMIN__USER__BAN`                     | `admin`            | No                         | Ban or unban users and revoke their sessions (`userBan`, `userUnban`).                                   |
+| `admin.user:impersonate`             | `ADMIN__USER__IMPERSONATE`             | `admin`            | No                         | Start an impersonation session as a non-admin user (`userImpersonationStart`).                           |
+| `admin.user:impersonate-admin`       | `ADMIN__USER__IMPERSONATE_ADMIN`       | `admin`            | No                         | Additional permission required alongside `admin.user:impersonate` to impersonate an admin user.          |
+| `admin.session:read`                 | `ADMIN__SESSION__READ`                 | `admin`            | No                         | List active `Session` records belonging to other users.                                                  |
+| `admin.session:revoke`               | `ADMIN__SESSION__REVOKE`               | `admin`            | No                         | Administratively revoke user sessions (`sessionRevoke`, `userSessionsRevoke`).                           |
+| `user-api-key:read`                  | `USER_API_KEY__READ`                   | `admin`            | No                         | Read and paginate the caller's personal `UserApiKey` records.                                            |
+| `user-api-key:write`                 | `USER_API_KEY__WRITE`                  | `admin`            | No                         | Create, update, and revoke the caller's personal `UserApiKey` records.                                   |
+| `workspace:create`                   | `WORKSPACE__CREATE`                    | `admin`, `user`    | No                         | Create new workspaces (`workspaceCreate`, `workspaceExists`).                                            |
+| `admin.workspace:read`               | `ADMIN__WORKSPACE__READ`               | `admin`            | **Yes**                    | Read and count any workspace across the platform (`workspaces`, `workspacesCount`, `platformWorkspace`). |
+| `admin.workspace:update`             | `ADMIN__WORKSPACE__UPDATE`             | `admin`            | **Yes**                    | Administratively update any workspace (`workspaceUpdate`).                                               |
+| `admin.workspace:delete`             | `ADMIN__WORKSPACE__DELETE`             | `admin`            | **Yes**                    | Administratively delete any workspace (`workspaceDelete`).                                               |
+| `admin.system-account:read`          | `ADMIN__SYSTEM_ACCOUNT__READ`          | `admin`            | No                         | Inspect `SystemAccount` records and `systemAccountPermissions`.                                          |
+| `admin.system-account:write`         | `ADMIN__SYSTEM_ACCOUNT__WRITE`         | `admin`            | No                         | Create, update, enable/disable, and delete `SystemAccount` records.                                      |
+| `admin.system-account-api-key:read`  | `ADMIN__SYSTEM_ACCOUNT_API_KEY__READ`  | `admin`            | No                         | Inspect `SystemApiKey` metadata and `systemApiKeyPermissions`.                                           |
+| `admin.system-account-api-key:write` | `ADMIN__SYSTEM_ACCOUNT_API_KEY__WRITE` | `admin`            | No                         | Issue, update, and revoke `SystemApiKey` credentials.                                                    |
 
 ### Workspace Permissions (12)
 

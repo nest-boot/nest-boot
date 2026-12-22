@@ -2,12 +2,12 @@ import { Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { GraphQLResolveInfo } from "graphql";
 
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserService } from "../../core/services/user.service.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKey } from "../entities/system-api-key.entity.js";
-import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
@@ -20,7 +20,7 @@ export class SystemApiKeyRelationResolver {
    * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
-  @ResolveField(() => [SystemApiKeyPermission], {
+  @ResolveField(() => [Permission], {
     description:
       "Explicit platform permissions granted to this API key (an empty list grants no operations).",
   })

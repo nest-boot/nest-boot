@@ -37,7 +37,7 @@ describe("WorkspaceApiKeyRelationResolver", () => {
     });
 
     const returnType = new GraphQLEnumType({
-      name: "WorkspaceApiKeyPermission",
+      name: "Permission",
       values: { READ: { value: "workspace:read" } },
     });
     expect(resolver.permissions(entity, { returnType })).toEqual([

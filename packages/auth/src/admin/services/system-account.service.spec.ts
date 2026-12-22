@@ -35,7 +35,7 @@ function fixture() {
   const account = Object.assign(persistedEntity(new SystemAccount()), {
     name: "Account",
     enabled: true,
-    permissions: ["user:read"],
+    permissions: ["admin.user:read"],
   });
   em.findOne.mockResolvedValue(account);
   return {

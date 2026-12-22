@@ -551,6 +551,123 @@ export const OrderDirection = {
 } as const;
 
 export type OrderDirection = typeof OrderDirection[keyof typeof OrderDirection];
+/** Permission identifier. Each role, account and API key accepts only its own permission catalog. */
+export const Permission = {
+  /** Allows listing and inspecting user sessions. */
+  ADMIN__SESSION__READ: 'ADMIN__SESSION__READ',
+  /** Allows revoking active sessions belonging to other users. */
+  ADMIN__SESSION__REVOKE: 'ADMIN__SESSION__REVOKE',
+  /** Allows listing and reading system-account API keys. */
+  ADMIN__SYSTEM_ACCOUNT_API_KEY__READ: 'ADMIN__SYSTEM_ACCOUNT_API_KEY__READ',
+  /** Allows creating, updating, and revoking system-account API keys. */
+  ADMIN__SYSTEM_ACCOUNT_API_KEY__WRITE: 'ADMIN__SYSTEM_ACCOUNT_API_KEY__WRITE',
+  /** Allows listing and reading platform system accounts. */
+  ADMIN__SYSTEM_ACCOUNT__READ: 'ADMIN__SYSTEM_ACCOUNT__READ',
+  /** Allows creating, updating, and deleting platform system accounts. */
+  ADMIN__SYSTEM_ACCOUNT__WRITE: 'ADMIN__SYSTEM_ACCOUNT__WRITE',
+  /** Allows banning and unbanning platform user accounts. */
+  ADMIN__USER__BAN: 'ADMIN__USER__BAN',
+  /** Allows creating new platform user accounts. */
+  ADMIN__USER__CREATE: 'ADMIN__USER__CREATE',
+  /** Allows permanently deleting platform user accounts. */
+  ADMIN__USER__DELETE: 'ADMIN__USER__DELETE',
+  /** Allows impersonating non-administrator user sessions. */
+  ADMIN__USER__IMPERSONATE: 'ADMIN__USER__IMPERSONATE',
+  /** Allows impersonating administrator user sessions. */
+  ADMIN__USER__IMPERSONATE_ADMIN: 'ADMIN__USER__IMPERSONATE_ADMIN',
+  /** Allows reading platform user accounts and profiles. */
+  ADMIN__USER__READ: 'ADMIN__USER__READ',
+  /** Allows changing another user's email address and verification status. */
+  ADMIN__USER__SET_EMAIL: 'ADMIN__USER__SET_EMAIL',
+  /** Allows setting or resetting another user's password. */
+  ADMIN__USER__SET_PASSWORD: 'ADMIN__USER__SET_PASSWORD',
+  /** Allows granting and revoking explicit platform permissions on user accounts. */
+  ADMIN__USER__SET_PERMISSIONS: 'ADMIN__USER__SET_PERMISSIONS',
+  /** Allows assigning and modifying platform roles on user accounts. */
+  ADMIN__USER__SET_ROLES: 'ADMIN__USER__SET_ROLES',
+  /** Allows updating platform user profile fields. */
+  ADMIN__USER__UPDATE: 'ADMIN__USER__UPDATE',
+  /** Allows permanently deleting any workspace across the platform. */
+  ADMIN__WORKSPACE__DELETE: 'ADMIN__WORKSPACE__DELETE',
+  /** Allows reading any workspace across the platform. */
+  ADMIN__WORKSPACE__READ: 'ADMIN__WORKSPACE__READ',
+  /** Allows updating any workspace across the platform. */
+  ADMIN__WORKSPACE__UPDATE: 'ADMIN__WORKSPACE__UPDATE',
+  /** Grants the `agent-skill:read` permission. */
+  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
+  /** Grants the `agent-skill:write` permission. */
+  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
+  /** Grants the `comment:read` permission. */
+  COMMENT__READ: 'COMMENT__READ',
+  /** Grants the `comment:write` permission. */
+  COMMENT__WRITE: 'COMMENT__WRITE',
+  /** Grants the `cycle:read` permission. */
+  CYCLE__READ: 'CYCLE__READ',
+  /** Grants the `issue-history:read` permission. */
+  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
+  /** Grants the `issue-label:read` permission. */
+  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
+  /** Grants the `issue-label:write` permission. */
+  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
+  /** Grants the `issue-status:read` permission. */
+  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
+  /** Grants the `issue:manage` permission. */
+  ISSUE__MANAGE: 'ISSUE__MANAGE',
+  /** Grants the `issue:read` permission. */
+  ISSUE__READ: 'ISSUE__READ',
+  /** Grants the `issue:write` permission. */
+  ISSUE__WRITE: 'ISSUE__WRITE',
+  /** Grants the `project-history:read` permission. */
+  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
+  /** Grants the `project-label:read` permission. */
+  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
+  /** Grants the `project-label:write` permission. */
+  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
+  /** Grants the `project-status:read` permission. */
+  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
+  /** Grants the `project:manage` permission. */
+  PROJECT__MANAGE: 'PROJECT__MANAGE',
+  /** Grants the `project:read` permission. */
+  PROJECT__READ: 'PROJECT__READ',
+  /** Grants the `project:write` permission. */
+  PROJECT__WRITE: 'PROJECT__WRITE',
+  /** Allows listing and reading your own API keys. */
+  USER_API_KEY__READ: 'USER_API_KEY__READ',
+  /** Allows creating, updating, and revoking your own API keys. */
+  USER_API_KEY__WRITE: 'USER_API_KEY__WRITE',
+  /** Allows listing and reading workspace-scoped API keys. */
+  WORKSPACE_API_KEY__READ: 'WORKSPACE_API_KEY__READ',
+  /** Allows creating, updating, and revoking workspace-scoped API keys. */
+  WORKSPACE_API_KEY__WRITE: 'WORKSPACE_API_KEY__WRITE',
+  /** Grants the `workspace-file:read` permission. */
+  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
+  /** Grants the `workspace-file:write` permission. */
+  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE',
+  /** Allows creating and canceling workspace member invitations. */
+  WORKSPACE_MEMBER__INVITE: 'WORKSPACE_MEMBER__INVITE',
+  /** Allows listing and reading members in the current workspace. */
+  WORKSPACE_MEMBER__READ: 'WORKSPACE_MEMBER__READ',
+  /** Allows granting and revoking explicit workspace permissions on members. */
+  WORKSPACE_MEMBER__SET_PERMISSIONS: 'WORKSPACE_MEMBER__SET_PERMISSIONS',
+  /** Allows assigning and modifying workspace roles on members. */
+  WORKSPACE_MEMBER__SET_ROLES: 'WORKSPACE_MEMBER__SET_ROLES',
+  /** Allows adding, updating, and removing members in the current workspace. */
+  WORKSPACE_MEMBER__WRITE: 'WORKSPACE_MEMBER__WRITE',
+  /** Allows reading service-account members in the current workspace. */
+  WORKSPACE_SERVICE_ACCOUNT__READ: 'WORKSPACE_SERVICE_ACCOUNT__READ',
+  /** Allows creating, updating, and deleting service-account members in the current workspace. */
+  WORKSPACE_SERVICE_ACCOUNT__WRITE: 'WORKSPACE_SERVICE_ACCOUNT__WRITE',
+  /** Allows creating new workspaces. */
+  WORKSPACE__CREATE: 'WORKSPACE__CREATE',
+  /** Allows permanently deleting the current workspace. */
+  WORKSPACE__DELETE: 'WORKSPACE__DELETE',
+  /** Allows reading the current workspace's profile and metadata. */
+  WORKSPACE__READ: 'WORKSPACE__READ',
+  /** Allows updating the current workspace's settings and configuration. */
+  WORKSPACE__UPDATE: 'WORKSPACE__UPDATE'
+} as const;
+
+export type Permission = typeof Permission[keyof typeof Permission];
 /** The details for creating a new project in the current workspace. */
 export type ProjectCreateInput = {
   /** Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates. */
@@ -677,7 +794,7 @@ export type SystemAccountCreateInput = {
   /** Human-readable name identifying the integration or system account. */
   name: string;
   /** Explicit platform permissions granted to this system account, capping the permissions its API keys may exercise. Defaults to empty when omitted. */
-  permissions?: Array<SystemAccountPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
 };
 
 /** Ordering options for system account connections. */
@@ -697,23 +814,6 @@ export const SystemAccountOrderField = {
 } as const;
 
 export type SystemAccountOrderField = typeof SystemAccountOrderField[keyof typeof SystemAccountOrderField];
-/** Platform-level permissions that can be granted to non-interactive system accounts. */
-export const SystemAccountPermission = {
-  /** Allows permanently deleting platform user accounts. */
-  USER__DELETE: 'USER__DELETE',
-  /** Allows reading platform user accounts and profiles. */
-  USER__READ: 'USER__READ',
-  /** Allows updating platform user profile fields. */
-  USER__UPDATE: 'USER__UPDATE',
-  /** Allows permanently deleting any workspace across the platform. */
-  WORKSPACE__DELETE_ANY: 'WORKSPACE__DELETE_ANY',
-  /** Allows reading any workspace across the platform. */
-  WORKSPACE__READ_ANY: 'WORKSPACE__READ_ANY',
-  /** Allows updating any workspace across the platform. */
-  WORKSPACE__UPDATE_ANY: 'WORKSPACE__UPDATE_ANY'
-} as const;
-
-export type SystemAccountPermission = typeof SystemAccountPermission[keyof typeof SystemAccountPermission];
 /** Changes to apply to an existing platform system account. Omit a field to keep its current value. */
 export type SystemAccountUpdateInput = {
   /** Whether API keys owned by this system account are allowed to authenticate (`false` disables all its keys immediately). */
@@ -721,7 +821,7 @@ export type SystemAccountUpdateInput = {
   /** Replacement human-readable name for the system account. */
   name?: string | null | undefined;
   /** Replacement platform permission ceiling for this system account. Pass null or an empty list to remove all grants. */
-  permissions?: Array<SystemAccountPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
 };
 
 /** Metadata, optional expiration, prefix, and platform permissions for issuing a new system-account API key. */
@@ -731,7 +831,7 @@ export type SystemApiKeyCreateInput = {
   /** Human-readable display name for the API key. */
   name: string;
   /** Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations. */
-  permissions?: Array<SystemApiKeyPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
   /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise. */
   prefix?: string | null | undefined;
   /** ID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically. */
@@ -761,23 +861,6 @@ export const SystemApiKeyOrderField = {
 } as const;
 
 export type SystemApiKeyOrderField = typeof SystemApiKeyOrderField[keyof typeof SystemApiKeyOrderField];
-/** Platform-level permissions that can be scoped onto a system-account API key. */
-export const SystemApiKeyPermission = {
-  /** Allows permanently deleting platform user accounts. */
-  USER__DELETE: 'USER__DELETE',
-  /** Allows reading platform user accounts and profiles. */
-  USER__READ: 'USER__READ',
-  /** Allows updating platform user profile fields. */
-  USER__UPDATE: 'USER__UPDATE',
-  /** Allows permanently deleting any workspace across the platform. */
-  WORKSPACE__DELETE_ANY: 'WORKSPACE__DELETE_ANY',
-  /** Allows reading any workspace across the platform. */
-  WORKSPACE__READ_ANY: 'WORKSPACE__READ_ANY',
-  /** Allows updating any workspace across the platform. */
-  WORKSPACE__UPDATE_ANY: 'WORKSPACE__UPDATE_ANY'
-} as const;
-
-export type SystemApiKeyPermission = typeof SystemApiKeyPermission[keyof typeof SystemApiKeyPermission];
 /** Changes to apply to an active system-account API key. Omit a field to keep its current value. */
 export type SystemApiKeyUpdateInput = {
   /** Replacement UTC expiration timestamp, or null to remove expiration. */
@@ -785,7 +868,7 @@ export type SystemApiKeyUpdateInput = {
   /** Replacement display name for the API key. */
   name?: string | null | undefined;
   /** Replacement explicit platform permissions for this API key. Pass null or an empty list to remove all permissions. */
-  permissions?: Array<SystemApiKeyPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
 };
 
 /** File name, byte size, and MIME type for requesting a presigned temporary upload target. */
@@ -805,7 +888,7 @@ export type UserApiKeyCreateInput = {
   /** Human-readable display name for the API key. */
   name: string;
   /** Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user. */
-  permissions?: Array<UserApiKeyPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
   /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `user_` unless configured otherwise. */
   prefix?: string | null | undefined;
 };
@@ -833,123 +916,6 @@ export const UserApiKeyOrderField = {
 } as const;
 
 export type UserApiKeyOrderField = typeof UserApiKeyOrderField[keyof typeof UserApiKeyOrderField];
-/** Platform and workspace permissions that can be scoped onto a user-owned API key. */
-export const UserApiKeyPermission = {
-  /** Grants the `agent-skill:read` permission. */
-  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
-  /** Grants the `agent-skill:write` permission. */
-  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
-  /** Grants the `comment:read` permission. */
-  COMMENT__READ: 'COMMENT__READ',
-  /** Grants the `comment:write` permission. */
-  COMMENT__WRITE: 'COMMENT__WRITE',
-  /** Grants the `cycle:read` permission. */
-  CYCLE__READ: 'CYCLE__READ',
-  /** Grants the `issue-history:read` permission. */
-  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
-  /** Grants the `issue-label:read` permission. */
-  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
-  /** Grants the `issue-label:write` permission. */
-  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
-  /** Grants the `issue-status:read` permission. */
-  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
-  /** Grants the `issue:manage` permission. */
-  ISSUE__MANAGE: 'ISSUE__MANAGE',
-  /** Grants the `issue:read` permission. */
-  ISSUE__READ: 'ISSUE__READ',
-  /** Grants the `issue:write` permission. */
-  ISSUE__WRITE: 'ISSUE__WRITE',
-  /** Grants the `project-history:read` permission. */
-  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
-  /** Grants the `project-label:read` permission. */
-  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
-  /** Grants the `project-label:write` permission. */
-  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
-  /** Grants the `project-status:read` permission. */
-  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
-  /** Grants the `project:manage` permission. */
-  PROJECT__MANAGE: 'PROJECT__MANAGE',
-  /** Grants the `project:read` permission. */
-  PROJECT__READ: 'PROJECT__READ',
-  /** Grants the `project:write` permission. */
-  PROJECT__WRITE: 'PROJECT__WRITE',
-  /** Allows listing and inspecting user sessions. */
-  SESSION__READ: 'SESSION__READ',
-  /** Allows revoking active sessions belonging to other users. */
-  SESSION__REVOKE: 'SESSION__REVOKE',
-  /** Allows listing and reading system-account API keys. */
-  SYSTEM_ACCOUNT_API_KEY__READ: 'SYSTEM_ACCOUNT_API_KEY__READ',
-  /** Allows creating, updating, and revoking system-account API keys. */
-  SYSTEM_ACCOUNT_API_KEY__WRITE: 'SYSTEM_ACCOUNT_API_KEY__WRITE',
-  /** Allows listing and reading platform system accounts. */
-  SYSTEM_ACCOUNT__READ: 'SYSTEM_ACCOUNT__READ',
-  /** Allows creating, updating, and deleting platform system accounts. */
-  SYSTEM_ACCOUNT__WRITE: 'SYSTEM_ACCOUNT__WRITE',
-  /** Allows listing and reading user-scoped API keys across users. */
-  USER_API_KEY__READ: 'USER_API_KEY__READ',
-  /** Allows creating, updating, and revoking user-scoped API keys. */
-  USER_API_KEY__WRITE: 'USER_API_KEY__WRITE',
-  /** Allows banning and unbanning platform user accounts. */
-  USER__BAN: 'USER__BAN',
-  /** Allows creating new platform user accounts. */
-  USER__CREATE: 'USER__CREATE',
-  /** Allows permanently deleting platform user accounts. */
-  USER__DELETE: 'USER__DELETE',
-  /** Allows impersonating non-administrator user sessions. */
-  USER__IMPERSONATE: 'USER__IMPERSONATE',
-  /** Allows impersonating administrator user sessions. */
-  USER__IMPERSONATE_ADMIN: 'USER__IMPERSONATE_ADMIN',
-  /** Allows reading platform user accounts and profiles. */
-  USER__READ: 'USER__READ',
-  /** Allows changing another user's email address and verification status. */
-  USER__SET_EMAIL: 'USER__SET_EMAIL',
-  /** Allows setting or resetting another user's password. */
-  USER__SET_PASSWORD: 'USER__SET_PASSWORD',
-  /** Allows granting and revoking explicit platform permissions on user accounts. */
-  USER__SET_PERMISSIONS: 'USER__SET_PERMISSIONS',
-  /** Allows assigning and modifying platform roles on user accounts. */
-  USER__SET_ROLES: 'USER__SET_ROLES',
-  /** Allows updating platform user profile fields. */
-  USER__UPDATE: 'USER__UPDATE',
-  /** Allows listing and reading workspace-scoped API keys. */
-  WORKSPACE_API_KEY__READ: 'WORKSPACE_API_KEY__READ',
-  /** Allows creating, updating, and revoking workspace-scoped API keys. */
-  WORKSPACE_API_KEY__WRITE: 'WORKSPACE_API_KEY__WRITE',
-  /** Grants the `workspace-file:read` permission. */
-  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
-  /** Grants the `workspace-file:write` permission. */
-  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE',
-  /** Allows creating and canceling workspace member invitations. */
-  WORKSPACE_MEMBER__INVITE: 'WORKSPACE_MEMBER__INVITE',
-  /** Allows listing and reading members in the current workspace. */
-  WORKSPACE_MEMBER__READ: 'WORKSPACE_MEMBER__READ',
-  /** Allows granting and revoking explicit workspace permissions on members. */
-  WORKSPACE_MEMBER__SET_PERMISSIONS: 'WORKSPACE_MEMBER__SET_PERMISSIONS',
-  /** Allows assigning and modifying workspace roles on members. */
-  WORKSPACE_MEMBER__SET_ROLES: 'WORKSPACE_MEMBER__SET_ROLES',
-  /** Allows adding, updating, and removing members in the current workspace. */
-  WORKSPACE_MEMBER__WRITE: 'WORKSPACE_MEMBER__WRITE',
-  /** Allows reading service-account members in the current workspace. */
-  WORKSPACE_SERVICE_ACCOUNT__READ: 'WORKSPACE_SERVICE_ACCOUNT__READ',
-  /** Allows creating, updating, and deleting service-account members in the current workspace. */
-  WORKSPACE_SERVICE_ACCOUNT__WRITE: 'WORKSPACE_SERVICE_ACCOUNT__WRITE',
-  /** Allows creating new workspaces. */
-  WORKSPACE__CREATE: 'WORKSPACE__CREATE',
-  /** Allows permanently deleting the current workspace. */
-  WORKSPACE__DELETE: 'WORKSPACE__DELETE',
-  /** Allows permanently deleting any workspace across the platform. */
-  WORKSPACE__DELETE_ANY: 'WORKSPACE__DELETE_ANY',
-  /** Allows reading the current workspace's profile and metadata. */
-  WORKSPACE__READ: 'WORKSPACE__READ',
-  /** Allows reading any workspace across the platform. */
-  WORKSPACE__READ_ANY: 'WORKSPACE__READ_ANY',
-  /** Allows updating the current workspace's settings and configuration. */
-  WORKSPACE__UPDATE: 'WORKSPACE__UPDATE',
-  /** Allows updating any workspace across the platform. */
-  WORKSPACE__UPDATE_ANY: 'WORKSPACE__UPDATE_ANY'
-} as const;
-
-export type UserApiKeyPermission = typeof UserApiKeyPermission[keyof typeof UserApiKeyPermission];
 /** Changes to apply to an active personal API key. Omit a field to keep its current value. */
 export type UserApiKeyUpdateInput = {
   /** Replacement UTC expiration timestamp, or null to remove expiration. */
@@ -957,7 +923,7 @@ export type UserApiKeyUpdateInput = {
   /** Replacement display name for the API key. */
   name?: string | null | undefined;
   /** Replacement scoped permissions for this API key, or null to inherit all allowed permissions of the owning user. */
-  permissions?: Array<UserApiKeyPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
 };
 
 /** Optional reason and expiration lifetime for banning a platform user account. */
@@ -977,7 +943,7 @@ export type UserCreateInput = {
   /** Initial credential password meeting the active `passwordPolicy` limits. */
   password: string;
   /** Additional explicit platform permissions granted directly to the user. */
-  permissions?: Array<UserPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
   /** Initial platform roles to assign to the user. Defaults to the configured default user role when omitted. */
   roles?: Array<UserRole> | null | undefined;
 };
@@ -1005,61 +971,10 @@ export type UserPasswordSetInput = {
   password: string;
 };
 
-/** Platform-wide permissions that can be granted to user accounts via roles or explicit overrides. */
-export const UserPermission = {
-  /** Allows listing and inspecting user sessions. */
-  SESSION__READ: 'SESSION__READ',
-  /** Allows revoking active sessions belonging to other users. */
-  SESSION__REVOKE: 'SESSION__REVOKE',
-  /** Allows listing and reading system-account API keys. */
-  SYSTEM_ACCOUNT_API_KEY__READ: 'SYSTEM_ACCOUNT_API_KEY__READ',
-  /** Allows creating, updating, and revoking system-account API keys. */
-  SYSTEM_ACCOUNT_API_KEY__WRITE: 'SYSTEM_ACCOUNT_API_KEY__WRITE',
-  /** Allows listing and reading platform system accounts. */
-  SYSTEM_ACCOUNT__READ: 'SYSTEM_ACCOUNT__READ',
-  /** Allows creating, updating, and deleting platform system accounts. */
-  SYSTEM_ACCOUNT__WRITE: 'SYSTEM_ACCOUNT__WRITE',
-  /** Allows listing and reading user-scoped API keys across users. */
-  USER_API_KEY__READ: 'USER_API_KEY__READ',
-  /** Allows creating, updating, and revoking user-scoped API keys. */
-  USER_API_KEY__WRITE: 'USER_API_KEY__WRITE',
-  /** Allows banning and unbanning platform user accounts. */
-  USER__BAN: 'USER__BAN',
-  /** Allows creating new platform user accounts. */
-  USER__CREATE: 'USER__CREATE',
-  /** Allows permanently deleting platform user accounts. */
-  USER__DELETE: 'USER__DELETE',
-  /** Allows impersonating non-administrator user sessions. */
-  USER__IMPERSONATE: 'USER__IMPERSONATE',
-  /** Allows impersonating administrator user sessions. */
-  USER__IMPERSONATE_ADMIN: 'USER__IMPERSONATE_ADMIN',
-  /** Allows reading platform user accounts and profiles. */
-  USER__READ: 'USER__READ',
-  /** Allows changing another user's email address and verification status. */
-  USER__SET_EMAIL: 'USER__SET_EMAIL',
-  /** Allows setting or resetting another user's password. */
-  USER__SET_PASSWORD: 'USER__SET_PASSWORD',
-  /** Allows granting and revoking explicit platform permissions on user accounts. */
-  USER__SET_PERMISSIONS: 'USER__SET_PERMISSIONS',
-  /** Allows assigning and modifying platform roles on user accounts. */
-  USER__SET_ROLES: 'USER__SET_ROLES',
-  /** Allows updating platform user profile fields. */
-  USER__UPDATE: 'USER__UPDATE',
-  /** Allows creating new workspaces. */
-  WORKSPACE__CREATE: 'WORKSPACE__CREATE',
-  /** Allows permanently deleting any workspace across the platform. */
-  WORKSPACE__DELETE_ANY: 'WORKSPACE__DELETE_ANY',
-  /** Allows reading any workspace across the platform. */
-  WORKSPACE__READ_ANY: 'WORKSPACE__READ_ANY',
-  /** Allows updating any workspace across the platform. */
-  WORKSPACE__UPDATE_ANY: 'WORKSPACE__UPDATE_ANY'
-} as const;
-
-export type UserPermission = typeof UserPermission[keyof typeof UserPermission];
 /** Complete replacement list of explicit platform permissions for a user account. */
 export type UserPermissionsSetInput = {
   /** Complete list of explicit platform permissions to store on the user (an empty list removes all direct grants). */
-  permissions: Array<UserPermission>;
+  permissions: Array<Permission>;
 };
 
 /** Platform-level roles assignable to user accounts. */
@@ -1098,7 +1013,7 @@ export type WorkspaceApiKeyCreateInput = {
   /** Human-readable display name for the API key. */
   name: string;
   /** Scoped workspace permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning member. */
-  permissions?: Array<WorkspaceApiKeyPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
   /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `ws_` unless configured otherwise. */
   prefix?: string | null | undefined;
 };
@@ -1126,77 +1041,6 @@ export const WorkspaceApiKeyOrderField = {
 } as const;
 
 export type WorkspaceApiKeyOrderField = typeof WorkspaceApiKeyOrderField[keyof typeof WorkspaceApiKeyOrderField];
-/** Workspace permissions that can be scoped onto a workspace API key. */
-export const WorkspaceApiKeyPermission = {
-  /** Grants the `agent-skill:read` permission. */
-  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
-  /** Grants the `agent-skill:write` permission. */
-  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
-  /** Grants the `comment:read` permission. */
-  COMMENT__READ: 'COMMENT__READ',
-  /** Grants the `comment:write` permission. */
-  COMMENT__WRITE: 'COMMENT__WRITE',
-  /** Grants the `cycle:read` permission. */
-  CYCLE__READ: 'CYCLE__READ',
-  /** Grants the `issue-history:read` permission. */
-  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
-  /** Grants the `issue-label:read` permission. */
-  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
-  /** Grants the `issue-label:write` permission. */
-  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
-  /** Grants the `issue-status:read` permission. */
-  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
-  /** Grants the `issue:manage` permission. */
-  ISSUE__MANAGE: 'ISSUE__MANAGE',
-  /** Grants the `issue:read` permission. */
-  ISSUE__READ: 'ISSUE__READ',
-  /** Grants the `issue:write` permission. */
-  ISSUE__WRITE: 'ISSUE__WRITE',
-  /** Grants the `project-history:read` permission. */
-  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
-  /** Grants the `project-label:read` permission. */
-  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
-  /** Grants the `project-label:write` permission. */
-  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
-  /** Grants the `project-status:read` permission. */
-  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
-  /** Grants the `project:manage` permission. */
-  PROJECT__MANAGE: 'PROJECT__MANAGE',
-  /** Grants the `project:read` permission. */
-  PROJECT__READ: 'PROJECT__READ',
-  /** Grants the `project:write` permission. */
-  PROJECT__WRITE: 'PROJECT__WRITE',
-  /** Allows listing and reading workspace-scoped API keys. */
-  WORKSPACE_API_KEY__READ: 'WORKSPACE_API_KEY__READ',
-  /** Allows creating, updating, and revoking workspace-scoped API keys. */
-  WORKSPACE_API_KEY__WRITE: 'WORKSPACE_API_KEY__WRITE',
-  /** Grants the `workspace-file:read` permission. */
-  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
-  /** Grants the `workspace-file:write` permission. */
-  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE',
-  /** Allows creating and canceling workspace member invitations. */
-  WORKSPACE_MEMBER__INVITE: 'WORKSPACE_MEMBER__INVITE',
-  /** Allows listing and reading members in the current workspace. */
-  WORKSPACE_MEMBER__READ: 'WORKSPACE_MEMBER__READ',
-  /** Allows granting and revoking explicit workspace permissions on members. */
-  WORKSPACE_MEMBER__SET_PERMISSIONS: 'WORKSPACE_MEMBER__SET_PERMISSIONS',
-  /** Allows assigning and modifying workspace roles on members. */
-  WORKSPACE_MEMBER__SET_ROLES: 'WORKSPACE_MEMBER__SET_ROLES',
-  /** Allows adding, updating, and removing members in the current workspace. */
-  WORKSPACE_MEMBER__WRITE: 'WORKSPACE_MEMBER__WRITE',
-  /** Allows reading service-account members in the current workspace. */
-  WORKSPACE_SERVICE_ACCOUNT__READ: 'WORKSPACE_SERVICE_ACCOUNT__READ',
-  /** Allows creating, updating, and deleting service-account members in the current workspace. */
-  WORKSPACE_SERVICE_ACCOUNT__WRITE: 'WORKSPACE_SERVICE_ACCOUNT__WRITE',
-  /** Allows permanently deleting the current workspace. */
-  WORKSPACE__DELETE: 'WORKSPACE__DELETE',
-  /** Allows reading the current workspace's profile and metadata. */
-  WORKSPACE__READ: 'WORKSPACE__READ',
-  /** Allows updating the current workspace's settings and configuration. */
-  WORKSPACE__UPDATE: 'WORKSPACE__UPDATE'
-} as const;
-
-export type WorkspaceApiKeyPermission = typeof WorkspaceApiKeyPermission[keyof typeof WorkspaceApiKeyPermission];
 /** Changes to apply to an active workspace API key. Omit a field to keep its current value. */
 export type WorkspaceApiKeyUpdateInput = {
   /** Replacement UTC expiration timestamp, or null to remove expiration. */
@@ -1204,7 +1048,7 @@ export type WorkspaceApiKeyUpdateInput = {
   /** Replacement display name for the API key. */
   name?: string | null | undefined;
   /** Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member. */
-  permissions?: Array<WorkspaceApiKeyPermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
 };
 
 /** Workspace name and optional slug, language and time zone. */
@@ -1267,7 +1111,7 @@ export type WorkspaceMemberAddInput = {
   /** Display name for the workspace member (required when `type` is `SERVICE_ACCOUNT`; defaults to the user's name for `USER`). */
   name?: string | null | undefined;
   /** Additional explicit workspace permissions to grant directly to the member. */
-  permissions?: Array<WorkspacePermission> | null | undefined;
+  permissions?: Array<Permission> | null | undefined;
   /** Initial workspace roles to assign. Defaults to the configured default workspace role when omitted; service accounts may pass an empty list. */
   roles?: Array<WorkspaceRole> | null | undefined;
   /** Member principal type (`USER` or `SERVICE_ACCOUNT`). Defaults to `USER` when omitted. */
@@ -1294,7 +1138,7 @@ export type WorkspaceMemberOrderField = typeof WorkspaceMemberOrderField[keyof t
 /** Complete replacement list of explicit workspace permission overrides for a workspace member. */
 export type WorkspaceMemberPermissionsSetInput = {
   /** Complete list of explicit workspace permissions to store on the member (an empty list removes all direct overrides). */
-  permissions: Array<WorkspacePermission>;
+  permissions: Array<Permission>;
 };
 
 /** Complete replacement list of workspace roles for a workspace member. */
@@ -1348,77 +1192,6 @@ export const WorkspaceOrderField = {
 } as const;
 
 export type WorkspaceOrderField = typeof WorkspaceOrderField[keyof typeof WorkspaceOrderField];
-/** Workspace-scoped permissions that can be granted to workspace members via roles or explicit overrides. */
-export const WorkspacePermission = {
-  /** Grants the `agent-skill:read` permission. */
-  AGENT_SKILL__READ: 'AGENT_SKILL__READ',
-  /** Grants the `agent-skill:write` permission. */
-  AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
-  /** Grants the `comment:read` permission. */
-  COMMENT__READ: 'COMMENT__READ',
-  /** Grants the `comment:write` permission. */
-  COMMENT__WRITE: 'COMMENT__WRITE',
-  /** Grants the `cycle:read` permission. */
-  CYCLE__READ: 'CYCLE__READ',
-  /** Grants the `issue-history:read` permission. */
-  ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
-  /** Grants the `issue-label:read` permission. */
-  ISSUE_LABEL__READ: 'ISSUE_LABEL__READ',
-  /** Grants the `issue-label:write` permission. */
-  ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
-  /** Grants the `issue-status:read` permission. */
-  ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
-  /** Grants the `issue:manage` permission. */
-  ISSUE__MANAGE: 'ISSUE__MANAGE',
-  /** Grants the `issue:read` permission. */
-  ISSUE__READ: 'ISSUE__READ',
-  /** Grants the `issue:write` permission. */
-  ISSUE__WRITE: 'ISSUE__WRITE',
-  /** Grants the `project-history:read` permission. */
-  PROJECT_HISTORY__READ: 'PROJECT_HISTORY__READ',
-  /** Grants the `project-label:read` permission. */
-  PROJECT_LABEL__READ: 'PROJECT_LABEL__READ',
-  /** Grants the `project-label:write` permission. */
-  PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
-  /** Grants the `project-status:read` permission. */
-  PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
-  /** Grants the `project:manage` permission. */
-  PROJECT__MANAGE: 'PROJECT__MANAGE',
-  /** Grants the `project:read` permission. */
-  PROJECT__READ: 'PROJECT__READ',
-  /** Grants the `project:write` permission. */
-  PROJECT__WRITE: 'PROJECT__WRITE',
-  /** Allows listing and reading workspace-scoped API keys. */
-  WORKSPACE_API_KEY__READ: 'WORKSPACE_API_KEY__READ',
-  /** Allows creating, updating, and revoking workspace-scoped API keys. */
-  WORKSPACE_API_KEY__WRITE: 'WORKSPACE_API_KEY__WRITE',
-  /** Grants the `workspace-file:read` permission. */
-  WORKSPACE_FILE__READ: 'WORKSPACE_FILE__READ',
-  /** Grants the `workspace-file:write` permission. */
-  WORKSPACE_FILE__WRITE: 'WORKSPACE_FILE__WRITE',
-  /** Allows creating and canceling workspace member invitations. */
-  WORKSPACE_MEMBER__INVITE: 'WORKSPACE_MEMBER__INVITE',
-  /** Allows listing and reading members in the current workspace. */
-  WORKSPACE_MEMBER__READ: 'WORKSPACE_MEMBER__READ',
-  /** Allows granting and revoking explicit workspace permissions on members. */
-  WORKSPACE_MEMBER__SET_PERMISSIONS: 'WORKSPACE_MEMBER__SET_PERMISSIONS',
-  /** Allows assigning and modifying workspace roles on members. */
-  WORKSPACE_MEMBER__SET_ROLES: 'WORKSPACE_MEMBER__SET_ROLES',
-  /** Allows adding, updating, and removing members in the current workspace. */
-  WORKSPACE_MEMBER__WRITE: 'WORKSPACE_MEMBER__WRITE',
-  /** Allows reading service-account members in the current workspace. */
-  WORKSPACE_SERVICE_ACCOUNT__READ: 'WORKSPACE_SERVICE_ACCOUNT__READ',
-  /** Allows creating, updating, and deleting service-account members in the current workspace. */
-  WORKSPACE_SERVICE_ACCOUNT__WRITE: 'WORKSPACE_SERVICE_ACCOUNT__WRITE',
-  /** Allows permanently deleting the current workspace. */
-  WORKSPACE__DELETE: 'WORKSPACE__DELETE',
-  /** Allows reading the current workspace's profile and metadata. */
-  WORKSPACE__READ: 'WORKSPACE__READ',
-  /** Allows updating the current workspace's settings and configuration. */
-  WORKSPACE__UPDATE: 'WORKSPACE__UPDATE'
-} as const;
-
-export type WorkspacePermission = typeof WorkspacePermission[keyof typeof WorkspacePermission];
 /** Workspace-scoped roles assignable to workspace members and invitations. */
 export const WorkspaceRole = {
   /** Workspace administrator role permitted to update workspace settings and manage members, invitations, and service accounts. */
@@ -1453,7 +1226,7 @@ export type SystemApiKeysQueryVariables = Exact<{
 }>;
 
 
-export type SystemApiKeysQuery = { systemApiKeys: { edges: Array<{ node: { id: string, name: string, revokedAt: string | null, permissions: Array<SystemApiKeyPermission>, prefix: string | null, start: string | null, createdAt: string, lastUsedAt: string | null, expiresAt: string | null, systemAccount: { __typename: 'SystemAccount', id: string, name: string } | null } }>, pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null } } };
+export type SystemApiKeysQuery = { systemApiKeys: { edges: Array<{ node: { id: string, name: string, revokedAt: string | null, permissions: Array<Permission>, prefix: string | null, start: string | null, createdAt: string, lastUsedAt: string | null, expiresAt: string | null, systemAccount: { __typename: 'SystemAccount', id: string, name: string } | null } }>, pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null } } };
 
 export type ManagedSystemAccountsQueryVariables = Exact<{
   first?: number | null | undefined;
@@ -1466,7 +1239,7 @@ export type ManagedSystemAccountsQueryVariables = Exact<{
 }>;
 
 
-export type ManagedSystemAccountsQuery = { systemAccounts: { edges: Array<{ node: { id: string, name: string, enabled: boolean, permissions: Array<SystemAccountPermission>, createdAt: string } }>, pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null } } };
+export type ManagedSystemAccountsQuery = { systemAccounts: { edges: Array<{ node: { id: string, name: string, enabled: boolean, permissions: Array<Permission>, createdAt: string } }>, pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null } } };
 
 export type GetAdminUserNeighborsQueryVariables = Exact<{
   cursor: string;
@@ -1487,7 +1260,7 @@ export type GetUserFromUserRouteQueryVariables = Exact<{
 }>;
 
 
-export type GetUserFromUserRouteQuery = { user: { id: string, name: string, email: string, emailVerified: boolean, image: string | null, roles: Array<UserRole>, permissions: Array<UserPermission>, banned: boolean, banReason: string | null, banExpiresAt: string | null, createdAt: string, updatedAt: string, sessions?: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: string, expiresAt: string, ipAddress: string | null, userAgent: string | null, createdAt: string } }> } } | null, userRoles?: Array<{ role: UserRole, grantable: boolean }>, userPermissions?: Array<{ permission: UserPermission, grantable: boolean }> };
+export type GetUserFromUserRouteQuery = { user: { id: string, name: string, email: string, emailVerified: boolean, image: string | null, roles: Array<UserRole>, permissions: Array<Permission>, banned: boolean, banReason: string | null, banExpiresAt: string | null, createdAt: string, updatedAt: string, sessions?: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: string, expiresAt: string, ipAddress: string | null, userAgent: string | null, createdAt: string } }> } } | null, userRoles?: Array<{ role: UserRole, grantable: boolean }>, userPermissions?: Array<{ permission: Permission, grantable: boolean }> };
 
 export type UserUpdateFromUserRouteMutationVariables = Exact<{
   id: string | number;
@@ -1604,7 +1377,7 @@ export type GetWorkspacesFromWorkspaceSwitcherQuery = { currentUser: { workspace
 export type GetCurrentUserFromAuthenticatedRouteQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetCurrentUserFromAuthenticatedRouteQuery = { currentUser: { id: string, name: string, email: string, language: string, timezone: string, updatedAt: string, permissions: Array<UserPermission> } | null, currentSession: { createdAt: string, impersonatedById: string | null } | null, currentAbilityRules: Array<{ actions: Array<string>, subjects: Array<string>, fields: Array<string> | null, conditions: Record<string, unknown> | null, inverted: boolean, reason: string | null }> };
+export type GetCurrentUserFromAuthenticatedRouteQuery = { currentUser: { id: string, name: string, email: string, language: string, timezone: string, updatedAt: string, permissions: Array<Permission> } | null, currentSession: { createdAt: string, impersonatedById: string | null } | null, currentAbilityRules: Array<{ actions: Array<string>, subjects: Array<string>, fields: Array<string> | null, conditions: Record<string, unknown> | null, inverted: boolean, reason: string | null }> };
 
 export type UserImpersonationStopFromAuthenticatedRouteMutationVariables = Exact<{ [key: string]: never; }>;
 
@@ -1623,7 +1396,7 @@ export type GetUserApiKeyDetailsQueryVariables = Exact<{
 }>;
 
 
-export type GetUserApiKeyDetailsQuery = { userApiKeyPermissions: Array<{ permission: UserApiKeyPermission, grantable: boolean, default: boolean }>, currentUser: { apiKey: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<UserApiKeyPermission>, createdAt: string, updatedAt: string, lastUsedAt: string | null, expiresAt: string | null } | null } | null };
+export type GetUserApiKeyDetailsQuery = { userApiKeyPermissions: Array<{ permission: Permission, grantable: boolean, default: boolean }>, currentUser: { apiKey: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, updatedAt: string, lastUsedAt: string | null, expiresAt: string | null } | null } | null };
 
 export type GetUserApiKeyNeighborsQueryVariables = Exact<{
   cursor: string;
@@ -1640,12 +1413,12 @@ export type UserApiKeyCreateMutationVariables = Exact<{
 }>;
 
 
-export type UserApiKeyCreateMutation = { userApiKeyCreate: { apiKey: string, entity: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<UserApiKeyPermission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } } };
+export type UserApiKeyCreateMutation = { userApiKeyCreate: { apiKey: string, entity: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } } };
 
 export type GetUserApiKeyOptionsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetUserApiKeyOptionsQuery = { userApiKeyPermissions: Array<{ permission: UserApiKeyPermission, grantable: boolean, default: boolean }> };
+export type GetUserApiKeyOptionsQuery = { userApiKeyPermissions: Array<{ permission: Permission, grantable: boolean, default: boolean }> };
 
 export type GetUserApiKeysQueryVariables = Exact<{
   after?: string | null | undefined;
@@ -1658,7 +1431,7 @@ export type GetUserApiKeysQueryVariables = Exact<{
 }>;
 
 
-export type GetUserApiKeysQuery = { currentUser: { apiKeys: { edges: Array<{ node: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<UserApiKeyPermission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null } } } | null };
+export type GetUserApiKeysQuery = { currentUser: { apiKeys: { edges: Array<{ node: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null } } } | null };
 
 export type CurrentUserUpdateFromUserRouteMutationVariables = Exact<{
   input: CurrentUserUpdateInput;
@@ -1832,7 +1605,7 @@ export type GetWorkspaceApiKeyDetailsQueryVariables = Exact<{
 }>;
 
 
-export type GetWorkspaceApiKeyDetailsQuery = { workspaceApiKeyPermissions: Array<{ permission: WorkspaceApiKeyPermission, grantable: boolean, default: boolean }>, selectedWorkspace: { apiKey: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<WorkspaceApiKeyPermission>, createdAt: string, updatedAt: string, lastUsedAt: string | null, expiresAt: string | null, member: { __typename: 'WorkspaceMember', id: string, name: string } | null } | null } | null };
+export type GetWorkspaceApiKeyDetailsQuery = { workspaceApiKeyPermissions: Array<{ permission: Permission, grantable: boolean, default: boolean }>, selectedWorkspace: { apiKey: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, updatedAt: string, lastUsedAt: string | null, expiresAt: string | null, member: { __typename: 'WorkspaceMember', id: string, name: string } | null } | null } | null };
 
 export type GetWorkspaceApiKeyNeighborsQueryVariables = Exact<{
   cursor: string;
@@ -1849,7 +1622,7 @@ export type WorkspaceApiKeyCreateMutationVariables = Exact<{
 }>;
 
 
-export type WorkspaceApiKeyCreateMutation = { workspaceApiKeyCreate: { apiKey: string, entity: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<WorkspaceApiKeyPermission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } } };
+export type WorkspaceApiKeyCreateMutation = { workspaceApiKeyCreate: { apiKey: string, entity: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } } };
 
 export type GetWorkspaceApiKeyOptionsQueryVariables = Exact<{
   includeWorkspaceMembers?: boolean;
@@ -1858,7 +1631,7 @@ export type GetWorkspaceApiKeyOptionsQueryVariables = Exact<{
 }>;
 
 
-export type GetWorkspaceApiKeyOptionsQuery = { selectedWorkspace?: { members: { edges: Array<{ node: { id: string, name: string } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean } } } | null, workspaceApiKeyPermissions: Array<{ permission: WorkspaceApiKeyPermission, grantable: boolean, default: boolean }> };
+export type GetWorkspaceApiKeyOptionsQuery = { selectedWorkspace?: { members: { edges: Array<{ node: { id: string, name: string } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean } } } | null, workspaceApiKeyPermissions: Array<{ permission: Permission, grantable: boolean, default: boolean }> };
 
 export type GetWorkspaceApiKeysQueryVariables = Exact<{
   after?: string | null | undefined;
@@ -1871,7 +1644,7 @@ export type GetWorkspaceApiKeysQueryVariables = Exact<{
 }>;
 
 
-export type GetWorkspaceApiKeysQuery = { workspaceApiKeys: { edges: Array<{ node: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<WorkspaceApiKeyPermission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null, member: { __typename: 'WorkspaceMember', id: string, name: string, type: WorkspaceMemberType, workspaceId: string } | null } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null } } };
+export type GetWorkspaceApiKeysQuery = { workspaceApiKeys: { edges: Array<{ node: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null, member: { __typename: 'WorkspaceMember', id: string, name: string, type: WorkspaceMemberType, workspaceId: string } | null } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null } } };
 
 export type WorkspaceFileCreateMutationVariables = Exact<{
   input: WorkspaceFileCreateInput;
@@ -2265,7 +2038,7 @@ export type GetCurrentWorkspaceFromWorkspaceLayoutQueryVariables = Exact<{
 }>;
 
 
-export type GetCurrentWorkspaceFromWorkspaceLayoutQuery = { workspace: { id: string, name: string, slug: string, language: string, timezone: string, createdAt: string, updatedAt: string } | null, currentWorkspaceMember: { workspaceId: string, id: string, roles: Array<WorkspaceRole>, permissions: Array<WorkspacePermission>, type: WorkspaceMemberType, status: WorkspaceMemberStatus, name: string, email: string | null } | null, currentAbilityRules: Array<{ actions: Array<string>, subjects: Array<string>, fields: Array<string> | null, conditions: Record<string, unknown> | null, inverted: boolean, reason: string | null }> };
+export type GetCurrentWorkspaceFromWorkspaceLayoutQuery = { workspace: { id: string, name: string, slug: string, language: string, timezone: string, createdAt: string, updatedAt: string } | null, currentWorkspaceMember: { workspaceId: string, id: string, roles: Array<WorkspaceRole>, permissions: Array<Permission>, type: WorkspaceMemberType, status: WorkspaceMemberStatus, name: string, email: string | null } | null, currentAbilityRules: Array<{ actions: Array<string>, subjects: Array<string>, fields: Array<string> | null, conditions: Record<string, unknown> | null, inverted: boolean, reason: string | null }> };
 
 export type WorkspaceMemberPermissionsSetFromWorkspaceMemberRouteMutationVariables = Exact<{
   id: string | number;
@@ -2306,7 +2079,7 @@ export type GetWorkspaceMemberFromWorkspaceMemberRouteQueryVariables = Exact<{
 }>;
 
 
-export type GetWorkspaceMemberFromWorkspaceMemberRouteQuery = { workspaceMember: { workspaceId: string, id: string, roles: Array<WorkspaceRole>, permissions: Array<WorkspacePermission>, type: WorkspaceMemberType, status: WorkspaceMemberStatus, name: string, email: string | null, createdAt: string, updatedAt: string } | null, workspaceRoles: Array<{ role: WorkspaceRole, grantable: boolean }>, workspacePermissions: Array<{ permission: WorkspacePermission, grantable: boolean }> };
+export type GetWorkspaceMemberFromWorkspaceMemberRouteQuery = { workspaceMember: { workspaceId: string, id: string, roles: Array<WorkspaceRole>, permissions: Array<Permission>, type: WorkspaceMemberType, status: WorkspaceMemberStatus, name: string, email: string | null, createdAt: string, updatedAt: string } | null, workspaceRoles: Array<{ role: WorkspaceRole, grantable: boolean }>, workspacePermissions: Array<{ permission: Permission, grantable: boolean }> };
 
 export type WorkspaceMemberRemoveFromWorkspaceMemberRouteMutationVariables = Exact<{
   id: string | number;
@@ -2326,7 +2099,7 @@ export type WorkspaceMemberUpdateFromWorkspaceMembersRouteMutation = { workspace
 export type GetWorkspaceServiceAccountGrantsFromCreateWorkspaceMemberRouteQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetWorkspaceServiceAccountGrantsFromCreateWorkspaceMemberRouteQuery = { workspaceRoles: Array<{ role: WorkspaceRole, grantable: boolean }>, workspacePermissions: Array<{ permission: WorkspacePermission, grantable: boolean }> };
+export type GetWorkspaceServiceAccountGrantsFromCreateWorkspaceMemberRouteQuery = { workspaceRoles: Array<{ role: WorkspaceRole, grantable: boolean }>, workspacePermissions: Array<{ permission: Permission, grantable: boolean }> };
 
 export type GetRolesFromInviteWorkspaceMemberRouteQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2677,7 +2450,7 @@ export type UserApiKeyUpdateMutationVariables = Exact<{
 }>;
 
 
-export type UserApiKeyUpdateMutation = { userApiKeyUpdate: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<UserApiKeyPermission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } };
+export type UserApiKeyUpdateMutation = { userApiKeyUpdate: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } };
 
 export type WorkspaceApiKeyRevokeMutationVariables = Exact<{
   id: string | number;
@@ -2692,19 +2465,19 @@ export type WorkspaceApiKeyUpdateMutationVariables = Exact<{
 }>;
 
 
-export type WorkspaceApiKeyUpdateMutation = { workspaceApiKeyUpdate: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<WorkspaceApiKeyPermission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } };
+export type WorkspaceApiKeyUpdateMutation = { workspaceApiKeyUpdate: { id: string, name: string, start: string | null, prefix: string | null, revokedAt: string | null, permissions: Array<Permission>, createdAt: string, lastUsedAt: string | null, expiresAt: string | null } };
 
 export type SystemAccountPermissionChoicesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SystemAccountPermissionChoicesQuery = { systemAccountPermissions: Array<{ permission: SystemAccountPermission, grantable: boolean, default: boolean }> };
+export type SystemAccountPermissionChoicesQuery = { systemAccountPermissions: Array<{ permission: Permission, grantable: boolean, default: boolean }> };
 
 export type ManagedSystemAccountQueryVariables = Exact<{
   id: string | number;
 }>;
 
 
-export type ManagedSystemAccountQuery = { systemAccount: { id: string, name: string, enabled: boolean, permissions: Array<SystemAccountPermission>, createdById: string | null, createdAt: string, updatedAt: string } | null };
+export type ManagedSystemAccountQuery = { systemAccount: { id: string, name: string, enabled: boolean, permissions: Array<Permission>, createdById: string | null, createdAt: string, updatedAt: string } | null };
 
 export type SystemAccountCreateMutationVariables = Exact<{
   input: SystemAccountCreateInput;
@@ -2740,7 +2513,7 @@ export type SystemApiKeyQueryVariables = Exact<{
 }>;
 
 
-export type SystemApiKeyQuery = { systemApiKey: { id: string, name: string, revokedAt: string | null, permissions: Array<SystemApiKeyPermission>, prefix: string | null, start: string | null, createdAt: string, updatedAt: string, lastUsedAt: string | null, expiresAt: string | null, systemAccount: { __typename: 'SystemAccount', id: string, name: string } | null } | null };
+export type SystemApiKeyQuery = { systemApiKey: { id: string, name: string, revokedAt: string | null, permissions: Array<Permission>, prefix: string | null, start: string | null, createdAt: string, updatedAt: string, lastUsedAt: string | null, expiresAt: string | null, systemAccount: { __typename: 'SystemAccount', id: string, name: string } | null } | null };
 
 export type SystemApiKeyUpdateMutationVariables = Exact<{
   id: string | number;
@@ -2756,14 +2529,14 @@ export type SystemKeyPermissionChoicesQueryVariables = Exact<{
 }>;
 
 
-export type SystemKeyPermissionChoicesQuery = { systemApiKeyPermissions: Array<{ permission: SystemApiKeyPermission, grantable: boolean, default: boolean }> };
+export type SystemKeyPermissionChoicesQuery = { systemApiKeyPermissions: Array<{ permission: Permission, grantable: boolean, default: boolean }> };
 
 export type SystemKeyAccountChoicesQueryVariables = Exact<{
   after?: string | null | undefined;
 }>;
 
 
-export type SystemKeyAccountChoicesQuery = { systemAccounts: { edges: Array<{ node: { id: string, name: string, apiKeyPermissions: Array<{ permission: SystemApiKeyPermission, grantable: boolean, default: boolean }> } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
+export type SystemKeyAccountChoicesQuery = { systemAccounts: { edges: Array<{ node: { id: string, name: string, apiKeyPermissions: Array<{ permission: Permission, grantable: boolean, default: boolean }> } }>, pageInfo: { hasNextPage: boolean, endCursor: string | null } } };
 
 export type SystemApiKeyRevokeMutationVariables = Exact<{
   id: string | number;

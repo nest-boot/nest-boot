@@ -46,7 +46,7 @@ function fixture(field: string) {
   const account = Object.assign(persistedEntity(new SystemAccount()), {
     name: "Account",
     enabled: true,
-    permissions: ["user:read"],
+    permissions: ["admin.user:read"],
   });
   em.findOne.mockResolvedValue(account);
   return {
@@ -73,7 +73,7 @@ for (const field of ["name", "permissions", "expiresAt", "prefix"]) {
         service.createSystemApiKey({
           systemAccountId: account.id,
           name: "Denied",
-          permissions: ["user:read"],
+          permissions: ["admin.user:read"],
           expiresAt: new Date(Date.now() + 60_000),
           prefix: "custom_",
         }),
@@ -92,7 +92,7 @@ for (const field of ["expiresAt", "prefix"]) {
       const created = await service.createSystemApiKey({
         systemAccountId: account.id,
         name: "Default",
-        permissions: ["user:read"],
+        permissions: ["admin.user:read"],
       });
       expect(created.entity.expiresAt).toBeNull();
       expect(created.entity.prefix).toBe("sys_");
@@ -144,7 +144,7 @@ function existingKeyFixture() {
   const key = Object.assign(persistedEntity(new SystemApiKey()), {
     systemAccount: ref(SystemAccount, account),
     name: "System key",
-    permissions: ["user:read"],
+    permissions: ["admin.user:read"],
     revokedAt: null,
   });
   em.findOne.mockImplementation((entity: unknown) =>

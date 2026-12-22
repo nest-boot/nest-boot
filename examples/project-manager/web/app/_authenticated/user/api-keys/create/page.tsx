@@ -10,7 +10,6 @@ import { useResourceNavigation } from "@/hooks/use-resource-navigation";
 import { apiKeySearchSchema } from "@/schemas/api-key-search-schema";
 import { userApiKeysResourceKey } from "@/lib/resource-keys";
 import {
-  authPermissionValues,
   getDefaultApiKeyPermissions,
   getPermissionOptions,
 } from "@/lib/permissions";
@@ -83,7 +82,6 @@ function CreateApiKeyPage() {
       canWrite
       listPath={"/user/api-keys"}
       listSearch={backSearch}
-      permissionValues={authPermissionValues}
       permissionOptions={getPermissionOptions(permissionOptions)}
       defaultPermissions={getDefaultApiKeyPermissions(permissionOptions)}
       onSave={async (input) => {

@@ -203,7 +203,7 @@ transports call the service's connection methods directly.
 `getWorkspaceInvitationWorkspace(invitation)` implement the corresponding GraphQL relation
 fields. Users may read their own member-user association before selecting
 a workspace. Other member-user access, including API keys, requires the selected
-workspace and global user-scoped `user:read`. WorkspaceInvitation parent access allows either
+workspace and global user-scoped `admin.user:read`. WorkspaceInvitation parent access allows either
 the recipient's user session or the selected workspace with `workspace-member:invite`.
 Reading another inviter's User additionally requires global user-read permission. They re-read parents and targets with injected
 `this.em` and request RLS, never using a privileged reference's cached entity.
@@ -287,14 +287,14 @@ connection definition is required. Its GraphQL transport exposes these connectio
 
 `Query.usersCount`, `Query.workspacesCount`, and `Workspace.membersCount` accept the same search and filter arguments as their lists. Each count follows its list's authorization and returns `count` and `precision`.
 
-`UserService.getUserConnection(args)`, `SessionService.getSessionConnectionByUser(user, args)` and `AccountService.getAccountConnectionByUser(user, args)` use the built-in connection definitions registered by `AuthModule`. Own browser-session reads do not require administrative permissions; foreign-user and delegated API-key session reads require `session:read`. Application RLS must grant the corresponding SELECT access. Account connections require the owning user session, reject API keys and exclude credential columns. `UserService.listUserAccounts` is removed without an alias.
+`UserService.getUserConnection(args)`, `SessionService.getSessionConnectionByUser(user, args)` and `AccountService.getAccountConnectionByUser(user, args)` use the built-in connection definitions registered by `AuthModule`. Own browser-session reads do not require administrative permissions; foreign-user and delegated API-key session reads require `admin.session:read`. Application RLS must grant the corresponding SELECT access. Account connections require the owning user session, reject API keys and exclude credential columns. `UserService.listUserAccounts` is removed without an alias.
 
 `SessionService` owns `getSessionConnectionByUser`,
 `getSessionImpersonator`, `revokeSession`, and `revokeUserSessions`;
 these are no longer exposed by `UserService`. The GraphQL `User.sessions` field
 delegates to `SessionService` even though its parent is a user. Safe reads use
 the injected request manager and are not in the privileged operation allowlist.
-Administrative revocation keeps its existing `session:revoke` checks and
+Administrative revocation keeps its existing `admin.session:revoke` checks and
 infrastructure-owned authentication context, including impersonation-session
 cleanup. `getCurrentAuthenticatedSession` and `listCurrentUserSessions` retain their credential-hydration
 contexts; `listCurrentUserSessions` is not the safe GraphQL listing API.
@@ -416,10 +416,9 @@ additional read-operation permission, but database SELECT policies still apply.
 Apply the example's `Initial → generated schema migrations` before using
 these write paths. Custom applications must supply equivalent grants and RLS
 policies for their own data-isolation requirements. Default table privileges do not protect individual columns; Services exclude credential hashes and reject API-key ownership changes.
-Workspace deletion permanently removes the selected workspace through the request's
-RLS-scoped manager. Foreign keys cascade to members, workspace-member API keys, and invitations. Users remain. There is no deletion-specific database
-context or restore operation. Successful deletion clears the request's workspace
-identity and ability.
+Workspace deletion cascades to members, workspace-member API keys and invitations.
+Users remain. Only a committed change to the selected workspace refreshes or
+clears the request's workspace context.
 
 Request identity tokens use the entity classes `User`, `Session`, `ApiKey`,
 `Workspace` and `WorkspaceMember`. The independent target uses the
@@ -451,12 +450,13 @@ ownership and workspace isolation, not permission-name
 checks. Authenticated User reads/writes and Session reads must go through Services;
 direct ORM/SQL access does not enforce those application authorization rules.
 
-Permission identifiers use lowercase `resource:action` names. Catalog membership,
-grant ceilings and API-key intersections use exact string equality; invalid
-names are rejected rather than case-converted. Auth owns the mappings for
-`user:*`, `session:*`, `workspace:*`, `workspace-member:*`, `workspace-service-account:*`, and scoped API-key
-permissions by default. Application `buildAbility` callbacks use native CASL and
-check the unified effective `permissions` before declaring custom rules.
+Use lowercase `[namespace.]resource:action` grants. Reserve `admin.` for platform
+administration. Personal API keys use `user-api-key:read` and `user-api-key:write`.
+Workspace roles cannot grant `admin.*`. The GraphQL `Permission` enum uppercases
+names and maps `.` and `:` to `__` and `-` to `_`. For example,
+`admin.system-account:read` maps to `ADMIN__SYSTEM_ACCOUNT__READ`.
+Catalog and credential checks compare the original strings exactly.
+Use `workspacePermissions` in `buildAbility` for tenant business rules.
 
 Scoped user deletion authorizes the root DELETE with Service checks and RLS;
 accounts, sessions (including impersonation sessions), personal API keys, memberships (and their workspace-member API keys), and sent invitations are removed atomically by foreign-key cascades. Workspaces, other members' keys, and independent service or system accounts survive.
@@ -563,10 +563,10 @@ schema migration is rebuilt from the current definitions for a fresh database.
 
 ## Native query migration
 
-- Single-key queries move from root `userApiKey(id)` to `User.apiKey(id)` and from root `apiKey(id)` to `Workspace.apiKey(id)`. They resolve `UserApiKey` and `WorkspaceApiKey`, respectively, with nullable field results and pass their parent to `UserApiKeyService` and `WorkspaceApiKeyService`; mutation authorization is unchanged (see the operation naming migration below). Query through `currentUser { apiKey(id: ...) { id } }` or `selectedWorkspace { apiKey(id: ...) { id } }`. Service authorization, ownership filters, permission ceilings and request RLS remain in effect.
+- Single-key queries move from root `userApiKey(id)` to `User.apiKey(id)` and from root `apiKey(id)` to `Workspace.apiKey(id)`. They resolve `UserApiKey` and `WorkspaceApiKey`, respectively, with nullable field results and pass their parent to `UserApiKeyService` and `WorkspaceApiKeyService`; mutation authorization is unchanged. Query through `currentUser { apiKey(id: ...) { id } }` or `selectedWorkspace { apiKey(id: ...) { id } }`. Service authorization, ownership filters, permission ceilings and request RLS remain in effect.
 - `users` uses `UserConnectionArgs` / `UserConnection` (first/after or last/before, query/filter/orderBy). `ListUsersInput` and `UserListType` are removed.
 - `User.accounts` now returns `AccountConnection!` through `AccountService.getAccountConnectionByUser(user, args)`: use `currentUser { accounts(first: 20) { edges { node { id providerId scopes } } pageInfo { hasNextPage endCursor } } }`. The array shape and `UserService.listUserAccounts` are removed. Account inspection requires the owning browser session; API keys are rejected and credentials are excluded.
-- Registration/sign-in payloads reference the built-in `User`, not `AuthUserType`. The entity-oriented AuthService methods establish the newly issued session and refresh RLS and abilities before resolving nested fields. Registration without a session does not authenticate the request; protected nested fields still require authentication.
+- `authSignUp` returns only `AuthSignUpPayload { id, token }`. The `authSignIn` result includes the built-in `User`. AuthService adopts the issued session and refreshes RLS and abilities before resolving nested fields.
 - `authFetchAccessToken`, `authFetchAccountInfo` and `authRefreshToken` are removed, along with their account-selector input and provider credential result types. No deprecated aliases are retained. Read local account bindings through `User.accounts`; provider integrations can use `AuthService.getAccessToken()`, `refreshToken()` and `getAccountInfo()` server-side. These methods are not exposed by the default GraphQL module.
 - Single API-key lookups return null for rows outside the owner/permission scope; mutation authorization is unchanged.
 
@@ -703,9 +703,14 @@ resource ownership, current-workspace restrictions and lifecycle invariants
 using request context as needed. Ordinary writes also retain database RLS;
 removing actor arguments does not remove Service authorization.
 
-`workspaceUpdate(id: ID!, input: WorkspaceUpdateInput!)`,
-and `workspaceDelete(id: ID!)`
-now require an explicit workspace ID, which must match the selected workspace.
+`workspaceUpdate(id: ID!, input: WorkspaceUpdateInput!)` and `workspaceDelete(id: ID!)`
+require `workspace:update` or `workspace:delete` respectively on the selected
+workspace. Platform grants `admin.workspace:update` and `admin.workspace:delete` authorize
+the same mutations by ID without a selection. Cross-workspace writes run in an
+isolated RLS session scoped to the target. Both scopes use the same CASL actions
+(`read`, `update`, `delete`). Top-level `workspaces` and `workspacesCount` require
+`admin.workspace:read`. Even administrators see only their own active memberships
+through `currentUser.workspaces`.
 API-key update/delete Service methods no longer take user/workspace arguments.
 
 `workspaceCreate` returns `WorkspaceCreatePayload { id: ID! }` and
@@ -785,10 +790,11 @@ and usage tracking.
 
 ## API keys
 
-GraphQL exposes `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey`. Each scope has its own connection/filter/order, `*ApiKeyCreateResult`, inputs and permission enum. For example, `WorkspaceApiKey.permissions` uses `WorkspaceApiKeyPermission` for both input and output. Services validate grants against that scope’s catalog and delegation ceiling; stored permission identifiers remain unchanged.
+GraphQL uses one `Permission` enum for user, member, account and API-key grants.
+The server validates each assignment against its owner’s catalog and delegation ceiling.
+Use the permission option queries for selectable values. Tightening a key allowlist
+keeps previously stored catalog values readable.
 
-API-key enums cover the full scope catalogs, independently of the current grant
-allowlist, so existing keys remain readable after the allowlist is tightened.
 WorkspaceMember keys may carry `workspace-member:invite` to read and cancel invitations.
 Creating an invitation also requires a user as sender; use a personal API key
 for invitation creation.
@@ -847,7 +853,7 @@ import { UserApiKey } from "@nest-boot/auth";
 const keys = await em.find(UserApiKey, { user: userId }, { exclude: ["key"] });
 ```
 
-A User with an administrator role and the explicit `system-account:read/write` and `system-account-api-key:read/write` permissions manages system identities. Management requires a human user session; user, member and system API keys cannot issue system credentials. Use `SystemAccountService` for create/read/paginate/update/delete and `SystemApiKeyService` for key lifecycle operations. GraphQL exposes `systemAccounts`, `systemAccount`, `systemAccountCreate`, `systemAccountUpdate`, `systemAccountDelete`, `systemApiKey`, and the corresponding key mutations. `User.apiKeys`, `WorkspaceMember.apiKeys`, and `SystemAccount.apiKeys` return their own scoped connections. Root `workspaceApiKeys` and `systemApiKeys` provide aggregate lists. GraphQL exposes nullable `UserApiKey.user`, `WorkspaceApiKey.member`, and `SystemApiKey.systemAccount`, with separate identity authorization and self-profile access. Inaccessible identities return null. Disabled credential APIs introduce no schema dependencies; keys expose no generic owner union or redundant identity ID fields.
+A User with an administrator role and the explicit `admin.system-account:read/write` and `admin.system-account-api-key:read/write` permissions manages system identities. Management requires a human user session; user, member and system API keys cannot issue system credentials. Use `SystemAccountService` for create/read/paginate/update/delete and `SystemApiKeyService` for key lifecycle operations. GraphQL exposes `systemAccounts`, `systemAccount`, `systemAccountCreate`, `systemAccountUpdate`, `systemAccountDelete`, `systemApiKey`, and the corresponding key mutations. `User.apiKeys`, `WorkspaceMember.apiKeys`, and `SystemAccount.apiKeys` return their own scoped connections. Root `workspaceApiKeys` and `systemApiKeys` provide aggregate lists. GraphQL exposes nullable `UserApiKey.user`, `WorkspaceApiKey.member`, and `SystemApiKey.systemAccount`, with separate identity authorization and self-profile access. Inaccessible identities return null. Disabled credential APIs introduce no schema dependencies; keys expose no generic owner union or redundant identity ID fields.
 
 SystemAccount holds a name, enabled state, explicit permission ceiling and creator audit reference. A workspace service account remains a WorkspaceMember with `type: SERVICE_ACCOUNT`; it is separate from this platform identity. Creator references use `ON DELETE SET NULL`, so deleting a creator does not delete the system account or its keys.
 
@@ -856,7 +862,7 @@ mutation {
   systemAccountCreate(
     input: {
       name: "Reporting integration"
-      permissions: [USER__READ, WORKSPACE__READ_ANY]
+      permissions: [ADMIN__USER__READ, ADMIN__WORKSPACE__READ]
     }
   ) {
     id
@@ -867,8 +873,8 @@ mutation {
 Create its credential with `systemApiKeyCreate(input: { systemAccountId, name, permissions })` and send the returned plaintext as `Authorization: Bearer <key>`. The plaintext is returned once; metadata queries never return its hash or plaintext. The default prefix is `sys_`, configurable through `features.apiKey.system.defaultPrefix`. Its `allowedPermissions` and `defaultPermissions` follow the existing scoped configuration shape.
 
 Omitting `systemAccountId` creates an account with the key's name and normalized
-grants in the same transaction. This requires both `system-account:write` and
-`system-account-api-key:write`; using an existing account does not require creating
+grants in the same transaction. This requires both `admin.system-account:write` and
+`admin.system-account-api-key:write`; using an existing account does not require creating
 or updating that account. The frontend submits one mutation and retains no partial
 account state. A failed creation can be retried with edited fields without leaving
 an account behind. Both owner-creation services use native `REQUIRED` transaction
@@ -876,7 +882,7 @@ propagation to join the credential transaction.
 
 System-key grants are the intersection of the account's current permissions, the key's explicit permissions and the configured key allowlist. An empty system-key grant list grants nothing. Disabling the account invalidates every owned key on subsequent requests; revoking or expiring one key affects that key. System authentication creates no User, WorkspaceMember or selected-workspace identity.
 
-The built-in system catalog is `user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`. Existing user operations enforce their User ability grants. Workspace platform operations are separate: `workspaces`, `platformWorkspace(id)`, `platformWorkspaceUpdate(id, input)`, and `platformWorkspaceDelete(id)`. Ordinary membership-scoped APIs retain their existing checks. Workspace grants are ineffective when workspace features are disabled. No system grant automatically authorizes arbitrary business tables.
+The built-in system catalog is `admin.user:read`, `admin.user:update`, `admin.user:delete`, `admin.workspace:read`, `admin.workspace:update`, and `admin.workspace:delete`. Existing user operations enforce their User ability grants. Platform queries use `workspaces`, `workspacesCount` and `platformWorkspace(id)`. Shared `workspaceUpdate` and `workspaceDelete` mutations return only the ID. Workspace grants are ineffective when workspace features are disabled. No system grant automatically authorizes arbitrary business tables.
 
 Each enabled subtype declares a direct `ON DELETE CASCADE` foreign key. Deleting a `User`, `WorkspaceMember`, `SystemAccount`, or `Workspace` cascades deletion to its owned `api_key` rows. Audit actor references use feature-gated Exclusive Arc nullable foreign-key columns (`created_by_user_id` / `last_modified_by_user_id` / `revoked_by_user_id` and `created_by_workspace_member_id` / `last_modified_by_workspace_member_id` / `revoked_by_workspace_member_id`) with `ON DELETE SET NULL` and database `CHECK` constraints (`api_key_actor_scope_check`, `api_key_last_modified_by_check`, `api_key_revoked_by_check`), so deleting an actor never cascade-deletes keys owned by another member, workspace service account, or system account. GraphQL exposes permission-checked `createdBy`, `lastModifiedBy`, and `revokedBy` (`User` on `UserApiKey` and `SystemApiKey`, `WorkspaceMember` on `WorkspaceApiKey`, without a raw `createdById` scalar) alongside `lastModifiedAt` (updated only on creation, metadata updates, and first revocation—never on `lastUsedAt` usage tracking), plus connection filter aliases `created_by_id`, `last_modified_by_id`, `revoked_by_id` and filterable/sortable `last_modified_at`. Authentication reloads the owner and rejects missing, disabled, or banned identities. After validating the key and its owner, the authentication service updates `lastUsedAt` through the injected API key repository before business processing starts. A later business transaction rollback preserves the timestamp.
 

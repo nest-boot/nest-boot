@@ -339,7 +339,7 @@ describe("Auth services and native RLS user boundaries", () => {
       email: `${randomUUID()}@example.test`,
       emailVerified: true,
       roles: ["user"],
-      permissions: ["user:read"],
+      permissions: ["admin.user:read"],
     });
     const workspace = admin.create(Workspace, {
       name: "Context workspace",
@@ -671,7 +671,7 @@ describe("Auth services and native RLS user boundaries", () => {
       });
     }
     expect(await scoped(viewer.id).findOne(User, viewer.id)).not.toBeNull();
-    for (const permission of ["user:read", "account-admin:view"]) {
+    for (const permission of ["admin.user:read", "account-admin:view"]) {
       await admin.nativeUpdate(User, viewer.id, { permissions: [permission] });
       expect(await scoped(viewer.id).findOne(User, target.id)).not.toBeNull();
     }
@@ -703,7 +703,7 @@ describe("Auth services and native RLS user boundaries", () => {
         async () => {
           RequestContext.set(EntityManager, scoped(viewer.id));
           viewer.roles = ["user"];
-          viewer.permissions = ["account-admin:view", "user:read"];
+          viewer.permissions = ["account-admin:view", "admin.user:read"];
           RequestContext.set(User, viewer);
           authContext.refresh();
           expect(await service.getUser(target.id)).toMatchObject({
@@ -797,7 +797,11 @@ describe("Auth services and native RLS user boundaries", () => {
             await expect(
               sessions.getSessionConnectionByUser(target, { first: 10 }),
             ).rejects.toThrow("not allowed");
-            actor.permissions = ["user:update", "user:delete", "session:read"];
+            actor.permissions = [
+              "admin.user:update",
+              "admin.user:delete",
+              "admin.session:read",
+            ];
             authorize();
             expect(
               await users.updateUser(target.id, { name: "Allowed" }),

@@ -7,7 +7,6 @@ import { Button } from "@/components/thread-ui/button";
 import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { createAbilitySubject } from "@/lib/ability";
 import { ConnectionNavigation } from "../../../components/connection-navigation";
 import { FileLinks } from "../../../components/file-links";
 import { Markdown } from "../../../components/markdown";
@@ -88,10 +87,7 @@ export function IssueComments({
   const member = useAuthWorkspaceMemberContext();
   const ability = useAbility();
   const canRead = ability.can("read", "Comment");
-  const canModerate = ability.can(
-    "update",
-    createAbilitySubject("Workspace", workspace),
-  );
+  const canModerate = ability.can("manage", "Comment");
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [editing, setEditing] = useState<string>();
   const [revision, setRevision] = useState(0);

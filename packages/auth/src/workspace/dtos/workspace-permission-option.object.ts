@@ -1,6 +1,6 @@
 import { Field, ObjectType } from "@nest-boot/graphql";
 
-import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
+import { Permission } from "../../common/enums/permission.enum.js";
 
 /** Configured workspace permission and its grant availability for the current principal. */
 @ObjectType({
@@ -9,7 +9,7 @@ import { WorkspacePermission } from "../enums/workspace-permission.enum.js";
 })
 export class WorkspacePermissionOption {
   /** Configured permission value. */
-  @Field(() => WorkspacePermission, {
+  @Field(() => Permission, {
     description: "Workspace permission represented by this option.",
   })
   permission!: string;

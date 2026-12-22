@@ -54,7 +54,7 @@ describe("request permission snapshots", () => {
       id: "key",
       user: ref(User, user),
       revokedAt: null,
-      permissions: ["user:read", "workspace:delete"],
+      permissions: ["admin.user:read", "workspace:delete"],
     });
     await RequestContext.run(
       () => {
@@ -71,10 +71,12 @@ describe("request permission snapshots", () => {
         expect(Object.isFrozen(first.user)).toBe(true);
         expect(can("read", User)).toBe(true);
         expect(can("delete", User)).toBe(false);
-        expect(canGrantPermissions(options, "user", ["user:read"])).toBe(true);
-        expect(canGrantPermissions(options, "user", ["user:delete"])).toBe(
-          false,
+        expect(canGrantPermissions(options, "user", ["admin.user:read"])).toBe(
+          true,
         );
+        expect(
+          canGrantPermissions(options, "user", ["admin.user:delete"]),
+        ).toBe(false);
         expect(
           canGrantPermissions(options, "workspace", ["workspace:delete"]),
         ).toBe(true);
@@ -83,15 +85,19 @@ describe("request permission snapshots", () => {
         expect(roles).toHaveBeenCalledOnce();
         roles.mockReturnValue(["user"]);
         // Pending writes do not publish a new authorization state.
-        expect(canGrantPermissions(options, "user", ["user:read"])).toBe(true);
+        expect(canGrantPermissions(options, "user", ["admin.user:read"])).toBe(
+          true,
+        );
         context.refresh();
         expect(roles).toHaveBeenCalledTimes(2);
         expect(resolveRequestPermissions(options)).not.toBe(first);
         expect(can("read", User)).toBe(false);
-        expect(canGrantPermissions(options, "user", ["user:read"])).toBe(false);
+        expect(canGrantPermissions(options, "user", ["admin.user:read"])).toBe(
+          false,
+        );
         apiKey.permissions = [];
         expect(resolveRequestPermissions(options).apiKey).toEqual([
-          "user:read",
+          "admin.user:read",
           "workspace:delete",
         ]);
         context.update({
@@ -131,7 +137,7 @@ describe("request permission snapshots", () => {
         expect(resolveRequestPermissions(withAuthTestFeatures(options))).toBe(
           parent,
         );
-        expect(parent.user).toContain("user:delete");
+        expect(parent.user).toContain("admin.user:delete");
       },
       { type: "test" },
     );
@@ -239,7 +245,7 @@ describe("post-commit authorization", () => {
               roles: { owner: ["workspace:read", "workspace:delete"] },
             },
             user: {
-              roles: { admin: ["user:read", "user:delete"] },
+              roles: { admin: ["admin.user:read", "admin.user:delete"] },
             },
           },
           buildAbility: () => {
@@ -274,7 +280,7 @@ describe("post-commit authorization", () => {
             RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
               Object.assign(persistedEntity(new UserApiKey()), {
-                permissions: ["user:read", "workspace:read"],
+                permissions: ["admin.user:read", "workspace:read"],
               }),
             );
             RequestContext.set(
