@@ -1,3 +1,23 @@
+## 8.16.0
+
+### Minor Changes
+
+- cb183d8: Keep the `primaryKey` option only on Auth. Auth and session-backed policies support only `uuid` and `bigint` IDs. Replace `DatabaseModule.forFeature` key strategies with MikroORM `@PrimaryKey` mappings on application entities. `DatabaseModule` infers session defaults and SQL casts from mapped columns, treating `bigserial` and `int8` as `bigint`. Set `autoincrement: false` for application-generated bigint IDs. Remove root registrations for CustomField and CustomView and omit `primaryKey` from JobHistory and Jwt options. These modules use UUIDv7 IDs. Migrate affected keys and their references before upgrading.
+  
+  Rename the `@nest-boot/database` export `primaryKeySql` to `withPrimaryKeyType`. Update imports and calls in RLS policies and triggers.
+
+### Patch Changes
+
+- e82240c: Merge job events and start file imports with one database statement each. Prevent stale queue failures from overwriting newer file imports and centralize conditional invitation updates and adapter deletes.
+- e82240c: Remove locked system accounts, platform workspaces and authorized sessions through MikroORM's Unit of Work. Persist new JWT signing keys in an isolated identity map that shares the caller's transaction.
+- e82240c: Extend `database-repository-definition` to replace inherited `this.getEntityManager()` calls with `this.em` inside repositories and report external `repository.getEntityManager()` calls. Inject `EntityManager` directly in services that need it, including `JobHistoryService`.
+- Updated dependencies [cb183d8]
+- Updated dependencies [e82240c]
+- Updated dependencies [e82240c]
+- Updated dependencies [e82240c]
+  - @nest-boot/database@8.12.0
+  - @nest-boot/jwt@8.5.0
+
 ## 8.15.0
 
 ### Minor Changes
