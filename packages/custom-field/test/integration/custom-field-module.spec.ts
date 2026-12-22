@@ -45,34 +45,26 @@ it("requires an owner across the application before registering the GraphQL enum
   );
 });
 
-it.each(["forRoot", "forRootAsync"] as const)(
-  "shares services and resolvers across %s, static and feature imports",
-  async (method) => {
-    @Module({ imports: [CustomFieldModule] })
-    class ConsumerModule {
-      constructor(readonly customFieldService: CustomFieldService) {}
-    }
-    const root =
-      method === "forRoot"
-        ? CustomFieldModule.forRoot()
-        : CustomFieldModule.forRootAsync({ useFactory: () => ({}) });
-    const app = await compile([
-      root,
-      ConsumerModule,
-      CustomFieldModule.forFeature([Issue]),
-      CustomFieldModule.forFeature([Project]),
-    ]);
-    try {
-      expect(app.get(ConsumerModule).customFieldService).toBe(
-        app.get(CustomFieldService),
-      );
-      expect(app.get(CustomFieldOwnerResolver, { each: true })).toHaveLength(1);
-      expect(app.get(CustomFieldRootResolver, { each: true })).toHaveLength(1);
-    } finally {
-      await app.close();
-    }
-  },
-);
+it("shares services and resolvers across static and feature imports", async () => {
+  @Module({ imports: [CustomFieldModule] })
+  class ConsumerModule {
+    constructor(readonly customFieldService: CustomFieldService) {}
+  }
+  const app = await compile([
+    ConsumerModule,
+    CustomFieldModule.forFeature([Issue]),
+    CustomFieldModule.forFeature([Project]),
+  ]);
+  try {
+    expect(app.get(ConsumerModule).customFieldService).toBe(
+      app.get(CustomFieldService),
+    );
+    expect(app.get(CustomFieldOwnerResolver, { each: true })).toHaveLength(1);
+    expect(app.get(CustomFieldRootResolver, { each: true })).toHaveLength(1);
+  } finally {
+    await app.close();
+  }
+});
 
 it.each(["reference", "deep-hash"] as const)(
   "detects duplicate owners across separate registrations with %s module IDs",

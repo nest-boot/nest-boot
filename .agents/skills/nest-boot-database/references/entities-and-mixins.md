@@ -2,7 +2,7 @@
 
 ## Model an entity
 
-Use `DatabaseModule.forFeature({ entities: [Order], primaryKey: { type: "bigint", generate: () => String(sonyflake.nextId()) } })` to preserve existing bigint IDs. Supply a synchronous, globally unique generator and avoid converting through JavaScript numbers. `uuid` and `text` are also supported. Extend `BaseEntity` directly and construct entities after ORM discovery. Async feature factories return the same options. Use `repository.create(data)` to run the current connection’s `onCreate` hook immediately. For drafts pass `{ persist: false }`. Direct construction leaves the ID unset until flush. Native inserts skip the hook and require an ID.
+For existing bigint keys, override `declare id: Opt<string>` with `@PrimaryKey({ type: new t.bigint("string"), autoincrement: false, onCreate: () => String(sonyflake.nextId()) })`. Share the mapping through an abstract entity if needed. Generate unique IDs synchronously without converting through JavaScript numbers. Native inserts skip `onCreate` and require an ID.
 
 The default provider reads decorator metadata. Set scalar types and relation targets explicitly. Use `eslint --fix` to align supported decorators with property types.
 

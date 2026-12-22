@@ -6,7 +6,7 @@ import {
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import { BaseEntity, primaryKeySql } from "@nest-boot/database";
+import { BaseEntity, withPrimaryKeyType } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
 import { User } from "./user.entity.js";
@@ -17,7 +17,7 @@ import { User } from "./user.entity.js";
     {
       command: "select",
       roles: ["authenticated"],
-      using: primaryKeySql(
+      using: withPrimaryKeyType(
         () => User,
         ({ user }, type) =>
           `"${user}" = nullif(current_setting('app.auth.user.id', true), '')::${type}`,

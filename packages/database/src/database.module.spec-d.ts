@@ -5,8 +5,11 @@ import { expectTypeOf } from "vitest";
 import { TestEntity } from "../test/entities/test.entity.js";
 import { DatabaseModule } from "./database.module.js";
 import { Repository } from "./decorators/repository.decorator.js";
+import type { PrimaryKeyType } from "./index.js";
 import { EntityRepository } from "./repositories/entity.repository.js";
 import type { IdOrEntity } from "./types/id-or-entity.type.js";
+
+expectTypeOf<PrimaryKeyType>().toEqualTypeOf<"uuid" | "bigint">();
 
 @Repository(TestEntity)
 class TestEntityRepository extends EntityRepository<TestEntity> {}

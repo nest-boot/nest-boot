@@ -97,19 +97,15 @@ export class AuthContextService {
       return null;
     }
     const parsed = urlIdentifierSchema.safeParse(selector);
-    // Only text keys can also be valid slugs. Prefer an exact ID in that case.
-    if (!parsed.success || this.options.primaryKey?.type === "text") {
-      const workspace = await this.workspaceRepository
-        .findOne({ id: selector })
-        .catch((error: unknown) => {
-          nullOnInvalidId(error);
-          throw new BadRequestException("Invalid workspace slug");
-        });
-      if (workspace || !parsed.success) {
-        return workspace;
-      }
+    if (parsed.success) {
+      return await this.workspaceRepository.findOne({ slug: parsed.data });
     }
-    return await this.workspaceRepository.findOne({ slug: parsed.data });
+    return await this.workspaceRepository
+      .findOne({ id: selector })
+      .catch((error: unknown) => {
+        nullOnInvalidId(error);
+        throw new BadRequestException("Invalid workspace slug");
+      });
   }
 
   /** Requires identity-changing writes to commit before restaging request authorization. */

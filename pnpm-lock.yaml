@@ -1140,9 +1140,6 @@ importers:
 
   packages/custom-field:
     dependencies:
-      '@nest-boot/common':
-        specifier: workspace:^
-        version: link:../common
       dataloader:
         specifier: ^2.2.3
         version: 2.2.3
@@ -1243,9 +1240,6 @@ importers:
       '@graphql-tools/utils':
         specifier: ^12.1.0
         version: 12.1.0(graphql@17.1.0)
-      '@nest-boot/common':
-        specifier: workspace:^
-        version: link:../common
       inflection:
         specifier: ^3.0.2
         version: 3.0.2

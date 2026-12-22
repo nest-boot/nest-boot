@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { MikroORM, type Ref } from "@mikro-orm/core";
-import { Entity, ManyToOne } from "@mikro-orm/decorators/legacy";
+import { MikroORM, type Opt, type Ref, t } from "@mikro-orm/core";
+import { Entity, ManyToOne, PrimaryKey } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver, PgliteSchemaGenerator } from "@mikro-orm/pglite";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import type { MikroORM as SqlORM } from "@mikro-orm/sql";
@@ -12,8 +12,18 @@ import { TenantManyToOne } from "../../src/decorators/tenant-many-to-one.decorat
 import { BaseEntity } from "../../src/entities/base.entity.js";
 import { mixinTenant } from "../../src/utils/mixin-tenant.util.js";
 
+@Entity({ abstract: true })
+abstract class LegacyEntity extends BaseEntity {
+  @PrimaryKey({
+    type: new t.bigint("string"),
+    autoincrement: false,
+    onCreate: () => "9007199254740993",
+  })
+  declare id: Opt<string>;
+}
+
 @Entity()
-class Organization extends BaseEntity {}
+class Organization extends LegacyEntity {}
 
 const Scoped = mixinTenant(BaseEntity, {
   property: {
@@ -76,13 +86,8 @@ describe.each([
               ? { driver, dbName: "memory://" }
               : { driver, clientUrl: postgres }),
           }),
-          DatabaseModule.forFeature({ entities: [Department, Task] }),
           DatabaseModule.forFeature({
-            entities: [Organization],
-            primaryKey: {
-              type: "bigint",
-              generate: () => "9007199254740993",
-            },
+            entities: [Task, Department, Organization],
           }),
         ],
       }).compile();
@@ -91,6 +96,12 @@ describe.each([
         await orm.em.execute(`do $$ begin create role authenticated nologin;
           exception when duplicate_object or unique_violation then null; end $$;`);
         await orm.schema.create();
+        expect(
+          await orm.em.execute(
+            "select pg_get_serial_sequence(?, 'id') as sequence",
+            [schema + ".organization"],
+          ),
+        ).toEqual([{ sequence: null }]);
         expect(orm.schema instanceof PgliteSchemaGenerator).toBe(
           driver !== PostgreSqlDriver,
         );

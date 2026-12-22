@@ -32,7 +32,7 @@ class Task extends mixinWorkspace(BaseEntity) {
 it.each([
   { method: "forRoot", type: "uuid" },
   { method: "forRootAsync", type: "bigint" },
-  { method: "forRoot", type: "text" },
+  { method: "forRoot", type: "bigint" },
   { method: "forRootAsync", type: "uuid" },
 ] as const)(
   "$method merges settings and registers Auth entities and workspace policies with $type keys",
@@ -53,8 +53,7 @@ it.each([
         ? {
             primaryKey: {
               type,
-              generate: () =>
-                type === "text" ? "ID_" + String(++id) : String(++id),
+              generate: () => String(++id),
             },
           }
         : {}),
@@ -194,9 +193,7 @@ it.each([
         email: "alice@example.com",
         emailVerified: false,
       });
-      expect(user.id).toMatch(
-        custom ? (type === "text" ? /^ID_\d+$/ : /^\d+$/) : /^[a-f\d-]{36}$/,
-      );
+      expect(user.id).toMatch(custom ? /^\d+$/ : /^[a-f\d-]{36}$/);
       expect(orm.getMetadata(User).properties.id.columnTypes).toEqual([type]);
       const userKey = em.create(UserApiKey, {
         name: "Alice key",

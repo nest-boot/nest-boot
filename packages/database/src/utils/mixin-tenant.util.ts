@@ -17,8 +17,9 @@ import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.in
 import type { TenantScope } from "../interfaces/tenant-scope.interface.js";
 import type { TenantReferentialAction } from "../types/tenant-referential-action.type.js";
 import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
+import { buildTenantDefaultSql } from "./build-tenant-default-sql.util.js";
 import { hasInheritedPermissivePolicy } from "./has-inherited-permissive-policy.util.js";
-import { primaryKeySql, tenantDefaults } from "./primary-key-sql.util.js";
+import { withPrimaryKeyType } from "./with-primary-key-type.util.js";
 
 const DEFAULT_TENANT_VARIABLE = "app.tenant.id";
 
@@ -149,7 +150,7 @@ export function mixinTenant<
 
   if (variable !== undefined) {
     const matchesTenant: PolicyCallback<Record<string, unknown>> =
-      primaryKeySql(
+      withPrimaryKeyType(
         entity,
         (columns, type) =>
           `"${resolveMappedColumn(columns)}" = nullif(current_setting('${variable}', true), '')::${type}`,
@@ -166,8 +167,6 @@ export function mixinTenant<
     ];
   }
 
-  const defaultRaw = (variable: string, type: string) =>
-    `(NULLIF(current_setting('${variable}'::text, true), ''::text))::${type}`;
   const normalizedDeleteRule = normalizedDeleteRuleValue as TenantDeleteRule;
   const normalizedUpdateRule =
     updateRule !== undefined
@@ -209,7 +208,7 @@ export function mixinTenant<
           ...(comment !== undefined ? { comment } : {}),
           ...(variable !== undefined
             ? {
-                defaultRaw: defaultRaw(variable, "uuid"),
+                defaultRaw: buildTenantDefaultSql(variable, "uuid"),
                 returning: true,
               }
             : {}),
@@ -231,14 +230,6 @@ export function mixinTenant<
     generatedClass = NullableTenantMixin;
   }
 
-  if (variable !== undefined) {
-    tenantDefaults.set(generatedClass, (meta, resolve) => {
-      const type = resolve(entity());
-      if (type) {
-        meta.properties[propertyName].defaultRaw = defaultRaw(variable, type);
-      }
-    });
-  }
   Reflect.defineMetadata(
     TENANT_SCOPE,
     Object.freeze({

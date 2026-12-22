@@ -51,7 +51,7 @@ import {
   WorkspaceMember,
   WorkspaceManyToOne,
 } from "@nest-boot/auth";
-import { BaseEntity, primaryKeySql } from "@nest-boot/database";
+import { BaseEntity, withPrimaryKeyType } from "@nest-boot/database";
 
 @Entity({
   policies: [
@@ -60,12 +60,12 @@ import { BaseEntity, primaryKeySql } from "@nest-boot/database";
       type: "restrictive",
       command: "all",
       roles: ["authenticated"],
-      using: primaryKeySql(
+      using: withPrimaryKeyType(
         () => WorkspaceMember,
         (columns, type) =>
           `${columns.member} is null or ${columns.member} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
       ),
-      check: primaryKeySql(
+      check: withPrimaryKeyType(
         () => WorkspaceMember,
         (columns, type) =>
           `${columns.member} is null or ${columns.member} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,

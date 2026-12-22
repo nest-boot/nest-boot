@@ -5,7 +5,7 @@ import {
   Utils,
 } from "@mikro-orm/core";
 import { User, WorkspaceMember } from "@nest-boot/auth";
-import { primaryKeySql } from "@nest-boot/database";
+import { withPrimaryKeyType } from "@nest-boot/database";
 
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
@@ -46,7 +46,7 @@ export function createFileSchema({
       name: "set_last_modified_by",
       timing: "before",
       events: ["insert", "update"],
-      body: primaryKeySql(
+      body: withPrimaryKeyType(
         () => WorkspaceMember,
         (columns, type) => {
           const workspaceColumn = columns.workspace.replaceAll('"', '""');
@@ -117,7 +117,7 @@ export function createFileSchema({
     );
   }
 
-  const rlsPredicate = primaryKeySql(
+  const rlsPredicate = withPrimaryKeyType(
     () => User,
     (columns, type) => {
       const clauses: string[] = [];

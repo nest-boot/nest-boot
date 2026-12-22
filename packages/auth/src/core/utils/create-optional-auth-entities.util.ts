@@ -13,7 +13,7 @@ import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
  * @param options - Features declared by the application.
  * @returns Entities and API-key mappings for the enabled owners.
  */
-export function createAuthEntities(options: AuthFeatureOptions) {
+export function createOptionalAuthEntities(options: AuthFeatureOptions) {
   const features = resolveAuthFeatures(options);
   return [
     ...(options.oauthProvider?.enabled

@@ -7,61 +7,24 @@ import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { User } from "../entities/user.entity.js";
 import { AuthContextService } from "./auth-context.service.js";
 
-it("tries an exact text ID before its possible slug alias", async () => {
+it("looks up each UUID, bigint or slug in a single query", async () => {
+  const selector = fc.oneof(
+    fc.uuid().map((id) => ({ id })),
+    fc.bigInt(-(2n ** 63n), 2n ** 63n - 1n).map((id) => ({ id: String(id) })),
+    fc.stringMatching(/^[a-z][a-z0-9]{2,29}$/).map((slug) => ({ slug })),
+  );
   await fc.assert(
-    fc.property(fc.string({ unit: "binary", maxLength: 64 }), async (id) => {
-      const workspace = { id };
-      const findOne = vi.fn().mockResolvedValue(workspace);
-      const service = createTestAuthContext(
-        { findOne },
-        { primaryKey: { type: "text", generate: () => id } },
-      );
-      expect(await service.findSelectedWorkspace(id)).toBe(workspace);
+    fc.property(selector, async (where) => {
+      const findOne = vi.fn().mockResolvedValue(null);
+      const service = createTestAuthContext({ findOne });
+      const value = "id" in where ? where.id : where.slug;
+      await expect(service.findSelectedWorkspace(value)).resolves.toBeNull();
       expect(findOne).toHaveBeenCalledExactlyOnceWith(
         Workspace,
-        { id },
+        where,
         undefined,
       );
     }),
-  );
-});
-
-it("falls back to a slug only when the selected text ID is absent", async () => {
-  const workspace = { id: "Team_1" };
-  const findOne = vi
-    .fn()
-    .mockResolvedValueOnce(null)
-    .mockResolvedValue(workspace);
-  const service = createTestAuthContext(
-    { findOne },
-    { primaryKey: { type: "text", generate: () => workspace.id } },
-  );
-  expect(await service.findSelectedWorkspace("acme")).toBe(workspace);
-  expect(findOne).toHaveBeenNthCalledWith(
-    1,
-    Workspace,
-    { id: "acme" },
-    undefined,
-  );
-  expect(findOne).toHaveBeenNthCalledWith(
-    2,
-    Workspace,
-    { slug: "acme" },
-    undefined,
-  );
-});
-
-it("prefers a matching text ID even when the selector is a valid slug", async () => {
-  const findOne = vi.fn().mockResolvedValue({ id: "acme" });
-  const service = createTestAuthContext(
-    { findOne },
-    { primaryKey: { type: "text", generate: () => "acme" } },
-  );
-  expect(await service.findSelectedWorkspace("acme")).toEqual({ id: "acme" });
-  expect(findOne).toHaveBeenCalledExactlyOnceWith(
-    Workspace,
-    { id: "acme" },
-    undefined,
   );
 });
 

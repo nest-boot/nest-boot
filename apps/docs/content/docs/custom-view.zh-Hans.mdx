@@ -27,7 +27,7 @@ CustomView 通过 `@nest-boot/database` 的 `getResourceOwnerType()` 读取 `mix
 
 `forFeature` 会按已注册的范围导出 `UserCustomViewService` 或 `WorkspaceCustomViewService`。默认情况下，同一数据库会话中按 ID 并发读取视图时，`EntityRepository.load()` 会将同一种视图实体的读取合并为一次查询。每次调用都会独立校验归属、共享状态和请求的资源类型。订阅会在每个事件中重新读取视图，修改筛选条件或取消共享后，下一个事件就会使用最新状态。
 
-`CustomViewModule.forRoot({ primaryKey })` 统一配置用户视图和工作区视图的主键，宿主主键可单独配置。 详见[主键配置](/docs/database)。
+用户视图和工作区视图的主键均为 UUIDv7，与所有者的主键类型无关。
 
 ## 保存和使用视图
 

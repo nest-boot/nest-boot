@@ -215,7 +215,7 @@ export function createClientAbility(rules: GraphQLAbilityRule[]): MongoAbility {
 
 ### Session variable types and restrictive policies
 
-`AuthModule` uses an empty string for an unset variable. Use `nullif` to turn an empty value into `NULL` and cast it to the referenced key type supplied by `primaryKeySql`.
+`AuthModule` uses an empty string for an unset variable. Use `nullif` to turn an empty value into `NULL` and cast it to the referenced key type supplied by `withPrimaryKeyType`.
 
 When an entity needs finer-grained visibility _inside_ a workspace (for example, shared workspace notes vs private member notes), layer a `type: "restrictive"` policy (`AND`-combined with `mixinWorkspace`'s permissive workspace policy):
 
@@ -227,7 +227,7 @@ import {
   WorkspaceManyToOne,
   WorkspaceMember,
 } from "@nest-boot/auth";
-import { BaseEntity, primaryKeySql } from "@nest-boot/database";
+import { BaseEntity, withPrimaryKeyType } from "@nest-boot/database";
 import { Field, ObjectType } from "@nest-boot/graphql";
 
 import { Project } from "@/app/project/entities/project.entity.js";
@@ -242,12 +242,12 @@ import { Project } from "@/app/project/entities/project.entity.js";
       type: "restrictive",
       command: "all",
       roles: ["authenticated"],
-      using: primaryKeySql(
+      using: withPrimaryKeyType(
         () => WorkspaceMember,
         (columns, type) =>
           `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
       ),
-      check: primaryKeySql(
+      check: withPrimaryKeyType(
         () => WorkspaceMember,
         (columns, type) =>
           `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,

@@ -15,7 +15,7 @@ to attach additional class decorators to `JobResolver`). `JobHistoryModule` impo
 and does not depend on `@nest-boot/schedule`. Create the `job` table through standard
 application migrations, and import `JobHistoryModule` directly in any feature module that
 injects `JobService`.
-History IDs default to UUIDv7. Configure them with `JobHistoryModule.forRoot({ primaryKey })`. `(queue, jobId)` identifies the source Redis job.
+History IDs use UUIDv7. `(queue, jobId)` identifies the source Redis job.
 
 All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.
 
@@ -101,7 +101,7 @@ Unit tests sit beside their source files. End-to-end suites live in `test/`:
 - `job-queries`: synchronized Redis history through the GraphQL API.
 - `job.processor`: atomic event ordering and retention against PostgreSQL.
 - `job.service`: producer-only event forwarding without historical replay.
-- `job.entity`: schema, configurable primary keys, bigint columns and query indexes.
+- `job.entity`: schema, UUIDv7 IDs, bigint columns and query indexes.
 - `job-history`: multiple application instances, deduplication, retries and shutdown.
 
 Build before running end-to-end tests because they import the package output:

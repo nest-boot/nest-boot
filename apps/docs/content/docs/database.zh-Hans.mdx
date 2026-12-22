@@ -140,44 +140,38 @@ export class AppModule {}
 - `id: Opt<string>`：由应用生成的字符串主键，默认使用 UUIDv7（`t.uuid`），对外暴露为 GraphQL `ID!`。
 - `createdAt!: Opt<Date>` 与 `updatedAt!: Opt<Date>`：由 PostgreSQL `statement_timestamp()` 维护的毫秒级 `timestamptz(3)` 时间戳（包含自动维护 `updatedAt` 的 `BEFORE UPDATE` 触发器）。
 
-### 按实体配置主键
+### 业务实体主键
 
-业务实体直接继承 `BaseEntity`。通过 `DatabaseModule.forFeature` 的 `primaryKey` 为本次注册的实体指定主键。下面的订单表沿用旧系统的 `bigint`，其他实体默认使用 UUIDv7。
+用 MikroORM 的 `@PrimaryKey` 覆盖 `BaseEntity.id`。多个实体共用同一种主键时，可提取抽象基类。
 
 ```ts
-import { Entity } from "@mikro-orm/decorators/legacy";
-import {
-  BaseEntity,
-  DatabaseModule,
-  type EntityPrimaryKey,
-} from "@nest-boot/database";
-import { Module } from "@nestjs/common";
+import { type Opt, t } from "@mikro-orm/core";
+import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
 
 import { sonyflake } from "@/app/ids/sonyflake.js";
 
-export const primaryKey = {
-  type: "bigint",
-  generate: () => String(sonyflake.nextId()),
-} satisfies EntityPrimaryKey;
+@Entity({ abstract: true })
+export abstract class BigIntEntity extends BaseEntity {
+  @PrimaryKey({
+    type: new t.bigint("string"),
+    autoincrement: false,
+    onCreate: () => String(sonyflake.nextId()),
+  })
+  declare id: Opt<string>;
+}
 
 @Entity()
-export class Order extends BaseEntity {}
-
-@Module({
-  imports: [DatabaseModule.forFeature({ entities: [Order], primaryKey })],
-})
-export class OrderModule {}
+export class Order extends BigIntEntity {}
 ```
 
-`type` 支持 `uuid`、`bigint` 和 `text`。`generate` 必须同步返回全局唯一的字符串。示例中的 `sonyflake` 由应用提供，应直接返回 `bigint` 或字符串，避免经过 JavaScript `number` 丢失精度。PostgreSQL `bigint` 使用有符号 64 位整数。
-
-`forFeatureAsync` 的工厂同样可返回 `{ entities: [Order], primaryKey }`。请显式列出实体类或绑定到类的 `EntitySchema`。同一实体重复配置时必须使用相同类型和同一个生成函数。主键策略会替换存储类型和 ID 生成配置，保留显式指定的列名、可见性和序列化设置。
+PostgreSQL 存储 `bigint`，应用使用字符串 ID。应用生成 ID 时设置 `autoincrement: false`，避免创建自增序列。`nextId()` 应同步返回唯一的有符号 64 位整数（`bigint`）或其十进制字符串，以保留精度。
 
 使用 `orderRepository.create(data)` 可以立即取得 ID。MikroORM 通过仓库所属连接的 `onCreate` 生成主键，并保留显式传入的 ID。只创建草稿时使用 `orderRepository.create(data, { persist: false })`。直接 `new Order()` 后，`id` 仍为 `undefined`，执行 `em.persist(order)` 和 `await em.flush()` 后才会生成。原生 `insert` 跳过该钩子，请显式提供 ID 或先用仓库创建草稿。推荐 ESLint 规则 `nest-boot/database-no-entity-construction` 会在应用代码中报告直接构造实体的用法。
 
-`AuthModule`、`CustomFieldModule`、`CustomViewModule`、`JobHistoryModule` 和 `JwtModule` 可以分别在 `forRoot` 或 `forRootAsync` 的工厂中配置 `primaryKey`。各模块独立选择，无需替换内置类。
+内置模块中，只有 [Auth](/docs/auth/configuration) 支持配置 `primaryKey`。
 
-应用按字符串原样传递 ID。请使用数据库返回的规范形式，尤其是区分大小写的文本键。数据库仍会拒绝无法写入目标列的值。切换已有表的主键类型时，需要显式迁移数据、外键及其他引用。
+应用按字符串原样传递 ID。请使用数据库返回的规范形式。数据库仍会拒绝无法写入目标列的值。切换已有表的主键类型时，需要显式迁移数据、外键及其他引用。
 
 ### 属性与关联类型规范
 
@@ -519,6 +513,7 @@ export class AuditModule {
 对于 `@nest-boot/auth` 之外的自定义租户模型，`@nest-boot/database` 提供了 `mixinTenant` 与 `@TenantManyToOne`：
 
 - `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` 会自动添加 `Ref<Organization>` 关联、`UNIQUE (organization_id, id)` 复合唯一约束、从 `current_setting('app.organization.id', true)` 读取会话值的 `organization_id` 列默认值，以及面向 `authenticated` 角色的 RLS 策略（省略 `policy.variable` 时默认使用 `"app.tenant.id"`）。
+- `DatabaseModule` 根据 MikroORM 映射推断租户主键类型（`uuid` 或 `bigint`），用于会话默认值和 RLS 策略。`bigserial` 和 `int8` 按 `bigint` 转换。
 - 对使用此 mixin 的实体，`getResourceOwnerType(Invoice)` 返回 `Organization` 类。没有租户 mixin 的实体返回 `undefined`；继承链上声明了不同的归属实体时会抛出错误。
 - `@TenantManyToOne(() => Department, { tenantFieldName: "organization_id" })` 自动开启 `{ ref: true }`，并生成同租户复合外键 `(department_id, organization_id) -> (id, organization_id)`，从数据库约束层面杜绝跨租户引用。
 
@@ -558,7 +553,7 @@ export class Invoice extends mixinTenant(BaseEntity, {
 
 编写自定义 `@Entity({ policies: [...] })` 策略时请遵循以下准则：
 
-- 本例使用 UUID 列。用 `nullif(current_setting('...', true), '')` 将空值转为 `NULL`，再按目标列类型转换。引用 Auth 实体时可以用 `primaryKeySql` 获取对应类型。
+- 本例使用 UUID 列。用 `nullif(current_setting('...', true), '')` 将空值转为 `NULL`，再按目标列类型转换。可用 `withPrimaryKeyType` 获取关联目标的主键类型。
 - 显式指定 `roles: ["authenticated"]` 与最小化的 `command`（`"select"`、`"insert"`、`"update"`、`"delete"` 或 `"all"`）。
 - 在已继承宽松（Permissive）租户策略的实体上进一步收窄行可见性时，应声明 `type: "restrictive"`（宽松策略之间以 `OR` 合并，而限制性策略与宽松策略集合以 `AND` 叠加）。
 

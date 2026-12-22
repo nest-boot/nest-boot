@@ -5,7 +5,7 @@ description: "Asymmetric JWT signing, verification, automatic database-backed ke
 
 `@nest-boot/jwt` signs and verifies asymmetric application JWTs (`Ed25519`, `ES256`, or `ES512`) backed by database-persisted signing keys, transparent private-key encryption at rest, automatic zero-downtime key rotation, and a public `/.well-known/jwks.json` endpoint.
 
-Set `primaryKey` in `JwtModule.forRoot` to configure `Jwk.id`. JWT headers and JWKS expose the ID as a string `kid`. See [database configuration](/docs/database).
+`Jwk.id` is a UUIDv7 exposed as the string `kid` in JWT headers and JWKS.
 
 ## Installation
 

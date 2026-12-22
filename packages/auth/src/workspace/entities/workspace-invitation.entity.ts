@@ -7,7 +7,7 @@ import {
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import { BaseEntity, primaryKeySql } from "@nest-boot/database";
+import { BaseEntity, withPrimaryKeyType } from "@nest-boot/database";
 import { Field, ID, ObjectType } from "@nest-boot/graphql";
 
 import { User } from "../../core/entities/user.entity.js";
@@ -27,12 +27,12 @@ import { Workspace } from "./workspace.entity.js";
     {
       command: "all",
       roles: ["authenticated"],
-      using: primaryKeySql(
+      using: withPrimaryKeyType(
         () => Workspace,
         ({ workspace }, type) =>
           `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
       ),
-      check: primaryKeySql(
+      check: withPrimaryKeyType(
         () => Workspace,
         ({ workspace }, type) =>
           `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
@@ -43,7 +43,7 @@ import { Workspace } from "./workspace.entity.js";
       command: "select",
       roles: ["authenticated"],
       // Recipients need not be workspace members; this policy grants reads only, not writes.
-      using: primaryKeySql(
+      using: withPrimaryKeyType(
         () => User,
         ({ email }, type) =>
           `"${email}" = (select lower("recipient"."email") from "user" as "recipient" where "recipient"."id" = nullif(current_setting('app.auth.user.id', true), '')::${type})`,

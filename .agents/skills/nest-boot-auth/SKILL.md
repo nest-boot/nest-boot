@@ -11,7 +11,7 @@ Declare roles, permissions, API key policies and OAuth scopes in the top-level `
 
 Auth owns the initial HTTP role and identity variables. Add [application variables](../nest-boot-row-level-security/references/policies-and-sessions.md) with `DatabaseSession.setVariables()` before `"database"`.
 
-Set `primaryKey` in the root options or async factory to share one key strategy across all enabled Auth entities. Use canonical strings for UUID, bigint or text keys.
+Set `primaryKey` in the root options or async factory to share one key strategy across all enabled Auth entities. Use canonical strings for UUID or bigint keys.
 
 ## Verify identity and access
 

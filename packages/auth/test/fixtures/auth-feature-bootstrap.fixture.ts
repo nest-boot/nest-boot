@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
-import { DatabaseModule, type EntityPrimaryKey } from "@nest-boot/database";
+import { DatabaseModule } from "@nest-boot/database";
 import {
   Args,
   GraphQLModule,
@@ -43,6 +43,7 @@ import { AuthModule } from "../../src/auth.module.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { AuthGuard } from "../../src/core/guards/auth.guard.js";
 import type { AuthFeatureOptions } from "../../src/core/interfaces/auth-feature-options.interface.js";
+import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { UserService } from "../../src/core/services/user.service.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 
@@ -86,7 +87,10 @@ class FeatureUserResolver {
  * @param expected.owners - Credential owner types expected in persistence.
  */
 export async function verifyAuthFeatures(
-  options: { features?: AuthFeatureOptions; primaryKey?: EntityPrimaryKey },
+  options: {
+    features?: AuthFeatureOptions;
+    primaryKey?: AuthModuleOptions["primaryKey"];
+  },
   expected: {
     admin: boolean;
     workspace: boolean;

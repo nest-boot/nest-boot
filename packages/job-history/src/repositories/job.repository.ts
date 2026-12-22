@@ -20,7 +20,7 @@ export class JobRepository extends EntityRepository<Job> {
       createdAt: event.createdAt ?? new Date(Number(lastEventMs)),
       returnValue: event.returnValue ?? null,
     };
-    // Use the configured ID generator, including custom bigint and text keys.
+    // QueryBuilder inserts skip the entity’s onCreate hook.
     const { id } = this.create(values, { persist: false });
     const fields = (Object.keys(event) as (keyof JobEventData)[]).filter(
       (key) => key !== "queue" && key !== "jobId" && event[key] !== undefined,

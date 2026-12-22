@@ -1,5 +1,5 @@
 import type { PolicyCallback, PolicyDef } from "@mikro-orm/core";
-import { primaryKeySql } from "@nest-boot/database";
+import { withPrimaryKeyType } from "@nest-boot/database";
 
 import { User } from "../../core/entities/user.entity.js";
 import { quoteSqlIdentifier } from "./quote-sql-identifier.util.js";
@@ -15,7 +15,7 @@ export function apiKeyOwnerPolicy(
   user: boolean,
   workspace: boolean,
 ): PolicyDef {
-  const predicate: PolicyCallback<Record<string, string>> = primaryKeySql(
+  const predicate: PolicyCallback<Record<string, string>> = withPrimaryKeyType(
     () => User,
     (columns, type) => {
       const kind = quoteSqlIdentifier(columns.kind);

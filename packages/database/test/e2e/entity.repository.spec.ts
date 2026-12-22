@@ -20,8 +20,8 @@ const SHARED_UUID = "01945000-0000-7000-8000-000000000001";
 const MISSING_UUID = "01945000-0000-7000-8000-000000000404";
 
 @Entity()
-class TextKeyEntity extends BaseEntity {
-  @PrimaryKey({ type: t.string })
+class BigIntKeyEntity extends BaseEntity {
+  @PrimaryKey({ type: new t.bigint("string"), autoincrement: false })
   declare id: Opt<string>;
 }
 
@@ -46,7 +46,7 @@ describe("EntityRepository request context integration", () => {
       },
       dbName: "memory://",
       entityRepository: EntityRepository,
-      entities: [TestEntity, TextKeyEntity],
+      entities: [TestEntity, BigIntKeyEntity],
     });
     await orm.schema.create();
     // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Direct ORM repository lookup in standalone E2E fixture without Nest container.
@@ -210,16 +210,20 @@ describe("EntityRepository request context integration", () => {
     }
   });
 
-  it("loads distinct case-sensitive text keys from a cold identity map", async () => {
+  it("loads distinct bigint keys beyond Number precision from a cold identity map", async () => {
     const em = orm.em.fork();
-    const repo = new EntityRepository(em, TextKeyEntity);
-    const keys = ["Order_AbC", "order_abc", "9007199254740993"];
+    const repo = new EntityRepository(em, BigIntKeyEntity);
+    const keys = [
+      "9007199254740992",
+      "9007199254740993",
+      "9223372036854775807",
+    ];
     await em.persist(keys.map((id) => repo.create({ id }))).flush();
     em.clear();
 
     const loaded = await Promise.all(keys.map((id) => repo.loadOrFail(id)));
     expect(loaded.map(({ id }) => id)).toEqual(keys);
-    await expect(repo.load("ORDER_ABC")).resolves.toBeNull();
+    await expect(repo.load("9007199254740994")).resolves.toBeNull();
   });
 
   it("isolates batched load lookups across schemas on PGlite", async () => {
