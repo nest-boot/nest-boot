@@ -167,6 +167,18 @@ Archived and trashed resources retain their references. Hard deletes cascade to 
 `tmp/`. In other deployments, configure the same rule for the temporary
 storage prefix, including any configured storage root.
 
+## Project members
+
+Both `createProject` and `updateProject` accept `leaderId` and `memberIdsToAdd`.
+Use `memberIdsToRemove` on update. Each list accepts up to 100 workspace member IDs.
+Only active users in the current workspace can join. Selecting a leader adds
+them to the project. Clear the role with `leaderId: null`. The previous leader
+stays a member unless explicitly removed. Conflicting changes fail atomically.
+
+Membership does not grant permissions. Reading `Project.members` or editing
+membership requires workspace member read access in addition to the relevant
+project permission. Project history records the leader. Membership links are stored separately.
+
 ## Labels and comments
 
 Use `labels(first: ...)` and the label mutations to manage workspace labels.
@@ -644,7 +656,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 
 ### P2: Project planning, cycles, and documents
 
-- [ ] **Expanded `Project` planning model**: Add `status` (`Planned`, `In Progress`, `Paused`, `Completed`, `Canceled`), `lead`, `startDate`, `targetDate`, completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
+- [ ] **Expanded `Project` planning model**: Add completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
 - [ ] **`Cycle` time-boxed sprints**: Add workspace-scoped recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) with `@nest-boot/schedule` jobs to create upcoming cycles and roll over unfinished issues.
 - [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `FileModule.forFeature([DocumentFile])` for tracked file references.
 

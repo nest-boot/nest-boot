@@ -1,4 +1,5 @@
 import { useMutation } from "@apollo/client/react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/thread-ui/button";
@@ -7,6 +8,7 @@ import { Input } from "@/components/thread-ui/input";
 import { Select } from "@/components/thread-ui/select";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { WorkspaceDateField } from "../../components/workspace-date-field";
 import { CustomFieldInputs } from "../../components/custom-field-inputs";
@@ -22,7 +24,9 @@ import {
   workspaceRequest,
 } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import { ProjectPeopleFields } from "./project-people-fields";
 import { useProjectStatusOptions } from "./use-project-status-options";
+import type { PeopleChanges, Person } from "./project-people-fields";
 
 const createProject = graphql(`
   mutation CreateProject($input: CreateProjectInput!) {
@@ -53,11 +57,18 @@ export function ProjectForm({
     targetDate?: string | null;
     priority?: number | null;
     status: { id: string };
+    leader?: Person | null;
+    members?: {
+      edges: Array<{ node: Person }>;
+      pageInfo: { hasNextPage: boolean };
+    };
   };
   onCancel: () => void;
   onSaved: (projectId: string) => Promise<unknown>;
 }) {
   const { t } = useTranslation(["project", "common"]);
+  const ability = useAbility();
+  const [people, setPeople] = useState<PeopleChanges>({});
   const priority = usePriorityOptions();
   const statuses = useProjectStatusOptions();
   const workspace = useSelectedWorkspaceContext();
@@ -76,6 +87,7 @@ export function ProjectForm({
           const startDate = formValue(data, "startDate") || null;
           const targetDate = formValue(data, "targetDate") || null;
           const input = {
+            ...people,
             name: formValue(data, "name"),
             description: formValue(data, "description") || null,
             startDate:
@@ -173,6 +185,21 @@ export function ProjectForm({
               items={priority.options}
             />
           </FormLayoutItem>
+          {ability.can("read", "WorkspaceMember") && (
+            <FormLayoutItem>
+              {project?.members?.pageInfo.hasNextPage ? (
+                <p>{t("load_before_edit")}</p>
+              ) : (
+                <ProjectPeopleFields
+                  leader={project?.leader}
+                  initial={
+                    project?.members?.edges.map(({ node }) => node) ?? []
+                  }
+                  onChange={setPeople}
+                />
+              )}
+            </FormLayoutItem>
+          )}
           {!project && <CustomFieldInputs fields={fields} />}
           <FormLayoutItem>
             {failed && (

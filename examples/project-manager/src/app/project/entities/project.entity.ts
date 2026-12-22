@@ -3,10 +3,15 @@ import {
   Check,
   Entity,
   Index,
+  ManyToOne,
   OneToMany,
   Property,
 } from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
+import {
+  mixinWorkspace,
+  WorkspaceManyToOne,
+  WorkspaceMember,
+} from '@nest-boot/auth';
 import { mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, SearchableProperty } from '@nest-boot/database';
 import {
@@ -29,6 +34,7 @@ import { ProjectStatus } from '@/app/project-status/entities/project-status.enti
 })
 @Entity()
 @Index({ properties: ['workspace', 'status'] })
+@Index({ properties: ['workspace', 'leader'] })
 @Check({
   name: 'project_priority_check',
   expression: 'priority between 0 and 3',
@@ -78,6 +84,13 @@ export class Project extends mixinCustomFields(
     foreignKeyName: 'project_workspace_status_foreign',
   })
   status!: Ref<ProjectStatus>;
+
+  @ManyToOne(() => WorkspaceMember, {
+    ref: true,
+    nullable: true,
+    deleteRule: 'set null',
+  })
+  leader: Ref<WorkspaceMember> | null = null;
 
   @OneToMany(
     () =>

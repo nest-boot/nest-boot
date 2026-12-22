@@ -1130,6 +1130,16 @@ input CreateProjectInput {
   """
   description: String
 
+  """
+  Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
+  """
+  leaderId: ID
+
+  """
+  Up to 100 active workspace member IDs to add. Existing members are ignored.
+  """
+  memberIdsToAdd: [ID!]
+
   """The project name, trimmed and between 1 and 120 characters."""
   name: String!
 
@@ -4212,6 +4222,43 @@ type Project implements HasCustomFields {
   """
   lastModifiedBy: WorkspaceMember
 
+  """The project leader, or null when unset or not visible."""
+  leader: WorkspaceMember
+
+  """
+  The workspace members collaborating on the project, including its leader.
+  """
+  members(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter workspace members using MongoDB query syntax."""
+    filter: WorkspaceMemberFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workspace members."""
+    orderBy: WorkspaceMemberOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `email`, `type`, `status`, `created_at`
+    """
+    query: String
+  ): WorkspaceMemberConnection!
+
   """The name of the project."""
   name: String!
 
@@ -4326,7 +4373,7 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, priority, status_id, status_type, label_id, created_at, updated_at, archived_at, trashed_at
+Supported fields: name, priority, status_id, status_type, leader_id, label_id, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
 
@@ -4379,6 +4426,9 @@ type ProjectHistory implements HasCustomFields {
 
   """The unique ID of this snapshot."""
   id: ID!
+
+  """The leader at the time of the change, if still visible."""
+  leader: WorkspaceMember
 
   """The project name at the time of the change."""
   name: String!
@@ -5070,7 +5120,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): ProjectConnection!
@@ -5098,7 +5148,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -6229,7 +6279,7 @@ input UpdateLabelInput {
 }
 
 """
-The changes to apply to an active project. Omit a field to keep its current value; pass null on `description`, `startDate`, `targetDate`, or `priority` to clear it.
+Updates an active project. Omitted fields stay unchanged. Clearing or changing the leader keeps the previous leader as a member unless explicitly removed.
 """
 input UpdateProjectInput {
   """
@@ -6241,6 +6291,21 @@ input UpdateProjectInput {
   Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
   """
   description: String
+
+  """
+  Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
+  """
+  leaderId: ID
+
+  """
+  Up to 100 active workspace member IDs to add. Existing members are ignored.
+  """
+  memberIdsToAdd: [ID!]
+
+  """
+  Up to 100 workspace member IDs to remove. Cannot include the resulting leader or a member being added.
+  """
+  memberIdsToRemove: [ID!]
 
   """The project name, trimmed and between 1 and 120 characters."""
   name: String

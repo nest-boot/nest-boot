@@ -1,8 +1,12 @@
 import {
   AuthWorkspace,
+  AuthWorkspaceMember,
   can,
   PreAuthorize,
   type Workspace,
+  WorkspaceMember,
+  WorkspaceMemberConnection,
+  WorkspaceMemberConnectionArgs,
 } from '@nest-boot/auth';
 import {
   WorkspaceFile,
@@ -24,6 +28,7 @@ import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
+import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspace-member-actor.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
@@ -37,12 +42,14 @@ import { UpdateProjectInput } from '../dtos/update-project.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 import { ProjectHistoryService } from '../services/project-history.service.js';
+import { ProjectMemberService } from '../services/project-member.service.js';
 
 @Resolver(() => Project)
 export class ProjectResolver extends mixinTrashResolver(
   mixinArchiveResolver(mixinAuditResolver()),
 ) {
   constructor(
+    private readonly projectMemberService: ProjectMemberService,
     private readonly projectService: ProjectService,
     private readonly projectHistoryService: ProjectHistoryService,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -89,6 +96,30 @@ export class ProjectResolver extends mixinTrashResolver(
     @Args() args: ProjectHistoryConnectionArgs,
   ) {
     return await this.projectHistoryService.list(workspace, project, args);
+  }
+
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description: 'The project leader, or null when unset or not visible.',
+  })
+  async leader(
+    @Parent() project: Project,
+    @AuthWorkspace() workspace: Workspace | null,
+    @AuthWorkspaceMember() member: WorkspaceMember | null,
+  ) {
+    return await resolveWorkspaceMemberActor(project.leader, workspace, member);
+  }
+
+  @ResolveField(() => WorkspaceMemberConnection, {
+    description:
+      'The workspace members collaborating on the project, including its leader.',
+  })
+  async members(
+    @Parent() project: Project,
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args() args: WorkspaceMemberConnectionArgs,
+  ) {
+    return await this.projectMemberService.list(workspace, project, args);
   }
 
   @PreAuthorize('read', ProjectStatus)

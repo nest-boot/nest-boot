@@ -62,4 +62,21 @@ export class CreateProjectInput extends mixinCustomFieldsInput() {
   })
   @ZodField(uuidIdSchema.optional())
   statusId?: string;
+
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.',
+  })
+  @ZodField(uuidIdSchema.nullish())
+  leaderId?: string | null;
+
+  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- This list contains GraphQL IDs even though the field ends in a verb.
+  @Field(() => [ID], {
+    nullable: true,
+    description:
+      'Up to 100 active workspace member IDs to add. Existing members are ignored.',
+  })
+  @ZodField(uuidIdSchema.array().max(100).optional())
+  memberIdsToAdd?: string[];
 }
