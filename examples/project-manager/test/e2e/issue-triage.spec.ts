@@ -236,10 +236,23 @@ describe('Workspace issue triage (e2e)', () => {
     const target = await gql(submit, scope);
     const id = source.body.data.createIssue.id as string;
     const relatedIssueId = target.body.data.createIssue.id as string;
-    const marked = await gql(decide, {
-      ...scope,
-      variables: { id, input: { action: 'DUPLICATE', relatedIssueId } },
-    });
+    const markDuplicate = () =>
+      gql(decide, {
+        ...scope,
+        variables: { id, input: { action: 'DUPLICATE', relatedIssueId } },
+      });
+    // A failed decision must leave no duplicate link that blocks a retry.
+    await ctx.migrationOrm.em.execute(
+      "update issue_status set archived_at = now() where workspace_id = ? and type in ('CANCELED', 'DUPLICATE')",
+      [workspace.id],
+    );
+    const unavailable = await markDuplicate();
+    expect(unavailable.body.errors?.[0]?.extensions.code).toBe('CONFLICT');
+    await ctx.migrationOrm.em.execute(
+      "update issue_status set archived_at = null where workspace_id = ? and type = 'CANCELED'",
+      [workspace.id],
+    );
+    const marked = await markDuplicate();
     expectNoGraphQLErrors(marked);
     expect(marked.body.data.triageIssue.status.type).toBe('CANCELED');
     const linked = await gql(
