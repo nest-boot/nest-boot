@@ -13,7 +13,6 @@ export class UpdateIssueInput extends ZodPartialType(
   CreateIssueInput,
   PartialType,
 ) {
-  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- This list contains GraphQL IDs even though the field ends in a verb.
   @Field(() => [ID], {
     nullable: true,
     description:

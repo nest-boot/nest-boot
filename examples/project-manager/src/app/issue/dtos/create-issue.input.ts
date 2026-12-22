@@ -94,7 +94,6 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   @ZodField((z) => z.number().int().min(1).max(100).nullish())
   estimate?: number | null;
 
-  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- This list contains GraphQL IDs even though the field ends in a verb.
   @Field(() => [ID], {
     nullable: true,
     description:

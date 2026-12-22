@@ -13,7 +13,6 @@ export class UpdateProjectInput extends ZodPartialType(
   CreateProjectInput,
   PartialType,
 ) {
-  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- This list contains GraphQL IDs even though the field ends in a verb.
   @Field(() => [ID], {
     nullable: true,
     description:
@@ -22,7 +21,6 @@ export class UpdateProjectInput extends ZodPartialType(
   @ZodField(uuidIdSchema.array().max(100).optional())
   memberIdsToRemove?: string[];
 
-  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- This list contains GraphQL IDs even though the field ends in a verb.
   @Field(() => [ID], {
     nullable: true,
     description:
