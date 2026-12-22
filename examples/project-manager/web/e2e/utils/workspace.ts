@@ -36,14 +36,14 @@ export async function addWorkspaceMemberByApi(
   email: string,
 ) {
   const data = await graphqlRequest<{
-    addWorkspaceMember: {
+    workspaceMemberAdd: {
       id: string;
     };
   }>(
     page.request,
     /* GraphQL */ `
-      mutation AddWorkspaceMember($input: AddWorkspaceMemberInput!) {
-        addWorkspaceMember(input: $input) {
+      mutation WorkspaceMemberAdd($input: WorkspaceMemberAddInput!) {
+        workspaceMemberAdd(input: $input) {
           id
         }
       }
@@ -58,7 +58,7 @@ export async function addWorkspaceMemberByApi(
     },
   );
 
-  return data.addWorkspaceMember.id;
+  return data.workspaceMemberAdd.id;
 }
 
 export async function createWorkspaceByApi(
@@ -67,14 +67,14 @@ export async function createWorkspaceByApi(
   slug = newWorkspaceSlug(),
 ) {
   const data = await graphqlRequest<{
-    createWorkspace: {
+    workspaceCreate: {
       id: string;
     };
   }>(
     page.request,
     /* GraphQL */ `
-      mutation CreateWorkspace($input: CreateWorkspaceInput!) {
-        createWorkspace(input: $input) {
+      mutation WorkspaceCreate($input: WorkspaceCreateInput!) {
+        workspaceCreate(input: $input) {
           id
         }
       }
@@ -82,7 +82,7 @@ export async function createWorkspaceByApi(
     { input: { name, slug } },
   );
 
-  return { id: data.createWorkspace.id, name, slug };
+  return { id: data.workspaceCreate.id, name, slug };
 }
 
 function newWorkspaceSlug() {

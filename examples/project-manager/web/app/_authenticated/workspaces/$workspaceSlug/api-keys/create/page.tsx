@@ -19,9 +19,9 @@ import {
 import { isAccessDenied } from "@/lib/auth-errors";
 import { useAuthWorkspaceMemberContext } from "../../contexts/auth-workspace-member-context";
 
-const CREATE_WORKSPACE_API_KEY = graphql(`
-  mutation createWorkspaceApiKey($input: CreateWorkspaceApiKeyInput!) {
-    createWorkspaceApiKey(input: $input) {
+const WORKSPACE_API_KEY_CREATE = graphql(`
+  mutation workspaceApiKeyCreate($input: WorkspaceApiKeyCreateInput!) {
+    workspaceApiKeyCreate(input: $input) {
       apiKey
       entity {
         id
@@ -154,7 +154,7 @@ function CreateApiKeyPage() {
   });
   const { permissionOptions, memberOptions, canCreateWorkspaceServiceAccount } =
     Route.useRouteContext();
-  const [createApiKey] = useMutation(CREATE_WORKSPACE_API_KEY, {
+  const [workspaceApiKeyCreate] = useMutation(WORKSPACE_API_KEY_CREATE, {
     fetchPolicy: "no-cache",
   });
   return (
@@ -170,10 +170,10 @@ function CreateApiKeyPage() {
       permissionOptions={getPermissionOptions(permissionOptions)}
       defaultPermissions={getDefaultApiKeyPermissions(permissionOptions)}
       onSave={async (input) => {
-        const result = await createApiKey({
+        const result = await workspaceApiKeyCreate({
           variables: { input },
         });
-        const created = result.data?.createWorkspaceApiKey;
+        const created = result.data?.workspaceApiKeyCreate;
         if (!created) throw new Error(t("api-key:form.save_failed"));
         setCreatedKey({
           pathname: `/workspaces/${workspaceSlug}/api-keys/${created.entity.id}`,

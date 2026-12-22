@@ -19,17 +19,17 @@ async function prepareKeys(page: Page) {
     "Unrelated",
   ]) {
     const data = await graphqlRequest<{
-      createUserApiKey: { entity: { id: string; name: string } };
+      userApiKeyCreate: { entity: { id: string; name: string } };
     }>(
       page.request,
       `
       mutation ($name: String!) {
-        createUserApiKey(input: { name: $name, permissions: [] }) { entity { id name } }
+        userApiKeyCreate(input: { name: $name, permissions: [] }) { entity { id name } }
       }
     `,
       { name },
     );
-    keys.push(data.createUserApiKey.entity);
+    keys.push(data.userApiKeyCreate.entity);
   }
   return keys;
 }

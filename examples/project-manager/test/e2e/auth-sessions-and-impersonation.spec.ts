@@ -234,8 +234,8 @@ describe('Authentication sessions and impersonation (e2e)', () => {
     });
     const rejectedAdminImpersonation = await gql(
       /* GraphQL */ `
-        mutation ImpersonateUser($id: ID!) {
-          impersonateUser(id: $id) {
+        mutation UserImpersonationStart($id: ID!) {
+          userImpersonationStart(id: $id) {
             id
             accounts(first: 20) {
               edges {
@@ -265,8 +265,8 @@ describe('Authentication sessions and impersonation (e2e)', () => {
 
     const started = await gql(
       /* GraphQL */ `
-        mutation ImpersonateUser($id: ID!) {
-          impersonateUser(id: $id) {
+        mutation UserImpersonationStart($id: ID!) {
+          userImpersonationStart(id: $id) {
             id
             accounts(first: 20) {
               edges {
@@ -294,10 +294,12 @@ describe('Authentication sessions and impersonation (e2e)', () => {
     const impersonationCookies = collectSetCookies(started);
 
     expectNoGraphQLErrors(started);
-    expect(started.body.data.impersonateUser.id).toBe(target.user.id);
-    expect(started.body.data.impersonateUser.accounts.edges).toHaveLength(1);
+    expect(started.body.data.userImpersonationStart.id).toBe(target.user.id);
     expect(
-      started.body.data.impersonateUser.sessions.edges.some(
+      started.body.data.userImpersonationStart.accounts.edges,
+    ).toHaveLength(1);
+    expect(
+      started.body.data.userImpersonationStart.sessions.edges.some(
         ({ node }: { node: { current: boolean } }) => node.current,
       ),
     ).toBe(true);
@@ -355,7 +357,7 @@ describe('Authentication sessions and impersonation (e2e)', () => {
     const stopped = await gql(
       /* GraphQL */ `
         mutation {
-          stopImpersonating {
+          userImpersonationStop {
             id
             accounts(first: 20) {
               edges {
@@ -380,10 +382,14 @@ describe('Authentication sessions and impersonation (e2e)', () => {
     const restoredCookies = collectSetCookies(stopped);
 
     expectNoGraphQLErrors(stopped);
-    expect(stopped.body.data.stopImpersonating.id).toBe(administrator.user.id);
-    expect(stopped.body.data.stopImpersonating.accounts.edges).toHaveLength(1);
+    expect(stopped.body.data.userImpersonationStop.id).toBe(
+      administrator.user.id,
+    );
+    expect(stopped.body.data.userImpersonationStop.accounts.edges).toHaveLength(
+      1,
+    );
     expect(
-      stopped.body.data.stopImpersonating.sessions.edges.some(
+      stopped.body.data.userImpersonationStop.sessions.edges.some(
         ({ node }: { node: { current: boolean } }) => node.current,
       ),
     ).toBe(true);
@@ -422,7 +428,7 @@ describe('Authentication sessions and impersonation (e2e)', () => {
       [administrator.user.id],
     );
     const started = await gql(
-      'mutation($id: ID!) { impersonateUser(id: $id) { id } }',
+      'mutation($id: ID!) { userImpersonationStart(id: $id) { id } }',
       {
         cookies: administrator.cookies,
         variables: { id: target.user.id },
@@ -441,7 +447,7 @@ describe('Authentication sessions and impersonation (e2e)', () => {
       [administrator.user.id],
     );
     const stopped = await gql(
-      'mutation($name: String!) { stopImpersonating { id } createWorkspace(input: { name: $name, slug: "after-impersonation" }) { id } }',
+      'mutation($name: String!) { userImpersonationStop { id } workspaceCreate(input: { name: $name, slug: "after-impersonation" }) { id } }',
       {
         cookies,
         variables: { name: `Revoked restoration ${target.user.id}` },
@@ -452,7 +458,7 @@ describe('Authentication sessions and impersonation (e2e)', () => {
         message: 'Banned administrators cannot restore their session',
       }),
       expect.objectContaining({
-        path: ['createWorkspace'],
+        path: ['workspaceCreate'],
         extensions: expect.objectContaining({ code: 'UNAUTHORIZED' }),
       }),
     ]);
@@ -485,8 +491,8 @@ describe('Authentication sessions and impersonation (e2e)', () => {
 
     const started = await gql(
       /* GraphQL */ `
-        mutation ImpersonateUser($id: ID!) {
-          impersonateUser(id: $id) {
+        mutation UserImpersonationStart($id: ID!) {
+          userImpersonationStart(id: $id) {
             id
           }
         }
@@ -498,8 +504,8 @@ describe('Authentication sessions and impersonation (e2e)', () => {
 
     const revoked = await gql(
       /* GraphQL */ `
-        mutation RevokeUserSessions($userId: ID!) {
-          revokeUserSessions(userId: $userId)
+        mutation UserSessionsRevoke($userId: ID!) {
+          userSessionsRevoke(userId: $userId)
         }
       `,
       {
@@ -508,12 +514,12 @@ describe('Authentication sessions and impersonation (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(revoked);
-    expect(revoked.body.data.revokeUserSessions).toBe(true);
+    expect(revoked.body.data.userSessionsRevoke).toBe(true);
 
     const restored = await gql(
       /* GraphQL */ `
         mutation {
-          stopImpersonating {
+          userImpersonationStop {
             id
           }
         }

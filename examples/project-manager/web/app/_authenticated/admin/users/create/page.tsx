@@ -34,9 +34,9 @@ import { getFormErrorMessage } from "@/lib/form-errors";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 
-const CREATE_USER_FROM_CREATE_USER_ROUTE = graphql(`
-  mutation createUserFromCreateUserRoute($input: CreateUserInput!) {
-    createUser(input: $input) {
+const USER_CREATE_FROM_CREATE_USER_ROUTE = graphql(`
+  mutation userCreateFromCreateUserRoute($input: UserCreateInput!) {
+    userCreate(input: $input) {
       id
     }
   }
@@ -63,7 +63,7 @@ function CreateUserPage() {
   const navigate = useNavigate();
   const ability = useAbility();
   const canCreate = ability.can("create", "User");
-  const [createUser] = useMutation(CREATE_USER_FROM_CREATE_USER_ROUTE);
+  const [userCreate] = useMutation(USER_CREATE_FROM_CREATE_USER_ROUTE);
   const createForm = useForm({
     ...defaultFormOptions,
     defaultValues: { name: "", email: "", password: "" },
@@ -86,7 +86,7 @@ function CreateUserPage() {
     onSubmit: async ({ value, formApi }) => {
       if (!canCreate) return;
       try {
-        const result = await createUser({
+        const result = await userCreate({
           variables: {
             input: {
               ...value,
@@ -95,7 +95,7 @@ function CreateUserPage() {
             },
           },
         });
-        if (!result.data?.createUser.id)
+        if (!result.data?.userCreate.id)
           throw new Error(t("admin:users.create.failed"));
         await navigate({
           to: "/admin/users",

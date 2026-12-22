@@ -31,9 +31,9 @@ it("creates user views without workspace support and emits only registered opera
         variableValues,
       });
     const schema = printSchema(executable);
-    expect(schema).toContain("createUserCustomView(");
+    expect(schema).toContain("userCustomViewCreate(");
     expect(schema).toContain("resourceType: CustomViewResourceType!");
-    expect(schema).not.toContain("createWorkspaceCustomView");
+    expect(schema).not.toContain("workspaceCustomViewCreate");
     expect(schema).not.toContain("type WorkspaceCustomView ");
     expect(schema).toContain("resourceType: UserCustomViewResourceType!");
     await orm.em.execute("create role authenticated");
@@ -83,17 +83,17 @@ it("creates user views without workspace support and emits only registered opera
         };
         RequestContext.set(Session, new Session());
         const created = await execute(
-          `mutation($input: CreateUserCustomViewInput!) {
-            createUserCustomView(input: $input) { id name }
+          `mutation($input: UserCustomViewCreateInput!) {
+            userCustomViewCreate(input: $input) { id name }
           }`,
           { input: { name: " Saved ", resourceType: "NOTE", definition } },
         );
         expect(created).toEqual({
           data: {
-            createUserCustomView: { id: expect.any(String), name: "Saved" },
+            userCustomViewCreate: { id: expect.any(String), name: "Saved" },
           },
         });
-        const view = created.data?.createUserCustomView as { id: string };
+        const view = created.data?.userCustomViewCreate as { id: string };
         await expect(service.get(retired.id, "NOTE")).resolves.toBeNull();
         const notes = () =>
           execute(
@@ -140,10 +140,10 @@ it("creates user views without workspace support and emits only registered opera
         ).rejects.toMatchObject({ status: 400 });
         expect(
           await execute(
-            "mutation($input: UpdateUserCustomViewInput!) { updateUserCustomView(input: $input) { name } }",
+            "mutation($input: UserCustomViewUpdateInput!) { userCustomViewUpdate(input: $input) { name } }",
             { input: { id: view.id, name: "New name" } },
           ),
-        ).toEqual({ data: { updateUserCustomView: { name: "New name" } } });
+        ).toEqual({ data: { userCustomViewUpdate: { name: "New name" } } });
         expect((await service.get(view.id))?.definition).toEqual(definition);
         RequestContext.set(User, other);
         expect(
@@ -161,10 +161,10 @@ it("creates user views without workspace support and emits only registered opera
         RequestContext.set(User, user);
         expect(
           await execute(
-            "mutation($id: ID!) { deleteUserCustomView(id: $id) }",
+            "mutation($id: ID!) { userCustomViewDelete(id: $id) }",
             { id: view.id },
           ),
-        ).toEqual({ data: { deleteUserCustomView: view.id } });
+        ).toEqual({ data: { userCustomViewDelete: view.id } });
       },
       { type: "test" },
     );

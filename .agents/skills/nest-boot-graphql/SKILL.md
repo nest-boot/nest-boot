@@ -9,7 +9,8 @@ description: Design, expose, query, and review GraphQL schemas, resolvers, curso
 
 - Call `describeEnumType` once beside each static enum and pass the enum directly to `GraphQLModule.forFeature`. Create each dynamic enum once with `createDynamicEnumType`. Share the returned reference across features and contribute only `{ type, values }` per feature. Member descriptions are optional for dynamic enums. Schema construction rejects conflicting member definitions.
 - Register the original resolver class. Keep type callbacks pure because registration and schema construction both evaluate them. Inject workspace policy into a fixed guard for request-time checks.
-- Pair GraphQL inputs with `@ZodField`. For updates use `ZodPartialType(CreateProjectInput, PartialType)` so validation and schema metadata agree.
+- Name mutations resource first. Pair `projectUpdate` with `ProjectUpdateInput` in `project-update.input.ts` and use `ProjectUpdatePayload` for a dedicated payload.
+- Pair GraphQL inputs with `@ZodField`. For updates use `ZodPartialType(ProjectCreateInput, PartialType)` so validation and schema metadata agree.
 - For existing related records, use `leaderId` for a single reference and `memberIdsToAdd` on create and update. Add `memberIdsToRemove` on update. Apply both lists atomically, ignore duplicates and reject overlap. Omitted or empty lists leave links unchanged. Keep operations with independent permissions or lifecycles separate.
 - Resolve to-one relations with `ref.load({ dataloader: true })`. Nested field resolvers run without guards, interceptors or filters by default. Enable the needed `fieldResolverEnhancers` and keep shared authorization in services.
 

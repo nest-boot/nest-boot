@@ -11,7 +11,7 @@ import {
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 
-import { CreateIssueAttachmentInput } from '../dtos/create-issue-attachment.input.js';
+import { IssueAttachmentCreateInput } from '../dtos/issue-attachment-create.input.js';
 import { IssueAttachment } from '../entities/issue-attachment.entity.js';
 import { AttachmentService } from '../services/attachment.service.js';
 
@@ -30,10 +30,10 @@ export class IssueAttachmentResolver {
     description:
       'Attaches a workspace file to the issue or returns its existing attachment.',
   })
-  createIssueAttachment(
+  issueAttachmentCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The issue and workspace file to link.' })
-    input: CreateIssueAttachmentInput,
+    input: IssueAttachmentCreateInput,
   ) {
     return this.attachmentService.createIssueAttachment(workspace, input);
   }
@@ -42,7 +42,7 @@ export class IssueAttachmentResolver {
     description:
       'Removes the issue attachment and returns its UUID. The file stays in the workspace library.',
   })
-  deleteIssueAttachment(
+  issueAttachmentDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

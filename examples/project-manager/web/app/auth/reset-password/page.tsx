@@ -28,9 +28,9 @@ import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 import { AuthPageShell } from "../components/auth-page-shell";
 
-const RESET_PASSWORD_FROM_RESET_PASSWORD = graphql(`
-  mutation resetPasswordFromResetPassword($input: AuthResetPasswordInput!) {
-    resetPassword(input: $input)
+const AUTH_PASSWORD_RESET_FROM_RESET_PASSWORD = graphql(`
+  mutation authPasswordResetFromResetPassword($input: AuthPasswordResetInput!) {
+    authPasswordReset(input: $input)
   }
 `);
 
@@ -46,7 +46,9 @@ function ResetPasswordComponent() {
   const { passwordSchema } = usePasswordPolicy();
   const { t } = useTranslation();
   const search = useSearch({ from: "/auth/reset-password/" });
-  const [resetPassword] = useMutation(RESET_PASSWORD_FROM_RESET_PASSWORD);
+  const [authPasswordReset] = useMutation(
+    AUTH_PASSWORD_RESET_FROM_RESET_PASSWORD,
+  );
   const [completed, setCompleted] = useState(false);
   const invalidToken = Boolean(search.error || !search.token);
 
@@ -58,7 +60,7 @@ function ResetPasswordComponent() {
     onSubmit: async ({ value, formApi }) => {
       if (invalidToken || !search.token) return;
       try {
-        const result = await resetPassword({
+        const result = await authPasswordReset({
           variables: {
             input: {
               newPassword: value.newPassword,
@@ -67,7 +69,7 @@ function ResetPasswordComponent() {
           },
         });
 
-        if (!result.data?.resetPassword) {
+        if (!result.data?.authPasswordReset) {
           throw new Error(t("auth:passwordReset.resetFailed"));
         }
 

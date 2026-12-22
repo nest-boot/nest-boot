@@ -24,31 +24,31 @@ const labelsQuery = graphql(`
   }
 `);
 
-const createLabel = graphql(`
-  mutation CreateWorkspaceLabel($input: CreateLabelInput!) {
-    createLabel(input: $input) {
+const labelCreateMutation = graphql(`
+  mutation LabelCreate($input: LabelCreateInput!) {
+    labelCreate(input: $input) {
       id
     }
   }
 `);
-const updateLabel = graphql(`
-  mutation UpdateWorkspaceLabel($id: ID!, $input: UpdateLabelInput!) {
-    updateLabel(id: $id, input: $input) {
+const labelUpdateMutation = graphql(`
+  mutation LabelUpdate($id: ID!, $input: LabelUpdateInput!) {
+    labelUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
-const deleteLabel = graphql(`
-  mutation DeleteWorkspaceLabel($id: ID!) {
-    deleteLabel(id: $id)
+const labelDeleteMutation = graphql(`
+  mutation LabelDelete($id: ID!) {
+    labelDelete(id: $id)
   }
 `);
 
 const documents = {
   list: labelsQuery,
-  create: createLabel,
-  update: updateLabel,
-  remove: deleteLabel,
+  create: labelCreateMutation,
+  update: labelUpdateMutation,
+  remove: labelDeleteMutation,
 };
 
 export const Route = createFileRoute(

@@ -29,8 +29,8 @@ for (const scope of ["user", "workspace"] as const) {
       if (
         query.includes(
           scope === "user"
-            ? "mutation updateUserFromUserRoute"
-            : "mutation updateWorkspaceFromSettingsRoute",
+            ? "mutation currentUserUpdateFromUserRoute"
+            : "mutation workspaceUpdateFromSettingsRoute",
         ) &&
         !body.errors
       )
@@ -133,10 +133,10 @@ test("leaves stale impersonation UI after the server revokes a failed restore", 
       !route
         .request()
         .postData()
-        ?.includes("mutation stopImpersonatingFromAuthenticatedRoute")
+        ?.includes("mutation userImpersonationStopFromAuthenticatedRoute")
     )
       return route.continue();
-    await graphqlRequest(page.request, "mutation { signOut }");
+    await graphqlRequest(page.request, "mutation { authSignOut }");
     await route.fulfill({
       json: {
         data: null,

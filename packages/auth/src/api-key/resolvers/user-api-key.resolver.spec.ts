@@ -52,7 +52,7 @@ describe("UserApiKeyResolver", () => {
     });
 
     await expect(
-      resolver.createUserApiKey(
+      resolver.userApiKeyCreate(
         {
           name: "Deploy key",
           permissions: ["user:update"],
@@ -74,12 +74,12 @@ describe("UserApiKeyResolver", () => {
     });
 
     await expect(
-      resolver.updateUserApiKey("api_key_1", {
+      resolver.userApiKeyUpdate("api_key_1", {
         name: "New",
         permissions: ["user:update"],
       }),
     ).resolves.toBe(apiKey);
-    await expect(resolver.revokeUserApiKey("api_key_1")).resolves.toBe(apiKey);
+    await expect(resolver.userApiKeyRevoke("api_key_1")).resolves.toBe(apiKey);
     expect(apiKeyService.updateUserApiKey).toHaveBeenCalledWith("api_key_1", {
       name: "New",
       permissions: ["user:update"],

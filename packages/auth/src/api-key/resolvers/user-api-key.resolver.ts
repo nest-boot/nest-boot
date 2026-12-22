@@ -11,12 +11,12 @@ import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { AuthUser } from "../../core/decorators/auth-user.decorator.js";
 import { User } from "../../core/entities/user.entity.js";
-import { CreateUserApiKeyInput } from "../dtos/create-user-api-key.input.js";
-import { CreateUserApiKeyResult } from "../dtos/create-user-api-key-result.object.js";
-import { UpdateUserApiKeyInput } from "../dtos/update-user-api-key.input.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
 import { UserApiKeyConnectionArgs } from "../dtos/user-api-key-connection.args.js";
+import { UserApiKeyCreateInput } from "../dtos/user-api-key-create.input.js";
+import { UserApiKeyCreateResult } from "../dtos/user-api-key-create-result.object.js";
 import { UserApiKeyPermissionOption } from "../dtos/user-api-key-permission-option.object.js";
+import { UserApiKeyUpdateInput } from "../dtos/user-api-key-update.input.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKey } from "../entities/user-api-key.entity.js";
 import { UserApiKeyService } from "../services/user-api-key.service.js";
@@ -55,18 +55,18 @@ export class UserApiKeyResolver {
    * @param user - The user whose account is being accessed.
    * @returns Created key metadata and its one-time plaintext credential.
    */
-  @Mutation(() => CreateUserApiKeyResult, {
+  @Mutation(() => UserApiKeyCreateResult, {
     description:
       "Issues a new personal API key for the current authenticated user and returns its plaintext token once.",
   })
-  async createUserApiKey(
+  async userApiKeyCreate(
     @Args("input", {
       description:
         "Display name, optional expiration, prefix, and scoped permissions.",
     })
-    input: CreateUserApiKeyInput,
+    input: UserApiKeyCreateInput,
     @AuthUser() user: User,
-  ): Promise<CreateUserApiKeyResult> {
+  ): Promise<UserApiKeyCreateResult> {
     return await this.apiKeyService.createUserApiKey(user, input);
   }
 
@@ -80,7 +80,7 @@ export class UserApiKeyResolver {
     description:
       "Updates the display name, expiration, or permissions of an active personal API key.",
   })
-  async updateUserApiKey(
+  async userApiKeyUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the personal API key to update.",
@@ -89,7 +89,7 @@ export class UserApiKeyResolver {
     @Args("input", {
       description: "Partial changes to apply to the personal API key.",
     })
-    input: UpdateUserApiKeyInput,
+    input: UserApiKeyUpdateInput,
   ): Promise<ApiKeyRecord<UserApiKey>> {
     return await this.apiKeyService.updateUserApiKey(id, input);
   }
@@ -103,7 +103,7 @@ export class UserApiKeyResolver {
     description:
       "Permanently revokes a personal API key while retaining its audit metadata.",
   })
-  revokeUserApiKey(
+  userApiKeyRevoke(
     @Args("id", {
       type: () => ID,
       description: "ID of the personal API key to revoke.",

@@ -48,17 +48,17 @@ const issueRelationTargetChoicesQuery = graphql(`
   }
 `);
 
-const createIssueRelationMutation = graphql(`
-  mutation CreateIssueRelation($input: CreateIssueRelationInput!) {
-    createIssueRelation(input: $input) {
+const issueRelationCreateMutation = graphql(`
+  mutation IssueRelationCreate($input: IssueRelationCreateInput!) {
+    issueRelationCreate(input: $input) {
       id
     }
   }
 `);
 
-const updateIssueRelationMutation = graphql(`
-  mutation UpdateIssueRelation($id: ID!, $input: UpdateIssueRelationInput!) {
-    updateIssueRelation(id: $id, input: $input) {
+const issueRelationUpdateMutation = graphql(`
+  mutation IssueRelationUpdate($id: ID!, $input: IssueRelationUpdateInput!) {
+    issueRelationUpdate(id: $id, input: $input) {
       id
     }
   }
@@ -91,8 +91,12 @@ export function IssueRelationForm({
   const [failed, setFailed] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
 
-  const [create] = useMutation(createIssueRelationMutation, { context });
-  const [update] = useMutation(updateIssueRelationMutation, { context });
+  const [issueRelationCreate] = useMutation(issueRelationCreateMutation, {
+    context,
+  });
+  const [issueRelationUpdate] = useMutation(issueRelationUpdateMutation, {
+    context,
+  });
   const choices = useQuery(issueRelationTargetChoicesQuery, {
     variables: { query: search.trim() || null },
     context,
@@ -151,9 +155,9 @@ export function IssueRelationForm({
       if (onDuplicate) {
         await onDuplicate(relatedIssueId);
       } else if (relation) {
-        await update({ variables: { id: relation.id, input } });
+        await issueRelationUpdate({ variables: { id: relation.id, input } });
       } else {
-        await create({ variables: { input } });
+        await issueRelationCreate({ variables: { input } });
       }
       await onSaved();
     } catch {

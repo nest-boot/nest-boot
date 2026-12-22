@@ -33,7 +33,7 @@ describe("WorkspaceInvitationResolver", () => {
       createWorkspaceInvitation: vi.fn(async () => invitation),
     });
     await expect(
-      resolver.createWorkspaceInvitation(workspace, user, input),
+      resolver.workspaceInvitationCreate(workspace, user, input),
     ).resolves.toEqual({ id: invitation.id });
     expect(
       workspaceInvitationService.createWorkspaceInvitation,
@@ -48,7 +48,7 @@ describe("WorkspaceInvitationResolver", () => {
       createWorkspaceInvitation: vi.fn().mockRejectedValue(denied),
     });
     await expect(
-      resolver.createWorkspaceInvitation(workspace, user, input),
+      resolver.workspaceInvitationCreate(workspace, user, input),
     ).rejects.toBe(denied);
     expect(
       workspaceInvitationService.createWorkspaceInvitation,
@@ -75,7 +75,7 @@ describe("WorkspaceInvitationResolver", () => {
       acceptWorkspaceInvitation: vi.fn(async () => ({ invitation, member })),
     });
     await expect(
-      resolver.acceptWorkspaceInvitation(invitation.id, user),
+      resolver.workspaceInvitationAccept(invitation.id, user),
     ).resolves.toEqual({
       id: invitation.id,
       memberId: member.id,
@@ -90,7 +90,7 @@ describe("WorkspaceInvitationResolver", () => {
       acceptWorkspaceInvitation: vi.fn(async () => null),
     });
     await expect(
-      resolver.acceptWorkspaceInvitation("missing", {} as User),
+      resolver.workspaceInvitationAccept("missing", {} as User),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
   it("forwards the current user and invitation ID when rejecting", async () => {
@@ -104,7 +104,7 @@ describe("WorkspaceInvitationResolver", () => {
       rejectWorkspaceInvitation: vi.fn(async () => rejectedWorkspaceInvitation),
     });
     await expect(
-      resolver.rejectWorkspaceInvitation(invitation.id, user),
+      resolver.workspaceInvitationReject(invitation.id, user),
     ).resolves.toEqual({ id: invitation.id });
     expect(
       workspaceInvitationService.rejectWorkspaceInvitation,
@@ -117,7 +117,7 @@ describe("WorkspaceInvitationResolver", () => {
         .mockRejectedValue(new NotFoundException()),
     });
     await expect(
-      resolver.rejectWorkspaceInvitation("missing", {} as User),
+      resolver.workspaceInvitationReject("missing", {} as User),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(
       workspaceInvitationService.rejectWorkspaceInvitation,
@@ -129,7 +129,7 @@ describe("WorkspaceInvitationResolver", () => {
       cancelWorkspaceInvitation: vi.fn().mockRejectedValue(missing),
     });
     await expect(
-      resolver.cancelWorkspaceInvitation("invitation_1"),
+      resolver.workspaceInvitationCancel("invitation_1"),
     ).rejects.toBe(missing);
     expect(
       workspaceInvitationService.cancelWorkspaceInvitation,

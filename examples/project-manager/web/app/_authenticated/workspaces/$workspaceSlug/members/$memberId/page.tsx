@@ -103,20 +103,20 @@ const GET_WORKSPACE_MEMBER_FROM_WORKSPACE_MEMBER_ROUTE = graphql(`
   }
 `);
 
-const REMOVE_WORKSPACE_MEMBER_FROM_WORKSPACE_MEMBER_ROUTE = graphql(`
-  mutation removeWorkspaceMemberFromWorkspaceMemberRoute($id: ID!) {
-    removeWorkspaceMember(id: $id) {
+const WORKSPACE_MEMBER_REMOVE_FROM_WORKSPACE_MEMBER_ROUTE = graphql(`
+  mutation workspaceMemberRemoveFromWorkspaceMemberRoute($id: ID!) {
+    workspaceMemberRemove(id: $id) {
       id
     }
   }
 `);
 
-const UPDATE_WORKSPACE_MEMBER_STATUS_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
-  mutation updateWorkspaceMemberStatusFromWorkspaceMembersRoute(
+const WORKSPACE_MEMBER_UPDATE_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
+  mutation workspaceMemberUpdateFromWorkspaceMembersRoute(
     $id: ID!
-    $input: UpdateWorkspaceMemberInput!
+    $input: WorkspaceMemberUpdateInput!
   ) {
-    updateWorkspaceMember(id: $id, input: $input) {
+    workspaceMemberUpdate(id: $id, input: $input) {
       id
     }
   }
@@ -191,12 +191,12 @@ function WorkspaceMemberDetails({
   } = Route.useRouteContext();
   const currentWorkspaceMember = useAuthWorkspaceMemberContext();
   const ability = useAbility();
-  const [updateWorkspaceMemberStatus] = useMutation(
-    UPDATE_WORKSPACE_MEMBER_STATUS_FROM_WORKSPACE_MEMBERS_ROUTE,
+  const [workspaceMemberUpdate] = useMutation(
+    WORKSPACE_MEMBER_UPDATE_FROM_WORKSPACE_MEMBERS_ROUTE,
   );
   const [saving, setSaving] = useState(false);
-  const [removeWorkspaceMember, { loading: removing }] = useMutation(
-    REMOVE_WORKSPACE_MEMBER_FROM_WORKSPACE_MEMBER_ROUTE,
+  const [workspaceMemberRemove, { loading: removing }] = useMutation(
+    WORKSPACE_MEMBER_REMOVE_FROM_WORKSPACE_MEMBER_ROUTE,
   );
   const member = data.workspaceMember;
   const [loadNeighbors] = useLazyQuery(GET_WORKSPACE_MEMBER_NEIGHBORS, {
@@ -275,14 +275,14 @@ function WorkspaceMemberDetails({
     )
       return;
     try {
-      await removeWorkspaceMember({
+      await workspaceMemberRemove({
         variables: { id: member.id },
         update(cache, result) {
-          if (!result.data?.removeWorkspaceMember) return;
+          if (!result.data?.workspaceMemberRemove) return;
           cache.evict({
             id: cache.identify({
               __typename: "WorkspaceMember",
-              id: result.data.removeWorkspaceMember.id,
+              id: result.data.workspaceMemberRemove.id,
             }),
           });
           cache.gc();
@@ -361,7 +361,7 @@ function WorkspaceMemberDetails({
                       onAction: () =>
                         save(
                           () =>
-                            updateWorkspaceMemberStatus({
+                            workspaceMemberUpdate({
                               variables: {
                                 id: member.id,
                                 input: {

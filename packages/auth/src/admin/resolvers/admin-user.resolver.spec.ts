@@ -23,12 +23,12 @@ describe("AdminUserResolver", () => {
       password: "password",
     };
     for (const result of [
-      resolver.createUser(input),
-      resolver.updateUser(user.id, { name: "Updated" }),
-      resolver.setUserRoles(user.id, { roles: ["user"] }),
-      resolver.setUserPermissions(user.id, { permissions: [] }),
-      resolver.banUser(user.id, { reason: "Test", expiresIn: 60 }),
-      resolver.unbanUser(user.id),
+      resolver.userCreate(input),
+      resolver.userUpdate(user.id, { name: "Updated" }),
+      resolver.userRolesSet(user.id, { roles: ["user"] }),
+      resolver.userPermissionsSet(user.id, { permissions: [] }),
+      resolver.userBan(user.id, { reason: "Test", expiresIn: 60 }),
+      resolver.userUnban(user.id),
     ]) {
       await expect(result).resolves.toEqual({ id: user.id });
     }
@@ -49,7 +49,7 @@ describe("AdminUserResolver", () => {
       { deleteUser: vi.fn(async () => user) },
       { getUser: vi.fn(async () => user) },
     );
-    await expect(resolver.deleteUser(user.id)).resolves.toEqual({
+    await expect(resolver.userDelete(user.id)).resolves.toEqual({
       id: user.id,
     });
     expect(userService.getUser).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ describe("AdminUserResolver", () => {
       { deleteUser: vi.fn().mockRejectedValue(new NotFoundException()) },
       { getUser: vi.fn(async () => null) },
     );
-    await expect(resolver.deleteUser("missing")).rejects.toBeInstanceOf(
+    await expect(resolver.userDelete("missing")).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(adminUserService.deleteUser).toHaveBeenCalledWith("missing");
@@ -95,7 +95,7 @@ describe("AdminUserResolver", () => {
       setUserPermissions: vi.fn(async () => user),
     });
     await expect(
-      resolver.setUserPermissions(user.id, {
+      resolver.userPermissionsSet(user.id, {
         permissions: ["user:read"],
       }),
     ).resolves.toEqual({ id: user.id });
@@ -103,7 +103,7 @@ describe("AdminUserResolver", () => {
       "user:read",
     ]);
     await expect(
-      resolver.setUserPassword(user.id, { password: "new-password" }),
+      resolver.userPasswordSet(user.id, { password: "new-password" }),
     ).resolves.toBe(true);
     expect(adminUserService.setUserPassword).toHaveBeenCalledWith(
       user.id,
@@ -123,7 +123,7 @@ describe("AdminUserResolver", () => {
     expect(resolver.userRoles()).toEqual(roles);
     expect(resolver.userPermissions()).toEqual(permissions);
     await expect(
-      resolver.setUserRoles(user.id, { roles: ["admin"] }),
+      resolver.userRolesSet(user.id, { roles: ["admin"] }),
     ).resolves.toEqual({ id: user.id });
     expect(adminUserService.setUserRoles).toHaveBeenCalledWith(user.id, [
       "admin",

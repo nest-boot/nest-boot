@@ -45,7 +45,7 @@ describe('Workspace members (e2e)', () => {
     ]);
 
     const denied = await gql(
-      'mutation ($id: ID!, $input: SetWorkspaceMemberRolesInput!) { setWorkspaceMemberRoles(id: $id, input: $input) { id } }',
+      'mutation ($id: ID!, $input: WorkspaceMemberRolesSetInput!) { workspaceMemberRolesSet(id: $id, input: $input) { id } }',
       {
         cookies: owner.cookies,
         workspaceId: workspace.id,
@@ -88,10 +88,10 @@ describe('Workspace members (e2e)', () => {
       const id = current.body.data.currentWorkspaceMember.id as string;
       const query =
         action === 'disable'
-          ? 'mutation($id: ID!) { updateWorkspaceMember(id: $id, input: { status: DISABLED }) { id } }'
+          ? 'mutation($id: ID!) { workspaceMemberUpdate(id: $id, input: { status: DISABLED }) { id } }'
           : action === 'remove'
-            ? 'mutation($id: ID!) { removeWorkspaceMember(id: $id) { id } }'
-            : 'mutation { leaveWorkspace { memberId } }';
+            ? 'mutation($id: ID!) { workspaceMemberRemove(id: $id) { id } }'
+            : 'mutation { workspaceLeave { memberId } }';
       if (action !== 'leave') {
         const ordinary = await createAuthenticatedUser(
           'Unprivileged WorkspaceMember',
@@ -133,7 +133,7 @@ describe('Workspace members (e2e)', () => {
     const owner = await createAuthenticatedUser('Other Owner');
     const workspace = await createWorkspace(owner, 'Other Workspace');
     for (const workspaceId of [undefined, workspace.id]) {
-      const response = await gql('mutation { leaveWorkspace { memberId } }', {
+      const response = await gql('mutation { workspaceLeave { memberId } }', {
         cookies: user.cookies,
         workspaceId,
       });
@@ -217,7 +217,7 @@ describe('Workspace members (e2e)', () => {
     });
 
     const deniedWithoutAbility = await gql(
-      'mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) { setWorkspaceMemberPermissions(id: $id, input: $input) { id } }',
+      'mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) { workspaceMemberPermissionsSet(id: $id, input: $input) { id } }',
       {
         cookies: memberUser.cookies,
         workspaceId: workspace.id,
@@ -269,11 +269,11 @@ describe('Workspace members (e2e)', () => {
 
     const rejectedPermissionEscalation = await gql(
       /* GraphQL */ `
-        mutation SetWorkspaceMemberPermissions(
+        mutation WorkspaceMemberPermissionsSet(
           $id: ID!
-          $input: SetWorkspaceMemberPermissionsInput!
+          $input: WorkspaceMemberPermissionsSetInput!
         ) {
-          setWorkspaceMemberPermissions(id: $id, input: $input) {
+          workspaceMemberPermissionsSet(id: $id, input: $input) {
             id
           }
         }
@@ -295,8 +295,8 @@ describe('Workspace members (e2e)', () => {
 
     const rejectedWorkspaceMemberAdd = await gql(
       /* GraphQL */ `
-        mutation AddWorkspaceMember($input: AddWorkspaceMemberInput!) {
-          addWorkspaceMember(input: $input) {
+        mutation WorkspaceMemberAdd($input: WorkspaceMemberAddInput!) {
+          workspaceMemberAdd(input: $input) {
             id
           }
         }
@@ -370,8 +370,8 @@ describe('Workspace members (e2e)', () => {
 
     const rejectedWrongEmail = await gql(
       /* GraphQL */ `
-        mutation AcceptWorkspaceInvitation($invitationId: ID!) {
-          acceptWorkspaceInvitation(id: $invitationId) {
+        mutation WorkspaceInvitationAccept($invitationId: ID!) {
+          workspaceInvitationAccept(id: $invitationId) {
             id
           }
         }
@@ -387,14 +387,14 @@ describe('Workspace members (e2e)', () => {
     expectGraphQLError(rejectedWrongEmail);
 
     const invalidAcceptance = await gql(
-      'mutation($id: ID!) { acceptWorkspaceInvitation(id: $id) { invitation { inviter { id } } } }',
+      'mutation($id: ID!) { workspaceInvitationAccept(id: $id) { invitation { inviter { id } } } }',
       { cookies: invitee.cookies, variables: { id: invite.id } },
     );
     expect(invalidAcceptance.body.errors).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           message: expect.stringContaining(
-            'Cannot query field "invitation" on type "AcceptWorkspaceInvitationPayload"',
+            'Cannot query field "invitation" on type "WorkspaceInvitationAcceptPayload"',
           ),
         }),
       ]),
@@ -417,8 +417,8 @@ describe('Workspace members (e2e)', () => {
 
     const accepted = await gql(
       /* GraphQL */ `
-        mutation AcceptWorkspaceInvitation($invitationId: ID!) {
-          acceptWorkspaceInvitation(id: $invitationId) {
+        mutation WorkspaceInvitationAccept($invitationId: ID!) {
+          workspaceInvitationAccept(id: $invitationId) {
             id
             memberId
             workspaceId
@@ -434,13 +434,13 @@ describe('Workspace members (e2e)', () => {
     );
 
     expectNoGraphQLErrors(accepted);
-    expect(accepted.body.data.acceptWorkspaceInvitation).toEqual({
+    expect(accepted.body.data.workspaceInvitationAccept).toEqual({
       id: invite.id,
       memberId: expect.any(String),
       workspaceId: workspace.id,
     });
     const acceptedWorkspaceMemberId =
-      accepted.body.data.acceptWorkspaceInvitation.memberId;
+      accepted.body.data.workspaceInvitationAccept.memberId;
     expect(
       await ctx.migrationOrm.em
         .getConnection()
@@ -461,8 +461,8 @@ describe('Workspace members (e2e)', () => {
 
     const removed = await gql(
       /* GraphQL */ `
-        mutation RemoveWorkspaceMember($id: ID!) {
-          removeWorkspaceMember(id: $id) {
+        mutation WorkspaceMemberRemove($id: ID!) {
+          workspaceMemberRemove(id: $id) {
             __typename
             id
           }
@@ -478,8 +478,8 @@ describe('Workspace members (e2e)', () => {
     );
 
     expectNoGraphQLErrors(removed);
-    expect(removed.body.data.removeWorkspaceMember).toEqual({
-      __typename: 'RemoveWorkspaceMemberPayload',
+    expect(removed.body.data.workspaceMemberRemove).toEqual({
+      __typename: 'WorkspaceMemberRemovePayload',
       id: acceptedWorkspaceMemberId,
     });
 
@@ -503,15 +503,15 @@ describe('Workspace members (e2e)', () => {
     ).toBeNull();
 
     const left = await gql(
-      'mutation { leaveWorkspace { __typename memberId } }',
+      'mutation { workspaceLeave { __typename memberId } }',
       {
         cookies: memberUser.cookies,
         workspaceId: workspace.id,
       },
     );
     expectNoGraphQLErrors(left);
-    expect(left.body.data.leaveWorkspace).toEqual({
-      __typename: 'LeaveWorkspacePayload',
+    expect(left.body.data.workspaceLeave).toEqual({
+      __typename: 'WorkspaceLeavePayload',
       memberId: member.id,
     });
     const afterLeaving = await gql('query { currentWorkspaceMember { id } }', {
@@ -541,13 +541,13 @@ describe('Workspace members (e2e)', () => {
     };
     expectNoGraphQLErrors(
       await gql(
-        'mutation($id: ID!) { updateWorkspaceMember(id: $id, input: { name: "Updated" }) { id } }',
+        'mutation($id: ID!) { workspaceMemberUpdate(id: $id, input: { name: "Updated" }) { id } }',
         auth,
       ),
     );
     for (const operation of [
-      'setWorkspaceMemberRoles(id: $id, input: { roles: [MEMBER] })',
-      'setWorkspaceMemberPermissions(id: $id, input: { permissions: [] })',
+      'workspaceMemberRolesSet(id: $id, input: { roles: [MEMBER] })',
+      'workspaceMemberPermissionsSet(id: $id, input: { permissions: [] })',
     ]) {
       const response = await gql(
         `mutation($id: ID!) { ${operation} { id } }`,
@@ -582,12 +582,12 @@ describe('Workspace members (e2e)', () => {
     await addWorkspaceMember(owner, workspace.id, peer.email);
     expectNoGraphQLErrors(
       await gql(
-        'mutation { updateCurrentUser(input: { name: "Private renamed profile" }) }',
+        'mutation { currentUserUpdate(input: { name: "Private renamed profile" }) }',
         { cookies: user.cookies },
       ),
     );
     const update = await gql(
-      'mutation ($id: ID!, $input: UpdateWorkspaceMemberInput!) { updateWorkspaceMember(id: $id, input: $input) { id } }',
+      'mutation ($id: ID!, $input: WorkspaceMemberUpdateInput!) { workspaceMemberUpdate(id: $id, input: $input) { id } }',
       {
         cookies: owner.cookies,
         workspaceId: workspace.id,

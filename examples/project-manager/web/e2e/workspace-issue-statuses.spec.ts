@@ -14,7 +14,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   const base = `/workspaces/${workspace.slug}`;
   await graphqlRequest(
     page.request,
-    'mutation ($id: ID!) { updateWorkspace(id: $id, input: { timezone: "Asia/Singapore" }) { id } }',
+    'mutation ($id: ID!) { workspaceUpdate(id: $id, input: { timezone: "Asia/Singapore" }) { id } }',
     { id: workspace.id },
     { "x-workspace": workspace.slug },
   );
@@ -107,18 +107,18 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     {},
     { "x-workspace": workspace.slug },
   );
-  const { createLabel } = await graphqlRequest<{ createLabel: { id: string } }>(
+  const { labelCreate } = await graphqlRequest<{ labelCreate: { id: string } }>(
     page.request,
-    'mutation { createLabel(input: { name: "Release", color: "#2563eb" }) { id } }',
+    'mutation { labelCreate(input: { name: "Release", color: "#2563eb" }) { id } }',
     {},
     { "x-workspace": workspace.slug },
   );
   await graphqlRequest(
     page.request,
-    "mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }",
+    "mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }",
     {
       id: issues.edges[0].node.id,
-      input: { labelIdsToAdd: [createLabel.id] },
+      input: { labelIdsToAdd: [labelCreate.id] },
     },
     { "x-workspace": workspace.slug },
   );

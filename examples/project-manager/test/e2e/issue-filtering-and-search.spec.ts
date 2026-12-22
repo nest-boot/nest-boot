@@ -36,7 +36,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     const todo = statuses.find((status) => status.type === 'UNSTARTED');
     assert.ok(todo, 'Expected the default Todo issue status');
     const createState =
-      'mutation ($input: CreateIssueStatusInput!) { createIssueStatus(input: $input) { id name type color description createdAt updatedAt archivedAt } }';
+      'mutation ($input: IssueStatusCreateInput!) { issueStatusCreate(input: $input) { id name type color description createdAt updatedAt archivedAt } }';
     const input = {
       type: 'UNSTARTED',
       name: 'Ready for review',
@@ -51,8 +51,8 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     expect(refused.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
     const created = await gql(createState, { ...scope, variables: { input } });
     expectNoGraphQLErrors(created);
-    const statusId = created.body.data.createIssueStatus.id as string;
-    expect(created.body.data.createIssueStatus).toMatchObject({
+    const statusId = created.body.data.issueStatusCreate.id as string;
+    expect(created.body.data.issueStatusCreate).toMatchObject({
       color: input.color,
       description: input.description,
       createdAt: expect.any(String),
@@ -60,7 +60,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       archivedAt: null,
     });
     const updateState =
-      'mutation ($id: ID!, $input: UpdateIssueStatusInput!) { updateIssueStatus(id: $id, input: $input) { id name color description createdAt updatedAt } }';
+      'mutation ($id: ID!, $input: IssueStatusUpdateInput!) { issueStatusUpdate(id: $id, input: $input) { id name color description createdAt updatedAt } }';
     const rename = {
       id: statusId,
       input: { name: 'Ready', description: null },
@@ -71,24 +71,24 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     ).toBe('NOT_FOUND');
     const renamed = await gql(updateState, { ...scope, variables: rename });
     expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.updateIssueStatus).toMatchObject({
+    expect(renamed.body.data.issueStatusUpdate).toMatchObject({
       color: input.color,
       description: null,
-      createdAt: created.body.data.createIssueStatus.createdAt,
+      createdAt: created.body.data.issueStatusCreate.createdAt,
     });
     expect(
-      Date.parse(renamed.body.data.updateIssueStatus.updatedAt),
+      Date.parse(renamed.body.data.issueStatusUpdate.updatedAt),
     ).toBeGreaterThan(
-      Date.parse(created.body.data.createIssueStatus.updatedAt),
+      Date.parse(created.body.data.issueStatusCreate.updatedAt),
     );
     const move =
-      'mutation ($id: ID!, $input: MoveIssueStatusInput!) { moveIssueStatus(id: $id, input: $input) { id position } }';
+      'mutation ($id: ID!, $input: IssueStatusMoveInput!) { issueStatusMove(id: $id, input: $input) { id position } }';
     const moved = await gql(move, {
       ...scope,
       variables: { id: statusId, input: { beforeId: todo.id } },
     });
     expectNoGraphQLErrors(moved);
-    expect(moved.body.data.moveIssueStatus).toEqual({
+    expect(moved.body.data.issueStatusMove).toEqual({
       id: statusId,
       position: expect.any(String),
     });
@@ -108,8 +108,8 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       variables: { id: statusId, input: { beforeId: todo.id } },
     });
     expectNoGraphQLErrors(repeatedMove);
-    expect(repeatedMove.body.data.moveIssueStatus).toEqual(
-      moved.body.data.moveIssueStatus,
+    expect(repeatedMove.body.data.issueStatusMove).toEqual(
+      moved.body.data.issueStatusMove,
     );
     const movedAfter = await gql(move, {
       ...scope,
@@ -141,7 +141,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       variables: { id: todo.id, input: { beforeId: statusId } },
     });
     expectNoGraphQLErrors(movedBetween);
-    expect(movedBetween.body.data.moveIssueStatus).toEqual({
+    expect(movedBetween.body.data.issueStatusMove).toEqual({
       id: todo.id,
       position: '!"P',
     });
@@ -185,7 +185,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
         variables: { input: { type, name } },
       });
       expectNoGraphQLErrors(response);
-      expect(response.body.data.createIssueStatus).toMatchObject({
+      expect(response.body.data.issueStatusCreate).toMatchObject({
         type,
         name,
       });
@@ -209,13 +209,13 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       'Expected default issue statuses',
     );
     const project = await gql(
-      'mutation { createProject(input: { name: "Launch" }) { id } }',
+      'mutation { projectCreate(input: { name: "Launch" }) { id } }',
       scope,
     );
     expectNoGraphQLErrors(project);
-    const projectId = project.body.data.createProject.id as string;
+    const projectId = project.body.data.projectCreate.id as string;
     const issueCreate =
-      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id estimate dueDate startedAt completedAt canceledAt assignee { id } } }';
+      'mutation($input: IssueCreateInput!) { issueCreate(input: $input) { id estimate dueDate startedAt completedAt canceledAt assignee { id } } }';
     const fields = {
       title: 'Review 100% rollout',
       priority: 0,
@@ -243,8 +243,8 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       variables: { input: { ...fields, assigneeId: assignee.id } },
     });
     expectNoGraphQLErrors(issue);
-    const issueId = issue.body.data.createIssue.id as string;
-    expect(issue.body.data.createIssue).toEqual({
+    const issueId = issue.body.data.issueCreate.id as string;
+    expect(issue.body.data.issueCreate).toEqual({
       id: issueId,
       estimate: 5,
       dueDate: '2027-02-28',
@@ -260,111 +260,111 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       ),
     ).rejects.toThrow('issue_estimate_check');
     const started = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
       {
         ...scope,
         variables: { id: issueId, input: { statusId: inProgressStatus.id } },
       },
     );
     expectNoGraphQLErrors(started);
-    expect(started.body.data.updateIssue).toEqual({
+    expect(started.body.data.issueUpdate).toEqual({
       estimate: 5,
       startedAt: expect.any(String),
       completedAt: null,
       canceledAt: null,
     });
-    const startedAt = started.body.data.updateIssue.startedAt as string;
+    const startedAt = started.body.data.issueUpdate.startedAt as string;
     const completed = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
       {
         ...scope,
         variables: { id: issueId, input: { statusId: doneStatus.id } },
       },
     );
     expectNoGraphQLErrors(completed);
-    expect(completed.body.data.updateIssue).toEqual({
+    expect(completed.body.data.issueUpdate).toEqual({
       estimate: 5,
       startedAt,
       completedAt: expect.any(String),
       canceledAt: null,
     });
     const reopened = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
         variables: { id: issueId, input: { statusId: inProgressStatus.id } },
       },
     );
     expectNoGraphQLErrors(reopened);
-    expect(reopened.body.data.updateIssue).toEqual({
+    expect(reopened.body.data.issueUpdate).toEqual({
       startedAt,
       completedAt: null,
       canceledAt: null,
     });
     const canceled = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
         variables: { id: issueId, input: { statusId: canceledStatus.id } },
       },
     );
     expectNoGraphQLErrors(canceled);
-    expect(canceled.body.data.updateIssue).toEqual({
+    expect(canceled.body.data.issueUpdate).toEqual({
       startedAt,
       completedAt: null,
       canceledAt: expect.any(String),
     });
     const resetBacklog = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
         variables: { id: issueId, input: { statusId: backlogStatus.id } },
       },
     );
     expectNoGraphQLErrors(resetBacklog);
-    expect(resetBacklog.body.data.updateIssue).toEqual({
+    expect(resetBacklog.body.data.issueUpdate).toEqual({
       startedAt: null,
       completedAt: null,
       canceledAt: null,
     });
     const directCanceled = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
         variables: { id: issueId, input: { statusId: canceledStatus.id } },
       },
     );
     expectNoGraphQLErrors(directCanceled);
-    expect(directCanceled.body.data.updateIssue).toEqual({
+    expect(directCanceled.body.data.issueUpdate).toEqual({
       startedAt: null,
       completedAt: null,
       canceledAt: expect.any(String),
     });
-    const preservedCanceledAt = directCanceled.body.data.updateIssue
+    const preservedCanceledAt = directCanceled.body.data.issueUpdate
       .canceledAt as string;
     const archivedIssue = await gql(
-      'mutation ($id: ID!) { archiveIssue(id: $id) { startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!) { issueArchive(id: $id) { startedAt completedAt canceledAt } }',
       { ...scope, variables: { id: issueId } },
     );
     expectNoGraphQLErrors(archivedIssue);
-    expect(archivedIssue.body.data.archiveIssue).toEqual({
+    expect(archivedIssue.body.data.issueArchive).toEqual({
       startedAt: null,
       completedAt: null,
       canceledAt: preservedCanceledAt,
     });
     const unarchivedIssue = await gql(
-      'mutation ($id: ID!) { unarchiveIssue(id: $id) { startedAt completedAt canceledAt } }',
+      'mutation ($id: ID!) { issueUnarchive(id: $id) { startedAt completedAt canceledAt } }',
       { ...scope, variables: { id: issueId } },
     );
     expectNoGraphQLErrors(unarchivedIssue);
-    expect(unarchivedIssue.body.data.unarchiveIssue).toEqual({
+    expect(unarchivedIssue.body.data.issueUnarchive).toEqual({
       startedAt: null,
       completedAt: null,
       canceledAt: preservedCanceledAt,
     });
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
+        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
         {
           ...scope,
           variables: { id: issueId, input: { statusId } },
@@ -378,16 +378,16 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(rollout100xRes);
-    const rollout100xId = rollout100xRes.body.data.createIssue.id as string;
+    const rollout100xId = rollout100xRes.body.data.issueCreate.id as string;
     const label = await gql(
-      'mutation { createLabel(input: { name: "Release", color: "#2563eb" }) { id } }',
+      'mutation { labelCreate(input: { name: "Release", color: "#2563eb" }) { id } }',
       scope,
     );
     expectNoGraphQLErrors(label);
-    const labelId = label.body.data.createLabel.id as string;
+    const labelId = label.body.data.labelCreate.id as string;
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }',
         {
           ...scope,
           variables: { id: issueId, input: { labelIdsToAdd: [labelId] } },
@@ -451,7 +451,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(secondIssueRes);
-    const secondIssueId = secondIssueRes.body.data.createIssue.id as string;
+    const secondIssueId = secondIssueRes.body.data.issueCreate.id as string;
 
     for (const [variables, expectedIds] of [
       [{ query: 'failover' }, [secondIssueId]],
@@ -533,7 +533,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       { labelIdsToRemove: [labelId] },
     ]) {
       const denied = await gql(
-        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }',
         {
           workspaceId: home.id,
           bearerToken: issueOnlyKey.apiKey,
@@ -555,7 +555,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     }
 
     const commentCreated = await gql(
-      'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
+      'mutation ($input: CommentCreateInput!) { commentCreate(input: $input) { id } }',
       {
         ...scope,
         variables: {
@@ -567,7 +567,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(commentCreated);
-    const commentId = commentCreated.body.data.createComment.id as string;
+    const commentId = commentCreated.body.data.commentCreate.id as string;
     const commentSearch = await gql(
       'query ($id: ID!, $q: String!) { issue(id: $id) { comments(first: 10, query: $q) { edges { node { id } } } } }',
       { ...scope, variables: { id: secondIssueId, q: 'telemetry' } },
@@ -578,7 +578,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     ]);
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!, $input: UpdateCommentInput!) { updateComment(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: CommentUpdateInput!) { commentUpdate(id: $id, input: $input) { id } }',
         {
           ...scope,
           variables: {
@@ -611,7 +611,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     ]);
     expect(projectSearchRes.body.data.projectsCount.count).toBe(1);
     const cleared = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { assignee { id } dueDate estimate } }',
+      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { assignee { id } dueDate estimate } }',
       {
         ...scope,
         variables: {
@@ -621,14 +621,14 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(cleared);
-    expect(cleared.body.data.updateIssue).toEqual({
+    expect(cleared.body.data.issueUpdate).toEqual({
       assignee: null,
       dueDate: null,
       estimate: null,
     });
 
     const edit =
-      'mutation ($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { name } }';
+      'mutation ($id: ID!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { name } }';
     const change = {
       id: projectId,
       input: {
@@ -647,7 +647,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     ]);
     expect(editedProjectSearch.body.data.projectsCount.count).toBe(1);
     const archive =
-      'mutation ($id: ID!) { archiveProject(id: $id) { archivedAt archivedBy { id } trashedAt } }';
+      'mutation ($id: ID!) { projectArchive(id: $id) { archivedAt archivedBy { id } trashedAt } }';
     expect(
       (await gql(archive, { ...outside, variables: { id: projectId } })).body
         .errors?.[0].extensions.code,
@@ -657,7 +657,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       variables: { id: projectId },
     });
     expectNoGraphQLErrors(archived);
-    expect(archived.body.data.archiveProject).toEqual({
+    expect(archived.body.data.projectArchive).toEqual({
       archivedAt: expect.any(String),
       archivedBy: { id: expect.any(String) },
       trashedAt: null,
@@ -676,14 +676,14 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       all: { count: 1 },
     });
     const restored = await gql(
-      'mutation ($id: ID!) { unarchiveProject(id: $id) { archivedAt trashedAt issues(first: 10) { edges { node { id } } } } }',
+      'mutation ($id: ID!) { projectUnarchive(id: $id) { archivedAt trashedAt issues(first: 10) { edges { node { id } } } } }',
       {
         ...scope,
         variables: { id: projectId },
       },
     );
     expectNoGraphQLErrors(restored);
-    expect(restored.body.data.unarchiveProject).toEqual({
+    expect(restored.body.data.projectUnarchive).toEqual({
       archivedAt: null,
       trashedAt: null,
       issues: { edges: [{ node: { id: issueId } }] },

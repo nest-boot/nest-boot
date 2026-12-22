@@ -324,7 +324,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           size: 10,
         });
         expect(updated.workspace?.id).toBe(workspace.id);
-        await resolver.updateWorkspaceFile(file.id, { alt: null });
+        await resolver.workspaceFileUpdate(file.id, { alt: null });
         expect(await em.fork().findOneOrFail(File, file.id)).toMatchObject({
           filename: "new.png",
           alt: null,
@@ -369,7 +369,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
         ).toBeNull();
         RequestContext.set(AuthAbility, manageFiles);
 
-        const pendingCreated = await resolver.createWorkspaceFile({
+        const pendingCreated = await resolver.workspaceFileCreate({
           originalSource: "https://example.com/queued.png",
         });
         expect(await resolver.url(pendingCreated)).toBeNull();
@@ -389,7 +389,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           ),
         ).toEqual([file.id]);
         expect(await files.deleteWorkspaceFile(file)).toBe(file.id);
-        await expect(resolver.deleteWorkspaceFile(file.id)).rejects.toThrow(
+        await expect(resolver.workspaceFileDelete(file.id)).rejects.toThrow(
           "File not found",
         );
         await expect(

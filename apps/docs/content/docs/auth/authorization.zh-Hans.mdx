@@ -73,7 +73,7 @@ export function buildAppAbility({
 - **`authorize(action, subject, field?) => void`** —— 当 `can(action, subject, field)` 为 `false` 时抛出 `ForbiddenException`（`403`）。
 - **`getAuthAbility().canUnrestricted(action, SubjectClass) => boolean`** 与 **`getAuthAbility().authorizeUnrestricted(action, SubjectClass) => void`** —— 要求调用者对 `SubjectClass` 拥有**显式、无条件（无 `conditions`）且不限字段（无 `fields`）的全类型授权**（且未被更高优先级的 `cannot` 规则否决）。适用于修改自定义字段元数据、全量导出等架构级操作，防止仅拥有 `{ reporterId: member.id }` 等局部条件权限的调用者通过类级别检查。
 
-> **切勿跨身份变更缓存 `getAuthAbility()` 实例：** `signIn`、`impersonateUser`、`updateWorkspace` 等操作会实时在 `RequestContext` 中重建 `AuthAbility`，请在每次校验时直接调用 `can()`、`authorize()` 或 `getAuthAbility()`。
+> **切勿跨身份变更缓存 `getAuthAbility()` 实例：** `authSignIn`、`userImpersonationStart`、`workspaceUpdate` 等操作会实时在 `RequestContext` 中重建 `AuthAbility`，请在每次校验时直接调用 `can()`、`authorize()` 或 `getAuthAbility()`。
 
 ## 授权装饰器对比：`@GuardAuthorize`、`@PreAuthorize` 与 `@PostAuthorize`
 
@@ -98,8 +98,8 @@ import {
 } from "@nest-boot/auth";
 import { Injectable, NotFoundException } from "@nestjs/common";
 
-import type { CreateIssueInput } from "../dtos/create-issue.input.js";
-import type { UpdateIssueInput } from "../dtos/update-issue.input.js";
+import type { IssueCreateInput } from "../dtos/issue-create.input.js";
+import type { IssueUpdateInput } from "../dtos/issue-update.input.js";
 import { Issue } from "../entities/issue.entity.js";
 import { IssueRepository } from "../repositories/issue.repository.js";
 
@@ -120,7 +120,7 @@ export class IssueService {
   async create(
     workspace: Workspace,
     reporter: WorkspaceMember,
-    input: CreateIssueInput,
+    input: IssueCreateInput,
   ): Promise<Issue> {
     const issue = this.issueRepository.create({
       title: input.title,
@@ -134,7 +134,7 @@ export class IssueService {
   }
 
   @PreAuthorize("update", Issue)
-  async update(id: string, input: UpdateIssueInput): Promise<Issue> {
+  async update(id: string, input: IssueUpdateInput): Promise<Issue> {
     return await this.em.transactional(async () => {
       const issue = await this.issueRepository.findOne({ id });
       if (!issue) {

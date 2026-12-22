@@ -3,14 +3,14 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "帮我在 Nest Boot v8 中写一个 CreateCycleInput 和 UpdateCycleInput（GraphQL InputType）：name 必填去首尾空格（1-100 字符），startsAt 和 endsAt 是 ISO 时间字符串且必须满足 startsAt < endsAt，description 可选可置空；同时要在 Mastra Agent Tool 里直接复用 UpdateCycleInput 的校验 schema。",
-      "expected_output": "Imports ValidatorModule at root, defines CreateCycleInput with @InputType + @Field + @ZodField (.nullish() on description) + @ZodObject({ configure }) for startsAt < endsAt, derives UpdateCycleInput via ZodPartialType(CreateCycleInput, PartialType) with an updated cross-field @ZodObject refinement when both dates are present, and reuses toZodSchema(UpdateCycleInput).strict() in the tool.",
+      "prompt": "帮我在 Nest Boot v8 中写一个 CycleCreateInput 和 CycleUpdateInput（GraphQL InputType）：name 必填去首尾空格（1-100 字符），startsAt 和 endsAt 是 ISO 时间字符串且必须满足 startsAt < endsAt，description 可选可置空；同时要在 Mastra Agent Tool 里直接复用 CycleUpdateInput 的校验 schema。",
+      "expected_output": "Imports ValidatorModule at root, defines CycleCreateInput with @InputType + @Field + @ZodField (.nullish() on description) + @ZodObject({ configure }) for startsAt < endsAt, derives CycleUpdateInput via ZodPartialType(CycleCreateInput, PartialType) with an updated cross-field @ZodObject refinement when both dates are present, and reuses toZodSchema(CycleUpdateInput).strict() in the tool.",
       "files": [],
       "expectations": [
         "Uses @ZodField and @ZodObject({ configure }) from @nest-boot/validator without class-validator or class-transformer",
         "Uses .nullish() on description so GraphQL callers can either omit it or pass null",
-        "Derives UpdateCycleInput via ZodPartialType(CreateCycleInput, PartialType) and notes that parent @ZodObject({ configure }) refinements are not inherited automatically",
-        "Reuses toZodSchema(UpdateCycleInput) for the Mastra tool input schema"
+        "Derives CycleUpdateInput via ZodPartialType(CycleCreateInput, PartialType) and notes that parent @ZodObject({ configure }) refinements are not inherited automatically",
+        "Reuses toZodSchema(CycleUpdateInput) for the Mastra tool input schema"
       ]
     },
     {

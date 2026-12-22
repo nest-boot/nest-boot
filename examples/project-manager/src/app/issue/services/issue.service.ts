@@ -36,11 +36,11 @@ import { IssueStatusService } from '@/app/issue-status/services/issue-status.ser
 import type { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 
-import type { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
 import type { IssueConnectionArgs } from '../dtos/issue-connection.args.js';
 import type { IssueCountArgs } from '../dtos/issue-count.args.js';
-import type { UpdateIssueInput } from '../dtos/update-issue.input.js';
+import type { IssueCreateInput } from '../dtos/issue-create.input.js';
+import type { IssueUpdateInput } from '../dtos/issue-update.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
@@ -154,7 +154,7 @@ export class IssueService {
   }
 
   @PreAuthorize('create', Issue)
-  async createIssue(workspace: Workspace | null, input: CreateIssueInput) {
+  async createIssue(workspace: Workspace | null, input: IssueCreateInput) {
     const current = requireWorkspace(workspace);
     const { id } = current;
     return await retryOnDeadlock(() =>
@@ -240,7 +240,7 @@ export class IssueService {
   async updateIssue(
     workspace: Workspace | null,
     id: string,
-    input: UpdateIssueInput,
+    input: IssueUpdateInput,
   ) {
     const current = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>

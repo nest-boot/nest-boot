@@ -10,21 +10,21 @@ import { UserConnectionArgs } from "../../core/dtos/user-connection.args.js";
 import { UserCountArgs } from "../../core/dtos/user-count.args.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserService } from "../../core/services/user.service.js";
-import { BanUserInput } from "../dtos/ban-user.input.js";
-import { BanUserPayload } from "../dtos/ban-user-payload.object.js";
-import { CreateUserInput } from "../dtos/create-user.input.js";
-import { CreateUserPayload } from "../dtos/create-user-payload.object.js";
-import { DeleteUserPayload } from "../dtos/delete-user-payload.object.js";
-import { SetUserPasswordInput } from "../dtos/set-user-password.input.js";
-import { SetUserPermissionsInput } from "../dtos/set-user-permissions.input.js";
-import { SetUserPermissionsPayload } from "../dtos/set-user-permissions-payload.object.js";
-import { SetUserRolesInput } from "../dtos/set-user-roles.input.js";
-import { SetUserRolesPayload } from "../dtos/set-user-roles-payload.object.js";
-import { UnbanUserPayload } from "../dtos/unban-user-payload.object.js";
-import { UpdateUserInput } from "../dtos/update-user.input.js";
-import { UpdateUserPayload } from "../dtos/update-user-payload.object.js";
+import { UserBanInput } from "../dtos/user-ban.input.js";
+import { UserBanPayload } from "../dtos/user-ban-payload.object.js";
+import { UserCreateInput } from "../dtos/user-create.input.js";
+import { UserCreatePayload } from "../dtos/user-create-payload.object.js";
+import { UserDeletePayload } from "../dtos/user-delete-payload.object.js";
+import { UserPasswordSetInput } from "../dtos/user-password-set.input.js";
 import { UserPermissionOption } from "../dtos/user-permission-option.object.js";
+import { UserPermissionsSetInput } from "../dtos/user-permissions-set.input.js";
+import { UserPermissionsSetPayload } from "../dtos/user-permissions-set-payload.object.js";
 import { UserRoleOption } from "../dtos/user-role-option.object.js";
+import { UserRolesSetInput } from "../dtos/user-roles-set.input.js";
+import { UserRolesSetPayload } from "../dtos/user-roles-set-payload.object.js";
+import { UserUnbanPayload } from "../dtos/user-unban-payload.object.js";
+import { UserUpdateInput } from "../dtos/user-update.input.js";
+import { UserUpdatePayload } from "../dtos/user-update-payload.object.js";
 import { AdminUserService } from "../services/admin-user.service.js";
 
 /** Optional user administration API. */
@@ -120,17 +120,17 @@ export class AdminUserResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the created user.
    */
-  @Mutation(() => CreateUserPayload, {
+  @Mutation(() => UserCreatePayload, {
     description:
       "Administratively creates a new platform user account with credential login.",
   })
-  async createUser(
+  async userCreate(
     @Args("input", {
       description:
         "Email, display name, initial password, and optional roles or permissions.",
     })
-    input: CreateUserInput,
-  ): Promise<CreateUserPayload> {
+    input: UserCreateInput,
+  ): Promise<UserCreatePayload> {
     const user = await this.adminUserService.createUser(input);
     return { id: user.id };
   }
@@ -141,11 +141,11 @@ export class AdminUserResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the updated user.
    */
-  @Mutation(() => UpdateUserPayload, {
+  @Mutation(() => UserUpdatePayload, {
     description:
       "Administratively updates profile or email fields on a platform user account.",
   })
-  async updateUser(
+  async userUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the user account to update.",
@@ -154,8 +154,8 @@ export class AdminUserResolver {
     @Args("input", {
       description: "Partial user profile fields to update.",
     })
-    input: UpdateUserInput,
-  ): Promise<UpdateUserPayload> {
+    input: UserUpdateInput,
+  ): Promise<UserUpdatePayload> {
     const user = await this.adminUserService.updateUser(id, { ...input });
     return { id: user.id };
   }
@@ -166,11 +166,11 @@ export class AdminUserResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the user whose permissions were replaced.
    */
-  @Mutation(() => SetUserPermissionsPayload, {
+  @Mutation(() => UserPermissionsSetPayload, {
     description:
       "Replaces the explicit platform permission overrides stored on a user account.",
   })
-  async setUserPermissions(
+  async userPermissionsSet(
     @Args("id", {
       type: () => ID,
       description: "ID of the user account whose permissions will be replaced.",
@@ -179,8 +179,8 @@ export class AdminUserResolver {
     @Args("input", {
       description: "Complete replacement list of platform permissions.",
     })
-    input: SetUserPermissionsInput,
-  ): Promise<SetUserPermissionsPayload> {
+    input: UserPermissionsSetInput,
+  ): Promise<UserPermissionsSetPayload> {
     const user = await this.adminUserService.setUserPermissions(
       id,
       input.permissions,
@@ -194,10 +194,10 @@ export class AdminUserResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the user whose roles were replaced.
    */
-  @Mutation(() => SetUserRolesPayload, {
+  @Mutation(() => UserRolesSetPayload, {
     description: "Replaces the platform roles assigned to a user account.",
   })
-  async setUserRoles(
+  async userRolesSet(
     @Args("id", {
       type: () => ID,
       description: "ID of the user account whose roles will be replaced.",
@@ -206,8 +206,8 @@ export class AdminUserResolver {
     @Args("input", {
       description: "Complete replacement list of platform roles.",
     })
-    input: SetUserRolesInput,
-  ): Promise<SetUserRolesPayload> {
+    input: UserRolesSetInput,
+  ): Promise<UserRolesSetPayload> {
     const user = await this.adminUserService.setUserRoles(id, input.roles);
     return { id: user.id };
   }
@@ -218,11 +218,11 @@ export class AdminUserResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the banned user.
    */
-  @Mutation(() => BanUserPayload, {
+  @Mutation(() => UserBanPayload, {
     description:
       "Bans a user account from authenticating and revokes all of their active sessions.",
   })
-  async banUser(
+  async userBan(
     @Args("id", {
       type: () => ID,
       description: "ID of the user account to ban.",
@@ -233,8 +233,8 @@ export class AdminUserResolver {
       defaultValue: {},
       description: "Optional ban reason and duration in seconds.",
     })
-    input?: BanUserInput,
-  ): Promise<BanUserPayload> {
+    input?: UserBanInput,
+  ): Promise<UserBanPayload> {
     const user = await this.adminUserService.banUser(id, {
       banExpiresIn: input?.expiresIn,
       banReason: input?.reason,
@@ -247,16 +247,16 @@ export class AdminUserResolver {
    * @param id - Identifier of the record to access.
    * @returns Identifier of the unbanned user.
    */
-  @Mutation(() => UnbanUserPayload, {
+  @Mutation(() => UserUnbanPayload, {
     description: "Lifts an active ban on a platform user account.",
   })
-  async unbanUser(
+  async userUnban(
     @Args("id", {
       type: () => ID,
       description: "ID of the banned user account to restore.",
     })
     id: string,
-  ): Promise<UnbanUserPayload> {
+  ): Promise<UserUnbanPayload> {
     const user = await this.adminUserService.unbanUser(id);
     return { id: user.id };
   }
@@ -271,7 +271,7 @@ export class AdminUserResolver {
     description:
       "Administratively replaces the credential password for a user account.",
   })
-  async setUserPassword(
+  async userPasswordSet(
     @Args("id", {
       type: () => ID,
       description: "ID of the user account whose password will be set.",
@@ -280,7 +280,7 @@ export class AdminUserResolver {
     @Args("input", {
       description: "Replacement credential password.",
     })
-    input: SetUserPasswordInput,
+    input: UserPasswordSetInput,
   ): Promise<boolean> {
     await this.adminUserService.setUserPassword(id, input.password);
     return true;
@@ -291,16 +291,16 @@ export class AdminUserResolver {
    * @param id - Identifier of the record to access.
    * @returns Identifier of the deleted user.
    */
-  @Mutation(() => DeleteUserPayload, {
+  @Mutation(() => UserDeletePayload, {
     description: "Permanently deletes a platform user account by ID.",
   })
-  async deleteUser(
+  async userDelete(
     @Args("id", {
       type: () => ID,
       description: "ID of the user account to permanently delete.",
     })
     id: string,
-  ): Promise<DeleteUserPayload> {
+  ): Promise<UserDeletePayload> {
     const user = await this.adminUserService.deleteUser(id);
     return { id: user.id };
   }

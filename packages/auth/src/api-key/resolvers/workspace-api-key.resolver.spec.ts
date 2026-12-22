@@ -33,7 +33,7 @@ describe("WorkspaceApiKeyResolver", () => {
       });
 
       await expect(
-        resolver.createWorkspaceApiKey(
+        resolver.workspaceApiKeyCreate(
           {
             name: "Deploy key",
             memberId,
@@ -61,12 +61,12 @@ describe("WorkspaceApiKeyResolver", () => {
     });
 
     await expect(
-      resolver.updateWorkspaceApiKey("api_key_1", {
+      resolver.workspaceApiKeyUpdate("api_key_1", {
         name: "New",
         permissions: ["workspace:update"],
       }),
     ).resolves.toBe(apiKey);
-    await expect(resolver.revokeWorkspaceApiKey("api_key_1")).resolves.toBe(
+    await expect(resolver.workspaceApiKeyRevoke("api_key_1")).resolves.toBe(
       apiKey,
     );
     expect(apiKeyService.updateWorkspaceApiKey).toHaveBeenCalledWith(

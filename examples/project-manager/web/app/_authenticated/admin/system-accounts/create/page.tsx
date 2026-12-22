@@ -3,7 +3,7 @@ import { t } from "i18next";
 import { useMutation } from "@apollo/client/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SystemAccountFormPage } from "@/components/system-account-form-page";
-import { CREATE_SYSTEM_ACCOUNT } from "@/graphql/system-accounts";
+import { SYSTEM_ACCOUNT_CREATE } from "@/graphql/system-accounts";
 import { getPermissionOptions } from "@/lib/permissions";
 
 export const Route = createFileRoute(
@@ -19,16 +19,16 @@ function Create() {
   const { accountPermissionOptions } = Route.useRouteContext();
   const navigate = Route.useNavigate();
   const createdId = useRef<string | undefined>(undefined);
-  const [create] = useMutation(CREATE_SYSTEM_ACCOUNT);
+  const [systemAccountCreate] = useMutation(SYSTEM_ACCOUNT_CREATE);
   return (
     <SystemAccountFormPage
       canWrite
       options={getPermissionOptions(accountPermissionOptions)}
       onSave={async (input) => {
         if (!createdId.current) {
-          const { data } = await create({ variables: { input } });
+          const { data } = await systemAccountCreate({ variables: { input } });
           if (!data) throw new Error(t("admin:failed"));
-          createdId.current = data.createSystemAccount.id;
+          createdId.current = data.systemAccountCreate.id;
         }
         await navigate({
           to: "/admin/system-accounts/$systemAccountId",

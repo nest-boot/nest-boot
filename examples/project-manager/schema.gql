@@ -3,20 +3,6 @@
 # ------------------------------------------------------
 
 """
-Identifiers of the accepted invitation, created membership, and target workspace returned after accepting an invitation.
-"""
-type AcceptWorkspaceInvitationPayload {
-  """ID of the accepted workspace invitation."""
-  id: ID!
-
-  """ID of the newly created `WorkspaceMember` record."""
-  memberId: ID!
-
-  """ID of the workspace that the caller joined."""
-  workspaceId: ID!
-}
-
-"""
 An authentication credential or external identity provider account linked to a user.
 """
 type Account {
@@ -85,42 +71,6 @@ enum AccountOrderField {
 
   """Order accounts by unique identifier."""
   ID
-}
-
-"""
-Identity type, contact details, and initial roles or permissions for directly adding a user or service account to the selected workspace.
-"""
-input AddWorkspaceMemberInput {
-  """
-  Email address of an existing platform `User` account (required when `type` is `USER`).
-  """
-  email: String
-
-  """
-  Display name for the workspace member (required when `type` is `SERVICE_ACCOUNT`; defaults to the user's name for `USER`).
-  """
-  name: String
-
-  """
-  Additional explicit workspace permissions to grant directly to the member.
-  """
-  permissions: [WorkspacePermission!]
-
-  """
-  Initial workspace roles to assign. Defaults to the configured default workspace role when omitted; service accounts may pass an empty list.
-  """
-  roles: [WorkspaceRole!]
-
-  """
-  Member principal type (`USER` or `SERVICE_ACCOUNT`). Defaults to `USER` when omitted.
-  """
-  type: WorkspaceMemberType
-}
-
-"""Payload returned after directly adding a member to a workspace."""
-type AddWorkspaceMemberPayload {
-  """ID of the newly created workspace member."""
-  id: ID!
 }
 
 """
@@ -348,6 +298,36 @@ type AgentSkillConnection {
 }
 
 """
+The slug, metadata, instructions, and visibility scope for creating a new AI assistant skill.
+"""
+input AgentSkillCreateInput {
+  """
+  Concise summary describing what the skill does and when the AI assistant should use it.
+  """
+  description: String!
+
+  """
+  Non-empty Markdown instructions for the AI assistant, up to 20,000 characters.
+  """
+  instructions: String!
+
+  """
+  Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope.
+  """
+  name: String!
+
+  """
+  Whether to share the skill across the entire workspace (`true`, requires workspace update permission) instead of keeping it personal to the current member (`false`, default).
+  """
+  shared: Boolean! = false
+
+  """
+  Human-readable display title of the skill, trimmed and between 1 and 240 characters.
+  """
+  title: String!
+}
+
+"""
 An auto-generated type which holds one AgentSkill and a cursor during pagination.
 """
 type AgentSkillEdge {
@@ -386,6 +366,36 @@ enum AgentSkillOrderField {
 }
 
 """
+The changes to apply to an existing AI assistant skill. Omitted fields keep their current values.
+"""
+input AgentSkillUpdateInput {
+  """
+  Concise summary describing what the skill does and when the AI assistant should use it.
+  """
+  description: String
+
+  """
+  Non-empty Markdown instructions for the AI assistant, up to 20,000 characters.
+  """
+  instructions: String
+
+  """
+  Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope.
+  """
+  name: String
+
+  """
+  Updated visibility scope: `true` converts the skill to workspace-shared (requires workspace update permission), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope.
+  """
+  shared: Boolean
+
+  """
+  Human-readable display title of the skill, trimmed and between 1 and 240 characters.
+  """
+  title: String
+}
+
+"""
 A serialized CASL authorization rule describing actions and subjects permitted or denied for the current caller.
 """
 type AuthAbilityRuleType {
@@ -421,116 +431,20 @@ type AuthAbilityRuleType {
 }
 
 """
-The new email address and optional verification redirect URL for changing the current user's email.
+One-time reset token and replacement password for completing a password reset.
 """
-input AuthChangeEmailInput {
-  """
-  Optional client URL to redirect to after email-change verification succeeds.
-  """
-  callbackURL: String
-
-  """Replacement email address for the current user account."""
-  newEmail: String!
-}
-
-"""
-Current and replacement credentials for changing the signed-in user's password.
-"""
-input AuthChangePasswordInput {
-  """Current password verifying the signed-in user."""
-  currentPassword: String!
-
+input AuthPasswordResetInput {
   """New password meeting the active `passwordPolicy` length requirements."""
   newPassword: String!
 
-  """
-  When true, revokes all other active sessions belonging to the current user.
-  """
-  revokeOtherSessions: Boolean
-}
-
-"""Result returned after changing the current user's password."""
-type AuthChangePasswordResultType {
-  """
-  Replacement session token issued when `revokeOtherSessions` is enabled, or null otherwise.
-  """
-  token: String
-}
-
-"""
-Optional verification credentials and callback URL for deleting the current user account.
-"""
-input AuthDeleteUserInput {
-  """
-  Optional client URL to redirect to after email deletion verification completes.
-  """
-  callbackURL: String
-
-  """
-  Current account password when re-authentication is required to confirm deletion.
-  """
-  password: String
-
-  """
-  One-time verification token confirming a pending account deletion request.
-  """
-  token: String
-}
-
-"""Outcome of a self-service request to delete the current user account."""
-type AuthDeleteUserResultType {
-  """
-  Human-readable status message describing whether deletion completed or awaits verification.
-  """
-  message: String!
-
-  """Whether the account deletion request succeeded."""
-  success: Boolean!
-}
-
-"""
-Provider identifier, callback URLs, and optional OAuth parameters for linking a social or OpenID Connect account to the current user.
-"""
-input AuthLinkSocialAccountInput {
-  """
-  Optional client URL to redirect to after the provider callback succeeds.
-  """
-  callbackURL: String
-
-  """Optional client URL to redirect to if the provider callback fails."""
-  errorCallbackURL: String
-
-  """
-  Optional `login_hint` (such as an email address) forwarded to the identity provider.
-  """
-  loginHint: String
-
-  """
-  Identifier of the configured social or OpenID Connect provider (from `socialProviders`).
-  """
-  provider: String!
-
-  """Additional OAuth scopes to request from the provider."""
-  scopes: [String!]
-}
-
-"""
-Authorization redirect target returned when linking an external social or OpenID Connect provider to the current user.
-"""
-type AuthLinkSocialAccountResultType {
-  """Whether the client should redirect the user to `url`."""
-  redirect: Boolean!
-
-  """
-  External identity provider authorization URL to initiate the linking handshake.
-  """
-  url: String!
+  """One-time token delivered by the password-reset email."""
+  token: String!
 }
 
 """
 Email address and optional redirect destination for requesting a password reset link.
 """
-input AuthRequestPasswordResetInput {
+input AuthPasswordResetRequestInput {
   """Email address of the account requesting a password reset."""
   email: String!
 
@@ -543,7 +457,7 @@ input AuthRequestPasswordResetInput {
 """
 Enumeration-safe result returned after requesting a password reset email.
 """
-type AuthRequestPasswordResetResultType {
+type AuthPasswordResetRequestResultType {
   """
   Generic status message that does not disclose whether the email address is registered.
   """
@@ -551,30 +465,6 @@ type AuthRequestPasswordResetResultType {
 
   """Whether the password reset request was accepted for processing."""
   status: Boolean!
-}
-
-"""
-One-time reset token and replacement password for completing a password reset.
-"""
-input AuthResetPasswordInput {
-  """New password meeting the active `passwordPolicy` length requirements."""
-  newPassword: String!
-
-  """One-time token delivered by the password-reset email."""
-  token: String!
-}
-
-"""
-Target email address and optional callback URL for sending an email verification message.
-"""
-input AuthSendVerificationEmailInput {
-  """
-  Optional client URL to redirect to after the verification link is clicked.
-  """
-  callbackURL: String
-
-  """Email address of the user account to verify."""
-  email: String!
 }
 
 """
@@ -618,9 +508,62 @@ type AuthSignInResultType {
 }
 
 """
+Profile details, credentials, and session options for registering a new user account.
+"""
+input AuthSignUpInput {
+  """Optional client URL to redirect to after email verification completes."""
+  callbackURL: String
+
+  """Unique primary email address for the new user account."""
+  email: String!
+
+  """Optional avatar image URL for the new user profile."""
+  image: String
+
+  """Display name for the new user account."""
+  name: String!
+
+  """
+  Initial password meeting the active `passwordPolicy` length requirements.
+  """
+  password: String!
+
+  """
+  Whether an automatically created session cookie should persist across browser restarts.
+  """
+  rememberMe: Boolean
+}
+
+"""
+Created user identifier and optional session token returned after account registration.
+"""
+type AuthSignUpPayload {
+  """ID of the newly registered user account."""
+  id: ID!
+
+  """
+  Session token issued immediately upon sign-up, or null when email verification is required before signing in.
+  """
+  token: String
+}
+
+"""
+An external social or OpenID Connect authentication provider enabled on this server.
+"""
+type AuthSocialProviderType {
+  """
+  Stable provider identifier passed as `provider` to `signInSocial` or `linkCurrentUserAccount`.
+  """
+  id: ID!
+
+  """Human-readable display name of the identity provider."""
+  name: String!
+}
+
+"""
 Provider identifier, callback URLs, and optional OAuth parameters for starting a social or OpenID Connect sign-in flow.
 """
-input AuthSignInSocialInput {
+input AuthSocialSignInInput {
   """
   Optional client URL to redirect to after existing-user authentication succeeds.
   """
@@ -656,7 +599,7 @@ input AuthSignInSocialInput {
 """
 Authorization redirect URL or direct session result returned when initiating social or OpenID Connect sign-in.
 """
-type AuthSignInSocialResultType {
+type AuthSocialSignInResultType {
   """
   Whether the client should navigate the browser to `url` to complete OAuth authorization.
   """
@@ -679,85 +622,16 @@ type AuthSignInSocialResultType {
 }
 
 """
-Profile details, credentials, and session options for registering a new user account.
+Target email address and optional callback URL for sending an email verification message.
 """
-input AuthSignUpInput {
-  """Optional client URL to redirect to after email verification completes."""
+input AuthVerificationEmailSendInput {
+  """
+  Optional client URL to redirect to after the verification link is clicked.
+  """
   callbackURL: String
 
-  """Unique primary email address for the new user account."""
+  """Email address of the user account to verify."""
   email: String!
-
-  """Optional avatar image URL for the new user profile."""
-  image: String
-
-  """Display name for the new user account."""
-  name: String!
-
-  """
-  Initial password meeting the active `passwordPolicy` length requirements.
-  """
-  password: String!
-
-  """
-  Whether an automatically created session cookie should persist across browser restarts.
-  """
-  rememberMe: Boolean
-}
-
-"""
-An external social or OpenID Connect authentication provider enabled on this server.
-"""
-type AuthSocialProviderType {
-  """
-  Stable provider identifier passed as `provider` to `signInSocial` or `linkCurrentUserAccount`.
-  """
-  id: ID!
-
-  """Human-readable display name of the identity provider."""
-  name: String!
-}
-
-"""
-Profile fields to update on the current authenticated user. Omit a field to keep its current value.
-"""
-input AuthUpdateUserInput {
-  """Replacement avatar image URL, or null to remove the avatar."""
-  image: String
-
-  """Replacement ISO 639-1 language code for this user."""
-  language: String
-
-  """Replacement display name for the current user."""
-  name: String
-
-  """Replacement IANA time zone for this user."""
-  timezone: String
-}
-
-"""
-Optional reason and expiration lifetime for banning a platform user account.
-"""
-input BanUserInput {
-  """
-  Optional ban duration in positive whole seconds. Omit for a permanent ban.
-  """
-  expiresIn: Int
-
-  """Optional administrative reason recorded for the ban."""
-  reason: String
-}
-
-"""Payload returned after banning a platform user account."""
-type BanUserPayload {
-  """ID of the banned user account."""
-  id: ID!
-}
-
-"""Payload returned after canceling a pending workspace invitation."""
-type CancelWorkspaceInvitationPayload {
-  """ID of the canceled workspace invitation."""
-  id: ID!
 }
 
 """A Markdown discussion message posted on an issue in a workspace."""
@@ -839,6 +713,17 @@ type CommentConnection {
   pageInfo: PageInfo!
 }
 
+"""The target issue and Markdown message body for creating a new comment."""
+input CommentCreateInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
+  body: String!
+
+  """The UUID of the active issue to post the comment on."""
+  issueId: ID!
+}
+
 """
 An auto-generated type which holds one Comment and a cursor during pagination.
 """
@@ -878,6 +763,16 @@ enum CommentOrderField {
 }
 
 """
+The replacement Markdown body for an existing comment. Omit `body` to keep the current content.
+"""
+input CommentUpdateInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
+  body: String
+}
+
+"""
 A bounded count of records matching a query, along with whether the count is exact or a lower bound.
 """
 type Count {
@@ -906,564 +801,127 @@ enum CountPrecision {
 }
 
 """
-The slug, metadata, instructions, and visibility scope for creating a new AI assistant skill.
+Provider identifier, callback URLs, and optional OAuth parameters for linking a social or OpenID Connect account to the current user.
 """
-input CreateAgentSkillInput {
+input CurrentUserAccountLinkInput {
   """
-  Concise summary describing what the skill does and when the AI assistant should use it.
+  Optional client URL to redirect to after the provider callback succeeds.
   """
-  description: String!
+  callbackURL: String
+
+  """Optional client URL to redirect to if the provider callback fails."""
+  errorCallbackURL: String
 
   """
-  Non-empty Markdown instructions for the AI assistant, up to 20,000 characters.
+  Optional `login_hint` (such as an email address) forwarded to the identity provider.
   """
-  instructions: String!
+  loginHint: String
 
   """
-  Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope.
+  Identifier of the configured social or OpenID Connect provider (from `socialProviders`).
   """
-  name: String!
+  provider: String!
 
-  """
-  Whether to share the skill across the entire workspace (`true`, requires workspace update permission) instead of keeping it personal to the current member (`false`, default).
-  """
-  shared: Boolean! = false
-
-  """
-  Human-readable display title of the skill, trimmed and between 1 and 240 characters.
-  """
-  title: String!
-}
-
-"""The target issue and Markdown message body for creating a new comment."""
-input CreateCommentInput {
-  """
-  The comment message in Markdown, non-empty and up to 100,000 characters.
-  """
-  body: String!
-
-  """The UUID of the active issue to post the comment on."""
-  issueId: ID!
+  """Additional OAuth scopes to request from the provider."""
+  scopes: [String!]
 }
 
 """
-The target resource type, key, data type, validation rules, and role permissions for creating a new workspace custom field definition.
+Authorization redirect target returned when linking an external social or OpenID Connect provider to the current user.
 """
-input CreateCustomFieldDefinitionInput {
-  """
-  Optional help text explaining the custom field's purpose and expected input.
-  """
-  description: String
+type CurrentUserAccountLinkResultType {
+  """Whether the client should redirect the user to `url`."""
+  redirect: Boolean!
 
   """
-  Machine-readable snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`, unique per workspace and `ownerType`.
+  External identity provider authorization URL to initiate the linking handshake.
   """
-  key: String!
-
-  """Human-readable display name for the custom field."""
-  name: String!
-
-  """
-  The domain resource type that will own values for this custom field definition. Cannot be changed after creation.
-  """
-  ownerType: CustomFieldOwnerType!
-
-  """
-  Optional lexicographical sort key controlling display order among custom fields of the same `ownerType`.
-  """
-  position: String
-
-  """
-  Workspace roles allowed to read this custom field, or null to allow all workspace roles.
-  """
-  readRoles: [WorkspaceRole!]
-
-  """Immutable data type for values stored on this custom field."""
-  type: CustomFieldType!
-
-  """
-  Optional JSON object of type-specific validation rules (such as `required`, `min`, `max`, `regex`, or `choices`).
-  """
-  validations: JSONObject
-
-  """
-  Workspace roles allowed to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.
-  """
-  writeRoles: [WorkspaceRole!]
-}
-
-"""A ready workspace file and the active issue to attach it to."""
-input CreateIssueAttachmentInput {
-  """UUID of a ready file in the same workspace."""
-  fileId: ID!
-
-  """UUID of the issue in the current workspace."""
-  issueId: ID!
-}
-
-"""The details for creating a new issue in the current workspace."""
-input CreateIssueInput {
-  """
-  The UUID of an active user workspace member assigned to the issue, or null if unassigned.
-  """
-  assigneeId: ID
-
-  """
-  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
-  """
-  customFields: [CustomFieldValueInput!]
-
-  """
-  UUID of the current or an upcoming cycle in the workspace, or null to clear it.
-  """
-  cycleId: ID
-
-  """
-  The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
-  """
-  description: String
-
-  """The issue due date in YYYY-MM-DD format. Pass null to clear it."""
-  dueDate: Date
-
-  """
-  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
-  """
-  estimate: Int
-
-  """Workspace issue label IDs to add. Up to 100 labels can be assigned."""
-  labelIdsToAdd: [ID!]
-
-  """
-  The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
-  """
-  parentId: ID
-
-  """
-  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
-  """
-  priority: Int
-
-  """
-  The UUID of an active project in the workspace to associate the issue with, or null for no project.
-  """
-  projectId: ID
-
-  """
-  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
-  """
-  statusId: ID
-
-  """The issue title, trimmed and between 1 and 240 characters."""
-  title: String!
+  url: String!
 }
 
 """
-The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled issue status.
+Optional verification credentials and callback URL for deleting the current user account.
 """
-input CreateIssueRelationInput {
+input CurrentUserDeleteInput {
   """
-  UUID of the source issue. For `BLOCKS`, this issue blocks `relatedIssueId`; for `DUPLICATE`, this is the duplicate issue.
+  Optional client URL to redirect to after email deletion verification completes.
   """
-  issueId: ID!
+  callbackURL: String
 
   """
-  UUID of the target issue. Must differ from `issueId`. For `BLOCKS`, this issue is blocked by `issueId`; for `DUPLICATE`, this is the canonical original issue.
+  Current account password when re-authentication is required to confirm deletion.
   """
-  relatedIssueId: ID!
+  password: String
 
   """
-  How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
+  One-time verification token confirming a pending account deletion request.
   """
-  type: IssueRelationType!
+  token: String
+}
+
+"""Outcome of a self-service request to delete the current user account."""
+type CurrentUserDeleteResultType {
+  """
+  Human-readable status message describing whether deletion completed or awaits verification.
+  """
+  message: String!
+
+  """Whether the account deletion request succeeded."""
+  success: Boolean!
 }
 
 """
-The name, color, and immutable category for creating a new issue status in the workspace (up to 50 statuses per workspace).
+The new email address and optional verification redirect URL for changing the current user's email.
 """
-input CreateIssueStatusInput {
+input CurrentUserEmailChangeInput {
   """
-  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  Optional client URL to redirect to after email-change verification succeeds.
   """
-  color: String
+  callbackURL: String
 
-  """
-  Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
-  """
-  name: String!
-
-  """
-  The lifecycle category for the new issue status. Cannot be changed after creation.
-  """
-  type: IssueStatusType!
-}
-
-"""The details for creating a new workspace issue label."""
-input CreateLabelInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String!
-
-  """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
-  """
-  name: String!
-}
-
-"""A ready workspace file and the active project to attach it to."""
-input CreateProjectAttachmentInput {
-  """UUID of a ready file in the same workspace."""
-  fileId: ID!
-
-  """UUID of the project in the current workspace."""
-  projectId: ID!
-}
-
-"""The details for creating a new project in the current workspace."""
-input CreateProjectInput {
-  """
-  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
-  """
-  customFields: [CustomFieldValueInput!]
-
-  """
-  Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """Workspace project label IDs to add. Up to 100 labels can be assigned."""
-  labelIdsToAdd: [ID!]
-
-  """
-  Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
-  """
-  leaderId: ID
-
-  """
-  Up to 100 active workspace member IDs to add. Existing members are ignored.
-  """
-  memberIdsToAdd: [ID!]
-
-  """The project name, trimmed and between 1 and 120 characters."""
-  name: String!
-
-  """
-  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
-  """
-  priority: Int
-
-  """The planned start date in YYYY-MM-DD format. Pass null to clear it."""
-  startDate: Date
-
-  """
-  UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
-  """
-  statusId: ID
-
-  """
-  The target completion date in YYYY-MM-DD format. Pass null to clear it.
-  """
-  targetDate: Date
-}
-
-"""The details for creating a new workspace project label."""
-input CreateProjectLabelInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String!
-
-  """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
-  """
-  name: String!
+  """Replacement email address for the current user account."""
+  newEmail: String!
 }
 
 """
-The name, color, and immutable category for creating a new project status in the workspace (up to 50 statuses per workspace).
+Current and replacement credentials for changing the signed-in user's password.
 """
-input CreateProjectStatusInput {
-  """
-  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
-  """
-  color: String
+input CurrentUserPasswordChangeInput {
+  """Current password verifying the signed-in user."""
+  currentPassword: String!
+
+  """New password meeting the active `passwordPolicy` length requirements."""
+  newPassword: String!
 
   """
-  Optional description of when to use this project status, up to 5,000 characters. Pass null to clear.
+  When true, revokes all other active sessions belonging to the current user.
   """
-  description: String
+  revokeOtherSessions: Boolean
+}
 
+"""Result returned after changing the current user's password."""
+type CurrentUserPasswordChangeResultType {
   """
-  Whether projects may remain in this status without a planned end. Defaults to false on creation.
+  Replacement session token issued when `revokeOtherSessions` is enabled, or null otherwise.
   """
-  indefinite: Boolean
-
-  """
-  The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
-  """
-  name: String!
-
-  """
-  The lifecycle category for the new project status. Cannot be changed after creation.
-  """
-  type: ProjectStatusType!
+  token: String
 }
 
 """
-Display name and platform permission ceiling for creating a non-interactive system account.
+Profile fields to update on the current authenticated user. Omit a field to keep its current value.
 """
-input CreateSystemAccountInput {
-  """Human-readable name identifying the integration or system account."""
-  name: String!
+input CurrentUserUpdateInput {
+  """Replacement avatar image URL, or null to remove the avatar."""
+  image: String
 
-  """
-  Explicit platform permissions granted to this system account, capping the permissions its API keys may exercise. Defaults to empty when omitted.
-  """
-  permissions: [SystemAccountPermission!]
-}
-
-"""
-Metadata, optional expiration, prefix, and platform permissions for issuing a new system-account API key.
-"""
-input CreateSystemApiKeyInput {
-  """
-  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
-  """
-  expiresAt: DateTime
-
-  """Human-readable display name for the API key."""
-  name: String!
-
-  """
-  Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations.
-  """
-  permissions: [SystemApiKeyPermission!]
-
-  """
-  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise.
-  """
-  prefix: String
-
-  """
-  ID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically.
-  """
-  systemAccountId: ID
-}
-
-"""
-Created system-account API key metadata and its one-time plaintext credential token.
-"""
-type CreateSystemApiKeyResult {
-  """
-  Full plaintext API key secret returned only once at creation time; store it securely.
-  """
-  apiKey: String!
-
-  """Public metadata record for the newly created system API key."""
-  entity: SystemApiKey!
-}
-
-"""
-Metadata, optional expiration, prefix, and scoped permissions for issuing a new personal API key.
-"""
-input CreateUserApiKeyInput {
-  """
-  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
-  """
-  expiresAt: DateTime
-
-  """Human-readable display name for the API key."""
-  name: String!
-
-  """
-  Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user.
-  """
-  permissions: [UserApiKeyPermission!]
-
-  """
-  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `user_` unless configured otherwise.
-  """
-  prefix: String
-}
-
-"""
-Created personal API key metadata and its one-time plaintext credential token.
-"""
-type CreateUserApiKeyResult {
-  """
-  Full plaintext API key secret returned only once at creation time; store it securely.
-  """
-  apiKey: String!
-
-  """Public metadata record for the newly created user API key."""
-  entity: UserApiKey!
-}
-
-"""
-Profile details, initial password, and optional platform roles and permissions for administratively creating a user.
-"""
-input CreateUserInput {
-  """Unique primary email address for the new user."""
-  email: String!
-
-  """Display name for the new user."""
-  name: String!
-
-  """
-  Initial credential password meeting the active `passwordPolicy` limits.
-  """
-  password: String!
-
-  """Additional explicit platform permissions granted directly to the user."""
-  permissions: [UserPermission!]
-
-  """
-  Initial platform roles to assign to the user. Defaults to the configured default user role when omitted.
-  """
-  roles: [UserRole!]
-}
-
-"""
-Payload returned after administratively creating a platform user account.
-"""
-type CreateUserPayload {
-  """ID of the newly created user account."""
-  id: ID!
-}
-
-"""
-Owning member, metadata, optional expiration, prefix, and scoped permissions for issuing a new workspace API key.
-"""
-input CreateWorkspaceApiKeyInput {
-  """
-  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
-  """
-  expiresAt: DateTime
-
-  """
-  ID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically.
-  """
-  memberId: ID
-
-  """Human-readable display name for the API key."""
-  name: String!
-
-  """
-  Scoped workspace permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning member.
-  """
-  permissions: [WorkspaceApiKeyPermission!]
-
-  """
-  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `ws_` unless configured otherwise.
-  """
-  prefix: String
-}
-
-"""
-Created workspace API key metadata and its one-time plaintext credential token.
-"""
-type CreateWorkspaceApiKeyResult {
-  """
-  Full plaintext API key secret returned only once at creation time; store it securely.
-  """
-  apiKey: String!
-
-  """Public metadata record for the newly created workspace API key."""
-  entity: WorkspaceApiKey!
-}
-
-"""Configuration of a new workspace view."""
-input CreateWorkspaceCustomViewInput {
-  """List configuration saved by the view."""
-  definition: CustomViewDefinitionInput!
-
-  """Display name of the view."""
-  name: String!
-
-  """List resource to which this configuration applies."""
-  resourceType: WorkspaceCustomViewResourceType!
-
-  """Share the view with authorized members of this workspace."""
-  shared: Boolean
-}
-
-"""
-Source URL and optional metadata for importing a file owned by the current workspace.
-"""
-input CreateWorkspaceFileInput {
-  """
-  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
-  """
-  alt: String
-
-  """
-  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
-  """
-  filename: String
-
-  """
-  HTTP or HTTPS source URL to import into permanent file storage (typically `TemporaryFileUpload.resourceUrl`).
-  """
-  originalSource: String!
-}
-
-"""Display name and optional URL slug for creating a new workspace."""
-input CreateWorkspaceInput {
-  """ISO 639-1 language code for the new workspace. Defaults to en."""
+  """Replacement ISO 639-1 language code for this user."""
   language: String
 
-  """Human-readable display name for the new workspace."""
-  name: String!
+  """Replacement display name for the current user."""
+  name: String
 
-  """
-  Optional unique URL-safe workspace slug. Generated automatically when omitted.
-  """
-  slug: String
-
-  """IANA time zone for the new workspace. Defaults to UTC."""
+  """Replacement IANA time zone for this user."""
   timezone: String
-}
-
-"""
-Recipient email, initial roles, and optional expiration lifetime for inviting someone to join the selected workspace.
-"""
-input CreateWorkspaceInvitationInput {
-  """Email address authorized to accept the invitation."""
-  email: String!
-
-  """
-  Invitation validity duration in positive whole seconds. Defaults to 48 hours (172,800 seconds) when omitted.
-  """
-  expiresIn: Int
-
-  """
-  Non-empty list of workspace roles granted to the invitee upon accepting.
-  """
-  roles: [WorkspaceRole!]!
-}
-
-"""Payload returned after creating a new workspace invitation."""
-type CreateWorkspaceInvitationPayload {
-  """ID of the newly created workspace invitation."""
-  id: ID!
-}
-
-"""Payload returned after creating a new workspace."""
-type CreateWorkspacePayload {
-  """ID of the newly created workspace."""
-  id: ID!
 }
 
 """
@@ -1555,6 +1013,52 @@ type CustomFieldDefinitionConnection {
 }
 
 """
+The target resource type, key, data type, validation rules, and role permissions for creating a new workspace custom field definition.
+"""
+input CustomFieldDefinitionCreateInput {
+  """
+  Optional help text explaining the custom field's purpose and expected input.
+  """
+  description: String
+
+  """
+  Machine-readable snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`, unique per workspace and `ownerType`.
+  """
+  key: String!
+
+  """Human-readable display name for the custom field."""
+  name: String!
+
+  """
+  The domain resource type that will own values for this custom field definition. Cannot be changed after creation.
+  """
+  ownerType: CustomFieldOwnerType!
+
+  """
+  Optional lexicographical sort key controlling display order among custom fields of the same `ownerType`.
+  """
+  position: String
+
+  """
+  Workspace roles allowed to read this custom field, or null to allow all workspace roles.
+  """
+  readRoles: [WorkspaceRole!]
+
+  """Immutable data type for values stored on this custom field."""
+  type: CustomFieldType!
+
+  """
+  Optional JSON object of type-specific validation rules (such as `required`, `min`, `max`, `regex`, or `choices`).
+  """
+  validations: JSONObject
+
+  """
+  Workspace roles allowed to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.
+  """
+  writeRoles: [WorkspaceRole!]
+}
+
+"""
 An auto-generated type which holds one CustomFieldDefinition and a cursor during pagination.
 """
 type CustomFieldDefinitionEdge {
@@ -1601,6 +1105,43 @@ enum CustomFieldDefinitionOrderField {
 
   """Order custom field definitions by `updated_at`."""
   UPDATED_AT
+}
+
+"""
+The changes to apply to an existing custom field definition. Omit a field to keep its current value; the definition's `ownerType` and `type` cannot be changed.
+"""
+input CustomFieldDefinitionUpdateInput {
+  """Replacement help text for the custom field, or null to clear it."""
+  description: String
+
+  """ID of the custom field definition to update."""
+  id: ID!
+
+  """Replacement snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`."""
+  key: String
+
+  """Replacement human-readable display name."""
+  name: String
+
+  """
+  Replacement lexicographical sort key for ordering this definition, or null to clear.
+  """
+  position: String
+
+  """
+  Replacement workspace roles permitted to read this custom field, or null to allow all workspace roles.
+  """
+  readRoles: [WorkspaceRole!]
+
+  """
+  Replacement JSON validation constraints object, or null to reset validation rules.
+  """
+  validations: JSONObject
+
+  """
+  Replacement workspace roles permitted to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.
+  """
+  writeRoles: [WorkspaceRole!]
 }
 
 """
@@ -1830,6 +1371,17 @@ enum CycleOrderField {
   NUMBER
 }
 
+"""Start a repeating cycle schedule for the current workspace."""
+input CyclesEnableInput {
+  """Number of weeks per cycle, from one to eight."""
+  durationWeeks: Int!
+
+  """
+  First day of cycle one, today or within the next year in the workspace time zone.
+  """
+  startDate: Date!
+}
+
 """
 A Gregorian calendar date in YYYY-MM-DD format, with no time or timezone.
 """
@@ -1839,29 +1391,6 @@ scalar Date
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
 scalar DateTime
-
-"""Payload returned after permanently deleting a platform user account."""
-type DeleteUserPayload {
-  """ID of the deleted user account."""
-  id: ID!
-}
-
-"""Payload returned after permanently deleting a workspace."""
-type DeleteWorkspacePayload {
-  """ID of the deleted workspace."""
-  id: ID!
-}
-
-"""Start a repeating cycle schedule for the current workspace."""
-input EnableCyclesInput {
-  """Number of weeks per cycle, from one to eight."""
-  durationWeeks: Int!
-
-  """
-  First day of cycle one, today or within the next year in the workspace time zone.
-  """
-  startDate: Date!
-}
 
 """
 Processing and storage lifecycle status of a managed file. Only `READY` files expose a downloadable `url`.
@@ -2361,6 +1890,15 @@ type IssueAttachmentConnection {
   pageInfo: PageInfo!
 }
 
+"""A ready workspace file and the active issue to attach it to."""
+input IssueAttachmentCreateInput {
+  """UUID of a ready file in the same workspace."""
+  fileId: ID!
+
+  """UUID of the issue in the current workspace."""
+  issueId: ID!
+}
+
 """
 An auto-generated type which holds one IssueAttachment and a cursor during pagination.
 """
@@ -2403,6 +1941,63 @@ type IssueConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""The details for creating a new issue in the current workspace."""
+input IssueCreateInput {
+  """
+  The UUID of an active user workspace member assigned to the issue, or null if unassigned.
+  """
+  assigneeId: ID
+
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
+  customFields: [CustomFieldValueInput!]
+
+  """
+  UUID of the current or an upcoming cycle in the workspace, or null to clear it.
+  """
+  cycleId: ID
+
+  """
+  The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
+  """
+  description: String
+
+  """The issue due date in YYYY-MM-DD format. Pass null to clear it."""
+  dueDate: Date
+
+  """
+  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
+  """
+  estimate: Int
+
+  """Workspace issue label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """
+  The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
+  """
+  parentId: ID
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
+
+  """
+  The UUID of an active project in the workspace to associate the issue with, or null for no project.
+  """
+  projectId: ID
+
+  """
+  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
+  """
+  statusId: ID
+
+  """The issue title, trimmed and between 1 and 240 characters."""
+  title: String!
 }
 
 """
@@ -2666,6 +2261,21 @@ enum IssueLabelOrderField {
   NAME
 }
 
+"""
+Relative anchor for manually reordering an issue or sub-issue. Supply exactly one of `beforeId` or `afterId`.
+"""
+input IssueMoveInput {
+  """
+  UUID of the active anchor issue (or sibling sub-issue) after which the moved issue should be placed.
+  """
+  afterId: ID
+
+  """
+  UUID of the active anchor issue (or sibling sub-issue) before which the moved issue should be placed.
+  """
+  beforeId: ID
+}
+
 """Ordering options for issue connections."""
 input IssueOrder {
   """The ordering direction."""
@@ -2771,6 +2381,26 @@ type IssueRelationConnection {
 }
 
 """
+The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled issue status.
+"""
+input IssueRelationCreateInput {
+  """
+  UUID of the source issue. For `BLOCKS`, this issue blocks `relatedIssueId`; for `DUPLICATE`, this is the duplicate issue.
+  """
+  issueId: ID!
+
+  """
+  UUID of the target issue. Must differ from `issueId`. For `BLOCKS`, this issue is blocked by `issueId`; for `DUPLICATE`, this is the canonical original issue.
+  """
+  relatedIssueId: ID!
+
+  """
+  How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
+  """
+  type: IssueRelationType!
+}
+
+"""
 An auto-generated type which holds one IssueRelation and a cursor during pagination.
 """
 type IssueRelationEdge {
@@ -2824,6 +2454,26 @@ enum IssueRelationType {
   Symmetric non-directional link between two related issues, stored canonically by UUID order.
   """
   RELATED
+}
+
+"""
+Changes to an existing issue relation’s type or endpoints. Omitted fields keep their current values, and the resulting source and target issues must remain distinct and active.
+"""
+input IssueRelationUpdateInput {
+  """
+  UUID of the source issue. For `BLOCKS`, this issue blocks `relatedIssueId`; for `DUPLICATE`, this is the duplicate issue.
+  """
+  issueId: ID
+
+  """
+  UUID of the target issue. Must differ from `issueId`. For `BLOCKS`, this issue is blocked by `issueId`; for `DUPLICATE`, this is the canonical original issue.
+  """
+  relatedIssueId: ID
+
+  """
+  How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
+  """
+  type: IssueRelationType
 }
 
 """
@@ -2934,6 +2584,31 @@ type IssueStatusConnection {
 }
 
 """
+The name, color, and immutable category for creating a new issue status in the workspace (up to 50 statuses per workspace).
+"""
+input IssueStatusCreateInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String!
+
+  """
+  The lifecycle category for the new issue status. Cannot be changed after creation.
+  """
+  type: IssueStatusType!
+}
+
+"""
 An auto-generated type which holds one IssueStatus and a cursor during pagination.
 """
 type IssueStatusEdge {
@@ -2946,6 +2621,21 @@ type IssueStatusEdge {
 
 """A filter for IssueStatus that accepts MongoDB query syntax."""
 scalar IssueStatusFilter
+
+"""
+Relative anchor for reordering an issue status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
+"""
+input IssueStatusMoveInput {
+  """
+  UUID of another issue status in the same `type` category after which the status should be placed.
+  """
+  afterId: ID
+
+  """
+  UUID of another issue status in the same `type` category before which the status should be placed.
+  """
+  beforeId: ID
+}
 
 """Ordering options for issue status connections."""
 input IssueStatusOrder {
@@ -3005,6 +2695,26 @@ enum IssueStatusType {
   UNSTARTED
 }
 
+"""
+The changes to apply to an existing issue status. Omitted fields keep their current values; the status’s `type` cannot be changed.
+"""
+input IssueStatusUpdateInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String
+}
+
 """A decision on an active issue in the workspace triage inbox."""
 enum IssueTriageAction {
   """Move to the first active backlog or unstarted status."""
@@ -3023,6 +2733,18 @@ enum IssueTriageAction {
   UNSNOOZE
 }
 
+"""A triage decision and any details required by the action."""
+input IssueTriageInput {
+  """The decision to apply to this issue."""
+  action: IssueTriageAction!
+
+  """The original issue UUID, required only for DUPLICATE."""
+  relatedIssueId: ID
+
+  """Future UTC deadline, required only for SNOOZE."""
+  until: DateTime
+}
+
 """A workspace triage inbox view evaluated at query time."""
 enum IssueTriageView {
   """Issues awaiting review, including expired snoozes."""
@@ -3030,6 +2752,68 @@ enum IssueTriageView {
 
   """Issues snoozed until a future time."""
   SNOOZED
+}
+
+"""
+The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `cycleId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.
+"""
+input IssueUpdateInput {
+  """
+  The UUID of an active user workspace member assigned to the issue, or null if unassigned.
+  """
+  assigneeId: ID
+
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
+  customFields: [CustomFieldValueInput!]
+
+  """
+  UUID of the current or an upcoming cycle in the workspace, or null to clear it.
+  """
+  cycleId: ID
+
+  """
+  The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
+  """
+  description: String
+
+  """The issue due date in YYYY-MM-DD format. Pass null to clear it."""
+  dueDate: Date
+
+  """
+  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
+  """
+  estimate: Int
+
+  """Workspace issue label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """Workspace issue label IDs to remove. Up to 100 labels can be assigned."""
+  labelIdsToRemove: [ID!]
+
+  """
+  The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
+  """
+  parentId: ID
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
+
+  """
+  The UUID of an active project in the workspace to associate the issue with, or null for no project.
+  """
+  projectId: ID
+
+  """
+  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
+  """
+  statusId: ID
+
+  """The issue title, trimmed and between 1 and 240 characters."""
+  title: String
 }
 
 """
@@ -3042,352 +2826,295 @@ The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](
 """
 scalar JSONObject
 
-"""Payload returned after the current user leaves the selected workspace."""
-type LeaveWorkspacePayload {
-  """ID of the removed `WorkspaceMember` record."""
-  memberId: ID!
+"""The details for creating a new workspace issue label."""
+input LabelCreateInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String!
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
+  name: String!
 }
 
 """
-Relative anchor for manually reordering an issue or sub-issue. Supply exactly one of `beforeId` or `afterId`.
+The changes to apply to an existing workspace issue label. Omit a field to keep its current value; pass null on `description` to clear it.
 """
-input MoveIssueInput {
-  """
-  UUID of the active anchor issue (or sibling sub-issue) after which the moved issue should be placed.
-  """
-  afterId: ID
+input LabelUpdateInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String
 
   """
-  UUID of the active anchor issue (or sibling sub-issue) before which the moved issue should be placed.
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
   """
-  beforeId: ID
-}
-
-"""
-Relative anchor for reordering an issue status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
-"""
-input MoveIssueStatusInput {
-  """
-  UUID of another issue status in the same `type` category after which the status should be placed.
-  """
-  afterId: ID
+  description: String
 
   """
-  UUID of another issue status in the same `type` category before which the status should be placed.
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
   """
-  beforeId: ID
-}
-
-"""
-Relative anchor for reordering a project status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
-"""
-input MoveProjectStatusInput {
-  """
-  UUID of another project status in the same `type` category after which the status should be placed.
-  """
-  afterId: ID
-
-  """
-  UUID of another project status in the same `type` category before which the status should be placed.
-  """
-  beforeId: ID
+  name: String
 }
 
 type Mutation {
   """
-  Accepts a pending workspace invitation addressed to the current user's email and creates their membership.
-  """
-  acceptWorkspaceInvitation(
-    """ID of the pending workspace invitation to accept."""
-    id: ID!
-  ): AcceptWorkspaceInvitationPayload!
-
-  """
-  Directly adds an existing user (by email) or creates a service-account member in the selected workspace.
-  """
-  addWorkspaceMember(
-    """
-    Member type, user email or service-account name, and initial roles or permissions.
-    """
-    input: AddWorkspaceMemberInput!
-  ): AddWorkspaceMemberPayload!
-
-  """
-  Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `unarchiveIssue`. Fails if the issue is currently in the trash.
-  """
-  archiveIssue(
-    """The UUID of the issue to archive."""
-    id: ID!
-  ): Issue!
-
-  """
-  Archives an active project so it is hidden from default project lists while remaining restorable via `unarchiveProject`. Fails if the project is currently in the trash.
-  """
-  archiveProject(
-    """The UUID of the project to archive."""
-    id: ID!
-  ): Project!
-
-  """
-  Archives a project status with no active projects assigned. Each category must retain an active status.
-  """
-  archiveProjectStatus(
-    """The UUID of the project status to archive."""
-    id: ID!
-  ): ProjectStatus!
-
-  """
-  Bans a user account from authenticating and revokes all of their active sessions.
-  """
-  banUser(
-    """ID of the user account to ban."""
-    id: ID!
-
-    """Optional ban reason and duration in seconds."""
-    input: BanUserInput = {  }
-  ): BanUserPayload!
-
-  """
-  Revokes a pending workspace invitation in the selected workspace before it is accepted.
-  """
-  cancelWorkspaceInvitation(
-    """ID of the pending workspace invitation to cancel."""
-    id: ID!
-  ): CancelWorkspaceInvitationPayload!
-
-  """
-  Initiates or applies a primary email address change for the current authenticated user.
-  """
-  changeCurrentUserEmail(
-    """Replacement email address and optional callback URL."""
-    input: AuthChangeEmailInput!
-  ): Boolean!
-
-  """
-  Changes the current authenticated user's password after verifying their existing password.
-  """
-  changeCurrentUserPassword(
-    """Current password, replacement password, and session revocation option."""
-    input: AuthChangePasswordInput!
-  ): AuthChangePasswordResultType!
-
-  """
   Starts a new empty AI assistant conversation for the current caller in the active workspace.
   """
-  createAgentConversation: AgentConversation!
+  agentConversationCreate: AgentConversation!
 
   """
   Creates a personal or workspace-shared AI assistant skill in the current workspace.
   """
-  createAgentSkill(
+  agentSkillCreate(
     """The agent skill details to create."""
-    input: CreateAgentSkillInput!
+    input: AgentSkillCreateInput!
   ): AgentSkill!
-
-  """Creates a new Markdown comment on an active issue."""
-  createComment(
-    """The target issue UUID and comment Markdown body."""
-    input: CreateCommentInput!
-  ): Comment!
-
-  """
-  Creates a new custom field definition for a domain resource type in the current workspace.
-  """
-  createCustomFieldDefinition(
-    """The custom field definition details to create."""
-    input: CreateCustomFieldDefinitionInput!
-  ): CustomFieldDefinition!
-
-  """
-  Creates a new issue in the current workspace and returns it with its assigned sequential `number`.
-  """
-  createIssue(
-    """The issue details to create."""
-    input: CreateIssueInput!
-  ): Issue!
-
-  """
-  Attaches a workspace file to the issue or returns its existing attachment.
-  """
-  createIssueAttachment(
-    """The issue and workspace file to link."""
-    input: CreateIssueAttachmentInput!
-  ): IssueAttachment!
-
-  """
-  Creates a typed relationship between two distinct active issues in the workspace.
-  """
-  createIssueRelation(
-    """The source issue, target issue, and relation type."""
-    input: CreateIssueRelationInput!
-  ): IssueRelation!
-
-  """
-  Creates a new issue status in the current workspace. Requires workspace update permission.
-  """
-  createIssueStatus(
-    """The issue status details to create."""
-    input: CreateIssueStatusInput!
-  ): IssueStatus!
-
-  """Creates a new issue label in the current workspace."""
-  createLabel(
-    """The label details to create."""
-    input: CreateLabelInput!
-  ): IssueLabel!
-
-  """Creates a new project in the current workspace."""
-  createProject(
-    """The project details to create."""
-    input: CreateProjectInput!
-  ): Project!
-
-  """
-  Attaches a workspace file to the project or returns its existing attachment.
-  """
-  createProjectAttachment(
-    """The project and workspace file to link."""
-    input: CreateProjectAttachmentInput!
-  ): ProjectAttachment!
-
-  """Creates a new project label in the current workspace."""
-  createProjectLabel(
-    """The label details to create."""
-    input: CreateProjectLabelInput!
-  ): ProjectLabel!
-
-  """
-  Creates a new project status in the current workspace. Requires workspace update permission.
-  """
-  createProjectStatus(
-    """The project status details to create."""
-    input: CreateProjectStatusInput!
-  ): ProjectStatus!
-
-  """
-  Creates a new non-interactive platform system account owned independently of individual users.
-  """
-  createSystemAccount(
-    """Display name and platform permission ceiling."""
-    input: CreateSystemAccountInput!
-  ): SystemAccount!
-
-  """
-  Issues a new system-account API key and returns its plaintext token once.
-  """
-  createSystemApiKey(
-    """
-    Owning system account (optional), display name, expiration, prefix, and permissions.
-    """
-    input: CreateSystemApiKeyInput!
-  ): CreateSystemApiKeyResult!
-
-  """
-  Creates presigned multipart `POST` upload targets in temporary storage for a batch of files.
-  """
-  createTemporaryFileUploads(
-    """
-    File metadata entries (name, byte size, and MIME type) to stage for temporary upload.
-    """
-    input: [TemporaryFileUploadInput!]!
-  ): [TemporaryFileUpload!]!
-
-  """
-  Administratively creates a new platform user account with credential login.
-  """
-  createUser(
-    """
-    Email, display name, initial password, and optional roles or permissions.
-    """
-    input: CreateUserInput!
-  ): CreateUserPayload!
-
-  """
-  Issues a new personal API key for the current authenticated user and returns its plaintext token once.
-  """
-  createUserApiKey(
-    """Display name, optional expiration, prefix, and scoped permissions."""
-    input: CreateUserApiKeyInput!
-  ): CreateUserApiKeyResult!
-
-  """
-  Creates a new workspace with the current authenticated user as its initial owner.
-  """
-  createWorkspace(
-    """Display name and optional URL slug for the new workspace."""
-    input: CreateWorkspaceInput!
-  ): CreateWorkspacePayload!
-
-  """
-  Issues a new workspace API key in the selected workspace and returns its plaintext token once.
-  """
-  createWorkspaceApiKey(
-    """
-    Owning member (optional), display name, expiration, prefix, and scoped permissions.
-    """
-    input: CreateWorkspaceApiKeyInput!
-  ): CreateWorkspaceApiKeyResult!
-
-  """Save a new workspace view."""
-  createWorkspaceCustomView(
-    """View name, resource and configuration."""
-    input: CreateWorkspaceCustomViewInput!
-  ): WorkspaceCustomView!
-
-  """
-  Imports a staged source URL into a workspace-owned managed file and schedules background ingestion.
-  """
-  createWorkspaceFile(
-    """The source URL and optional display metadata for the workspace file."""
-    input: CreateWorkspaceFileInput!
-  ): WorkspaceFile!
-
-  """
-  Creates and sends a new email invitation to join the selected workspace.
-  """
-  createWorkspaceInvitation(
-    """Recipient email, initial roles, and optional expiration."""
-    input: CreateWorkspaceInvitationInput!
-  ): CreateWorkspaceInvitationPayload!
 
   """
   Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires workspace update permission.
   """
-  deleteAgentSkill(
+  agentSkillDelete(
     """The UUID of the agent skill to delete."""
     id: ID!
   ): ID!
 
   """
+  Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires workspace update permission.
+  """
+  agentSkillUpdate(
+    """The UUID of the agent skill to update."""
+    id: ID!
+
+    """The partial fields to update on the agent skill."""
+    input: AgentSkillUpdateInput!
+  ): AgentSkill!
+
+  """
+  Resets an account password using a valid one-time password-reset token.
+  """
+  authPasswordReset(
+    """Password-reset token and replacement password."""
+    input: AuthPasswordResetInput!
+  ): Boolean!
+
+  """
+  Sends a password-reset link if the email belongs to an existing account, returning an enumeration-safe response.
+  """
+  authPasswordResetRequest(
+    """Account email address and optional password-reset redirect URL."""
+    input: AuthPasswordResetRequestInput!
+  ): AuthPasswordResetRequestResultType!
+
+  """
+  Authenticates a user with an email address and password and establishes a session.
+  """
+  authSignIn(
+    """Email/password credentials and session options."""
+    input: AuthSignInInput!
+  ): AuthSignInResultType!
+
+  """
+  Terminates the current session and clears the authentication session cookie.
+  """
+  authSignOut: Boolean!
+
+  """Registers a new user account with an email address and password."""
+  authSignUp(
+    """Profile details and password for the new user account."""
+    input: AuthSignUpInput!
+  ): AuthSignUpPayload!
+
+  """
+  Initiates a social or OpenID Connect authentication flow and returns the provider authorization URL.
+  """
+  authSocialSignIn(
+    """Identity provider identifier and OAuth redirect options."""
+    input: AuthSocialSignInInput!
+  ): AuthSocialSignInResultType!
+
+  """Sends an email-address verification link to the specified user email."""
+  authVerificationEmailSend(
+    """Email address to verify and optional redirect URL."""
+    input: AuthVerificationEmailSendInput!
+  ): Boolean!
+
+  """Creates a new Markdown comment on an active issue."""
+  commentCreate(
+    """The target issue UUID and comment Markdown body."""
+    input: CommentCreateInput!
+  ): Comment!
+
+  """
   Permanently deletes a comment on an active issue and returns its UUID. Permitted for the comment author or members with workspace update permission.
   """
-  deleteComment(
+  commentDelete(
     """The UUID of the comment to delete."""
     id: ID!
   ): ID!
 
   """
+  Updates the Markdown body of an existing comment on an active issue. Restricted to the comment’s original author.
+  """
+  commentUpdate(
+    """The UUID of the comment to update."""
+    id: ID!
+
+    """The replacement comment content."""
+    input: CommentUpdateInput!
+  ): Comment!
+
+  """
+  Initiates an OAuth flow to link an external social or OpenID Connect account to the current user.
+  """
+  currentUserAccountLink(
+    """
+    Provider identifier, callback URLs, and optional scopes for account linking.
+    """
+    input: CurrentUserAccountLinkInput!
+  ): CurrentUserAccountLinkResultType!
+
+  """
+  Unlinks a connected authentication provider account from the current user.
+  """
+  currentUserAccountUnlink(
+    """
+    Provider `accountId` or record identifier of the linked account to remove.
+    """
+    id: ID!
+  ): Boolean!
+
+  """
   Requests or confirms permanent deletion of the current authenticated user account.
   """
-  deleteCurrentUser(
+  currentUserDelete(
     """
     Optional password, verification token, or callback URL confirming account deletion.
     """
-    input: AuthDeleteUserInput = {  }
-  ): AuthDeleteUserResultType!
+    input: CurrentUserDeleteInput = {  }
+  ): CurrentUserDeleteResultType!
+
+  """
+  Initiates or applies a primary email address change for the current authenticated user.
+  """
+  currentUserEmailChange(
+    """Replacement email address and optional callback URL."""
+    input: CurrentUserEmailChangeInput!
+  ): Boolean!
+
+  """
+  Revokes all active sessions belonging to the current user except the session making this request.
+  """
+  currentUserOtherSessionsRevoke: Boolean!
+
+  """
+  Changes the current authenticated user's password after verifying their existing password.
+  """
+  currentUserPasswordChange(
+    """Current password, replacement password, and session revocation option."""
+    input: CurrentUserPasswordChangeInput!
+  ): CurrentUserPasswordChangeResultType!
+
+  """
+  Sets an initial credential password on a social-only authenticated user account.
+  """
+  currentUserPasswordSet(
+    """New plaintext password meeting the active `passwordPolicy` limits."""
+    newPassword: String!
+  ): Boolean!
+
+  """
+  Revokes a single active session belonging to the current authenticated user by ID.
+  """
+  currentUserSessionRevoke(
+    """The ID of the current user's session to revoke."""
+    id: ID!
+  ): Boolean!
+
+  """
+  Revokes every active session belonging to the current authenticated user, including the current session.
+  """
+  currentUserSessionsRevoke: Boolean!
+
+  """
+  Updates the current user’s display name, avatar, language or time zone.
+  """
+  currentUserUpdate(
+    """Partial profile changes for the current user."""
+    input: CurrentUserUpdateInput!
+  ): Boolean!
+
+  """
+  Creates a new custom field definition for a domain resource type in the current workspace.
+  """
+  customFieldDefinitionCreate(
+    """The custom field definition details to create."""
+    input: CustomFieldDefinitionCreateInput!
+  ): CustomFieldDefinition!
 
   """
   Soft-deletes a custom field definition in the current workspace and returns its ID.
   """
-  deleteCustomFieldDefinition(
+  customFieldDefinitionDelete(
     """The ID of the custom field definition to delete."""
     id: ID!
   ): ID!
 
+  """Updates an existing custom field definition in the current workspace."""
+  customFieldDefinitionUpdate(
+    """
+    The target definition ID and partial metadata or role changes to apply.
+    """
+    input: CustomFieldDefinitionUpdateInput!
+  ): CustomFieldDefinition!
+
+  """
+  Starts recurring cycles in the current workspace and returns cycle one. Requires workspace update and cycle read permissions.
+  """
+  cyclesEnable(
+    """First day and length of the recurring cycles."""
+    input: CyclesEnableInput!
+  ): Cycle!
+
+  """
+  Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `issueUnarchive`. Fails if the issue is currently in the trash.
+  """
+  issueArchive(
+    """The UUID of the issue to archive."""
+    id: ID!
+  ): Issue!
+
+  """
+  Attaches a workspace file to the issue or returns its existing attachment.
+  """
+  issueAttachmentCreate(
+    """The issue and workspace file to link."""
+    input: IssueAttachmentCreateInput!
+  ): IssueAttachment!
+
+  """
+  Removes the issue attachment and returns its UUID. The file stays in the workspace library.
+  """
+  issueAttachmentDelete(
+    """UUID of the issue attachment to remove."""
+    id: ID!
+  ): ID!
+
+  """
+  Creates a new issue in the current workspace and returns it with its assigned sequential `number`.
+  """
+  issueCreate(
+    """The issue details to create."""
+    input: IssueCreateInput!
+  ): Issue!
+
   """
   Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires workspace update permission) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.
   """
-  deleteIssue(
+  issueDelete(
     """The UUID of the issue to delete."""
     id: ID!
 
@@ -3398,224 +3125,279 @@ type Mutation {
   ): ID!
 
   """
-  Removes the issue attachment and returns its UUID. The file stays in the workspace library.
+  Reorders an active issue in manually sorted workspace lists relative to another active issue.
   """
-  deleteIssueAttachment(
-    """UUID of the issue attachment to remove."""
+  issueMove(
+    """The UUID of the issue to move."""
     id: ID!
-  ): ID!
+
+    """Anchor position specifying either `beforeId` or `afterId`."""
+    input: IssueMoveInput!
+  ): Issue!
+
+  """
+  Creates a typed relationship between two distinct active issues in the workspace.
+  """
+  issueRelationCreate(
+    """The source issue, target issue, and relation type."""
+    input: IssueRelationCreateInput!
+  ): IssueRelation!
 
   """
   Removes an issue relation by UUID without reverting the issue status of either issue, and returns the deleted relation UUID.
   """
-  deleteIssueRelation(
+  issueRelationDelete(
     """The UUID of the issue relation to delete."""
     id: ID!
   ): ID!
 
   """
+  Updates an existing issue relation’s type or connected issues. Omitted fields remain unchanged.
+  """
+  issueRelationUpdate(
+    """The UUID of the issue relation to update."""
+    id: ID!
+
+    """The partial changes to apply to the issue relation."""
+    input: IssueRelationUpdateInput!
+  ): IssueRelation!
+
+  """
+  Creates a new issue status in the current workspace. Requires workspace update permission.
+  """
+  issueStatusCreate(
+    """The issue status details to create."""
+    input: IssueStatusCreateInput!
+  ): IssueStatus!
+
+  """
+  Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission.
+  """
+  issueStatusMove(
+    """The UUID of the issue status to move."""
+    id: ID!
+
+    """Same-category anchor specifying either `beforeId` or `afterId`."""
+    input: IssueStatusMoveInput!
+  ): IssueStatus!
+
+  """
+  Updates an issue status’s name, color, or description. Requires workspace update permission.
+  """
+  issueStatusUpdate(
+    """The UUID of the issue status to update."""
+    id: ID!
+
+    """The partial fields to update on the issue status."""
+    input: IssueStatusUpdateInput!
+  ): IssueStatus!
+
+  """
+  Review an active issue in the workspace triage inbox. Fails if the issue has already left triage.
+  """
+  issueTriage(
+    """The UUID of the issue under review."""
+    id: ID!
+
+    """The triage decision to apply."""
+    input: IssueTriageInput!
+  ): Issue!
+
+  """
+  Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.
+  """
+  issueUnarchive(
+    """The UUID of the archived or trashed issue to restore."""
+    id: ID!
+  ): Issue!
+
+  """
+  Updates an active issue by UUID and returns its updated status. Omitted fields keep their current values.
+  """
+  issueUpdate(
+    """The UUID of the issue to update."""
+    id: ID!
+
+    """The partial fields to update on the issue."""
+    input: IssueUpdateInput!
+  ): Issue!
+
+  """Creates a new issue label in the current workspace."""
+  labelCreate(
+    """The label details to create."""
+    input: LabelCreateInput!
+  ): IssueLabel!
+
+  """
   Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID.
   """
-  deleteLabel(
+  labelDelete(
     """The UUID of the issue label to delete."""
     id: ID!
   ): ID!
 
   """
+  Updates an existing issue label by UUID. Omitted fields keep their current values.
+  """
+  labelUpdate(
+    """The UUID of the issue label to update."""
+    id: ID!
+
+    """The partial fields to update on the issue label."""
+    input: LabelUpdateInput!
+  ): IssueLabel!
+
+  """
   Administratively deletes any workspace across the platform by ID. Requires platform `workspace:delete-any` permission.
   """
-  deletePlatformWorkspace(
+  platformWorkspaceDelete(
     """ID of the workspace to permanently delete."""
     id: ID!
   ): Workspace!
 
   """
-  Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `unarchiveProject` during the retention window; once purged, associated issues remain intact with `project` cleared to null.
+  Administratively updates any workspace across the platform by ID. Requires platform `workspace:update-any` permission.
   """
-  deleteProject(
-    """The UUID of the project to delete."""
+  platformWorkspaceUpdate(
+    """ID of the workspace to update."""
     id: ID!
-  ): ID!
+
+    """Workspace fields to update. Omitted fields stay unchanged."""
+    input: WorkspaceUpdateInput!
+  ): Workspace!
+
+  """
+  Archives an active project so it is hidden from default project lists while remaining restorable via `projectUnarchive`. Fails if the project is currently in the trash.
+  """
+  projectArchive(
+    """The UUID of the project to archive."""
+    id: ID!
+  ): Project!
+
+  """
+  Attaches a workspace file to the project or returns its existing attachment.
+  """
+  projectAttachmentCreate(
+    """The project and workspace file to link."""
+    input: ProjectAttachmentCreateInput!
+  ): ProjectAttachment!
 
   """
   Removes the project attachment and returns its UUID. The file stays in the workspace library.
   """
-  deleteProjectAttachment(
+  projectAttachmentDelete(
     """UUID of the project attachment to remove."""
     id: ID!
   ): ID!
 
+  """Creates a new project in the current workspace."""
+  projectCreate(
+    """The project details to create."""
+    input: ProjectCreateInput!
+  ): Project!
+
+  """
+  Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `projectUnarchive` during the retention window; once purged, associated issues remain intact with `project` cleared to null.
+  """
+  projectDelete(
+    """The UUID of the project to delete."""
+    id: ID!
+  ): ID!
+
+  """Creates a new project label in the current workspace."""
+  projectLabelCreate(
+    """The label details to create."""
+    input: ProjectLabelCreateInput!
+  ): ProjectLabel!
+
   """
   Permanently deletes a project label from the workspace, removing it from any assigned projects, and returns the deleted label UUID.
   """
-  deleteProjectLabel(
+  projectLabelDelete(
     """The UUID of the project label to delete."""
     id: ID!
   ): ID!
 
   """
-  Permanently deletes a platform system account and invalidates all of its API keys.
+  Updates an existing project label by UUID. Omitted fields keep their current values.
   """
-  deleteSystemAccount(
-    """ID of the system account to delete."""
-    id: ID!
-  ): SystemAccount!
-
-  """Permanently deletes a platform user account by ID."""
-  deleteUser(
-    """ID of the user account to permanently delete."""
-    id: ID!
-  ): DeleteUserPayload!
-
-  """
-  Permanently deletes the selected workspace and all of its tenant resources.
-  """
-  deleteWorkspace(
-    """ID of the workspace to delete."""
-    id: ID!
-  ): DeleteWorkspacePayload!
-
-  """Delete an owned workspace view and return its ID."""
-  deleteWorkspaceCustomView(
-    """View identifier."""
-    id: ID!
-  ): ID!
-
-  """
-  Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its ID.
-  """
-  deleteWorkspaceFile(
-    """The ID of the workspace file to delete."""
-    id: ID!
-  ): ID!
-
-  """
-  Starts recurring cycles in the current workspace and returns cycle one. Requires workspace update and cycle read permissions.
-  """
-  enableCycles(
-    """First day and length of the recurring cycles."""
-    input: EnableCyclesInput!
-  ): Cycle!
-
-  """
-  Starts an administrative impersonation session acting as the target user.
-  """
-  impersonateUser(
-    """ID of the user account to impersonate."""
-    id: ID!
-  ): User!
-
-  """Removes the current user's membership from the selected workspace."""
-  leaveWorkspace: LeaveWorkspacePayload!
-
-  """
-  Initiates an OAuth flow to link an external social or OpenID Connect account to the current user.
-  """
-  linkCurrentUserAccount(
-    """
-    Provider identifier, callback URLs, and optional scopes for account linking.
-    """
-    input: AuthLinkSocialAccountInput!
-  ): AuthLinkSocialAccountResultType!
-
-  """
-  Reorders an active issue in manually sorted workspace lists relative to another active issue.
-  """
-  moveIssue(
-    """The UUID of the issue to move."""
+  projectLabelUpdate(
+    """The UUID of the project label to update."""
     id: ID!
 
-    """Anchor position specifying either `beforeId` or `afterId`."""
-    input: MoveIssueInput!
-  ): Issue!
+    """The partial fields to update on the project label."""
+    input: ProjectLabelUpdateInput!
+  ): ProjectLabel!
 
   """
-  Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission.
+  Archives a project status with no active projects assigned. Each category must retain an active status.
   """
-  moveIssueStatus(
-    """The UUID of the issue status to move."""
+  projectStatusArchive(
+    """The UUID of the project status to archive."""
     id: ID!
+  ): ProjectStatus!
 
-    """Same-category anchor specifying either `beforeId` or `afterId`."""
-    input: MoveIssueStatusInput!
-  ): IssueStatus!
+  """
+  Creates a new project status in the current workspace. Requires workspace update permission.
+  """
+  projectStatusCreate(
+    """The project status details to create."""
+    input: ProjectStatusCreateInput!
+  ): ProjectStatus!
 
   """
   Reorders a project status relative to another project status in the same `type` category. Requires workspace update permission.
   """
-  moveProjectStatus(
+  projectStatusMove(
     """The UUID of the project status to move."""
     id: ID!
 
     """Same-category anchor specifying either `beforeId` or `afterId`."""
-    input: MoveProjectStatusInput!
+    input: ProjectStatusMoveInput!
   ): ProjectStatus!
 
   """
-  Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`.
+  Restores an archived project status so projects can be assigned to it again.
   """
-  moveSubIssue(
-    """The UUID of the sub-issue to move."""
+  projectStatusUnarchive(
+    """The UUID of the project status to restore."""
+    id: ID!
+  ): ProjectStatus!
+
+  """
+  Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.
+  """
+  projectStatusUpdate(
+    """The UUID of the project status to update."""
     id: ID!
 
-    """Sibling sub-issue anchor specifying either `beforeId` or `afterId`."""
-    input: MoveIssueInput!
-  ): Issue!
+    """The partial fields to update on the project status."""
+    input: ProjectStatusUpdateInput!
+  ): ProjectStatus!
 
   """
-  Declines a pending workspace invitation addressed to the current user's email.
+  Restores an archived project or a trashed project still within the 30-day retention period back to active project lists.
   """
-  rejectWorkspaceInvitation(
-    """ID of the pending workspace invitation to reject."""
+  projectUnarchive(
+    """The UUID of the archived or trashed project to restore."""
     id: ID!
-  ): RejectWorkspaceInvitationPayload!
+  ): Project!
 
   """
-  Removes a member or deletes a service account from the selected workspace.
+  Updates an active project by UUID and returns its updated state. Omitted fields keep their current values.
   """
-  removeWorkspaceMember(
-    """ID of the workspace member to remove."""
+  projectUpdate(
+    """The UUID of the project to update."""
     id: ID!
-  ): RemoveWorkspaceMemberPayload!
 
-  """
-  Sends a password-reset link if the email belongs to an existing account, returning an enumeration-safe response.
-  """
-  requestPasswordReset(
-    """Account email address and optional password-reset redirect URL."""
-    input: AuthRequestPasswordResetInput!
-  ): AuthRequestPasswordResetResultType!
-
-  """
-  Resets an account password using a valid one-time password-reset token.
-  """
-  resetPassword(
-    """Password-reset token and replacement password."""
-    input: AuthResetPasswordInput!
-  ): Boolean!
-
-  """
-  Revokes all active sessions belonging to the current user except the session making this request.
-  """
-  revokeCurrentUserOtherSessions: Boolean!
-
-  """
-  Revokes a single active session belonging to the current authenticated user by ID.
-  """
-  revokeCurrentUserSession(
-    """The ID of the current user's session to revoke."""
-    id: ID!
-  ): Boolean!
-
-  """
-  Revokes every active session belonging to the current authenticated user, including the current session.
-  """
-  revokeCurrentUserSessions: Boolean!
+    """The partial fields to update on the project."""
+    input: ProjectUpdateInput!
+  ): Project!
 
   """
   Administratively revokes a single active session belonging to the specified user.
   """
-  revokeSession(
+  sessionRevoke(
     """ID of the session to revoke."""
     id: ID!
 
@@ -3624,404 +3406,391 @@ type Mutation {
   ): Boolean!
 
   """
+  Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`.
+  """
+  subIssueMove(
+    """The UUID of the sub-issue to move."""
+    id: ID!
+
+    """Sibling sub-issue anchor specifying either `beforeId` or `afterId`."""
+    input: IssueMoveInput!
+  ): Issue!
+
+  """
+  Creates a new non-interactive platform system account owned independently of individual users.
+  """
+  systemAccountCreate(
+    """Display name and platform permission ceiling."""
+    input: SystemAccountCreateInput!
+  ): SystemAccount!
+
+  """
+  Permanently deletes a platform system account and invalidates all of its API keys.
+  """
+  systemAccountDelete(
+    """ID of the system account to delete."""
+    id: ID!
+  ): SystemAccount!
+
+  """
+  Updates the name, enabled state, or platform permission ceiling of a system account.
+  """
+  systemAccountUpdate(
+    """ID of the system account to update."""
+    id: ID!
+
+    """Partial changes to apply to the system account."""
+    input: SystemAccountUpdateInput!
+  ): SystemAccount!
+
+  """
+  Issues a new system-account API key and returns its plaintext token once.
+  """
+  systemApiKeyCreate(
+    """
+    Owning system account (optional), display name, expiration, prefix, and permissions.
+    """
+    input: SystemApiKeyCreateInput!
+  ): SystemApiKeyCreateResult!
+
+  """
   Permanently revokes a system-account API key while retaining its audit metadata.
   """
-  revokeSystemApiKey(
+  systemApiKeyRevoke(
     """ID of the system-account API key to revoke."""
     id: ID!
   ): SystemApiKey!
 
   """
+  Updates the display name, expiration, or permissions of an active system-account API key.
+  """
+  systemApiKeyUpdate(
+    """ID of the system-account API key to update."""
+    id: ID!
+
+    """Partial changes to apply to the system API key."""
+    input: SystemApiKeyUpdateInput!
+  ): SystemApiKey!
+
+  """
+  Creates presigned multipart `POST` upload targets in temporary storage for a batch of files.
+  """
+  temporaryFileUploadCreate(
+    """
+    File metadata entries (name, byte size, and MIME type) to stage for temporary upload.
+    """
+    input: [TemporaryFileUploadCreateInput!]!
+  ): [TemporaryFileUpload!]!
+
+  """
+  Issues a new personal API key for the current authenticated user and returns its plaintext token once.
+  """
+  userApiKeyCreate(
+    """Display name, optional expiration, prefix, and scoped permissions."""
+    input: UserApiKeyCreateInput!
+  ): UserApiKeyCreateResult!
+
+  """
   Permanently revokes a personal API key while retaining its audit metadata.
   """
-  revokeUserApiKey(
+  userApiKeyRevoke(
     """ID of the personal API key to revoke."""
     id: ID!
   ): UserApiKey!
 
   """
-  Administratively revokes all active sessions belonging to the specified user.
+  Updates the display name, expiration, or permissions of an active personal API key.
   """
-  revokeUserSessions(
-    """ID of the user whose sessions should be revoked."""
-    userId: ID!
-  ): Boolean!
-
-  """
-  Permanently revokes a workspace API key while retaining its audit metadata.
-  """
-  revokeWorkspaceApiKey(
-    """ID of the workspace API key to revoke."""
+  userApiKeyUpdate(
+    """ID of the personal API key to update."""
     id: ID!
-  ): WorkspaceApiKey!
 
-  """Sends an email-address verification link to the specified user email."""
-  sendVerificationEmail(
-    """Email address to verify and optional redirect URL."""
-    input: AuthSendVerificationEmailInput!
-  ): Boolean!
+    """Partial changes to apply to the personal API key."""
+    input: UserApiKeyUpdateInput!
+  ): UserApiKey!
 
   """
-  Sets an initial credential password on a social-only authenticated user account.
+  Bans a user account from authenticating and revokes all of their active sessions.
   """
-  setCurrentUserPassword(
-    """New plaintext password meeting the active `passwordPolicy` limits."""
-    newPassword: String!
-  ): Boolean!
+  userBan(
+    """ID of the user account to ban."""
+    id: ID!
+
+    """Optional ban reason and duration in seconds."""
+    input: UserBanInput = {  }
+  ): UserBanPayload!
+
+  """
+  Administratively creates a new platform user account with credential login.
+  """
+  userCreate(
+    """
+    Email, display name, initial password, and optional roles or permissions.
+    """
+    input: UserCreateInput!
+  ): UserCreatePayload!
+
+  """Permanently deletes a platform user account by ID."""
+  userDelete(
+    """ID of the user account to permanently delete."""
+    id: ID!
+  ): UserDeletePayload!
+
+  """
+  Starts an administrative impersonation session acting as the target user.
+  """
+  userImpersonationStart(
+    """ID of the user account to impersonate."""
+    id: ID!
+  ): User!
+
+  """
+  Ends the current impersonation session and restores the original administrator session, or returns null if not impersonating.
+  """
+  userImpersonationStop: User
 
   """Administratively replaces the credential password for a user account."""
-  setUserPassword(
+  userPasswordSet(
     """ID of the user account whose password will be set."""
     id: ID!
 
     """Replacement credential password."""
-    input: SetUserPasswordInput!
+    input: UserPasswordSetInput!
   ): Boolean!
 
   """
   Replaces the explicit platform permission overrides stored on a user account.
   """
-  setUserPermissions(
+  userPermissionsSet(
     """ID of the user account whose permissions will be replaced."""
     id: ID!
 
     """Complete replacement list of platform permissions."""
-    input: SetUserPermissionsInput!
-  ): SetUserPermissionsPayload!
+    input: UserPermissionsSetInput!
+  ): UserPermissionsSetPayload!
 
   """Replaces the platform roles assigned to a user account."""
-  setUserRoles(
+  userRolesSet(
     """ID of the user account whose roles will be replaced."""
     id: ID!
 
     """Complete replacement list of platform roles."""
-    input: SetUserRolesInput!
-  ): SetUserRolesPayload!
+    input: UserRolesSetInput!
+  ): UserRolesSetPayload!
+
+  """
+  Administratively revokes all active sessions belonging to the specified user.
+  """
+  userSessionsRevoke(
+    """ID of the user whose sessions should be revoked."""
+    userId: ID!
+  ): Boolean!
+
+  """Lifts an active ban on a platform user account."""
+  userUnban(
+    """ID of the banned user account to restore."""
+    id: ID!
+  ): UserUnbanPayload!
+
+  """
+  Administratively updates profile or email fields on a platform user account.
+  """
+  userUpdate(
+    """ID of the user account to update."""
+    id: ID!
+
+    """Partial user profile fields to update."""
+    input: UserUpdateInput!
+  ): UserUpdatePayload!
+
+  """
+  Issues a new workspace API key in the selected workspace and returns its plaintext token once.
+  """
+  workspaceApiKeyCreate(
+    """
+    Owning member (optional), display name, expiration, prefix, and scoped permissions.
+    """
+    input: WorkspaceApiKeyCreateInput!
+  ): WorkspaceApiKeyCreateResult!
+
+  """
+  Permanently revokes a workspace API key while retaining its audit metadata.
+  """
+  workspaceApiKeyRevoke(
+    """ID of the workspace API key to revoke."""
+    id: ID!
+  ): WorkspaceApiKey!
+
+  """
+  Updates the display name, expiration, or permissions of an active workspace API key.
+  """
+  workspaceApiKeyUpdate(
+    """ID of the workspace API key to update."""
+    id: ID!
+
+    """Partial changes to apply to the workspace API key."""
+    input: WorkspaceApiKeyUpdateInput!
+  ): WorkspaceApiKey!
+
+  """
+  Creates a new workspace with the current authenticated user as its initial owner.
+  """
+  workspaceCreate(
+    """Workspace name and optional slug, language and time zone."""
+    input: WorkspaceCreateInput!
+  ): WorkspaceCreatePayload!
+
+  """Save a new workspace view."""
+  workspaceCustomViewCreate(
+    """View name, resource and configuration."""
+    input: WorkspaceCustomViewCreateInput!
+  ): WorkspaceCustomView!
+
+  """Delete an owned workspace view and return its ID."""
+  workspaceCustomViewDelete(
+    """View identifier."""
+    id: ID!
+  ): ID!
+
+  """Change an owned workspace view."""
+  workspaceCustomViewUpdate(
+    """View identifier and changes."""
+    input: WorkspaceCustomViewUpdateInput!
+  ): WorkspaceCustomView!
+
+  """
+  Permanently deletes the selected workspace and all of its tenant resources.
+  """
+  workspaceDelete(
+    """ID of the workspace to delete."""
+    id: ID!
+  ): WorkspaceDeletePayload!
+
+  """
+  Imports a staged source URL into a workspace-owned managed file and schedules background ingestion.
+  """
+  workspaceFileCreate(
+    """The source URL and optional display metadata for the workspace file."""
+    input: WorkspaceFileCreateInput!
+  ): WorkspaceFile!
+
+  """
+  Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its ID.
+  """
+  workspaceFileDelete(
+    """The ID of the workspace file to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Updates the display filename or alternative text of a workspace-owned file.
+  """
+  workspaceFileUpdate(
+    """The ID of the workspace file to update."""
+    id: ID!
+
+    """The partial metadata fields to update on the workspace file."""
+    input: WorkspaceFileUpdateInput!
+  ): WorkspaceFile!
+
+  """
+  Accepts a pending workspace invitation addressed to the current user's email and creates their membership.
+  """
+  workspaceInvitationAccept(
+    """ID of the pending workspace invitation to accept."""
+    id: ID!
+  ): WorkspaceInvitationAcceptPayload!
+
+  """
+  Revokes a pending workspace invitation in the selected workspace before it is accepted.
+  """
+  workspaceInvitationCancel(
+    """ID of the pending workspace invitation to cancel."""
+    id: ID!
+  ): WorkspaceInvitationCancelPayload!
+
+  """
+  Creates and sends a new email invitation to join the selected workspace.
+  """
+  workspaceInvitationCreate(
+    """Recipient email, initial roles, and optional expiration."""
+    input: WorkspaceInvitationCreateInput!
+  ): WorkspaceInvitationCreatePayload!
+
+  """
+  Declines a pending workspace invitation addressed to the current user's email.
+  """
+  workspaceInvitationReject(
+    """ID of the pending workspace invitation to reject."""
+    id: ID!
+  ): WorkspaceInvitationRejectPayload!
+
+  """Removes the current user's membership from the selected workspace."""
+  workspaceLeave: WorkspaceLeavePayload!
+
+  """
+  Directly adds an existing user (by email) or creates a service-account member in the selected workspace.
+  """
+  workspaceMemberAdd(
+    """
+    Member type, user email or service-account name, and initial roles or permissions.
+    """
+    input: WorkspaceMemberAddInput!
+  ): WorkspaceMemberAddPayload!
 
   """
   Replaces the explicit workspace permission overrides stored on a member.
   """
-  setWorkspaceMemberPermissions(
+  workspaceMemberPermissionsSet(
     """
     ID of the workspace member whose explicit permissions will be replaced.
     """
     id: ID!
 
     """Complete replacement list of workspace permissions."""
-    input: SetWorkspaceMemberPermissionsInput!
-  ): SetWorkspaceMemberPermissionsPayload!
+    input: WorkspaceMemberPermissionsSetInput!
+  ): WorkspaceMemberPermissionsSetPayload!
+
+  """
+  Removes a member or deletes a service account from the selected workspace.
+  """
+  workspaceMemberRemove(
+    """ID of the workspace member to remove."""
+    id: ID!
+  ): WorkspaceMemberRemovePayload!
 
   """
   Replaces the workspace roles assigned to a member in the selected workspace.
   """
-  setWorkspaceMemberRoles(
+  workspaceMemberRolesSet(
     """ID of the workspace member whose roles will be replaced."""
     id: ID!
 
     """Complete replacement list of workspace roles."""
-    input: SetWorkspaceMemberRolesInput!
-  ): SetWorkspaceMemberRolesPayload!
-
-  """
-  Authenticates a user with an email address and password and establishes a session.
-  """
-  signIn(
-    """Email/password credentials and session options."""
-    input: AuthSignInInput!
-  ): AuthSignInResultType!
-
-  """
-  Initiates a social or OpenID Connect authentication flow and returns the provider authorization URL.
-  """
-  signInSocial(
-    """Identity provider identifier and OAuth redirect options."""
-    input: AuthSignInSocialInput!
-  ): AuthSignInSocialResultType!
-
-  """
-  Terminates the current session and clears the authentication session cookie.
-  """
-  signOut: Boolean!
-
-  """Registers a new user account with an email address and password."""
-  signUp(
-    """Profile details and password for the new user account."""
-    input: AuthSignUpInput!
-  ): SignUpPayload!
-
-  """
-  Ends the current impersonation session and restores the original administrator session, or returns null if not impersonating.
-  """
-  stopImpersonating: User
-
-  """
-  Review an active issue in the workspace triage inbox. Fails if the issue has already left triage.
-  """
-  triageIssue(
-    """The UUID of the issue under review."""
-    id: ID!
-
-    """The triage decision to apply."""
-    input: TriageIssueInput!
-  ): Issue!
-
-  """
-  Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.
-  """
-  unarchiveIssue(
-    """The UUID of the archived or trashed issue to restore."""
-    id: ID!
-  ): Issue!
-
-  """
-  Restores an archived project or a trashed project still within the 30-day retention period back to active project lists.
-  """
-  unarchiveProject(
-    """The UUID of the archived or trashed project to restore."""
-    id: ID!
-  ): Project!
-
-  """
-  Restores an archived project status so projects can be assigned to it again.
-  """
-  unarchiveProjectStatus(
-    """The UUID of the project status to restore."""
-    id: ID!
-  ): ProjectStatus!
-
-  """Lifts an active ban on a platform user account."""
-  unbanUser(
-    """ID of the banned user account to restore."""
-    id: ID!
-  ): UnbanUserPayload!
-
-  """
-  Unlinks a connected authentication provider account from the current user.
-  """
-  unlinkCurrentUserAccount(
-    """
-    Provider `accountId` or record identifier of the linked account to remove.
-    """
-    id: ID!
-  ): Boolean!
-
-  """
-  Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires workspace update permission.
-  """
-  updateAgentSkill(
-    """The UUID of the agent skill to update."""
-    id: ID!
-
-    """The partial fields to update on the agent skill."""
-    input: UpdateAgentSkillInput!
-  ): AgentSkill!
-
-  """
-  Updates the Markdown body of an existing comment on an active issue. Restricted to the comment’s original author.
-  """
-  updateComment(
-    """The UUID of the comment to update."""
-    id: ID!
-
-    """The replacement comment content."""
-    input: UpdateCommentInput!
-  ): Comment!
-
-  """
-  Updates the display name or avatar image of the current authenticated user.
-  """
-  updateCurrentUser(
-    """Partial profile changes for the current user."""
-    input: AuthUpdateUserInput!
-  ): Boolean!
-
-  """Updates an existing custom field definition in the current workspace."""
-  updateCustomFieldDefinition(
-    """
-    The target definition ID and partial metadata or role changes to apply.
-    """
-    input: UpdateCustomFieldDefinitionInput!
-  ): CustomFieldDefinition!
-
-  """
-  Updates an active issue by UUID and returns its updated status. Omitted fields keep their current values.
-  """
-  updateIssue(
-    """The UUID of the issue to update."""
-    id: ID!
-
-    """The partial fields to update on the issue."""
-    input: UpdateIssueInput!
-  ): Issue!
-
-  """
-  Updates an existing issue relation’s type or connected issues. Omitted fields remain unchanged.
-  """
-  updateIssueRelation(
-    """The UUID of the issue relation to update."""
-    id: ID!
-
-    """The partial changes to apply to the issue relation."""
-    input: UpdateIssueRelationInput!
-  ): IssueRelation!
-
-  """
-  Updates an issue status’s name, color, or description. Requires workspace update permission.
-  """
-  updateIssueStatus(
-    """The UUID of the issue status to update."""
-    id: ID!
-
-    """The partial fields to update on the issue status."""
-    input: UpdateIssueStatusInput!
-  ): IssueStatus!
-
-  """
-  Updates an existing issue label by UUID. Omitted fields keep their current values.
-  """
-  updateLabel(
-    """The UUID of the issue label to update."""
-    id: ID!
-
-    """The partial fields to update on the issue label."""
-    input: UpdateLabelInput!
-  ): IssueLabel!
-
-  """
-  Administratively updates any workspace across the platform by ID. Requires platform `workspace:update-any` permission.
-  """
-  updatePlatformWorkspace(
-    """ID of the workspace to update."""
-    id: ID!
-
-    """Partial workspace name or slug changes."""
-    input: UpdateWorkspaceInput!
-  ): Workspace!
-
-  """
-  Updates an active project by UUID and returns its updated state. Omitted fields keep their current values.
-  """
-  updateProject(
-    """The UUID of the project to update."""
-    id: ID!
-
-    """The partial fields to update on the project."""
-    input: UpdateProjectInput!
-  ): Project!
-
-  """
-  Updates an existing project label by UUID. Omitted fields keep their current values.
-  """
-  updateProjectLabel(
-    """The UUID of the project label to update."""
-    id: ID!
-
-    """The partial fields to update on the project label."""
-    input: UpdateProjectLabelInput!
-  ): ProjectLabel!
-
-  """
-  Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.
-  """
-  updateProjectStatus(
-    """The UUID of the project status to update."""
-    id: ID!
-
-    """The partial fields to update on the project status."""
-    input: UpdateProjectStatusInput!
-  ): ProjectStatus!
-
-  """
-  Updates the name, enabled state, or platform permission ceiling of a system account.
-  """
-  updateSystemAccount(
-    """ID of the system account to update."""
-    id: ID!
-
-    """Partial changes to apply to the system account."""
-    input: UpdateSystemAccountInput!
-  ): SystemAccount!
-
-  """
-  Updates the display name, expiration, or permissions of an active system-account API key.
-  """
-  updateSystemApiKey(
-    """ID of the system-account API key to update."""
-    id: ID!
-
-    """Partial changes to apply to the system API key."""
-    input: UpdateSystemApiKeyInput!
-  ): SystemApiKey!
-
-  """
-  Administratively updates profile or email fields on a platform user account.
-  """
-  updateUser(
-    """ID of the user account to update."""
-    id: ID!
-
-    """Partial user profile fields to update."""
-    input: UpdateUserInput!
-  ): UpdateUserPayload!
-
-  """
-  Updates the display name, expiration, or permissions of an active personal API key.
-  """
-  updateUserApiKey(
-    """ID of the personal API key to update."""
-    id: ID!
-
-    """Partial changes to apply to the personal API key."""
-    input: UpdateUserApiKeyInput!
-  ): UserApiKey!
-
-  """Updates the display name or URL slug of the selected workspace."""
-  updateWorkspace(
-    """ID of the workspace to update."""
-    id: ID!
-
-    """Partial workspace name or slug changes."""
-    input: UpdateWorkspaceInput!
-  ): UpdateWorkspacePayload!
-
-  """
-  Updates the display name, expiration, or permissions of an active workspace API key.
-  """
-  updateWorkspaceApiKey(
-    """ID of the workspace API key to update."""
-    id: ID!
-
-    """Partial changes to apply to the workspace API key."""
-    input: UpdateWorkspaceApiKeyInput!
-  ): WorkspaceApiKey!
-
-  """Change an owned workspace view."""
-  updateWorkspaceCustomView(
-    """View identifier and changes."""
-    input: UpdateWorkspaceCustomViewInput!
-  ): WorkspaceCustomView!
-
-  """
-  Updates the display filename or alternative text of a workspace-owned file.
-  """
-  updateWorkspaceFile(
-    """The ID of the workspace file to update."""
-    id: ID!
-
-    """The partial metadata fields to update on the workspace file."""
-    input: UpdateWorkspaceFileInput!
-  ): WorkspaceFile!
+    input: WorkspaceMemberRolesSetInput!
+  ): WorkspaceMemberRolesSetPayload!
 
   """
   Updates a workspace member's workspace-scoped display name, contact email, or active status.
   """
-  updateWorkspaceMember(
+  workspaceMemberUpdate(
     """ID of the workspace member to update."""
     id: ID!
 
     """Partial workspace member fields to update."""
-    input: UpdateWorkspaceMemberInput!
-  ): UpdateWorkspaceMemberPayload
+    input: WorkspaceMemberUpdateInput!
+  ): WorkspaceMemberUpdatePayload
+
+  """
+  Updates the name, slug, language or time zone of the selected workspace.
+  """
+  workspaceUpdate(
+    """ID of the workspace to update."""
+    id: ID!
+
+    """Workspace fields to update. Omitted fields stay unchanged."""
+    input: WorkspaceUpdateInput!
+  ): WorkspaceUpdatePayload!
 }
 
 """Scopes supported by the workspace OAuth provider."""
@@ -4478,6 +4247,15 @@ type ProjectAttachmentConnection {
   pageInfo: PageInfo!
 }
 
+"""A ready workspace file and the active project to attach it to."""
+input ProjectAttachmentCreateInput {
+  """UUID of a ready file in the same workspace."""
+  fileId: ID!
+
+  """UUID of the project in the current workspace."""
+  projectId: ID!
+}
+
 """
 An auto-generated type which holds one ProjectAttachment and a cursor during pagination.
 """
@@ -4520,6 +4298,53 @@ type ProjectConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""The details for creating a new project in the current workspace."""
+input ProjectCreateInput {
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
+  customFields: [CustomFieldValueInput!]
+
+  """
+  Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """Workspace project label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """
+  Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
+  """
+  leaderId: ID
+
+  """
+  Up to 100 active workspace member IDs to add. Existing members are ignored.
+  """
+  memberIdsToAdd: [ID!]
+
+  """The project name, trimmed and between 1 and 120 characters."""
+  name: String!
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
+
+  """The planned start date in YYYY-MM-DD format. Pass null to clear it."""
+  startDate: Date
+
+  """
+  UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
+  """
+  statusId: ID
+
+  """
+  The target completion date in YYYY-MM-DD format. Pass null to clear it.
+  """
+  targetDate: Date
 }
 
 """
@@ -4718,6 +4543,22 @@ type ProjectLabelConnection {
   pageInfo: PageInfo!
 }
 
+"""The details for creating a new workspace project label."""
+input ProjectLabelCreateInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String!
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
+  name: String!
+}
+
 """
 An auto-generated type which holds one ProjectLabel and a cursor during pagination.
 """
@@ -4751,6 +4592,24 @@ enum ProjectLabelOrderField {
 
   """Order project labels by `name`."""
   NAME
+}
+
+"""
+The changes to apply to an existing workspace project label. Omit a field to keep its current value; pass null on `description` to clear it.
+"""
+input ProjectLabelUpdateInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
+  name: String
 }
 
 """Ordering options for project connections."""
@@ -4837,6 +4696,36 @@ type ProjectStatusConnection {
 }
 
 """
+The name, color, and immutable category for creating a new project status in the workspace (up to 50 statuses per workspace).
+"""
+input ProjectStatusCreateInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this project status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  Whether projects may remain in this status without a planned end. Defaults to false on creation.
+  """
+  indefinite: Boolean
+
+  """
+  The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String!
+
+  """
+  The lifecycle category for the new project status. Cannot be changed after creation.
+  """
+  type: ProjectStatusType!
+}
+
+"""
 An auto-generated type which holds one ProjectStatus and a cursor during pagination.
 """
 type ProjectStatusEdge {
@@ -4849,6 +4738,21 @@ type ProjectStatusEdge {
 
 """A filter for ProjectStatus that accepts MongoDB query syntax."""
 scalar ProjectStatusFilter
+
+"""
+Relative anchor for reordering a project status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
+"""
+input ProjectStatusMoveInput {
+  """
+  UUID of another project status in the same `type` category after which the status should be placed.
+  """
+  afterId: ID
+
+  """
+  UUID of another project status in the same `type` category before which the status should be placed.
+  """
+  beforeId: ID
+}
 
 """Ordering options for project status connections."""
 input ProjectStatusOrder {
@@ -4884,6 +4788,90 @@ enum ProjectStatusType {
 
   """Work in progress."""
   STARTED
+}
+
+"""
+The changes to apply to an existing project status. Omitted fields keep their current values; the status’s `type` cannot be changed.
+"""
+input ProjectStatusUpdateInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this project status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  Whether projects may remain in this status without a planned end. Defaults to false on creation.
+  """
+  indefinite: Boolean
+
+  """
+  The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String
+}
+
+"""
+Updates an active project. Omitted fields stay unchanged. Clearing or changing the leader keeps the previous leader as a member unless explicitly removed.
+"""
+input ProjectUpdateInput {
+  """
+  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
+  """
+  customFields: [CustomFieldValueInput!]
+
+  """
+  Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """Workspace project label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """
+  Workspace project label IDs to remove. Up to 100 labels can be assigned.
+  """
+  labelIdsToRemove: [ID!]
+
+  """
+  Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
+  """
+  leaderId: ID
+
+  """
+  Up to 100 active workspace member IDs to add. Existing members are ignored.
+  """
+  memberIdsToAdd: [ID!]
+
+  """
+  Up to 100 workspace member IDs to remove. Cannot include the resulting leader or a member being added.
+  """
+  memberIdsToRemove: [ID!]
+
+  """The project name, trimmed and between 1 and 120 characters."""
+  name: String
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
+
+  """The planned start date in YYYY-MM-DD format. Pass null to clear it."""
+  startDate: Date
+
+  """
+  UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
+  """
+  statusId: ID
+
+  """
+  The target completion date in YYYY-MM-DD format. Pass null to clear it.
+  """
+  targetDate: Date
 }
 
 type Query {
@@ -5712,18 +5700,6 @@ type Query {
   ): Count!
 }
 
-"""Payload returned after declining a pending workspace invitation."""
-type RejectWorkspaceInvitationPayload {
-  """ID of the rejected workspace invitation."""
-  id: ID!
-}
-
-"""Payload returned after removing a member from a workspace."""
-type RemoveWorkspaceMemberPayload {
-  """ID of the removed workspace member."""
-  id: ID!
-}
-
 """
 An authenticated browser or client session associated with a user account.
 """
@@ -5813,89 +5789,6 @@ enum SessionOrderField {
 }
 
 """
-Replacement password for administratively resetting a user's credential password.
-"""
-input SetUserPasswordInput {
-  """
-  Replacement password meeting the active `passwordPolicy` length limits.
-  """
-  password: String!
-}
-
-"""
-Complete replacement list of explicit platform permissions for a user account.
-"""
-input SetUserPermissionsInput {
-  """
-  Complete list of explicit platform permissions to store on the user (an empty list removes all direct grants).
-  """
-  permissions: [UserPermission!]!
-}
-
-"""
-Payload returned after replacing explicit platform permissions on a user account.
-"""
-type SetUserPermissionsPayload {
-  """ID of the user account whose permissions were updated."""
-  id: ID!
-}
-
-"""Complete replacement list of platform roles for a user account."""
-input SetUserRolesInput {
-  """Complete list of platform roles to assign to the user."""
-  roles: [UserRole!]!
-}
-
-"""Payload returned after replacing platform roles on a user account."""
-type SetUserRolesPayload {
-  """ID of the user account whose roles were updated."""
-  id: ID!
-}
-
-"""
-Complete replacement list of explicit workspace permission overrides for a workspace member.
-"""
-input SetWorkspaceMemberPermissionsInput {
-  """
-  Complete list of explicit workspace permissions to store on the member (an empty list removes all direct overrides).
-  """
-  permissions: [WorkspacePermission!]!
-}
-
-"""
-Payload returned after replacing explicit workspace permissions on a member.
-"""
-type SetWorkspaceMemberPermissionsPayload {
-  """ID of the workspace member whose permissions were updated."""
-  id: ID!
-}
-
-"""Complete replacement list of workspace roles for a workspace member."""
-input SetWorkspaceMemberRolesInput {
-  """Non-empty replacement list of workspace roles to assign to the member."""
-  roles: [WorkspaceRole!]!
-}
-
-"""Payload returned after replacing workspace roles on a member."""
-type SetWorkspaceMemberRolesPayload {
-  """ID of the workspace member whose roles were updated."""
-  id: ID!
-}
-
-"""
-Created user identifier and optional session token returned after account registration.
-"""
-type SignUpPayload {
-  """ID of the newly registered user account."""
-  id: ID!
-
-  """
-  Session token issued immediately upon sign-up, or null when email verification is required before signing in.
-  """
-  token: String
-}
-
-"""
 A non-interactive platform system identity used for cross-tenant integrations and automation via `SystemApiKey` credentials.
 """
 type SystemAccount {
@@ -5976,6 +5869,19 @@ type SystemAccountConnection {
 }
 
 """
+Display name and platform permission ceiling for creating a non-interactive system account.
+"""
+input SystemAccountCreateInput {
+  """Human-readable name identifying the integration or system account."""
+  name: String!
+
+  """
+  Explicit platform permissions granted to this system account, capping the permissions its API keys may exercise. Defaults to empty when omitted.
+  """
+  permissions: [SystemAccountPermission!]
+}
+
+"""
 An auto-generated type which holds one SystemAccount and a cursor during pagination.
 """
 type SystemAccountEdge {
@@ -6049,6 +5955,24 @@ type SystemAccountPermissionOption {
 
   """Platform permission represented by this option."""
   permission: SystemAccountPermission!
+}
+
+"""
+Changes to apply to an existing platform system account. Omit a field to keep its current value.
+"""
+input SystemAccountUpdateInput {
+  """
+  Whether API keys owned by this system account are allowed to authenticate (`false` disables all its keys immediately).
+  """
+  enabled: Boolean
+
+  """Replacement human-readable name for the system account."""
+  name: String
+
+  """
+  Replacement platform permission ceiling for this system account. Pass null or an empty list to remove all grants.
+  """
+  permissions: [SystemAccountPermission!]
 }
 
 """
@@ -6132,6 +6056,47 @@ type SystemApiKeyConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""
+Metadata, optional expiration, prefix, and platform permissions for issuing a new system-account API key.
+"""
+input SystemApiKeyCreateInput {
+  """
+  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
+  """
+  expiresAt: DateTime
+
+  """Human-readable display name for the API key."""
+  name: String!
+
+  """
+  Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations.
+  """
+  permissions: [SystemApiKeyPermission!]
+
+  """
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise.
+  """
+  prefix: String
+
+  """
+  ID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically.
+  """
+  systemAccountId: ID
+}
+
+"""
+Created system-account API key metadata and its one-time plaintext credential token.
+"""
+type SystemApiKeyCreateResult {
+  """
+  Full plaintext API key secret returned only once at creation time; store it securely.
+  """
+  apiKey: String!
+
+  """Public metadata record for the newly created system API key."""
+  entity: SystemApiKey!
 }
 
 """
@@ -6220,6 +6185,22 @@ type SystemApiKeyPermissionOption {
 }
 
 """
+Changes to apply to an active system-account API key. Omit a field to keep its current value.
+"""
+input SystemApiKeyUpdateInput {
+  """Replacement UTC expiration timestamp, or null to remove expiration."""
+  expiresAt: DateTime
+
+  """Replacement display name for the API key."""
+  name: String
+
+  """
+  Replacement explicit platform permissions for this API key. Pass null or an empty list to remove all permissions.
+  """
+  permissions: [SystemApiKeyPermission!]
+}
+
+"""
 Presigned multipart `POST` upload instructions and staged resource URL for uploading a temporary file directly to object storage.
 """
 type TemporaryFileUpload {
@@ -6240,20 +6221,9 @@ type TemporaryFileUpload {
 }
 
 """
-A single key-value form field that must be included in a presigned multipart `POST` upload request.
-"""
-type TemporaryFileUploadField {
-  """Form field name required by the object-storage upload policy."""
-  name: String!
-
-  """Form field value required by the object-storage upload policy."""
-  value: String!
-}
-
-"""
 File name, byte size, and MIME type for requesting a presigned temporary upload target.
 """
-input TemporaryFileUploadInput {
+input TemporaryFileUploadCreateInput {
   """Exact file size in bytes to authorize for upload."""
   fileSize: Int!
 
@@ -6266,493 +6236,15 @@ input TemporaryFileUploadInput {
   name: String!
 }
 
-"""A triage decision and any details required by the action."""
-input TriageIssueInput {
-  """The decision to apply to this issue."""
-  action: IssueTriageAction!
-
-  """The original issue UUID, required only for DUPLICATE."""
-  relatedIssueId: ID
-
-  """Future UTC deadline, required only for SNOOZE."""
-  until: DateTime
-}
-
-"""Payload returned after lifting a ban on a platform user account."""
-type UnbanUserPayload {
-  """ID of the unbanned user account."""
-  id: ID!
-}
-
 """
-The changes to apply to an existing AI assistant skill. Omitted fields keep their current values.
+A single key-value form field that must be included in a presigned multipart `POST` upload request.
 """
-input UpdateAgentSkillInput {
-  """
-  Concise summary describing what the skill does and when the AI assistant should use it.
-  """
-  description: String
-
-  """
-  Non-empty Markdown instructions for the AI assistant, up to 20,000 characters.
-  """
-  instructions: String
-
-  """
-  Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope.
-  """
-  name: String
-
-  """
-  Updated visibility scope: `true` converts the skill to workspace-shared (requires workspace update permission), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope.
-  """
-  shared: Boolean
-
-  """
-  Human-readable display title of the skill, trimmed and between 1 and 240 characters.
-  """
-  title: String
-}
-
-"""
-The replacement Markdown body for an existing comment. Omit `body` to keep the current content.
-"""
-input UpdateCommentInput {
-  """
-  The comment message in Markdown, non-empty and up to 100,000 characters.
-  """
-  body: String
-}
-
-"""
-The changes to apply to an existing custom field definition. Omit a field to keep its current value; the definition's `ownerType` and `type` cannot be changed.
-"""
-input UpdateCustomFieldDefinitionInput {
-  """Replacement help text for the custom field, or null to clear it."""
-  description: String
-
-  """ID of the custom field definition to update."""
-  id: ID!
-
-  """Replacement snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`."""
-  key: String
-
-  """Replacement human-readable display name."""
-  name: String
-
-  """
-  Replacement lexicographical sort key for ordering this definition, or null to clear.
-  """
-  position: String
-
-  """
-  Replacement workspace roles permitted to read this custom field, or null to allow all workspace roles.
-  """
-  readRoles: [WorkspaceRole!]
-
-  """
-  Replacement JSON validation constraints object, or null to reset validation rules.
-  """
-  validations: JSONObject
-
-  """
-  Replacement workspace roles permitted to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.
-  """
-  writeRoles: [WorkspaceRole!]
-}
-
-"""
-The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `cycleId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.
-"""
-input UpdateIssueInput {
-  """
-  The UUID of an active user workspace member assigned to the issue, or null if unassigned.
-  """
-  assigneeId: ID
-
-  """
-  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
-  """
-  customFields: [CustomFieldValueInput!]
-
-  """
-  UUID of the current or an upcoming cycle in the workspace, or null to clear it.
-  """
-  cycleId: ID
-
-  """
-  The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
-  """
-  description: String
-
-  """The issue due date in YYYY-MM-DD format. Pass null to clear it."""
-  dueDate: Date
-
-  """
-  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
-  """
-  estimate: Int
-
-  """Workspace issue label IDs to add. Up to 100 labels can be assigned."""
-  labelIdsToAdd: [ID!]
-
-  """Workspace issue label IDs to remove. Up to 100 labels can be assigned."""
-  labelIdsToRemove: [ID!]
-
-  """
-  The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
-  """
-  parentId: ID
-
-  """
-  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
-  """
-  priority: Int
-
-  """
-  The UUID of an active project in the workspace to associate the issue with, or null for no project.
-  """
-  projectId: ID
-
-  """
-  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
-  """
-  statusId: ID
-
-  """The issue title, trimmed and between 1 and 240 characters."""
-  title: String
-}
-
-"""
-Changes to an existing issue relation’s type or endpoints. Omitted fields keep their current values, and the resulting source and target issues must remain distinct and active.
-"""
-input UpdateIssueRelationInput {
-  """
-  UUID of the source issue. For `BLOCKS`, this issue blocks `relatedIssueId`; for `DUPLICATE`, this is the duplicate issue.
-  """
-  issueId: ID
-
-  """
-  UUID of the target issue. Must differ from `issueId`. For `BLOCKS`, this issue is blocked by `issueId`; for `DUPLICATE`, this is the canonical original issue.
-  """
-  relatedIssueId: ID
-
-  """
-  How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
-  """
-  type: IssueRelationType
-}
-
-"""
-The changes to apply to an existing issue status. Omitted fields keep their current values; the status’s `type` cannot be changed.
-"""
-input UpdateIssueStatusInput {
-  """
-  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
-  """
-  color: String
-
-  """
-  Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
-  """
-  name: String
-}
-
-"""
-The changes to apply to an existing workspace issue label. Omit a field to keep its current value; pass null on `description` to clear it.
-"""
-input UpdateLabelInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String
-
-  """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
-  """
-  name: String
-}
-
-"""
-Updates an active project. Omitted fields stay unchanged. Clearing or changing the leader keeps the previous leader as a member unless explicitly removed.
-"""
-input UpdateProjectInput {
-  """
-  Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
-  """
-  customFields: [CustomFieldValueInput!]
-
-  """
-  Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """Workspace project label IDs to add. Up to 100 labels can be assigned."""
-  labelIdsToAdd: [ID!]
-
-  """
-  Workspace project label IDs to remove. Up to 100 labels can be assigned.
-  """
-  labelIdsToRemove: [ID!]
-
-  """
-  Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
-  """
-  leaderId: ID
-
-  """
-  Up to 100 active workspace member IDs to add. Existing members are ignored.
-  """
-  memberIdsToAdd: [ID!]
-
-  """
-  Up to 100 workspace member IDs to remove. Cannot include the resulting leader or a member being added.
-  """
-  memberIdsToRemove: [ID!]
-
-  """The project name, trimmed and between 1 and 120 characters."""
-  name: String
-
-  """
-  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
-  """
-  priority: Int
-
-  """The planned start date in YYYY-MM-DD format. Pass null to clear it."""
-  startDate: Date
-
-  """
-  UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
-  """
-  statusId: ID
-
-  """
-  The target completion date in YYYY-MM-DD format. Pass null to clear it.
-  """
-  targetDate: Date
-}
-
-"""
-The changes to apply to an existing workspace project label. Omit a field to keep its current value; pass null on `description` to clear it.
-"""
-input UpdateProjectLabelInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String
-
-  """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
-  """
-  name: String
-}
-
-"""
-The changes to apply to an existing project status. Omitted fields keep their current values; the status’s `type` cannot be changed.
-"""
-input UpdateProjectStatusInput {
-  """
-  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
-  """
-  color: String
-
-  """
-  Optional description of when to use this project status, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  Whether projects may remain in this status without a planned end. Defaults to false on creation.
-  """
-  indefinite: Boolean
-
-  """
-  The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
-  """
-  name: String
-}
-
-"""
-Changes to apply to an existing platform system account. Omit a field to keep its current value.
-"""
-input UpdateSystemAccountInput {
-  """
-  Whether API keys owned by this system account are allowed to authenticate (`false` disables all its keys immediately).
-  """
-  enabled: Boolean
-
-  """Replacement human-readable name for the system account."""
-  name: String
-
-  """
-  Replacement platform permission ceiling for this system account. Pass null or an empty list to remove all grants.
-  """
-  permissions: [SystemAccountPermission!]
-}
-
-"""
-Changes to apply to an active system-account API key. Omit a field to keep its current value.
-"""
-input UpdateSystemApiKeyInput {
-  """Replacement UTC expiration timestamp, or null to remove expiration."""
-  expiresAt: DateTime
-
-  """Replacement display name for the API key."""
-  name: String
-
-  """
-  Replacement explicit platform permissions for this API key. Pass null or an empty list to remove all permissions.
-  """
-  permissions: [SystemApiKeyPermission!]
-}
-
-"""
-Changes to apply to an active personal API key. Omit a field to keep its current value.
-"""
-input UpdateUserApiKeyInput {
-  """Replacement UTC expiration timestamp, or null to remove expiration."""
-  expiresAt: DateTime
-
-  """Replacement display name for the API key."""
-  name: String
-
-  """
-  Replacement scoped permissions for this API key, or null to inherit all allowed permissions of the owning user.
-  """
-  permissions: [UserApiKeyPermission!]
-}
-
-"""
-Profile and email fields an administrator can update on a user account. Omit a field to keep its current value.
-"""
-input UpdateUserInput {
-  """Replacement primary email address for the user."""
-  email: String
-
-  """Whether the user's email address is marked as verified."""
-  emailVerified: Boolean
-
-  """Replacement avatar image URL, or null to clear it."""
-  image: String
-
-  """Replacement display name for the user."""
-  name: String
-}
-
-"""
-Payload returned after administratively updating a platform user account.
-"""
-type UpdateUserPayload {
-  """ID of the updated user account."""
-  id: ID!
-}
-
-"""
-Changes to apply to an active workspace API key. Omit a field to keep its current value.
-"""
-input UpdateWorkspaceApiKeyInput {
-  """Replacement UTC expiration timestamp, or null to remove expiration."""
-  expiresAt: DateTime
-
-  """Replacement display name for the API key."""
-  name: String
-
-  """
-  Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member.
-  """
-  permissions: [WorkspaceApiKeyPermission!]
-}
-
-"""
-Changes to a workspace view. Provide a definition to replace the complete configuration.
-"""
-input UpdateWorkspaceCustomViewInput {
-  """Replacement list configuration."""
-  definition: CustomViewDefinitionInput
-
-  """ID of the view to change."""
-  id: ID!
-
-  """Replacement display name."""
-  name: String
-
-  """Share the view with authorized members of this workspace."""
-  shared: Boolean
-}
-
-"""
-The metadata changes to apply to a workspace-owned file. Omit a field to keep its current value.
-"""
-input UpdateWorkspaceFileInput {
-  """
-  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
-  """
-  alt: String
-
-  """
-  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
-  """
-  filename: String
-}
-
-"""
-Replacement display name or URL slug for an existing workspace. Omit a field to keep its current value.
-"""
-input UpdateWorkspaceInput {
-  """Replacement ISO 639-1 language code for the workspace."""
-  language: String
-
-  """Replacement display name for the workspace."""
-  name: String
-
-  """Replacement unique URL-safe slug for the workspace."""
-  slug: String
-
-  """Replacement IANA time zone for the workspace."""
-  timezone: String
-}
-
-"""
-Workspace-scoped display name, contact email, or lifecycle status changes for an existing workspace member. Omit a field to keep its current value.
-"""
-input UpdateWorkspaceMemberInput {
-  """
-  Replacement contact email shared inside this workspace (independent of login email), or null to clear it.
-  """
-  email: String
-
-  """
-  Replacement display name inside this workspace; does not modify the global user profile.
-  """
-  name: String
-
-  """Updated lifecycle status (`ACTIVE` or `DISABLED`)."""
-  status: WorkspaceMemberStatus
-}
-
-"""
-Payload returned after updating a workspace member's profile or status.
-"""
-type UpdateWorkspaceMemberPayload {
-  """ID of the updated workspace member."""
-  id: ID!
-}
-
-"""Payload returned after updating a workspace's name or URL slug."""
-type UpdateWorkspacePayload {
-  """ID of the updated workspace."""
-  id: ID!
+type TemporaryFileUploadField {
+  """Form field name required by the object-storage upload policy."""
+  name: String!
+
+  """Form field value required by the object-storage upload policy."""
+  value: String!
 }
 
 """An authenticated person or application user account on the platform."""
@@ -7054,6 +6546,42 @@ type UserApiKeyConnection {
 }
 
 """
+Metadata, optional expiration, prefix, and scoped permissions for issuing a new personal API key.
+"""
+input UserApiKeyCreateInput {
+  """
+  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
+  """
+  expiresAt: DateTime
+
+  """Human-readable display name for the API key."""
+  name: String!
+
+  """
+  Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user.
+  """
+  permissions: [UserApiKeyPermission!]
+
+  """
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `user_` unless configured otherwise.
+  """
+  prefix: String
+}
+
+"""
+Created personal API key metadata and its one-time plaintext credential token.
+"""
+type UserApiKeyCreateResult {
+  """
+  Full plaintext API key secret returned only once at creation time; store it securely.
+  """
+  apiKey: String!
+
+  """Public metadata record for the newly created user API key."""
+  entity: UserApiKey!
+}
+
+"""
 An auto-generated type which holds one UserApiKey and a cursor during pagination.
 """
 type UserApiKeyEdge {
@@ -7297,6 +6825,41 @@ type UserApiKeyPermissionOption {
 }
 
 """
+Changes to apply to an active personal API key. Omit a field to keep its current value.
+"""
+input UserApiKeyUpdateInput {
+  """Replacement UTC expiration timestamp, or null to remove expiration."""
+  expiresAt: DateTime
+
+  """Replacement display name for the API key."""
+  name: String
+
+  """
+  Replacement scoped permissions for this API key, or null to inherit all allowed permissions of the owning user.
+  """
+  permissions: [UserApiKeyPermission!]
+}
+
+"""
+Optional reason and expiration lifetime for banning a platform user account.
+"""
+input UserBanInput {
+  """
+  Optional ban duration in positive whole seconds. Omit for a permanent ban.
+  """
+  expiresIn: Int
+
+  """Optional administrative reason recorded for the ban."""
+  reason: String
+}
+
+"""Payload returned after banning a platform user account."""
+type UserBanPayload {
+  """ID of the banned user account."""
+  id: ID!
+}
+
+"""
 A paginated connection of platform user accounts and pagination metadata.
 """
 type UserConnection {
@@ -7305,6 +6868,44 @@ type UserConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""
+Profile details, initial password, and optional platform roles and permissions for administratively creating a user.
+"""
+input UserCreateInput {
+  """Unique primary email address for the new user."""
+  email: String!
+
+  """Display name for the new user."""
+  name: String!
+
+  """
+  Initial credential password meeting the active `passwordPolicy` limits.
+  """
+  password: String!
+
+  """Additional explicit platform permissions granted directly to the user."""
+  permissions: [UserPermission!]
+
+  """
+  Initial platform roles to assign to the user. Defaults to the configured default user role when omitted.
+  """
+  roles: [UserRole!]
+}
+
+"""
+Payload returned after administratively creating a platform user account.
+"""
+type UserCreatePayload {
+  """ID of the newly created user account."""
+  id: ID!
+}
+
+"""Payload returned after permanently deleting a platform user account."""
+type UserDeletePayload {
+  """ID of the deleted user account."""
+  id: ID!
 }
 
 """
@@ -7340,6 +6941,16 @@ enum UserOrderField {
 
   """Order users by unique identifier."""
   ID
+}
+
+"""
+Replacement password for administratively resetting a user's credential password.
+"""
+input UserPasswordSetInput {
+  """
+  Replacement password meeting the active `passwordPolicy` length limits.
+  """
+  password: String!
 }
 
 """
@@ -7431,6 +7042,24 @@ type UserPermissionOption {
   permission: UserPermission!
 }
 
+"""
+Complete replacement list of explicit platform permissions for a user account.
+"""
+input UserPermissionsSetInput {
+  """
+  Complete list of explicit platform permissions to store on the user (an empty list removes all direct grants).
+  """
+  permissions: [UserPermission!]!
+}
+
+"""
+Payload returned after replacing explicit platform permissions on a user account.
+"""
+type UserPermissionsSetPayload {
+  """ID of the user account whose permissions were updated."""
+  id: ID!
+}
+
 """Platform-level roles assignable to user accounts."""
 enum UserRole {
   """
@@ -7453,6 +7082,49 @@ type UserRoleOption {
 
   """Platform user role represented by this option."""
   role: UserRole!
+}
+
+"""Complete replacement list of platform roles for a user account."""
+input UserRolesSetInput {
+  """Complete list of platform roles to assign to the user."""
+  roles: [UserRole!]!
+}
+
+"""Payload returned after replacing platform roles on a user account."""
+type UserRolesSetPayload {
+  """ID of the user account whose roles were updated."""
+  id: ID!
+}
+
+"""Payload returned after lifting a ban on a platform user account."""
+type UserUnbanPayload {
+  """ID of the unbanned user account."""
+  id: ID!
+}
+
+"""
+Profile and email fields an administrator can update on a user account. Omit a field to keep its current value.
+"""
+input UserUpdateInput {
+  """Replacement primary email address for the user."""
+  email: String
+
+  """Whether the user's email address is marked as verified."""
+  emailVerified: Boolean
+
+  """Replacement avatar image URL, or null to clear it."""
+  image: String
+
+  """Replacement display name for the user."""
+  name: String
+}
+
+"""
+Payload returned after administratively updating a platform user account.
+"""
+type UserUpdatePayload {
+  """ID of the updated user account."""
+  id: ID!
 }
 
 """
@@ -7800,6 +7472,47 @@ type WorkspaceApiKeyConnection {
 }
 
 """
+Owning member, metadata, optional expiration, prefix, and scoped permissions for issuing a new workspace API key.
+"""
+input WorkspaceApiKeyCreateInput {
+  """
+  Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration.
+  """
+  expiresAt: DateTime
+
+  """
+  ID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically.
+  """
+  memberId: ID
+
+  """Human-readable display name for the API key."""
+  name: String!
+
+  """
+  Scoped workspace permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning member.
+  """
+  permissions: [WorkspaceApiKeyPermission!]
+
+  """
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `ws_` unless configured otherwise.
+  """
+  prefix: String
+}
+
+"""
+Created workspace API key metadata and its one-time plaintext credential token.
+"""
+type WorkspaceApiKeyCreateResult {
+  """
+  Full plaintext API key secret returned only once at creation time; store it securely.
+  """
+  apiKey: String!
+
+  """Public metadata record for the newly created workspace API key."""
+  entity: WorkspaceApiKey!
+}
+
+"""
 An auto-generated type which holds one WorkspaceApiKey and a cursor during pagination.
 """
 type WorkspaceApiKeyEdge {
@@ -7969,6 +7682,22 @@ type WorkspaceApiKeyPermissionOption {
   permission: WorkspaceApiKeyPermission!
 }
 
+"""
+Changes to apply to an active workspace API key. Omit a field to keep its current value.
+"""
+input WorkspaceApiKeyUpdateInput {
+  """Replacement UTC expiration timestamp, or null to remove expiration."""
+  expiresAt: DateTime
+
+  """Replacement display name for the API key."""
+  name: String
+
+  """
+  Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member.
+  """
+  permissions: [WorkspaceApiKeyPermission!]
+}
+
 """A paginated connection of workspaces and pagination metadata."""
 type WorkspaceConnection {
   """A list of edges."""
@@ -7976,6 +7705,29 @@ type WorkspaceConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""Workspace name and optional slug, language and time zone."""
+input WorkspaceCreateInput {
+  """ISO 639-1 language code for the new workspace. Defaults to en."""
+  language: String
+
+  """Human-readable display name for the new workspace."""
+  name: String!
+
+  """
+  Optional unique URL-safe workspace slug. Generated automatically when omitted.
+  """
+  slug: String
+
+  """IANA time zone for the new workspace. Defaults to UTC."""
+  timezone: String
+}
+
+"""Payload returned after creating a new workspace."""
+type WorkspaceCreatePayload {
+  """ID of the newly created workspace."""
+  id: ID!
 }
 
 """A member's private or shared list configuration within one workspace."""
@@ -8012,6 +7764,21 @@ type WorkspaceCustomViewConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""Configuration of a new workspace view."""
+input WorkspaceCustomViewCreateInput {
+  """List configuration saved by the view."""
+  definition: CustomViewDefinitionInput!
+
+  """Display name of the view."""
+  name: String!
+
+  """List resource to which this configuration applies."""
+  resourceType: WorkspaceCustomViewResourceType!
+
+  """Share the view with authorized members of this workspace."""
+  shared: Boolean
 }
 
 """
@@ -8053,6 +7820,29 @@ enum WorkspaceCustomViewResourceType {
 
   """Views of WORKSPACE_FILE resources."""
   WORKSPACE_FILE
+}
+
+"""
+Changes to a workspace view. Provide a definition to replace the complete configuration.
+"""
+input WorkspaceCustomViewUpdateInput {
+  """Replacement list configuration."""
+  definition: CustomViewDefinitionInput
+
+  """ID of the view to change."""
+  id: ID!
+
+  """Replacement display name."""
+  name: String
+
+  """Share the view with authorized members of this workspace."""
+  shared: Boolean
+}
+
+"""Payload returned after permanently deleting a workspace."""
+type WorkspaceDeletePayload {
+  """ID of the deleted workspace."""
+  id: ID!
 }
 
 """
@@ -8136,6 +7926,26 @@ type WorkspaceFileConnection {
 }
 
 """
+Source URL and optional metadata for importing a file owned by the current workspace.
+"""
+input WorkspaceFileCreateInput {
+  """
+  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
+  """
+  alt: String
+
+  """
+  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
+  """
+  filename: String
+
+  """
+  HTTP or HTTPS source URL to import into permanent file storage (typically `TemporaryFileUpload.resourceUrl`).
+  """
+  originalSource: String!
+}
+
+"""
 An auto-generated type which holds one WorkspaceFile and a cursor during pagination.
 """
 type WorkspaceFileEdge {
@@ -8171,6 +7981,21 @@ enum WorkspaceFileOrderField {
 
   """Order workspace files by unique identifier."""
   ID
+}
+
+"""
+The metadata changes to apply to a workspace-owned file. Omit a field to keep its current value.
+"""
+input WorkspaceFileUpdateInput {
+  """
+  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
+  """
+  alt: String
+
+  """
+  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
+  """
+  filename: String
 }
 
 """
@@ -8221,6 +8046,26 @@ type WorkspaceInvitation {
 }
 
 """
+Identifiers of the accepted invitation, created membership, and target workspace returned after accepting an invitation.
+"""
+type WorkspaceInvitationAcceptPayload {
+  """ID of the accepted workspace invitation."""
+  id: ID!
+
+  """ID of the newly created `WorkspaceMember` record."""
+  memberId: ID!
+
+  """ID of the workspace that the caller joined."""
+  workspaceId: ID!
+}
+
+"""Payload returned after canceling a pending workspace invitation."""
+type WorkspaceInvitationCancelPayload {
+  """ID of the canceled workspace invitation."""
+  id: ID!
+}
+
+"""
 A paginated connection of workspace invitations and pagination metadata.
 """
 type WorkspaceInvitationConnection {
@@ -8229,6 +8074,30 @@ type WorkspaceInvitationConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""
+Recipient email, initial roles, and optional expiration lifetime for inviting someone to join the selected workspace.
+"""
+input WorkspaceInvitationCreateInput {
+  """Email address authorized to accept the invitation."""
+  email: String!
+
+  """
+  Invitation validity duration in positive whole seconds. Defaults to 48 hours (172,800 seconds) when omitted.
+  """
+  expiresIn: Int
+
+  """
+  Non-empty list of workspace roles granted to the invitee upon accepting.
+  """
+  roles: [WorkspaceRole!]!
+}
+
+"""Payload returned after creating a new workspace invitation."""
+type WorkspaceInvitationCreatePayload {
+  """ID of the newly created workspace invitation."""
+  id: ID!
 }
 
 """
@@ -8266,6 +8135,12 @@ enum WorkspaceInvitationOrderField {
   ID
 }
 
+"""Payload returned after declining a pending workspace invitation."""
+type WorkspaceInvitationRejectPayload {
+  """ID of the rejected workspace invitation."""
+  id: ID!
+}
+
 """Lifecycle state of an email invitation to join a workspace."""
 enum WorkspaceInvitationStatus {
   """
@@ -8281,6 +8156,12 @@ enum WorkspaceInvitationStatus {
 
   """Invitation was declined by the invitee."""
   REJECTED
+}
+
+"""Payload returned after the current user leaves the selected workspace."""
+type WorkspaceLeavePayload {
+  """ID of the removed `WorkspaceMember` record."""
+  memberId: ID!
 }
 
 """
@@ -8399,6 +8280,42 @@ type WorkspaceMember {
   workspaceId: ID!
 }
 
+"""
+Identity type, contact details, and initial roles or permissions for directly adding a user or service account to the selected workspace.
+"""
+input WorkspaceMemberAddInput {
+  """
+  Email address of an existing platform `User` account (required when `type` is `USER`).
+  """
+  email: String
+
+  """
+  Display name for the workspace member (required when `type` is `SERVICE_ACCOUNT`; defaults to the user's name for `USER`).
+  """
+  name: String
+
+  """
+  Additional explicit workspace permissions to grant directly to the member.
+  """
+  permissions: [WorkspacePermission!]
+
+  """
+  Initial workspace roles to assign. Defaults to the configured default workspace role when omitted; service accounts may pass an empty list.
+  """
+  roles: [WorkspaceRole!]
+
+  """
+  Member principal type (`USER` or `SERVICE_ACCOUNT`). Defaults to `USER` when omitted.
+  """
+  type: WorkspaceMemberType
+}
+
+"""Payload returned after directly adding a member to a workspace."""
+type WorkspaceMemberAddPayload {
+  """ID of the newly created workspace member."""
+  id: ID!
+}
+
 """A paginated connection of workspace members and pagination metadata."""
 type WorkspaceMemberConnection {
   """A list of edges."""
@@ -8444,6 +8361,42 @@ enum WorkspaceMemberOrderField {
 }
 
 """
+Complete replacement list of explicit workspace permission overrides for a workspace member.
+"""
+input WorkspaceMemberPermissionsSetInput {
+  """
+  Complete list of explicit workspace permissions to store on the member (an empty list removes all direct overrides).
+  """
+  permissions: [WorkspacePermission!]!
+}
+
+"""
+Payload returned after replacing explicit workspace permissions on a member.
+"""
+type WorkspaceMemberPermissionsSetPayload {
+  """ID of the workspace member whose permissions were updated."""
+  id: ID!
+}
+
+"""Payload returned after removing a member from a workspace."""
+type WorkspaceMemberRemovePayload {
+  """ID of the removed workspace member."""
+  id: ID!
+}
+
+"""Complete replacement list of workspace roles for a workspace member."""
+input WorkspaceMemberRolesSetInput {
+  """Non-empty replacement list of workspace roles to assign to the member."""
+  roles: [WorkspaceRole!]!
+}
+
+"""Payload returned after replacing workspace roles on a member."""
+type WorkspaceMemberRolesSetPayload {
+  """ID of the workspace member whose roles were updated."""
+  id: ID!
+}
+
+"""
 Whether a workspace member identity is active or administratively disabled.
 """
 enum WorkspaceMemberStatus {
@@ -8467,6 +8420,32 @@ enum WorkspaceMemberType {
 
   """Interactive human membership linked to a platform `User` account."""
   USER
+}
+
+"""
+Workspace-scoped display name, contact email, or lifecycle status changes for an existing workspace member. Omit a field to keep its current value.
+"""
+input WorkspaceMemberUpdateInput {
+  """
+  Replacement contact email shared inside this workspace (independent of login email), or null to clear it.
+  """
+  email: String
+
+  """
+  Replacement display name inside this workspace; does not modify the global user profile.
+  """
+  name: String
+
+  """Updated lifecycle status (`ACTIVE` or `DISABLED`)."""
+  status: WorkspaceMemberStatus
+}
+
+"""
+Payload returned after updating a workspace member's profile or status.
+"""
+type WorkspaceMemberUpdatePayload {
+  """ID of the updated workspace member."""
+  id: ID!
 }
 
 """Ordering options for workspace connections."""
@@ -8641,4 +8620,27 @@ type WorkspaceRoleOption {
 
   """Workspace role represented by this option."""
   role: WorkspaceRole!
+}
+
+"""
+Changes to the workspace name, slug, language or time zone. Omit a field to keep its current value.
+"""
+input WorkspaceUpdateInput {
+  """Replacement ISO 639-1 language code for the workspace."""
+  language: String
+
+  """Replacement display name for the workspace."""
+  name: String
+
+  """Replacement unique URL-safe slug for the workspace."""
+  slug: String
+
+  """Replacement IANA time zone for the workspace."""
+  timezone: String
+}
+
+"""Payload returned after updating a workspace's name or URL slug."""
+type WorkspaceUpdatePayload {
+  """ID of the updated workspace."""
+  id: ID!
 }

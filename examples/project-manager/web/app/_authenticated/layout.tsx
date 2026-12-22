@@ -36,9 +36,9 @@ const GET_CURRENT_USER_FROM_AUTHENTICATED_ROUTE = graphql(`
   }
 `);
 
-const STOP_IMPERSONATING_FROM_AUTHENTICATED_ROUTE = graphql(`
-  mutation stopImpersonatingFromAuthenticatedRoute {
-    stopImpersonating {
+const USER_IMPERSONATION_STOP_FROM_AUTHENTICATED_ROUTE = graphql(`
+  mutation userImpersonationStopFromAuthenticatedRoute {
+    userImpersonationStop {
       id
     }
   }
@@ -102,8 +102,8 @@ function AuthenticatedLayout() {
 function AuthenticatedContent() {
   const { t } = useTranslation();
   const { currentSession } = Route.useRouteContext();
-  const [stopImpersonating, { loading }] = useMutation(
-    STOP_IMPERSONATING_FROM_AUTHENTICATED_ROUTE,
+  const [userImpersonationStop, { loading }] = useMutation(
+    USER_IMPERSONATION_STOP_FROM_AUTHENTICATED_ROUTE,
   );
 
   return (
@@ -117,7 +117,7 @@ function AuthenticatedContent() {
             loading={loading}
             onClick={async () => {
               try {
-                await stopImpersonating();
+                await userImpersonationStop();
                 window.location.assign("/admin/users");
               } catch {
                 // A rejected restore may already have revoked the session.

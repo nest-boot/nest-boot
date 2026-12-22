@@ -49,11 +49,11 @@ const GET_ROLES_FROM_INVITE_WORKSPACE_MEMBER_ROUTE = graphql(`
   }
 `);
 
-const CREATE_WORKSPACE_INVITATION_FROM_INVITE_WORKSPACE_MEMBER_ROUTE = graphql(`
-  mutation createWorkspaceInvitationFromInviteWorkspaceMemberRoute(
-    $input: CreateWorkspaceInvitationInput!
+const WORKSPACE_INVITATION_CREATE_FROM_INVITE_WORKSPACE_MEMBER_ROUTE = graphql(`
+  mutation workspaceInvitationCreateFromInviteWorkspaceMemberRoute(
+    $input: WorkspaceInvitationCreateInput!
   ) {
-    createWorkspaceInvitation(input: $input) {
+    workspaceInvitationCreate(input: $input) {
       id
     }
   }
@@ -110,8 +110,8 @@ function InviteWorkspaceMemberForm() {
   const [inviteLink, setInviteLink] = useState<string>();
   const [copied, setCopied] = useState(false);
   const grantableOptions = roleOptions.filter(({ grantable }) => grantable);
-  const [createWorkspaceInvitation] = useMutation(
-    CREATE_WORKSPACE_INVITATION_FROM_INVITE_WORKSPACE_MEMBER_ROUTE,
+  const [workspaceInvitationCreate] = useMutation(
+    WORKSPACE_INVITATION_CREATE_FROM_INVITE_WORKSPACE_MEMBER_ROUTE,
   );
 
   const copyInviteLink = async (link: string) => {
@@ -156,14 +156,14 @@ function InviteWorkspaceMemberForm() {
     onSubmit: async ({ value, formApi }) => {
       if (!canInvite || inviteLink) return;
       try {
-        const result = await createWorkspaceInvitation({
+        const result = await workspaceInvitationCreate({
           variables: {
             input: { email: value.email.trim(), roles: value.roles },
           },
         });
-        if (!result.data?.createWorkspaceInvitation.id)
+        if (!result.data?.workspaceInvitationCreate.id)
           throw new Error(t("workspace-member:invite.failed"));
-        const link = `${window.location.origin}/invite?invitationId=${result.data.createWorkspaceInvitation.id}`;
+        const link = `${window.location.origin}/invite?invitationId=${result.data.workspaceInvitationCreate.id}`;
         setInviteLink(link);
         await copyInviteLink(link);
       } catch (error) {

@@ -85,11 +85,11 @@ describe("Nest module definitions", () => {
 
 describe("GraphQL input definitions", () => {
   const input =
-    "import { InputType as Input } from '@nest-boot/graphql'; @Input() export class CreateIssueInput {}";
+    "import { InputType as Input } from '@nest-boot/graphql'; @Input() export class IssueCreateInput {}";
   it.each([
-    ["dtos/create-issue.input.ts", []],
-    ["inputs/create-issue.input.ts", ["check-file/folder-match-with-fex"]],
-    ["dtos/issue-create.input.ts", ["app-structure/class-definition"]],
+    ["dtos/issue-create.input.ts", []],
+    ["inputs/issue-create.input.ts", ["check-file/folder-match-with-fex"]],
+    ["dtos/create-issue.input.ts", ["app-structure/class-definition"]],
     [
       "dtos/issue.inputs.ts",
       [
@@ -108,9 +108,9 @@ describe("GraphQL input definitions", () => {
   });
   it("rejects another input declared in the same file", async () => {
     const [result] = await lint.lintText(
-      input + "\n@Input() export class UpdateIssueInput {}",
+      input + "\n@Input() export class IssueUpdateInput {}",
       {
-        filePath: "src/app/issue/dtos/create-issue.input.ts",
+        filePath: "src/app/issue/dtos/issue-create.input.ts",
       },
     );
     expect(result.messages.map(({ ruleId }) => ruleId)).toEqual(

@@ -4,10 +4,10 @@ import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 
-import { CreateLabelInput } from '../dtos/create-label.input.js';
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
 import { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.args.js';
-import { UpdateLabelInput } from '../dtos/update-label.input.js';
+import { LabelCreateInput } from '../dtos/label-create.input.js';
+import { LabelUpdateInput } from '../dtos/label-update.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelService } from '../services/issue-label.service.js';
 
@@ -51,10 +51,10 @@ export class IssueLabelResolver extends mixinAuditResolver() {
   @Mutation(() => IssueLabel, {
     description: 'Creates a new issue label in the current workspace.',
   })
-  async createLabel(
+  async labelCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The label details to create.' })
-    input: CreateLabelInput,
+    input: LabelCreateInput,
   ) {
     return await this.issueLabelService.create(workspace, input);
   }
@@ -64,7 +64,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     description:
       'Updates an existing issue label by UUID. Omitted fields keep their current values.',
   })
-  async updateLabel(
+  async labelUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -75,7 +75,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     @Args('input', {
       description: 'The partial fields to update on the issue label.',
     })
-    input: UpdateLabelInput,
+    input: LabelUpdateInput,
   ) {
     return await this.issueLabelService.update(workspace, id, input);
   }
@@ -85,7 +85,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     description:
       'Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID.',
   })
-  async deleteLabel(
+  async labelDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

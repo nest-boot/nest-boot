@@ -74,14 +74,14 @@ When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resol
 | `APP_SECRET`                  | Secret key used by `@nest-boot/jwt` to sign and verify file download tokens (minimum 32 characters).          |
 | `APP_URL`                     | Application base URL used as the JWT `iss` (issuer) claim for download tokens.                                |
 
-> **S3 Lifecycle Rule**: Configure a 1-day object expiration lifecycle policy on the `tmp/` prefix of your S3 bucket (or `<S3_ROOT_PATH>/tmp/` when `S3_ROOT_PATH` is set) so abandoned browser uploads that are never submitted to `createWorkspaceFile` / `createUserFile` expire automatically.
+> **S3 Lifecycle Rule**: Configure a 1-day object expiration lifecycle policy on the `tmp/` prefix of your S3 bucket (or `<S3_ROOT_PATH>/tmp/` when `S3_ROOT_PATH` is set) so abandoned browser uploads that are never submitted to `workspaceFileCreate` / `userFileCreate` expire automatically.
 
 ### Options
 
 | Option                        | Location            | Purpose and defaults                                                                                          |
 | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `fileRedirectController`      | Top-level           | Mounts the public download route at `/files/*key`.                                                            |
-| `temporaryFileUploadResolver` | Top-level           | Enables `createTemporaryFileUploads` with optional class decorators.                                          |
+| `temporaryFileUploadResolver` | Top-level           | Enables `temporaryFileUploadCreate` with optional class decorators.                                           |
 | `s3`                          | `useFactory` result | S3 settings. Defaults to environment variables.                                                               |
 | `upload`                      | `useFactory` result | Upload limits, timeout and SSRF protection. Defaults to a 1-day expiry, a 30-second timeout and a 1 GB limit. |
 | `redirect`                    | `useFactory` result | Public URL and token lifetime. Defaults to root-relative URLs and a 1-day expiry.                             |
@@ -124,7 +124,11 @@ import { CommentResolver } from "./resolvers/comment.resolver.js";
 import { CommentService } from "./services/comment.service.js";
 
 @Module({
-  imports: [DatabaseModule, FileModule, FileModule.forFeature([CommentBodyFile])],
+  imports: [
+    DatabaseModule,
+    FileModule,
+    FileModule.forFeature([CommentBodyFile]),
+  ],
   providers: [CommentRepository, CommentService, CommentResolver],
   exports: [CommentService],
 })
@@ -139,10 +143,10 @@ Registering `CommentBodyFile` includes it in file usage queries. The business mo
 
 Browser clients upload large files directly to S3 without streaming megabytes through your Node.js API process:
 
-1. **Request presigned staging targets**: Call `createTemporaryFileUploads` (up to `100` files per call; validated against `upload.limits`):
+1. **Request presigned staging targets**: Call `temporaryFileUploadCreate` (up to `100` files per call; validated against `upload.limits`):
    ```graphql
-   mutation StageUpload {
-     createTemporaryFileUploads(
+   mutation TemporaryFileUploadCreate {
+     temporaryFileUploadCreate(
        input: [
          { name: "architecture.png", mimeType: "image/png", fileSize: 245120 }
        ]
@@ -157,10 +161,10 @@ Browser clients upload large files directly to S3 without streaming megabytes th
    }
    ```
 2. **Multipart `POST` directly to S3**: Construct a browser `FormData` instance, append every `{ name, value }` entry from `fields` **in order before the file**, append `formData.append("file", blob)`, and `fetch(upload.url, { method: "POST", body: formData })`.
-3. **Promote into a managed `WorkspaceFile` (or `UserFile`)**: Pass `resourceUrl` as `originalSource` to `createWorkspaceFile`:
+3. **Promote into a managed `WorkspaceFile` (or `UserFile`)**: Pass `resourceUrl` as `originalSource` to `workspaceFileCreate`:
    ```graphql
-   mutation FinalizeUpload($resourceUrl: String!) {
-     createWorkspaceFile(
+   mutation WorkspaceFileCreate($resourceUrl: String!) {
+     workspaceFileCreate(
        input: {
          originalSource: $resourceUrl
          filename: "architecture.png"
@@ -173,7 +177,7 @@ Browser clients upload large files directly to S3 without streaming megabytes th
      }
    }
    ```
-   `createWorkspaceFile` creates the database record with `status: PENDING` and enqueues promotion on the `file` queue (`PENDING -> PROCESSING -> READY | FAILED`), copying and verifying the object into permanent `files/YYYY/MM/DD/<uuidv7>.png` storage. Poll `currentWorkspace { file(id: $id) { id status url } }` until `status` reaches `READY`.
+   `workspaceFileCreate` creates the database record with `status: PENDING` and enqueues promotion on the `file` queue (`PENDING -> PROCESSING -> READY | FAILED`), copying and verifying the object into permanent `files/YYYY/MM/DD/<uuidv7>.png` storage. Poll `currentWorkspace { file(id: $id) { id status url } }` until `status` reaches `READY`.
 
 ### Server-Side Streams & External URL Imports (SSRF Protected)
 
@@ -205,7 +209,7 @@ Backend services can create `READY` files directly from Node.js streams, buffers
   }
   ```
 
-- **External HTTP(S) import (`importWorkspaceFile`)**: Passing an external `https://...` URL in `originalSource` (via GraphQL `createWorkspaceFile` with `{ background: true }` or server-side `workspaceFileService.importWorkspaceFile(input, { background: false })`) streams the remote file through `@nest-boot/file`'s pinned-DNS SSRF guard. Private RFC 1918 networks, loopback (`127.0.0.0/8`, `::1`), link-local, and cloud metadata IPs (`169.254.169.254`) are blocked across both the initial request and any HTTP `3xx` redirects. To permit specific internal hosts while keeping SSRF protection enabled, configure `picomatch` glob patterns in `upload.ssrf.allowedHosts` (for example `["assets.corp.internal", "*.storage.internal"]`).
+- **External HTTP(S) import (`importWorkspaceFile`)**: Passing an external `https://...` URL in `originalSource` (via GraphQL `workspaceFileCreate` with `{ background: true }` or server-side `workspaceFileService.importWorkspaceFile(input, { background: false })`) streams the remote file through `@nest-boot/file`'s pinned-DNS SSRF guard. Private RFC 1918 networks, loopback (`127.0.0.0/8`, `::1`), link-local, and cloud metadata IPs (`169.254.169.254`) are blocked across both the initial request and any HTTP `3xx` redirects. To permit specific internal hosts while keeping SSRF protection enabled, configure `picomatch` glob patterns in `upload.ssrf.allowedHosts` (for example `["assets.corp.internal", "*.storage.internal"]`).
 
 ## Tracking References, Querying & Deletion
 
@@ -246,7 +250,7 @@ Authorize the record and files before writing. In a transaction, lock the record
 
 For standalone MikroORM, register your business entities alongside the `entities` and `discovery` returned by `createFileMapping([PostCover, PostImage])`. Generate a migration whenever registrations change.
 
-Detaching a file or deleting its business record removes the corresponding links. The file stays in the library after the last link is removed. Use `deleteWorkspaceFile` or `deleteUserFile` to delete it explicitly.
+Detaching a file or deleting its business record removes the corresponding links. The file stays in the library after the last link is removed. Use `workspaceFileDelete` or `userFileDelete` to delete it explicitly.
 
 ### Querying `files`, `used` & Deleting Files
 
@@ -257,7 +261,7 @@ Detaching a file or deleting its business record removes the corresponding links
 - When resolving `url`, concurrent signing requests batch their database reads under RLS. Each file is authorized using persisted metadata, leaving unsaved edits intact.
 - GraphQL resolves `used` on demand at a cost of one point per file. Concurrent checks share one query within the caller's database session. Ordinary reads skip the usage expression unless a filter requires it.
 - In application code, call `workspaceFileService.isWorkspaceFileUsed(file)` or `userFileService.isUserFileUsed(file)`. Direct MikroORM reads can load the lazy property with `populate: ["used"]`.
-- `deleteWorkspaceFile` and `deleteUserFile` mark the file as `FileStatus.DELETING` and clear `originalSource`. This immediately hides the file from `file`, `files` and attachment connections while background cleanup removes the S3 object and database record.
+- `workspaceFileDelete` and `userFileDelete` mark the file as `FileStatus.DELETING` and clear `originalSource`. This immediately hides the file from `file`, `files` and attachment connections while background cleanup removes the S3 object and database record.
 
 ## Markdown Embedded Images Pattern
 
@@ -314,7 +318,7 @@ Run both the [`@nest-boot/queue`](/docs/queue) `file` worker and the [`@nest-boo
 pnpm exec nb queue start --queue file --queue schedule
 ```
 
-- **`file` queue (`ImportFileProcessor`)**: Executes asynchronous S3 staging promotions and external URL imports queued by `createWorkspaceFile` and `createUserFile`.
+- **`file` queue (`ImportFileProcessor`)**: Executes asynchronous S3 staging promotions and external URL imports queued by `workspaceFileCreate` and `userFileCreate`.
 - **`schedule` queue (`FileRetentionScheduler`)**:
   - Every minute (`* * * * *`): Re-dispatches stalled `PENDING` imports so transient Redis outages never strand uploads.
   - Every hour (`0 * * * *`): Deletes S3 objects and PostgreSQL rows for files marked `FileStatus.DELETING`, orphaned files whose owning `User` or `Workspace` was deleted (`user_id IS NULL AND workspace_id IS NULL`), and abandoned uploads older than 24 hours.

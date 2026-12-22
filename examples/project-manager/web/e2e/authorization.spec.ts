@@ -24,11 +24,11 @@ test("limits user detail queries and actions to the administrator's abilities", 
       currentUser: { id: string };
     }>(page.request, "query { currentUser { id } }");
     await signInAsE2eAdministrator(adminPage);
-    const { createUser: target } = await graphqlRequest<{
-      createUser: { id: string };
+    const { userCreate: target } = await graphqlRequest<{
+      userCreate: { id: string };
     }>(
       adminPage.request,
-      "mutation ($input: CreateUserInput!) { createUser(input: $input) { id } }",
+      "mutation ($input: UserCreateInput!) { userCreate(input: $input) { id } }",
       {
         input: {
           email: `${seed}-target@example.com`,
@@ -40,7 +40,7 @@ test("limits user detail queries and actions to the administrator's abilities", 
     const setPermissions = async (permissions: Array<string>) => {
       await graphqlRequest(
         adminPage.request,
-        "mutation ($id: ID!, $input: SetUserPermissionsInput!) { setUserPermissions(id: $id, input: $input) { id } }",
+        "mutation ($id: ID!, $input: UserPermissionsSetInput!) { userPermissionsSet(id: $id, input: $input) { id } }",
         { id: currentUser.id, input: { permissions } },
       );
     };
@@ -83,10 +83,8 @@ test("limits user detail queries and actions to the administrator's abilities", 
     const updateResponse = page.waitForResponse(
       (response) =>
         response.url().endsWith("/graphql") &&
-        response
-          .request()
-          .postData()
-          ?.includes("updateManagedUserFromUserRoute") === true,
+        response.request().postData()?.includes("userUpdateFromUserRoute") ===
+          true,
     );
     await page
       .locator('[data-slot="card"]')
@@ -146,7 +144,7 @@ test("limits user detail queries and actions to the administrator's abilities", 
     // Existing grants stay removable but cannot be granted again by this caller.
     await graphqlRequest(
       adminPage.request,
-      "mutation ($id: ID!, $input: SetUserPermissionsInput!) { setUserPermissions(id: $id, input: $input) { id } }",
+      "mutation ($id: ID!, $input: UserPermissionsSetInput!) { userPermissionsSet(id: $id, input: $input) { id } }",
       { id: target.id, input: { permissions: ["USER__DELETE"] } },
     );
     await page.reload();
@@ -201,7 +199,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
     const headers = { "x-workspace": workspace.id };
     await graphqlRequest(
       ownerPage.request,
-      "mutation ($input: CreateWorkspaceApiKeyInput!) { createWorkspaceApiKey(input: $input) { entity { id } } }",
+      "mutation ($input: WorkspaceApiKeyCreateInput!) { workspaceApiKeyCreate(input: $input) { entity { id } } }",
       { input: { name: "Read-only workspace key", permissions: [] } },
       headers,
     );
@@ -219,7 +217,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
     const denied = await page.request.post("/graphql", {
       headers,
       data: {
-        query: "mutation ($id: ID!) { deleteWorkspace(id: $id) { id } }",
+        query: "mutation ($id: ID!) { workspaceDelete(id: $id) { id } }",
         variables: { id: workspace.id },
       },
     });
@@ -227,7 +225,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
 
     await graphqlRequest(
       ownerPage.request,
-      "mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) { setWorkspaceMemberPermissions(id: $id, input: $input) { id } }",
+      "mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) { workspaceMemberPermissionsSet(id: $id, input: $input) { id } }",
       {
         id: memberId,
         input: {
@@ -293,11 +291,11 @@ test("uses personal API-key abilities for navigation and instance actions", asyn
     email: `${seed}@example.com`,
     name: "Key owner",
   });
-  const { createUserApiKey: key } = await graphqlRequest<{
-    createUserApiKey: { entity: { id: string } };
+  const { userApiKeyCreate: key } = await graphqlRequest<{
+    userApiKeyCreate: { entity: { id: string } };
   }>(
     page.request,
-    "mutation ($input: CreateUserApiKeyInput!) { createUserApiKey(input: $input) { entity { id } } }",
+    "mutation ($input: UserApiKeyCreateInput!) { userApiKeyCreate(input: $input) { entity { id } } }",
     { input: { name: "Conditionally writable key", permissions: [] } },
   );
   // Exercise custom serialized rules; Service authorization is tested separately.

@@ -9,8 +9,8 @@ import { UserFileConnection } from "../dtos/user-file.connection.js";
 import type { UserFileConnectionArgs } from "../dtos/user-file-connection.args.js";
 import type { File } from "../entities/file.entity.js";
 import { UserFile } from "../entities/user-file.entity.js";
-import type { CreateUserFileInput } from "../inputs/create-user-file.input.js";
-import type { UpdateUserFileInput } from "../inputs/update-user-file.input.js";
+import type { UserFileCreateInput } from "../inputs/user-file-create.input.js";
+import type { UserFileUpdateInput } from "../inputs/user-file-update.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import { UserFileRepository } from "../repositories/user-file.repository.js";
@@ -84,16 +84,16 @@ export class UserFileService {
   }
 
   importUserFile(
-    input: CreateUserFileInput,
+    input: UserFileCreateInput,
     options?: { background?: false },
   ): Promise<UserFile & { storageKey: string }>;
   importUserFile(
-    input: CreateUserFileInput,
+    input: UserFileCreateInput,
     options: { background?: boolean },
   ): Promise<UserFile>;
   @PreAuthorize("create", UserFile)
   async importUserFile(
-    input: CreateUserFileInput,
+    input: UserFileCreateInput,
     options: { background?: boolean } = {},
   ): Promise<UserFile> {
     return await this.fileService.importScopedFile(
@@ -109,7 +109,7 @@ export class UserFileService {
   @PreAuthorize("update", UserFile)
   async updateUserFile(
     fileIdOrEntity: IdOrEntity<File>,
-    input: UpdateUserFileInput,
+    input: UserFileUpdateInput,
   ): Promise<UserFile> {
     return await this.fileService.updateScopedFile(
       this.config,

@@ -1,7 +1,7 @@
 import {
-  UpdateWorkspaceFileInput,
   WorkspaceFile,
   WorkspaceFileService,
+  WorkspaceFileUpdateInput,
 } from '@nest-boot/file';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { toZodSchema } from '@nest-boot/validator';
@@ -14,7 +14,7 @@ import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
-  input: toZodSchema(UpdateWorkspaceFileInput).strict(),
+  input: toZodSchema(WorkspaceFileUpdateInput).strict(),
 });
 
 @MastraAuthorize('update', WorkspaceFile)

@@ -31,16 +31,16 @@ import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 
-import { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
 import { IssueConnectionArgs } from '../dtos/issue-connection.args.js';
 import { IssueCountArgs } from '../dtos/issue-count.args.js';
+import { IssueCreateInput } from '../dtos/issue-create.input.js';
 import { IssueHistoryConnection } from '../dtos/issue-history.connection.js';
 import { IssueHistoryConnectionArgs } from '../dtos/issue-history-connection.args.js';
+import { IssueMoveInput } from '../dtos/issue-move.input.js';
 import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
 import { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.args.js';
-import { MoveIssueInput } from '../dtos/move-issue.input.js';
-import { UpdateIssueInput } from '../dtos/update-issue.input.js';
+import { IssueUpdateInput } from '../dtos/issue-update.input.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
@@ -264,10 +264,10 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'Creates a new issue in the current workspace and returns it with its assigned sequential `number`.',
   })
-  async createIssue(
+  async issueCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The issue details to create.' })
-    input: CreateIssueInput,
+    input: IssueCreateInput,
   ) {
     return await this.issueService.createIssue(workspace, input);
   }
@@ -277,7 +277,7 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'Updates an active issue by UUID and returns its updated status. Omitted fields keep their current values.',
   })
-  async updateIssue(
+  async issueUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -288,7 +288,7 @@ export class IssueResolver extends mixinTrashResolver(
     @Args('input', {
       description: 'The partial fields to update on the issue.',
     })
-    input: UpdateIssueInput,
+    input: IssueUpdateInput,
   ) {
     return await this.issueService.updateIssue(workspace, id, input);
   }
@@ -298,7 +298,7 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'Reorders an active issue in manually sorted workspace lists relative to another active issue.',
   })
-  async moveIssue(
+  async issueMove(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -309,7 +309,7 @@ export class IssueResolver extends mixinTrashResolver(
     @Args('input', {
       description: 'Anchor position specifying either `beforeId` or `afterId`.',
     })
-    input: MoveIssueInput,
+    input: IssueMoveInput,
   ) {
     return await this.issueOrderService.moveIssue(workspace, id, input);
   }
@@ -319,7 +319,7 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`.',
   })
-  async moveSubIssue(
+  async subIssueMove(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -331,7 +331,7 @@ export class IssueResolver extends mixinTrashResolver(
       description:
         'Sibling sub-issue anchor specifying either `beforeId` or `afterId`.',
     })
-    input: MoveIssueInput,
+    input: IssueMoveInput,
   ) {
     return await this.issueOrderService.moveSubIssue(workspace, id, input);
   }
@@ -339,9 +339,9 @@ export class IssueResolver extends mixinTrashResolver(
   @PreAuthorize('update', Issue)
   @Mutation(() => Issue, {
     description:
-      'Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `unarchiveIssue`. Fails if the issue is currently in the trash.',
+      'Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `issueUnarchive`. Fails if the issue is currently in the trash.',
   })
-  async archiveIssue(
+  async issueArchive(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -358,7 +358,7 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.',
   })
-  async unarchiveIssue(
+  async issueUnarchive(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -378,7 +378,7 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires workspace update permission) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.',
   })
-  async deleteIssue(
+  async issueDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

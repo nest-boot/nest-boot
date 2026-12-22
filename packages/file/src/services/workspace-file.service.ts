@@ -14,8 +14,8 @@ import { WorkspaceFileConnection } from "../dtos/workspace-file.connection.js";
 import type { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
 import type { File } from "../entities/file.entity.js";
 import { WorkspaceFile } from "../entities/workspace-file.entity.js";
-import type { CreateWorkspaceFileInput } from "../inputs/create-workspace-file.input.js";
-import type { UpdateWorkspaceFileInput } from "../inputs/update-workspace-file.input.js";
+import type { WorkspaceFileCreateInput } from "../inputs/workspace-file-create.input.js";
+import type { WorkspaceFileUpdateInput } from "../inputs/workspace-file-update.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import { WorkspaceFileRepository } from "../repositories/workspace-file.repository.js";
@@ -92,16 +92,16 @@ export class WorkspaceFileService {
   }
 
   importWorkspaceFile(
-    input: CreateWorkspaceFileInput,
+    input: WorkspaceFileCreateInput,
     options?: { background?: false },
   ): Promise<WorkspaceFile & { storageKey: string }>;
   importWorkspaceFile(
-    input: CreateWorkspaceFileInput,
+    input: WorkspaceFileCreateInput,
     options: { background?: boolean },
   ): Promise<WorkspaceFile>;
   @PreAuthorize("create", WorkspaceFile)
   async importWorkspaceFile(
-    input: CreateWorkspaceFileInput,
+    input: WorkspaceFileCreateInput,
     options: { background?: boolean } = {},
   ): Promise<WorkspaceFile> {
     return await this.fileService.importScopedFile(
@@ -118,7 +118,7 @@ export class WorkspaceFileService {
   @PreAuthorize("update", WorkspaceFile)
   async updateWorkspaceFile(
     fileIdOrEntity: IdOrEntity<File>,
-    input: UpdateWorkspaceFileInput,
+    input: WorkspaceFileUpdateInput,
   ): Promise<WorkspaceFile> {
     return await this.fileService.updateScopedFile(
       {

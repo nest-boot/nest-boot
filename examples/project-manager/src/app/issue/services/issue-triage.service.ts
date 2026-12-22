@@ -12,7 +12,7 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 
-import type { TriageIssueInput } from '../dtos/triage-issue.input.js';
+import type { IssueTriageInput } from '../dtos/issue-triage.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueTriageAction } from '../enums/issue-triage-action.enum.js';
@@ -33,7 +33,7 @@ export class IssueTriageService {
   async triage(
     workspace: Workspace | null,
     id: string,
-    { action, until, relatedIssueId }: TriageIssueInput,
+    { action, until, relatedIssueId }: IssueTriageInput,
   ): Promise<Issue> {
     const current = requireWorkspace(workspace);
     if ((action === IssueTriageAction.SNOOZE) !== (until != null)) {

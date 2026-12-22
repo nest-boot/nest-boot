@@ -5,12 +5,12 @@ import type { z } from 'zod';
 
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { CreateCommentInput } from '../dtos/create-comment.input.js';
+import { CommentCreateInput } from '../dtos/comment-create.input.js';
 import { Comment } from '../entities/comment.entity.js';
 import { commentToolResultSchema } from '../schemas/comment-tool-result.schema.js';
 import { CommentService } from '../services/comment.service.js';
 
-const inputSchema = toZodSchema(CreateCommentInput).strict();
+const inputSchema = toZodSchema(CommentCreateInput).strict();
 
 @MastraAuthorize('create', Comment)
 @Injectable()

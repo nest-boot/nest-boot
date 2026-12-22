@@ -8,11 +8,11 @@ import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { createOnce } from '@/app/common/utils/create-once.util.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { CreateProjectInput } from '../dtos/create-project.input.js';
+import { ProjectCreateInput } from '../dtos/project-create.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 
-const inputSchema = toZodSchema(CreateProjectInput).strict();
+const inputSchema = toZodSchema(ProjectCreateInput).strict();
 const outputSchema = z.object({ id: uuidIdSchema, name: z.string() });
 const projectCreation = Symbol('agent-project-creation');
 

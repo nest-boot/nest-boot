@@ -52,7 +52,7 @@ class Issue {
 }
 
 @InputType()
-class CreateIssueInput {
+class IssueCreateInput {
   @Field(() => String)
   title!: string;
 }
@@ -65,7 +65,7 @@ class IssueResolver {
   }
 
   @Mutation(() => Issue)
-  createIssue(@Args("input") input: CreateIssueInput): Issue {
+  issueCreate(@Args("input") input: IssueCreateInput): Issue {
     throw new Error(input.title);
   }
 
@@ -122,7 +122,7 @@ class Issue extends BaseNode {
 }
 
 @InputType({ description: "Input payload for creating a new issue." })
-class CreateIssueInput {
+class IssueCreateInput {
   @Field(() => String, { description: "Short summary title of the issue." })
   title!: string;
 }
@@ -147,12 +147,12 @@ class IssueResolver {
   @Mutation(() => Issue, {
     description: "Creates a new issue in the current workspace.",
   })
-  createIssue(
+  issueCreate(
     @Args("input", {
-      type: () => CreateIssueInput,
+      type: () => IssueCreateInput,
       description: "Fields for creating the issue.",
     })
-    input: CreateIssueInput,
+    input: IssueCreateInput,
   ): Issue {
     throw new Error(input.title);
   }

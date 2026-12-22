@@ -15,9 +15,9 @@ import { ensureTestI18n, renderWithRouter } from "./test-providers";
 import type { MockedResponse } from "@apollo/client/testing";
 import type { Workspace } from "@/components/thread-ui/sidebar-account-menu";
 
-const SIGN_OUT_MUTATION = graphql(`
-  mutation signOutFromSidebarUser {
-    signOut
+const AUTH_SIGN_OUT_FROM_SIDEBAR_USER = graphql(`
+  mutation authSignOutFromSidebarUser {
+    authSignOut
   }
 `);
 
@@ -248,10 +248,10 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
       },
       {
         request: {
-          query: SIGN_OUT_MUTATION,
+          query: AUTH_SIGN_OUT_FROM_SIDEBAR_USER,
         },
         result: {
-          data: { signOut: true },
+          data: { authSignOut: true },
         },
       },
     ];

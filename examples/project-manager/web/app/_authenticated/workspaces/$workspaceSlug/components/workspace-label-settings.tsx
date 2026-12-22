@@ -94,7 +94,7 @@ function WorkspaceLabels({
     context,
     fetchPolicy: "no-cache",
   });
-  const [remove, { loading: removing }] = useMutation(documents.remove, {
+  const [labelDelete, { loading: removing }] = useMutation(documents.remove, {
     context,
   });
 
@@ -114,7 +114,7 @@ function WorkspaceLabels({
     if (!confirmed) return;
     setFailed(false);
     try {
-      await remove({ variables: { id: label.id } });
+      await labelDelete({ variables: { id: label.id } });
       setEditing(undefined);
       await refresh();
     } catch {
@@ -203,8 +203,8 @@ function LabelForm({
   const { t } = useTranslation(["label", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
-  const [create] = useMutation(documents.create, { context });
-  const [update] = useMutation(documents.update, { context });
+  const [labelCreate] = useMutation(documents.create, { context });
+  const [labelUpdate] = useMutation(documents.update, { context });
   const { pending, failed, submit } = useFormRequest();
   return (
     <form
@@ -216,8 +216,8 @@ function LabelForm({
             color: formValue(data, "color"),
             description: formValue(data, "description") || null,
           };
-          if (label) await update({ variables: { id: label.id, input } });
-          else await create({ variables: { input } });
+          if (label) await labelUpdate({ variables: { id: label.id, input } });
+          else await labelCreate({ variables: { input } });
           await saved();
         })
       }

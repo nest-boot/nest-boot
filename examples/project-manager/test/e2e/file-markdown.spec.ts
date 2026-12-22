@@ -37,7 +37,7 @@ describe('File Markdown (e2e)', () => {
       'base64',
     );
     const uploadMutation =
-      'mutation ($input: [TemporaryFileUploadInput!]!) { createTemporaryFileUploads(input: $input) { resourceUrl fields { name value } } }';
+      'mutation ($input: [TemporaryFileUploadCreateInput!]!) { temporaryFileUploadCreate(input: $input) { resourceUrl fields { name value } } }';
     const uploadVariables = {
       input: [
         {
@@ -58,7 +58,7 @@ describe('File Markdown (e2e)', () => {
     });
     expectNoGraphQLErrors(uploadResult);
     const [upload, textUpload] = uploadResult.body.data
-      .createTemporaryFileUploads as {
+      .temporaryFileUploadCreate as {
       resourceUrl: string;
       fields: { name: string; value: string }[];
     }[];
@@ -100,23 +100,23 @@ describe('File Markdown (e2e)', () => {
     };
     const createImage = async (imageScope: typeof scope) => {
       const result = await gql(
-        'mutation ($source: String!) { createWorkspaceFile(input: {originalSource: $source, filename: "Draft screenshot.png"}) { id status url } }',
+        'mutation ($source: String!) { workspaceFileCreate(input: {originalSource: $source, filename: "Draft screenshot.png"}) { id status url } }',
         { ...imageScope, variables: { source: upload.resourceUrl } },
       );
       expectNoGraphQLErrors(result);
-      expect(result.body.data.createWorkspaceFile).toMatchObject({
+      expect(result.body.data.workspaceFileCreate).toMatchObject({
         status: 'PENDING',
         url: null,
       });
       return await readReadyFile(
-        result.body.data.createWorkspaceFile.id as string,
+        result.body.data.workspaceFileCreate.id as string,
         imageScope,
       );
     };
     const firstImage = await createImage(scope);
     const body = `![Screenshot](${firstImage.url})\n`;
     const createIssueMutation =
-      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id description } }';
+      'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id description } }';
     const creation = await gql(createIssueMutation, {
       ...scope,
       variables: {
@@ -129,8 +129,8 @@ describe('File Markdown (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(creation);
-    const issueId = creation.body.data.createIssue.id as string;
-    const managedDescription = creation.body.data.createIssue
+    const issueId = creation.body.data.issueCreate.id as string;
+    const managedDescription = creation.body.data.issueCreate
       .description as string;
     const link = /\]\((\/files\/[^\s)]+)\)/.exec(managedDescription)?.[1] ?? '';
     const downloadPath = new URL(link, ctx.baseUrl).pathname;
@@ -177,7 +177,7 @@ describe('File Markdown (e2e)', () => {
       { node: { id: fileId } },
     ]);
     const renamed = await gql(
-      'mutation ($id: ID!, $input: UpdateWorkspaceFileInput!) { updateWorkspaceFile(id: $id, input: $input) { id filename alt } }',
+      'mutation ($id: ID!, $input: WorkspaceFileUpdateInput!) { workspaceFileUpdate(id: $id, input: $input) { id filename alt } }',
       {
         ...scope,
         variables: {
@@ -187,7 +187,7 @@ describe('File Markdown (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.updateWorkspaceFile).toEqual({
+    expect(renamed.body.data.workspaceFileUpdate).toEqual({
       id: fileId,
       filename: 'Final screenshot.png',
       alt: 'Screenshot',
@@ -197,7 +197,7 @@ describe('File Markdown (e2e)', () => {
       { node: { id: fileId } },
     ]);
     const deleteMutation =
-      'mutation ($id: ID!) { deleteWorkspaceFile(id: $id) }';
+      'mutation ($id: ID!) { workspaceFileDelete(id: $id) }';
     const notes = Buffer.from('project note');
     const notesPath = new URL(textUpload.resourceUrl).pathname;
     const notesProof = textUpload.fields.find(
@@ -206,7 +206,7 @@ describe('File Markdown (e2e)', () => {
     imageFixtures.set(notesPath, notes);
     temporaryImageTokens.set(notesPath, notesProof?.value ?? '');
     const createdFile = await gql(
-      'mutation ($input: CreateWorkspaceFileInput!) { createWorkspaceFile(input: $input) { id filename mimeType size url } }',
+      'mutation ($input: WorkspaceFileCreateInput!) { workspaceFileCreate(input: $input) { id filename mimeType size url } }',
       {
         ...scope,
         variables: {
@@ -219,7 +219,7 @@ describe('File Markdown (e2e)', () => {
     );
     expectNoGraphQLErrors(createdFile);
     const readyNotes = await readReadyFile(
-      createdFile.body.data.createWorkspaceFile.id as string,
+      createdFile.body.data.workspaceFileCreate.id as string,
       scope,
     );
     expect(readyNotes).toMatchObject({
@@ -227,7 +227,7 @@ describe('File Markdown (e2e)', () => {
       mimeType: 'text/plain',
       size: notes.length,
     });
-    const standaloneId = createdFile.body.data.createWorkspaceFile.id as string;
+    const standaloneId = createdFile.body.data.workspaceFileCreate.id as string;
     expect(standaloneId).not.toBe(fileId);
     const scopedEm = ctx.migrationOrm.em.fork({
       session: {
@@ -272,7 +272,7 @@ describe('File Markdown (e2e)', () => {
         variables: { id: standaloneId },
       });
       expectNoGraphQLErrors(deletion);
-      expect(deletion.body.data.deleteWorkspaceFile).toBe(standaloneId);
+      expect(deletion.body.data.workspaceFileDelete).toBe(standaloneId);
       await expect(
         runRetentionSchedules(['FileRetentionScheduler.purgeDeletedFiles']),
       ).rejects.toThrow('Could not clean up deleted files');
@@ -316,11 +316,11 @@ describe('File Markdown (e2e)', () => {
       ),
     ).toEqual([]);
     const comment = await gql(
-      'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
+      'mutation ($input: CommentCreateInput!) { commentCreate(input: $input) { id } }',
       { ...scope, variables: { input: { issueId, body: managedDescription } } },
     );
     expectNoGraphQLErrors(comment);
-    const commentId = comment.body.data.createComment.id as string;
+    const commentId = comment.body.data.commentCreate.id as string;
     expect(
       await ctx.migrationOrm.em.execute(
         `select 'comment' as owner_type, comment_id as owner_id from comment_body_files where file_id = ?
@@ -340,7 +340,7 @@ describe('File Markdown (e2e)', () => {
     const original = await issueLinks();
     expect(original).toEqual([{ id: expect.any(String), file_id: fileId }]);
     const updateDescription =
-      'mutation ($id: ID!, $description: String!) { updateIssue(id: $id, input: { description: $description }) { id } }';
+      'mutation ($id: ID!, $description: String!) { issueUpdate(id: $id, input: { description: $description }) { id } }';
     expectNoGraphQLErrors(
       await gql(updateDescription, {
         ...scope,
@@ -562,11 +562,11 @@ describe('File Markdown (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(otherAttachment);
-    const otherDownload = otherAttachment.body.data.createIssue
+    const otherDownload = otherAttachment.body.data.issueCreate
       .description as string;
     expect(otherDownload).toContain('/files/files/');
     expect(otherDownload).not.toContain(downloadPath);
-    const otherIssueId = otherAttachment.body.data.createIssue.id as string;
+    const otherIssueId = otherAttachment.body.data.issueCreate.id as string;
     const otherFileId = /#file=([0-9a-f-]+)/.exec(otherDownload)?.[1] ?? '';
     for (const [ownerId, targetFileId] of [
       [otherIssueId, fileId],
@@ -590,7 +590,7 @@ describe('File Markdown (e2e)', () => {
     }
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id } }',
+        'mutation ($input: CommentCreateInput!) { commentCreate(input: $input) { id } }',
         {
           ...otherScope,
           variables: { input: { issueId: otherIssueId, body: otherDownload } },
@@ -598,7 +598,7 @@ describe('File Markdown (e2e)', () => {
       ),
     );
     const removeIssue =
-      'mutation ($id: ID!, $permanent: Boolean!) { deleteIssue(id: $id, permanentlyDelete: $permanent) }';
+      'mutation ($id: ID!, $permanent: Boolean!) { issueDelete(id: $id, permanentlyDelete: $permanent) }';
     for (const permanent of [false, true]) {
       expectNoGraphQLErrors(
         await gql(removeIssue, {
@@ -642,11 +642,11 @@ describe('File Markdown (e2e)', () => {
         },
       });
       expectNoGraphQLErrors(copied);
-      expect(copied.body.data.createIssue.description).toBe(placeholder);
+      expect(copied.body.data.issueCreate.description).toBe(placeholder);
     }
-    const updateDrafts = `mutation ($issueId: ID!, $commentId: ID!, $issue: UpdateIssueInput!, $comment: UpdateCommentInput!) {
-        updateIssue(id: $issueId, input: $issue) { id }
-        updateComment(id: $commentId, input: $comment) { id }
+    const updateDrafts = `mutation ($issueId: ID!, $commentId: ID!, $issue: IssueUpdateInput!, $comment: CommentUpdateInput!) {
+        issueUpdate(id: $issueId, input: $issue) { id }
+        commentUpdate(id: $commentId, input: $comment) { id }
       }`;
     const saved = await gql(updateDrafts, {
       ...scope,
@@ -726,14 +726,14 @@ describe('File Markdown (e2e)', () => {
     expect((await fetch(redirect.headers.location)).status).toBe(404);
 
     const workspaceFile = await gql(
-      'mutation ($source: String!) { createWorkspaceFile(input: { originalSource: $source }) { id url } }',
+      'mutation ($source: String!) { workspaceFileCreate(input: { originalSource: $source }) { id url } }',
       { ...scope, variables: { source: textUpload.resourceUrl } },
     );
     expectNoGraphQLErrors(workspaceFile);
     const workspaceFilePath = new URL(
       (
         await readReadyFile(
-          workspaceFile.body.data.createWorkspaceFile.id as string,
+          workspaceFile.body.data.workspaceFileCreate.id as string,
           scope,
         )
       ).url,
@@ -753,7 +753,7 @@ describe('File Markdown (e2e)', () => {
       ),
     ).rejects.toThrow(/row.level security/i);
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { deleteWorkspace(id: $id) { id } }', {
+      await gql('mutation ($id: ID!) { workspaceDelete(id: $id) { id } }', {
         ...scope,
         variables: { id: workspace.id },
       }),

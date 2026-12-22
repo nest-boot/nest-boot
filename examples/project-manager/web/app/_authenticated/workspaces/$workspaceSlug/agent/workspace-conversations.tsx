@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/thread-ui/button";
 import { isAccessDenied } from "@/lib/auth-errors";
 import {
+  agentConversationCreateMutation,
   agentConversations,
   agentRequestContext,
-  createAgentConversation,
 } from "./agent-operations";
 import { ConversationChat } from "./conversation-chat";
 
@@ -30,7 +30,9 @@ export function WorkspaceConversations({
     context,
     fetchPolicy: "no-cache",
   });
-  const [create, { loading: creating }] = useMutation(createAgentConversation);
+  const [agentConversationCreate, { loading: creating }] = useMutation(
+    agentConversationCreateMutation,
+  );
 
   useEffect(() => () => creation.current?.abort(), []);
 
@@ -48,7 +50,7 @@ export function WorkspaceConversations({
     creation.current = controller;
     setCreateFailed(false);
     try {
-      const { data } = await create({
+      const { data } = await agentConversationCreate({
         context: { ...context, fetchOptions: { signal: controller.signal } },
       });
       if (controller.signal.aborted) return;
@@ -56,7 +58,7 @@ export function WorkspaceConversations({
         setCreateFailed(true);
         return;
       }
-      selectConversation(data.createAgentConversation.id);
+      selectConversation(data.agentConversationCreate.id);
       refreshConversations();
     } catch {
       if (!controller.signal.aborted) setCreateFailed(true);

@@ -5,9 +5,9 @@ import { page } from "vitest/browser";
 import { MarkdownField } from "@/app/_authenticated/workspaces/$workspaceSlug/components/markdown-field";
 import { SelectedWorkspaceProvider } from "@/app/_authenticated/workspaces/$workspaceSlug/contexts/selected-workspace-context";
 import {
-  CreateWorkspaceFileDocument,
   FileImportStatusDocument,
-  RequestTemporaryUploadDocument,
+  TemporaryFileUploadCreateDocument,
+  WorkspaceFileCreateDocument,
 } from "@/gql/graphql";
 import enFile from "../../../locales/en/file.json";
 import zhFile from "../../../locales/zh/file.json";
@@ -28,7 +28,7 @@ it.each(["en", "zh"] as const)(
       .spyOn(window, "fetch")
       .mockResolvedValue(new Response(null, { status: 204 }));
     const accepted = vi.fn(() => ({
-      data: { createWorkspaceFile: { id: "accepted-id" } },
+      data: { workspaceFileCreate: { id: "accepted-id" } },
     }));
     const read = {
       query: FileImportStatusDocument,
@@ -39,7 +39,7 @@ it.each(["en", "zh"] as const)(
         mocks={[
           {
             request: {
-              query: RequestTemporaryUploadDocument,
+              query: TemporaryFileUploadCreateDocument,
               variables: {
                 input: [
                   { name: file.name, mimeType: file.type, fileSize: file.size },
@@ -48,7 +48,7 @@ it.each(["en", "zh"] as const)(
             },
             result: {
               data: {
-                createTemporaryFileUploads: [
+                temporaryFileUploadCreate: [
                   {
                     url: uploadUrl,
                     resourceUrl: originalSource,
@@ -60,7 +60,7 @@ it.each(["en", "zh"] as const)(
           },
           {
             request: {
-              query: CreateWorkspaceFileDocument,
+              query: WorkspaceFileCreateDocument,
               variables: { input: { filename: "image.png", originalSource } },
             },
             result: accepted,

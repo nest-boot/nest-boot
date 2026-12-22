@@ -12,7 +12,7 @@ test.describe("email authentication", () => {
     let password: string | undefined;
     await page.route("**/graphql", async (route) => {
       const request = route.request().postDataJSON();
-      if (request.operationName === "signInFromLoginForm") {
+      if (request.operationName === "authSignInFromLoginForm") {
         password = request.variables.input.password;
         await route.fulfill({
           json: { errors: [{ message: "Invalid credentials" }] },
@@ -39,7 +39,7 @@ test.describe("email authentication", () => {
         await route.fulfill({
           json: { data: { passwordPolicy: { minLength: 6, maxLength: 10 } } },
         });
-      } else if (request.operationName === "signUpFromLoginForm") {
+      } else if (request.operationName === "authSignUpFromLoginForm") {
         submissions++;
         await route.fulfill({
           json: { errors: [{ message: "Registration intercepted" }] },
@@ -203,7 +203,7 @@ test.describe("email authentication", () => {
       await graphqlRequest(
         otherContext.request,
         `mutation($input: AuthSignInInput!) {
-        signIn(input: $input) { token }
+        authSignIn(input: $input) { token }
       }`,
         { input: { email, password: resetPassword } },
       );
@@ -331,7 +331,7 @@ test.describe("email authentication", () => {
         };
       };
 
-      if (body.operationName !== "signInSocialFromLoginForm") {
+      if (body.operationName !== "authSocialSignInFromLoginForm") {
         await route.continue();
         return;
       }
@@ -348,7 +348,7 @@ test.describe("email authentication", () => {
         contentType: "application/json",
         body: JSON.stringify({
           data: {
-            signInSocial: {
+            authSocialSignIn: {
               redirect: true,
               url: new URL("/auth/forgot-password", baseURL).href,
             },

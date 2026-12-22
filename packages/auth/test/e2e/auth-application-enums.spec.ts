@@ -116,7 +116,7 @@ async function check(app: INestApplication, name: string, other: string) {
   assert(isEnumType(role));
   expect(role.coerceInputValue(name.toUpperCase())).toBe(name);
   expect(() => role.coerceInputValue(other.toUpperCase())).toThrow();
-  const input = schema.getType("SetUserRolesInput");
+  const input = schema.getType("UserRolesSetInput");
   assert(isInputObjectType(input));
   expect(coerceInputValue({ roles: [name.toUpperCase()] }, input)).toEqual({
     roles: [name],

@@ -12,7 +12,7 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import { CycleConnection } from '../dtos/cycle.connection.js';
 import { CycleConnectionArgs } from '../dtos/cycle-connection.args.js';
-import { EnableCyclesInput } from '../dtos/enable-cycles.input.js';
+import { CyclesEnableInput } from '../dtos/cycles-enable.input.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { CycleService } from '../services/cycle.service.js';
 import { addCycleDays } from '../utils/add-cycle-days.util.js';
@@ -66,12 +66,12 @@ export class CycleResolver {
     description:
       'Starts recurring cycles in the current workspace and returns cycle one. Requires workspace update and cycle read permissions.',
   })
-  async enableCycles(
+  async cyclesEnable(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', {
       description: 'First day and length of the recurring cycles.',
     })
-    input: EnableCyclesInput,
+    input: CyclesEnableInput,
   ) {
     return await this.cycleService.enable(workspace, input);
   }

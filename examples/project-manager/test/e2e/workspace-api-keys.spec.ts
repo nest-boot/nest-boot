@@ -36,7 +36,7 @@ describe('Workspace API keys (e2e)', () => {
         );
       expect(await readKey()).toEqual([{ id: key.entity.id }]);
       const response = await gql(
-        `mutation($id: ID!) { deleteWorkspace(id: $id) { id } ${followingMutation ? 'stopImpersonating { id }' : ''} }`,
+        `mutation($id: ID!) { workspaceDelete(id: $id) { id } ${followingMutation ? 'userImpersonationStop { id }' : ''} }`,
         {
           bearerToken: key.apiKey,
           workspaceId: workspace.id,
@@ -45,7 +45,7 @@ describe('Workspace API keys (e2e)', () => {
       );
       if (followingMutation) {
         expectGraphQLError(response);
-        expect(response.body.errors[0].path).toEqual(['stopImpersonating']);
+        expect(response.body.errors[0].path).toEqual(['userImpersonationStop']);
         expect(response.body.errors[0].extensions.code).toBe('UNAUTHORIZED');
       } else {
         expectNoGraphQLErrors(response);
@@ -228,8 +228,11 @@ describe('Workspace API keys (e2e)', () => {
 
     const renamed = await gql(
       /* GraphQL */ `
-        mutation UpdateApiKey($id: ID!, $input: UpdateWorkspaceApiKeyInput!) {
-          updateWorkspaceApiKey(id: $id, input: $input) {
+        mutation WorkspaceApiKeyUpdate(
+          $id: ID!
+          $input: WorkspaceApiKeyUpdateInput!
+        ) {
+          workspaceApiKeyUpdate(id: $id, input: $input) {
             id
             name
           }
@@ -253,7 +256,7 @@ describe('Workspace API keys (e2e)', () => {
     );
 
     expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.updateWorkspaceApiKey).toEqual({
+    expect(renamed.body.data.workspaceApiKeyUpdate).toEqual({
       id: createdKey.entity.id,
       name: 'Renamed runtime key',
     });
@@ -289,7 +292,7 @@ describe('Workspace API keys (e2e)', () => {
     const updated = await gql(
       /* GraphQL */ `
         mutation ($workspaceId: ID!) {
-          updateWorkspace(
+          workspaceUpdate(
             id: $workspaceId
             input: { name: "Updated by API Key" }
           ) {
@@ -305,7 +308,7 @@ describe('Workspace API keys (e2e)', () => {
     );
 
     expectNoGraphQLErrors(updated);
-    expect(updated.body.data.updateWorkspace).toEqual({
+    expect(updated.body.data.workspaceUpdate).toEqual({
       id: workspace.id,
     });
     expect(
@@ -318,7 +321,7 @@ describe('Workspace API keys (e2e)', () => {
     const denied = await gql(
       /* GraphQL */ `
         mutation ($workspaceId: ID!) {
-          deleteWorkspace(id: $workspaceId) {
+          workspaceDelete(id: $workspaceId) {
             id
           }
         }
@@ -334,8 +337,8 @@ describe('Workspace API keys (e2e)', () => {
 
     const disabled = await gql(
       /* GraphQL */ `
-        mutation RevokeApiKey($id: ID!) {
-          revokeWorkspaceApiKey(id: $id) {
+        mutation WorkspaceApiKeyRevoke($id: ID!) {
+          workspaceApiKeyRevoke(id: $id) {
             id
             revokedAt
           }
@@ -351,7 +354,7 @@ describe('Workspace API keys (e2e)', () => {
     );
 
     expectNoGraphQLErrors(disabled);
-    expect(disabled.body.data.revokeWorkspaceApiKey.revokedAt).toEqual(
+    expect(disabled.body.data.workspaceApiKeyRevoke.revokedAt).toEqual(
       expect.any(String),
     );
 
@@ -391,8 +394,8 @@ describe('Workspace API keys (e2e)', () => {
 
     const rejectedCreate = await gql(
       /* GraphQL */ `
-        mutation CreateApiKey($input: CreateWorkspaceApiKeyInput!) {
-          createWorkspaceApiKey(input: $input) {
+        mutation WorkspaceApiKeyCreate($input: WorkspaceApiKeyCreateInput!) {
+          workspaceApiKeyCreate(input: $input) {
             apiKey
           }
         }
@@ -417,8 +420,11 @@ describe('Workspace API keys (e2e)', () => {
     });
     const rejectedUpdate = await gql(
       /* GraphQL */ `
-        mutation UpdateApiKey($id: ID!, $input: UpdateWorkspaceApiKeyInput!) {
-          updateWorkspaceApiKey(id: $id, input: $input) {
+        mutation WorkspaceApiKeyUpdate(
+          $id: ID!
+          $input: WorkspaceApiKeyUpdateInput!
+        ) {
+          workspaceApiKeyUpdate(id: $id, input: $input) {
             id
           }
         }
@@ -571,7 +577,7 @@ describe('Workspace API keys (e2e)', () => {
         currentWorkspaceMember: null,
       });
       const denied = await gql(
-        'mutation($id: ID!) { updateWorkspace(id: $id, input: {name: "Denied"}) {id} }',
+        'mutation($id: ID!) { workspaceUpdate(id: $id, input: {name: "Denied"}) {id} }',
         {
           bearerToken: key.apiKey,
           workspaceId: otherWorkspace.id,

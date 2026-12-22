@@ -3,20 +3,20 @@ import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
-import { createApp, createSkillResolver } from "../rate-limit-app.fixture.js";
+import { createApp, skillCreateResolver } from "../rate-limit-app.fixture.js";
 
 describe("Yoga validation with rate limiting", () => {
   let baselineApp: INestApplication | undefined;
   let rateLimitedApp: INestApplication | undefined;
   const driver = new MemoryGraphQLRateLimitDriver();
   const createSkillMutation = /* GraphQL */ `
-    mutation CreateSkill($input: CreateSkillInput!) {
-      createSkill(input: $input)
+    mutation SkillCreate($input: SkillCreateInput!) {
+      skillCreate(input: $input)
     }
   `;
   const createDetailedSkillMutation = /* GraphQL */ `
-    mutation CreateDetailedSkill($input: CreateDetailedSkillInput!) {
-      createDetailedSkill(input: $input)
+    mutation DetailedSkillCreate($input: DetailedSkillCreateInput!) {
+      detailedSkillCreate(input: $input)
     }
   `;
 
@@ -44,7 +44,7 @@ describe("Yoga validation with rate limiting", () => {
   });
   beforeEach(() => {
     driver.close();
-    createSkillResolver.mockClear();
+    skillCreateResolver.mockClear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -83,7 +83,7 @@ describe("Yoga validation with rate limiting", () => {
     expect(rateLimited.status).toBe(baseline.status);
     expect(rateLimited.body).toEqual(baseline.body);
 
-    expect(createSkillResolver).not.toHaveBeenCalled();
+    expect(skillCreateResolver).not.toHaveBeenCalled();
     expect(adjust).not.toHaveBeenCalled();
   });
 
@@ -107,7 +107,7 @@ describe("Yoga validation with rate limiting", () => {
       ],
     });
 
-    expect(createSkillResolver).not.toHaveBeenCalled();
+    expect(skillCreateResolver).not.toHaveBeenCalled();
 
     const validResponse = await rateLimitedHttp
       .post("/graphql")

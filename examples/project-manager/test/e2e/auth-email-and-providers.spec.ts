@@ -45,8 +45,8 @@ describe('Authentication email and providers (e2e)', () => {
 
     const socialSignIn = await gql(
       /* GraphQL */ `
-        mutation SignInSocial($input: AuthSignInSocialInput!) {
-          signInSocial(input: $input) {
+        mutation AuthSocialSignIn($input: AuthSocialSignInInput!) {
+          authSocialSignIn(input: $input) {
             redirect
             url
             token
@@ -68,12 +68,12 @@ describe('Authentication email and providers (e2e)', () => {
     );
 
     expectNoGraphQLErrors(socialSignIn);
-    expect(socialSignIn.body.data.signInSocial).toMatchObject({
+    expect(socialSignIn.body.data.authSocialSignIn).toMatchObject({
       redirect: false,
       token: null,
       user: null,
     });
-    expect(new URL(socialSignIn.body.data.signInSocial.url).origin).toBe(
+    expect(new URL(socialSignIn.body.data.authSocialSignIn.url).origin).toBe(
       'https://github.com',
     );
     expect(collectRawSetCookies(socialSignIn).length).toBeGreaterThan(0);
@@ -208,7 +208,7 @@ describe('Authentication email and providers (e2e)', () => {
   it('rejects registration user relations before creating an account', async () => {
     const email = uniqueEmail('graphql-signup-relations');
     const response = await gql(
-      'mutation($input: AuthSignUpInput!) { signUp(input: $input) { user { accounts(first: 1) { edges { node { id } } } } } }',
+      'mutation($input: AuthSignUpInput!) { authSignUp(input: $input) { user { accounts(first: 1) { edges { node { id } } } } } }',
       {
         variables: {
           input: {
@@ -223,7 +223,7 @@ describe('Authentication email and providers (e2e)', () => {
       expect.arrayContaining([
         expect.objectContaining({
           message: expect.stringContaining(
-            'Cannot query field "user" on type "SignUpPayload"',
+            'Cannot query field "user" on type "AuthSignUpPayload"',
           ),
         }),
       ]),
@@ -240,8 +240,8 @@ describe('Authentication email and providers (e2e)', () => {
     const password = 'correct-horse-battery-staple';
     const registered = await gql(
       /* GraphQL */ `
-        mutation SignUp($input: AuthSignUpInput!) {
-          signUp(input: $input) {
+        mutation AuthSignUp($input: AuthSignUpInput!) {
+          authSignUp(input: $input) {
             id
             token
           }
@@ -255,7 +255,7 @@ describe('Authentication email and providers (e2e)', () => {
     );
 
     expectNoGraphQLErrors(registered);
-    expect(registered.body.data.signUp).toEqual({
+    expect(registered.body.data.authSignUp).toEqual({
       id: expect.any(String),
       token: null,
     });
@@ -263,7 +263,7 @@ describe('Authentication email and providers (e2e)', () => {
       .getConnection()
       .execute('select id, name, email from "user" where email = ?', [email]);
     expect(registeredUsers).toEqual([
-      { id: registered.body.data.signUp.id, name: 'GraphQL User', email },
+      { id: registered.body.data.authSignUp.id, name: 'GraphQL User', email },
     ]);
     const unauthenticated = await gql('query { currentUser { id } }', {
       cookies: collectSetCookies(registered),
@@ -274,8 +274,8 @@ describe('Authentication email and providers (e2e)', () => {
 
     const loggedIn = await gql(
       /* GraphQL */ `
-        mutation SignIn($input: AuthSignInInput!) {
-          signIn(input: $input) {
+        mutation AuthSignIn($input: AuthSignInInput!) {
+          authSignIn(input: $input) {
             token
             user {
               id
@@ -317,13 +317,13 @@ describe('Authentication email and providers (e2e)', () => {
     );
 
     expectNoGraphQLErrors(loggedIn);
-    expect(loggedIn.body.data.signIn.user.email).toBe(email);
-    expect(loggedIn.body.data.signIn.user.roles).toEqual(['USER']);
-    expect(loggedIn.body.data.signIn.user.sessions.edges[0].node.current).toBe(
-      true,
-    );
+    expect(loggedIn.body.data.authSignIn.user.email).toBe(email);
+    expect(loggedIn.body.data.authSignIn.user.roles).toEqual(['USER']);
     expect(
-      loggedIn.body.data.signIn.user.accounts.edges[0].node.providerId,
+      loggedIn.body.data.authSignIn.user.sessions.edges[0].node.current,
+    ).toBe(true);
+    expect(
+      loggedIn.body.data.authSignIn.user.accounts.edges[0].node.providerId,
     ).toBe('credential');
     expect(cookies.length).toBeGreaterThan(0);
     expect(sessionCookie).toBeDefined();
@@ -372,8 +372,8 @@ describe('Authentication email and providers (e2e)', () => {
 
     const revokedSession = await gql(
       /* GraphQL */ `
-        mutation RevokeSession($sessionId: ID!) {
-          revokeCurrentUserSession(id: $sessionId)
+        mutation CurrentUserSessionRevoke($sessionId: ID!) {
+          currentUserSessionRevoke(id: $sessionId)
         }
       `,
       {
@@ -383,7 +383,7 @@ describe('Authentication email and providers (e2e)', () => {
     );
 
     expectNoGraphQLErrors(revokedSession);
-    expect(revokedSession.body.data.revokeCurrentUserSession).toBe(true);
+    expect(revokedSession.body.data.currentUserSessionRevoke).toBe(true);
     const revokedIdentity = await gql('query { currentUser { id } }', {
       cookies: otherCookies,
     });
@@ -393,8 +393,10 @@ describe('Authentication email and providers (e2e)', () => {
     const changedPassword = 'graphql-changed-password';
     const passwordChanged = await gql(
       /* GraphQL */ `
-        mutation ChangePassword($input: AuthChangePasswordInput!) {
-          changeCurrentUserPassword(input: $input) {
+        mutation CurrentUserPasswordChange(
+          $input: CurrentUserPasswordChangeInput!
+        ) {
+          currentUserPasswordChange(input: $input) {
             token
           }
         }
@@ -414,7 +416,7 @@ describe('Authentication email and providers (e2e)', () => {
 
     expectNoGraphQLErrors(passwordChanged);
     expect(
-      passwordChanged.body.data.changeCurrentUserPassword.token,
+      passwordChanged.body.data.currentUserPasswordChange.token,
     ).toBeTypeOf('string');
     expect(replacementCookies.length).toBeGreaterThan(0);
     expect((await signInWithEmail({ email, password })).status).toBe(401);
@@ -424,8 +426,10 @@ describe('Authentication email and providers (e2e)', () => {
 
     const passwordResetRequested = await gql(
       /* GraphQL */ `
-        mutation RequestPasswordReset($input: AuthRequestPasswordResetInput!) {
-          requestPasswordReset(input: $input) {
+        mutation AuthPasswordResetRequest(
+          $input: AuthPasswordResetRequestInput!
+        ) {
+          authPasswordResetRequest(input: $input) {
             status
           }
         }
@@ -441,9 +445,9 @@ describe('Authentication email and providers (e2e)', () => {
     );
 
     expectNoGraphQLErrors(passwordResetRequested);
-    expect(passwordResetRequested.body.data.requestPasswordReset.status).toBe(
-      true,
-    );
+    expect(
+      passwordResetRequested.body.data.authPasswordResetRequest.status,
+    ).toBe(true);
 
     const passwordResetUrl = new URL(
       await waitForEmailUrl(email, 'Reset your password'),
@@ -466,8 +470,8 @@ describe('Authentication email and providers (e2e)', () => {
     const resetPassword = 'graphql-reset-password';
     const passwordReset = await gql(
       /* GraphQL */ `
-        mutation ResetPassword($input: AuthResetPasswordInput!) {
-          resetPassword(input: $input)
+        mutation AuthPasswordReset($input: AuthPasswordResetInput!) {
+          authPasswordReset(input: $input)
         }
       `,
       {
@@ -481,7 +485,7 @@ describe('Authentication email and providers (e2e)', () => {
     );
 
     expectNoGraphQLErrors(passwordReset);
-    expect(passwordReset.body.data.resetPassword).toBe(true);
+    expect(passwordReset.body.data.authPasswordReset).toBe(true);
     expect(
       (await signInWithEmail({ email, password: changedPassword })).status,
     ).toBe(401);
@@ -494,14 +498,14 @@ describe('Authentication email and providers (e2e)', () => {
     const signedOut = await gql(
       /* GraphQL */ `
         mutation {
-          signOut
+          authSignOut
         }
       `,
       { cookies: collectSetCookies(resetPasswordLogin) },
     );
 
     expectNoGraphQLErrors(signedOut);
-    expect(signedOut.body.data.signOut).toBe(true);
+    expect(signedOut.body.data.authSignOut).toBe(true);
     expect(collectSetCookies(signedOut).length).toBeGreaterThan(0);
   });
 
@@ -524,8 +528,8 @@ describe('Authentication email and providers (e2e)', () => {
 
     const changeRequested = await gql(
       /* GraphQL */ `
-        mutation ChangeEmail($input: AuthChangeEmailInput!) {
-          changeCurrentUserEmail(input: $input)
+        mutation CurrentUserEmailChange($input: CurrentUserEmailChangeInput!) {
+          currentUserEmailChange(input: $input)
         }
       `,
       {
@@ -540,7 +544,7 @@ describe('Authentication email and providers (e2e)', () => {
     );
 
     expectNoGraphQLErrors(changeRequested);
-    expect(changeRequested.body.data.changeCurrentUserEmail).toBe(true);
+    expect(changeRequested.body.data.currentUserEmailChange).toBe(true);
 
     const confirmationUrl = new URL(
       await waitForEmailUrl(email, 'Confirm your email change'),

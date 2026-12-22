@@ -37,9 +37,9 @@ export const agentConversations = graphql(`
   }
 `);
 
-export const createAgentConversation = graphql(`
-  mutation CreateAgentConversation {
-    createAgentConversation {
+export const agentConversationCreateMutation = graphql(`
+  mutation AgentConversationCreate {
+    agentConversationCreate {
       id
     }
   }

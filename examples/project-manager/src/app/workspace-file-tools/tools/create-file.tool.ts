@@ -1,6 +1,6 @@
 import {
-  CreateWorkspaceFileInput,
   WorkspaceFile,
+  WorkspaceFileCreateInput,
   WorkspaceFileService,
 } from '@nest-boot/file';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
@@ -10,7 +10,7 @@ import type { z } from 'zod';
 
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
-const inputSchema = toZodSchema(CreateWorkspaceFileInput).strict();
+const inputSchema = toZodSchema(WorkspaceFileCreateInput).strict();
 
 @MastraAuthorize('create', WorkspaceFile)
 @Injectable()

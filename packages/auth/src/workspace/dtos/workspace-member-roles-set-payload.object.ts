@@ -1,0 +1,13 @@
+import { Field, ID, ObjectType } from "@nest-boot/graphql";
+
+/** Role-updated member identifier without restricted relations. */
+@ObjectType({
+  description: "Payload returned after replacing workspace roles on a member.",
+})
+export class WorkspaceMemberRolesSetPayload {
+  /** Identifier of the affected resource. */
+  @Field(() => ID, {
+    description: "ID of the workspace member whose roles were updated.",
+  })
+  id!: string;
+}

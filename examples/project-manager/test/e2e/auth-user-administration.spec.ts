@@ -166,8 +166,8 @@ describe('Authentication user administration (e2e)', () => {
 
     const assigned = await gql(
       /* GraphQL */ `
-        mutation SetUserRoles($id: ID!, $input: SetUserRolesInput!) {
-          setUserRoles(id: $id, input: $input) {
+        mutation UserRolesSet($id: ID!, $input: UserRolesSetInput!) {
+          userRolesSet(id: $id, input: $input) {
             id
           }
         }
@@ -182,7 +182,7 @@ describe('Authentication user administration (e2e)', () => {
     );
 
     expectNoGraphQLErrors(assigned);
-    expect(assigned.body.data.setUserRoles).toEqual({
+    expect(assigned.body.data.userRolesSet).toEqual({
       id: target.user.id,
     });
     expect(
@@ -204,7 +204,7 @@ describe('Authentication user administration (e2e)', () => {
     const email = uniqueEmail('admin-payload');
     const create = (selection: string) =>
       gql(
-        `mutation($input: CreateUserInput!) { createUser(input: $input) { ${selection} } }`,
+        `mutation($input: UserCreateInput!) { userCreate(input: $input) { ${selection} } }`,
         {
           cookies: administrator.cookies,
           variables: {
@@ -229,8 +229,8 @@ describe('Authentication user administration (e2e)', () => {
     ).toEqual([]);
     const created = await create('id');
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createUser.id as string;
-    expect(created.body.data.createUser).toEqual({ id: expect.any(String) });
+    const id = created.body.data.userCreate.id as string;
+    expect(created.body.data.userCreate).toEqual({ id: expect.any(String) });
     const readUser = () =>
       connection.execute(
         'select name, roles, permissions, banned from "user" where id = ?',
@@ -238,25 +238,25 @@ describe('Authentication user administration (e2e)', () => {
       );
     for (const [operation, inputType, input, expected] of [
       [
-        'updateUser',
-        'UpdateUserInput!',
+        'userUpdate',
+        'UserUpdateInput!',
         { name: 'Updated' },
         { name: 'Updated' },
       ],
       [
-        'setUserRoles',
-        'SetUserRolesInput!',
+        'userRolesSet',
+        'UserRolesSetInput!',
         { roles: ['USER'] },
         { roles: ['user'] },
       ],
       [
-        'setUserPermissions',
-        'SetUserPermissionsInput!',
+        'userPermissionsSet',
+        'UserPermissionsSetInput!',
         { permissions: ['USER__READ'] },
         { permissions: ['user:read'] },
       ],
-      ['banUser', 'BanUserInput', { reason: 'Test ban' }, { banned: true }],
-      ['unbanUser', null, null, { banned: false }],
+      ['userBan', 'UserBanInput', { reason: 'Test ban' }, { banned: true }],
+      ['userUnban', null, null, { banned: false }],
     ] as const) {
       const mutate = (selection: string) =>
         gql(
@@ -318,8 +318,8 @@ describe('Authentication user administration (e2e)', () => {
             };
       const grant = (grantedPermissions: string[]) =>
         gql(
-          `mutation ($id: ID!, $input: SetUserPermissionsInput!) {
-      setUserPermissions(id: $id, input: $input) { id }
+          `mutation ($id: ID!, $input: UserPermissionsSetInput!) {
+      userPermissionsSet(id: $id, input: $input) { id }
     }`,
           {
             ...credentials,
@@ -341,8 +341,8 @@ describe('Authentication user administration (e2e)', () => {
         ]);
       }
       const rolesDenied = await gql(
-        `mutation ($id: ID!, $input: SetUserRolesInput!) {
-      setUserRoles(id: $id, input: $input) { id }
+        `mutation ($id: ID!, $input: UserRolesSetInput!) {
+      userRolesSet(id: $id, input: $input) { id }
     }`,
         {
           ...credentials,
@@ -354,7 +354,7 @@ describe('Authentication user administration (e2e)', () => {
       );
       const email = uniqueEmail('Denied Grant');
       const createDenied = await gql(
-        `mutation ($input: CreateUserInput!) { createUser(input: $input) { id } }`,
+        `mutation ($input: UserCreateInput!) { userCreate(input: $input) { id } }`,
         {
           ...credentials,
           variables: {
@@ -424,14 +424,14 @@ describe('Authentication user administration (e2e)', () => {
         mode === 'self'
           ? /* GraphQL */ `
               mutation {
-                deleteCurrentUser {
+                currentUserDelete {
                   success
                 }
               }
             `
           : /* GraphQL */ `
-              mutation DeleteUser($id: ID!) {
-                deleteUser(id: $id) {
+              mutation UserDelete($id: ID!) {
+                userDelete(id: $id) {
                   __typename
                   id
                 }
@@ -444,10 +444,10 @@ describe('Authentication user administration (e2e)', () => {
       );
       expectNoGraphQLErrors(deleted);
       if (mode === 'self') {
-        expect(deleted.body.data.deleteCurrentUser.success).toBe(true);
+        expect(deleted.body.data.currentUserDelete.success).toBe(true);
       } else {
-        expect(deleted.body.data.deleteUser).toEqual({
-          __typename: 'DeleteUserPayload',
+        expect(deleted.body.data.userDelete).toEqual({
+          __typename: 'UserDeletePayload',
           id: target.user.id,
         });
       }
@@ -538,11 +538,11 @@ describe('Authentication user administration (e2e)', () => {
 
     const invalidUserPermission = await gql(
       /* GraphQL */ `
-        mutation SetUserPermissions(
+        mutation UserPermissionsSet(
           $id: ID!
-          $input: SetUserPermissionsInput!
+          $input: UserPermissionsSetInput!
         ) {
-          setUserPermissions(id: $id, input: $input) {
+          userPermissionsSet(id: $id, input: $input) {
             id
           }
         }
@@ -578,11 +578,11 @@ describe('Authentication user administration (e2e)', () => {
 
     const invalidWorkspaceMemberPermission = await gql(
       /* GraphQL */ `
-        mutation SetWorkspaceMemberPermissions(
+        mutation WorkspaceMemberPermissionsSet(
           $id: ID!
-          $input: SetWorkspaceMemberPermissionsInput!
+          $input: WorkspaceMemberPermissionsSetInput!
         ) {
-          setWorkspaceMemberPermissions(id: $id, input: $input) {
+          workspaceMemberPermissionsSet(id: $id, input: $input) {
             id
           }
         }
@@ -600,8 +600,8 @@ describe('Authentication user administration (e2e)', () => {
 
     const invalidWorkspaceMemberKey = await gql(
       /* GraphQL */ `
-        mutation CreateApiKey($input: CreateWorkspaceApiKeyInput!) {
-          createWorkspaceApiKey(input: $input) {
+        mutation WorkspaceApiKeyCreate($input: WorkspaceApiKeyCreateInput!) {
+          workspaceApiKeyCreate(input: $input) {
             apiKey
           }
         }
@@ -621,8 +621,8 @@ describe('Authentication user administration (e2e)', () => {
 
     const invalidUserKey = await gql(
       /* GraphQL */ `
-        mutation CreateUserApiKey($input: CreateUserApiKeyInput!) {
-          createUserApiKey(input: $input) {
+        mutation UserApiKeyCreate($input: UserApiKeyCreateInput!) {
+          userApiKeyCreate(input: $input) {
             apiKey
           }
         }

@@ -6,14 +6,14 @@ import { z } from 'zod';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { UpdateLabelInput } from '../dtos/update-label.input.js';
+import { LabelUpdateInput } from '../dtos/label-update.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { issueLabelToolResultSchema } from '../schemas/issue-label-tool-result.schema.js';
 import { IssueLabelService } from '../services/issue-label.service.js';
 
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
-  input: toZodSchema(UpdateLabelInput).strict(),
+  input: toZodSchema(LabelUpdateInput).strict(),
 });
 
 @MastraAuthorize('update', IssueLabel)

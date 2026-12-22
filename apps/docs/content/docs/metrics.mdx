@@ -73,14 +73,14 @@ Out of the box, `MetricsModule`:
 
 Endpoint routing (`MetricsModuleExtrasOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `@prometheus-io/client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
 
-| Option                         | Placement    | Type                     | Default               | Description                                                                                                              |
-| ------------------------------ | ------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `path`                         | Top-level    | `string`                 | `"/metrics"`          | HTTP path for the Prometheus scrape endpoint.                                                          |
-| `decorators`                   | Top-level    | `ClassDecorator[]`       | `[]`                  | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
-| `prefix`                       | `useFactory` | `string`                 | `""`                  | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
-| `labels`                       | `useFactory` | `Record<string, string>` | `{}`                  | Static labels attached to collected default metrics.                                                                     |
+| Option                         | Placement    | Type                     | Default                         | Description                                                                                                              |
+| ------------------------------ | ------------ | ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `path`                         | Top-level    | `string`                 | `"/metrics"`                    | HTTP path for the Prometheus scrape endpoint.                                                                            |
+| `decorators`                   | Top-level    | `ClassDecorator[]`       | `[]`                            | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
+| `prefix`                       | `useFactory` | `string`                 | `""`                            | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
+| `labels`                       | `useFactory` | `Record<string, string>` | `{}`                            | Static labels attached to collected default metrics.                                                                     |
 | `gcDurationBuckets`            | `useFactory` | `number[]`               | `@prometheus-io/client` default | Custom histogram buckets (in seconds) for `nodejs_gc_duration_seconds`.                                                  |
-| `eventLoopMonitoringPrecision` | `useFactory` | `number`                 | `10`                  | Sampling resolution in milliseconds for `nodejs_eventloop_lag_*` gauges.                                                 |
+| `eventLoopMonitoringPrecision` | `useFactory` | `number`                 | `10`                            | Sampling resolution in milliseconds for `nodejs_eventloop_lag_*` gauges.                                                 |
 
 ## Custom Application Metrics
 
@@ -126,11 +126,11 @@ export class OrderMetricsService {
 ```
 
 <Callout type="warn">
-  Always pass `registers: [this.registry]` when constructing `@prometheus-io/client`
-  metric instances. Omitting `registers` attaches the metric to `@prometheus-io/client`'s
-  global static registry, which will not be served by `MetricsModule`'s isolated
-  `Registry` and can cause duplicate-registration errors across Vitest test
-  runs.
+  Always pass `registers: [this.registry]` when constructing
+  `@prometheus-io/client` metric instances. Omitting `registers` attaches the
+  metric to `@prometheus-io/client`'s global static registry, which will not be
+  served by `MetricsModule`'s isolated `Registry` and can cause
+  duplicate-registration errors across Vitest test runs.
 </Callout>
 
 ### 2. Record Metrics from `OrderService`
@@ -139,7 +139,7 @@ export class OrderMetricsService {
 import { EntityManager } from "@mikro-orm/core";
 import { Injectable } from "@nestjs/common";
 
-import type { CreateOrderInput } from "../dtos/create-order.input.js";
+import type { OrderCreateInput } from "../dtos/order-create.input.js";
 import type { Order } from "../entities/order.entity.js";
 import { OrderRepository } from "../repositories/order.repository.js";
 import { OrderMetricsService } from "./order-metrics.service.js";
@@ -152,7 +152,7 @@ export class OrderService {
     private readonly orderMetricsService: OrderMetricsService,
   ) {}
 
-  async createOrder(input: CreateOrderInput): Promise<Order> {
+  async createOrder(input: OrderCreateInput): Promise<Order> {
     const endTimer = this.orderMetricsService.startProcessingTimer();
 
     try {

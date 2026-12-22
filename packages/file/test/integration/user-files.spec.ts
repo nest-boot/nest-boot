@@ -322,7 +322,7 @@ it("isolates user files from other users and from workspace files even when both
         });
         expect(imported.status).toBe(FileStatus.READY);
 
-        const queued = await resolver.createUserFile({
+        const queued = await resolver.userFileCreate({
           originalSource: "https://example.com/queued.txt",
         });
         expect(queued.status).toBe(FileStatus.PENDING);
@@ -370,7 +370,7 @@ it("isolates user files from other users and from workspace files even when both
           ),
         ).rejects.toThrow("File owner cannot be changed");
 
-        const updated = await resolver.updateUserFile(aliceFile.id, {
+        const updated = await resolver.userFileUpdate(aliceFile.id, {
           filename: "profile.png",
           alt: "Profile",
         });
@@ -380,7 +380,7 @@ it("isolates user files from other users and from workspace files even when both
           alt: "Profile",
         });
 
-        expect(await resolver.deleteUserFile(aliceFile.id)).toBe(aliceFile.id);
+        expect(await resolver.userFileDelete(aliceFile.id)).toBe(aliceFile.id);
         expect(await userFiles.deleteUserFile(uploaded.id)).toBe(uploaded.id);
         expect(await userFiles.deleteUserFile(imported.id)).toBe(imported.id);
         expect(await userFiles.deleteUserFile(queued.id)).toBe(queued.id);

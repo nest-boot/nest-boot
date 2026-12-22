@@ -9,7 +9,7 @@ import {
   STORAGE_TOKEN_META_KEY,
   TEMPORARY_DIRECTORY,
 } from "../file.constants.js";
-import type { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
+import type { TemporaryFileUploadCreateInput } from "../inputs/temporary-file-upload-create.input.js";
 import type { MatchedTemporarySource } from "../interfaces/matched-temporary-source.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import type { FileData } from "../types/file-data.type.js";
@@ -51,7 +51,7 @@ export class FileTemporaryUploadService {
    * @returns Presigned POST URL, temporary `resourceUrl`, and ordered form fields.
    */
   async createTemporaryFileUploadUrl(
-    file: TemporaryFileUploadInput,
+    file: TemporaryFileUploadCreateInput,
   ): Promise<TemporaryFileUpload> {
     if (
       typeof file !== "object" ||

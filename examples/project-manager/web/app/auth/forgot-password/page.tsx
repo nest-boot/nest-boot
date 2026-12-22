@@ -25,11 +25,11 @@ import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 import { AuthPageShell } from "../components/auth-page-shell";
 
-const REQUEST_PASSWORD_RESET_FROM_FORGOT_PASSWORD = graphql(`
-  mutation requestPasswordResetFromForgotPassword(
-    $input: AuthRequestPasswordResetInput!
+const AUTH_PASSWORD_RESET_REQUEST_FROM_FORGOT_PASSWORD = graphql(`
+  mutation authPasswordResetRequestFromForgotPassword(
+    $input: AuthPasswordResetRequestInput!
   ) {
-    requestPasswordReset(input: $input) {
+    authPasswordResetRequest(input: $input) {
       status
     }
   }
@@ -41,8 +41,8 @@ export const Route = createFileRoute("/auth/forgot-password/")({
 
 function ForgotPasswordComponent() {
   const { t } = useTranslation();
-  const [requestPasswordReset] = useMutation(
-    REQUEST_PASSWORD_RESET_FROM_FORGOT_PASSWORD,
+  const [authPasswordResetRequest] = useMutation(
+    AUTH_PASSWORD_RESET_REQUEST_FROM_FORGOT_PASSWORD,
   );
   const [submitted, setSubmitted] = useState(false);
 
@@ -61,7 +61,7 @@ function ForgotPasswordComponent() {
 
     onSubmit: async ({ value, formApi }) => {
       try {
-        const result = await requestPasswordReset({
+        const result = await authPasswordResetRequest({
           variables: {
             input: {
               email: value.email.trim(),
@@ -70,7 +70,7 @@ function ForgotPasswordComponent() {
           },
         });
 
-        if (!result.data?.requestPasswordReset.status) {
+        if (!result.data?.authPasswordResetRequest.status) {
           throw new Error(t("auth:passwordReset.requestFailed"));
         }
 

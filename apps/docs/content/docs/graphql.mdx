@@ -212,16 +212,18 @@ The printed SDL and executable schema use the same definitions. For standalone b
 
 ### Validated Inputs (`@InputType` + `@ZodField`)
 
+Name mutations with the resource first and the action second. For `projectUpdate`, define `ProjectUpdateInput` in `project-update.input.ts`. Use `ProjectUpdatePayload` for a dedicated payload.
+
 Combine `@InputType()` and `@Field()` from `@nest-boot/graphql` with `@ZodField` and `ZodPartialType` from [`@nest-boot/validator`](/docs/validator):
 
-```typescript title="src/app/issue/dtos/create-issue.input.ts"
+```typescript title="src/app/issue/dtos/issue-create.input.ts"
 import { Field, ID, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
 @InputType({
   description: "Payload for creating a new issue.",
 })
-export class CreateIssueInput {
+export class IssueCreateInput {
   @Field(() => String, {
     description: "Concise issue title.",
   })
@@ -264,7 +266,7 @@ import {
 
 import { Project } from "@/app/project/entities/project.entity.js";
 
-import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { IssueCreateInput } from "../dtos/issue-create.input.js";
 import { Issue } from "../entities/issue.entity.js";
 import { IssueService } from "../services/issue.service.js";
 
@@ -289,12 +291,12 @@ export class IssueResolver {
   @Mutation(() => Issue, {
     description: "Creates a new issue.",
   })
-  async createIssue(
+  async issueCreate(
     @Args("input", {
-      type: () => CreateIssueInput,
+      type: () => IssueCreateInput,
       description: "Fields for the new issue.",
     })
-    input: CreateIssueInput,
+    input: IssueCreateInput,
   ): Promise<Issue> {
     return await this.issueService.create(input);
   }
@@ -337,8 +339,8 @@ Use HTTP status to indicate whether the server could process the request. Read `
 | Failure                                                                                 | HTTP status                    | `extensions.code`                                  |
 | --------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------- |
 | Context or argument preparation rejects the entire operation with a Nest HTTP exception | `getStatus()`, e.g. 401 or 403 | `UNAUTHORIZED` or `FORBIDDEN` for those exceptions |
-| The cost check rejects an invalid cost before execution                           | 400                            | `BAD_USER_INPUT`                                   |
-| The operation exceeds the cost limit or available budget                          | 429                            | `TOO_MANY_REQUESTS`                                |
+| The cost check rejects an invalid cost before execution                                 | 400                            | `BAD_USER_INPUT`                                   |
+| The operation exceeds the cost limit or available budget                                | 429                            | `TOO_MANY_REQUESTS`                                |
 | A resolver or field guard denies access                                                 | 200                            | `UNAUTHORIZED` or `FORBIDDEN`                      |
 | A field receives an invalid cursor or search filter                                     | 200                            | `BAD_USER_INPUT`                                   |
 
@@ -406,16 +408,16 @@ Nest Boot loads entries in `plugins` first, then singleton `@Plugin()` providers
 
 ### Configuration Options
 
-| Option              | Default                | Description                                                                                                                                                                                                                                                                                                      |
-| ------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maxCost`     | `1000`                 | Maximum estimated query cost allowed for a single GraphQL operation.                                                                                                                                                                                                                                             |
-| `maximumAvailable`  | `2000`                 | Maximum point capacity of each client's leaky bucket.                                                                                                                                                                                                                                                            |
-| `restoreRate`       | `100`                  | Points replenished per second per client identifier.                                                                                                                                                                                                                                                             |
-| `defaultCost` | `0`                    | Fallback cost for leaf scalar and enum fields (`__typename` always costs `0`).                                                                                                                                                                                                                                   |
-| `keyPrefix`         | `"graphql-rate-limit"` | Storage key prefix used by the active rate-limit driver.                                                                                                                                                                                                                                                         |
-| `driver`            | Auto-detected          | Accepts a `GraphQLRateLimitDriver` (`RedisGraphQLRateLimitDriver` or `MemoryGraphQLRateLimitDriver`). When omitted, automatically reuses [`RedisModule`](/docs/redis)'s shared `Redis` client if registered, creates a dedicated client if `connection` is set, or falls back to `MemoryGraphQLRateLimitDriver`. |
-| `connection`        | `undefined`            | Optional `ioredis` `RedisOptions` for a dedicated Redis connection overriding `RedisModule`.                                                                                                                                                                                                                     |
-| `getId`             | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                           |
+| Option             | Default                | Description                                                                                                                                                                                                                                                                                                      |
+| ------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxCost`          | `1000`                 | Maximum estimated query cost allowed for a single GraphQL operation.                                                                                                                                                                                                                                             |
+| `maximumAvailable` | `2000`                 | Maximum point capacity of each client's leaky bucket.                                                                                                                                                                                                                                                            |
+| `restoreRate`      | `100`                  | Points replenished per second per client identifier.                                                                                                                                                                                                                                                             |
+| `defaultCost`      | `0`                    | Fallback cost for leaf scalar and enum fields (`__typename` always costs `0`).                                                                                                                                                                                                                                   |
+| `keyPrefix`        | `"graphql-rate-limit"` | Storage key prefix used by the active rate-limit driver.                                                                                                                                                                                                                                                         |
+| `driver`           | Auto-detected          | Accepts a `GraphQLRateLimitDriver` (`RedisGraphQLRateLimitDriver` or `MemoryGraphQLRateLimitDriver`). When omitted, automatically reuses [`RedisModule`](/docs/redis)'s shared `Redis` client if registered, creates a dedicated client if `connection` is set, or falls back to `MemoryGraphQLRateLimitDriver`. |
+| `connection`       | `undefined`            | Optional `ioredis` `RedisOptions` for a dedicated Redis connection overriding `RedisModule`.                                                                                                                                                                                                                     |
+| `getId`            | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                           |
 
 Set `maxCost` and `defaultCost` to non-negative safe integers. Both `maximumAvailable` and `restoreRate` require positive safe integers. Invalid settings prevent startup.
 
@@ -423,13 +425,13 @@ Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds
 
 ### Field and list costs
 
-| Field | Own cost |
-| --- | --- |
-| Scalar or enum | `defaultCost`, always zero for `__typename` |
-| Object, interface or union | 1 point by default |
-| Root mutation | 10 points per root field plus any explicit or inherited result cost |
-| Connection | 2 points plus filters, with rows priced by the Edge type |
-| Count | 10 points plus filters |
+| Field                      | Own cost                                                            |
+| -------------------------- | ------------------------------------------------------------------- |
+| Scalar or enum             | `defaultCost`, always zero for `__typename`                         |
+| Object, interface or union | 1 point by default                                                  |
+| Root mutation              | 10 points per root field plus any explicit or inherited result cost |
+| Connection                 | 2 points plus filters, with rows priced by the Edge type            |
+| Count                      | 10 points plus filters                                              |
 
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 

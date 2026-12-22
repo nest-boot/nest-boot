@@ -300,11 +300,11 @@ describe("permission output after catalog removal", () => {
     });
     expect(observedCredential?.permissions).toEqual(["retired:key"]);
     const renamed = await query(
-      `mutation { updateUserApiKey(id: "${key.id}", input: {name: "Renamed retired key"}) {name permissions} }`,
+      `mutation { userApiKeyUpdate(id: "${key.id}", input: {name: "Renamed retired key"}) {name permissions} }`,
     );
     expect(renamed.errors).toBeUndefined();
     expect(renamed.data).toEqual({
-      updateUserApiKey: { name: "Renamed retired key", permissions: [] },
+      userApiKeyUpdate: { name: "Renamed retired key", permissions: [] },
     });
     const forbidden = await query("{ permissionProbeProject }", headers);
     expect(forbidden.errors).toEqual([
@@ -329,12 +329,12 @@ describe("permission output after catalog removal", () => {
     });
     await em.persist(key).flush();
     const renamed = await query(
-      `mutation { updateWorkspaceApiKey(id: "${key.id}", input: {name: "Renamed workspace key"}) {name permissions} }`,
+      `mutation { workspaceApiKeyUpdate(id: "${key.id}", input: {name: "Renamed workspace key"}) {name permissions} }`,
       { "x-workspace": workspace.id },
     );
     expect(renamed.errors).toBeUndefined();
     expect(renamed.data).toEqual({
-      updateWorkspaceApiKey: { name: "Renamed workspace key", permissions: [] },
+      workspaceApiKeyUpdate: { name: "Renamed workspace key", permissions: [] },
     });
     expect((await em.fork().findOneOrFail(ApiKey, key.id)).permissions).toEqual(
       ["retired:key"],

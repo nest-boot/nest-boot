@@ -5,13 +5,13 @@ import type { z } from 'zod';
 
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { CreateIssueRelationInput } from '../dtos/create-issue-relation.input.js';
+import { IssueRelationCreateInput } from '../dtos/issue-relation-create.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { issueRelationToolResultSchema } from '../schemas/issue-relation-tool-result.schema.js';
 import { IssueRelationService } from '../services/issue-relation.service.js';
 import { toIssueRelationToolResult } from '../utils/to-issue-relation-tool-result.util.js';
 
-const inputSchema = toZodSchema(CreateIssueRelationInput).strict();
+const inputSchema = toZodSchema(IssueRelationCreateInput).strict();
 
 @MastraAuthorize('update', Issue)
 @Injectable()

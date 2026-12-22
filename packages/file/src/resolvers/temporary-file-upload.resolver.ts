@@ -3,7 +3,7 @@ import { BadRequestException } from "@nestjs/common";
 
 import { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
 import { MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE } from "../file-upload-limits.constants.js";
-import { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
+import { TemporaryFileUploadCreateInput } from "../inputs/temporary-file-upload-create.input.js";
 import { FileStorageService } from "../services/file-storage.service.js";
 
 /** GraphQL resolver for creating temporary file upload URLs. */
@@ -24,14 +24,14 @@ export class TemporaryFileUploadResolver {
     description:
       "Creates presigned multipart `POST` upload targets in temporary storage for a batch of files.",
   })
-  async createTemporaryFileUploads(
+  async temporaryFileUploadCreate(
     @Args({
-      type: () => [TemporaryFileUploadInput],
+      type: () => [TemporaryFileUploadCreateInput],
       name: "input",
       description:
         "File metadata entries (name, byte size, and MIME type) to stage for temporary upload.",
     })
-    input: TemporaryFileUploadInput[],
+    input: TemporaryFileUploadCreateInput[],
   ): Promise<TemporaryFileUpload[]> {
     if (input.length > MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE) {
       throw new BadRequestException(

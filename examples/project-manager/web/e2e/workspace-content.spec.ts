@@ -172,17 +172,17 @@ test("submits a workspace file with the staged upload URL", async ({
   await page.route(url, (route) => route.fulfill({ status: 204 }));
   await page.route("**/graphql", async (route) => {
     const operation = route.request().postDataJSON()?.operationName;
-    if (operation === "RequestTemporaryUpload") {
+    if (operation === "TemporaryFileUploadCreate") {
       await route.fulfill({
         json: {
           data: {
-            createTemporaryFileUploads: [{ url, resourceUrl, fields: [] }],
+            temporaryFileUploadCreate: [{ url, resourceUrl, fields: [] }],
           },
         },
       });
-    } else if (operation === "CreateWorkspaceFile") {
+    } else if (operation === "WorkspaceFileCreate") {
       await route.fulfill({
-        json: { data: { createWorkspaceFile: { id: "test-file" } } },
+        json: { data: { workspaceFileCreate: { id: "test-file" } } },
       });
     } else if (operation === "FileImportStatus") {
       await route.fulfill({
@@ -206,7 +206,7 @@ test("submits a workspace file with the staged upload URL", async ({
     (r) =>
       r.method() === "POST" &&
       r.url().endsWith("/graphql") &&
-      r.postDataJSON()?.operationName === "CreateWorkspaceFile",
+      r.postDataJSON()?.operationName === "WorkspaceFileCreate",
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await request).postDataJSON().variables.input).toEqual({

@@ -83,11 +83,11 @@ describe('Workspace attachments (e2e)', () => {
     const fields =
       'description descriptionFiles(first: 5) { edges { node { id used } } } attachments(first: 5) { edges { node { id file { id } } } }';
     const created = await gql(
-      `mutation ($description: String!) { createProject(input: {name: "Plan", description: $description}) { id ${fields} } }`,
+      `mutation ($description: String!) { projectCreate(input: {name: "Plan", description: $description}) { id ${fields} } }`,
       { ...scope, variables: { description } },
     );
     expectNoGraphQLErrors(created);
-    const project = created.body.data.createProject;
+    const project = created.body.data.projectCreate;
     const projectId = project.id as string;
     expect(project.description).toContain(image.url + '?token=');
     expect(project.description).not.toContain('expired');
@@ -104,23 +104,23 @@ describe('Workspace attachments (e2e)', () => {
 
     const attach = () =>
       gql(
-        'mutation ($projectId: ID!, $fileId: ID!) { createProjectAttachment(input: {projectId: $projectId, fileId: $fileId}) { id file { id url } } }',
+        'mutation ($projectId: ID!, $fileId: ID!) { projectAttachmentCreate(input: {projectId: $projectId, fileId: $fileId}) { id file { id url } } }',
         { ...scope, variables: { projectId, fileId: image.id } },
       );
     const added = await attach();
     expectNoGraphQLErrors(added);
-    const attachment = added.body.data.createProjectAttachment;
+    const attachment = added.body.data.projectAttachmentCreate;
     expect(attachment.file.url).toContain(image.url + '?token=');
     const repeated = await attach();
     expectNoGraphQLErrors(repeated);
-    expect(repeated.body.data.createProjectAttachment.id).toBe(attachment.id);
+    expect(repeated.body.data.projectAttachmentCreate.id).toBe(attachment.id);
     const update = async (input: Record<string, unknown>) => {
       const result = await gql(
-        `mutation ($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { ${fields} } }`,
+        `mutation ($id: ID!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { ${fields} } }`,
         { ...scope, variables: { id: projectId, input } },
       );
       expectNoGraphQLErrors(result);
-      return result.body.data.updateProject;
+      return result.body.data.projectUpdate;
     };
     expect((await update({ name: 'Renamed' })).descriptionFiles).toEqual(
       project.descriptionFiles,
@@ -141,11 +141,11 @@ describe('Workspace attachments (e2e)', () => {
     };
     expect(await usage()).toBe(true);
     const removed = await gql(
-      'mutation ($id: ID!) { deleteProjectAttachment(id: $id) }',
+      'mutation ($id: ID!) { projectAttachmentDelete(id: $id) }',
       { ...scope, variables: { id: attachment.id } },
     );
     expectNoGraphQLErrors(removed);
-    expect(removed.body.data.deleteProjectAttachment).toBe(attachment.id);
+    expect(removed.body.data.projectAttachmentDelete).toBe(attachment.id);
     expect(await usage()).toBe(false);
     const restored = await update({ description: project.description });
     expect(restored.descriptionFiles).toEqual(project.descriptionFiles);
@@ -159,17 +159,17 @@ describe('Workspace attachments (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId };
     const [status] = await workspaceIssueStatuses(scope);
     const created = await gql(
-      'mutation ($status: ID!) { createIssue(input: {title: "Notes", statusId: $status, priority: 1}) { id } createProject(input: {name: "Notes"}) { id } }',
+      'mutation ($status: ID!) { issueCreate(input: {title: "Notes", statusId: $status, priority: 1}) { id } projectCreate(input: {name: "Notes"}) { id } }',
       { ...scope, variables: { status: status.id } },
     );
     expectNoGraphQLErrors(created);
-    const issueId = created.body.data.createIssue.id as string;
-    const projectId = created.body.data.createProject.id as string;
+    const issueId = created.body.data.issueCreate.id as string;
+    const projectId = created.body.data.projectCreate.id as string;
     const file = await seedFile(workspaceId);
     const foreign = await seedFile(other.id);
     const pending = await seedFile(workspaceId, { status: 'pending' });
     const attach =
-      'mutation ($issueId: ID!, $fileId: ID!) { createIssueAttachment(input: {issueId: $issueId, fileId: $fileId}) { id createdAt file { id filename used } } }';
+      'mutation ($issueId: ID!, $fileId: ID!) { issueAttachmentCreate(input: {issueId: $issueId, fileId: $fileId}) { id createdAt file { id filename used } } }';
     for (const fileId of [foreign.id, pending.id]) {
       const result = await gql(attach, {
         ...scope,
@@ -191,7 +191,7 @@ describe('Workspace attachments (e2e)', () => {
 
     const added = await gql(attach, { ...scope, variables });
     expectNoGraphQLErrors(added);
-    const attachment = added.body.data.createIssueAttachment;
+    const attachment = added.body.data.issueAttachmentCreate;
     expect(attachment.file).toEqual({
       id: file.id,
       filename: 'note.txt',
@@ -226,16 +226,16 @@ describe('Workspace attachments (e2e)', () => {
     const lastPage = await page(firstPage.pageInfo.endCursor);
     expect(lastPage.edges).toEqual([{ node: { file: { id: file.id } } }]);
     expect(lastPage.pageInfo.hasNextPage).toBe(false);
-    const remove = 'mutation ($id: ID!) { deleteIssueAttachment(id: $id) }';
+    const remove = 'mutation ($id: ID!) { issueAttachmentDelete(id: $id) }';
     expectNoGraphQLErrors(
       await gql(remove, {
         ...scope,
-        variables: { id: secondLink.body.data.createIssueAttachment.id },
+        variables: { id: secondLink.body.data.issueAttachmentCreate.id },
       }),
     );
 
     const projectLink = await gql(
-      'mutation ($projectId: ID!, $fileId: ID!) { createProjectAttachment(input: {projectId: $projectId, fileId: $fileId}) { id } }',
+      'mutation ($projectId: ID!, $fileId: ID!) { projectAttachmentCreate(input: {projectId: $projectId, fileId: $fileId}) { id } }',
       { ...scope, variables: { projectId, fileId: file.id } },
     );
     expectNoGraphQLErrors(projectLink);
@@ -271,11 +271,11 @@ describe('Workspace attachments (e2e)', () => {
       variables: { id: attachment.id },
     });
     expectNoGraphQLErrors(removed);
-    expect(removed.body.data.deleteIssueAttachment).toBe(attachment.id);
+    expect(removed.body.data.issueAttachmentDelete).toBe(attachment.id);
     expect((await read()).project.attachments.edges).toHaveLength(1);
     expectNoGraphQLErrors(await gql(attach, { ...scope, variables }));
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { archiveIssue(id: $id) { id } }', {
+      await gql('mutation ($id: ID!) { issueArchive(id: $id) { id } }', {
         ...scope,
         variables: { id: issueId },
       }),
@@ -283,7 +283,7 @@ describe('Workspace attachments (e2e)', () => {
     const archived = await gql(attach, { ...scope, variables });
     expect(archived.body.errors?.[0].extensions.code).toBe('CONFLICT');
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { deleteWorkspaceFile(id: $id) }', {
+      await gql('mutation ($id: ID!) { workspaceFileDelete(id: $id) }', {
         ...scope,
         variables: { id: file.id },
       }),

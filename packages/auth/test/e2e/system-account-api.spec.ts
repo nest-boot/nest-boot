@@ -172,17 +172,17 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
       const name = crypto.randomUUID();
       const result = data(
         await graphql(
-          "mutation($input: CreateSystemApiKeyInput!) { createSystemApiKey(input: $input) { entity { id systemAccount { id name permissions } } } }",
+          "mutation($input: SystemApiKeyCreateInput!) { systemApiKeyCreate(input: $input) { entity { id systemAccount { id name permissions } } } }",
           { input: { name, systemAccountId, permissions: ["USER__READ"] } },
         ),
-      ).createSystemApiKey.entity;
+      ).systemApiKeyCreate.entity;
       expect(result.systemAccount).toMatchObject({
         name,
         permissions: ["USER__READ"],
       });
       expect(await orm.em.fork().count(SystemAccount, { name })).toBe(1);
       await graphql(
-        "mutation($id: ID!) { deleteSystemAccount(id: $id) { id } }",
+        "mutation($id: ID!) { systemAccountDelete(id: $id) { id } }",
         { id: result.systemAccount.id },
       );
     },
@@ -193,7 +193,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     blockedCreationField = "prefix";
     try {
       const query =
-        "mutation($input: CreateSystemApiKeyInput!) { createSystemApiKey(input: $input) { entity { id systemAccount { id } } } }";
+        "mutation($input: SystemApiKeyCreateInput!) { systemApiKeyCreate(input: $input) { entity { id systemAccount { id } } } }";
       const denied = await graphql(query, {
         input: { name, prefix: "denied_", permissions: ["USER__READ"] },
       });
@@ -202,10 +202,10 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
       expect(await orm.em.fork().count(ApiKey, { name })).toBe(0);
       const created = data(
         await graphql(query, { input: { name, permissions: ["USER__READ"] } }),
-      ).createSystemApiKey.entity;
+      ).systemApiKeyCreate.entity;
       expect(await orm.em.fork().count(SystemAccount, { name })).toBe(1);
       await graphql(
-        "mutation($id: ID!) { deleteSystemAccount(id: $id) { id } }",
+        "mutation($id: ID!) { systemAccountDelete(id: $id) { id } }",
         { id: created.systemAccount.id },
       );
     } finally {
@@ -216,18 +216,18 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
   it("creates a workspace service member and its key from one GraphQL input", async () => {
     const workspace = data(
       await graphql(
-        'mutation { createWorkspace(input: {name: "Atomic GraphQL", slug: "atomic-graphql"}) { id } }',
+        'mutation { workspaceCreate(input: {name: "Atomic GraphQL", slug: "atomic-graphql"}) { id } }',
       ),
-    ).createWorkspace.id;
+    ).workspaceCreate.id;
     const result = data(
       await graphql(
-        'mutation { createWorkspaceApiKey(input: {name: "Atomic member", permissions: [WORKSPACE__READ]}) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } member { id type name roles permissions workspaceId } } } }',
+        'mutation { workspaceApiKeyCreate(input: {name: "Atomic member", permissions: [WORKSPACE__READ]}) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } member { id type name roles permissions workspaceId } } } }',
         {},
         cookies,
         false,
         workspace,
       ),
-    ).createWorkspaceApiKey.entity;
+    ).workspaceApiKeyCreate.entity;
     expect(result.member).toMatchObject({
       type: "SERVICE_ACCOUNT",
       name: "Atomic member",
@@ -244,17 +244,17 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     expect(result.revokedBy).toBeNull();
     const revokedWorkspaceKey = data(
       await graphql(
-        "mutation($id: ID!) { revokeWorkspaceApiKey(id: $id) { id revokedAt revokedBy { id type } } }",
+        "mutation($id: ID!) { workspaceApiKeyRevoke(id: $id) { id revokedAt revokedBy { id type } } }",
         { id: result.id },
         cookies,
         false,
         workspace,
       ),
-    ).revokeWorkspaceApiKey;
+    ).workspaceApiKeyRevoke;
     expect(revokedWorkspaceKey.revokedAt).toEqual(expect.any(String));
     expect(revokedWorkspaceKey.revokedBy).toEqual(result.createdBy);
     const rejectedWorkspaceUpdate = await graphql(
-      'mutation($id: ID!) { updateWorkspaceApiKey(id: $id, input: {name: "Immutable"}) { id } }',
+      'mutation($id: ID!) { workspaceApiKeyUpdate(id: $id, input: {name: "Immutable"}) { id } }',
       { id: result.id },
       cookies,
       false,
@@ -264,7 +264,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
       "API key is revoked",
     );
     await graphql(
-      "mutation($id: ID!) { deleteWorkspace(id: $id) { id } }",
+      "mutation($id: ID!) { workspaceDelete(id: $id) { id } }",
       { id: workspace },
       cookies,
       false,
@@ -274,7 +274,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
   it("requires a human administrator session and rejects unauthenticated callers", async () => {
     const mutation =
-      'mutation { createSystemAccount(input: {name: "Denied"}) { id } }';
+      'mutation { systemAccountCreate(input: {name: "Denied"}) { id } }';
     expect((await graphql(mutation, {}, "")).errors?.[0]?.extensions.code).toBe(
       "UNAUTHORIZED",
     );
@@ -301,22 +301,22 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
   it("lists system keys across accounts while keeping other owner kinds and credentials outside the result", async () => {
     const first = data(
       await graphql(
-        'mutation { createSystemAccount(input: {name: "First global", permissions: [USER__READ]}) { id } }',
+        'mutation { systemAccountCreate(input: {name: "First global", permissions: [USER__READ]}) { id } }',
       ),
-    ).createSystemAccount.id;
+    ).systemAccountCreate.id;
     const second = data(
       await graphql(
-        'mutation { createSystemAccount(input: {name: "Second global", permissions: [USER__READ]}) { id } }',
+        'mutation { systemAccountCreate(input: {name: "Second global", permissions: [USER__READ]}) { id } }',
       ),
-    ).createSystemAccount.id;
+    ).systemAccountCreate.id;
     try {
       const ids: string[] = [];
       for (const owner of [first, second]) {
         const result = await graphql(
-          'mutation($id: ID!) { createSystemApiKey(input: {systemAccountId: $id,name: "Global list", permissions: [USER__READ]}) { entity { id } } }',
+          'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "Global list", permissions: [USER__READ]}) { entity { id } } }',
           { id: owner },
         );
-        ids.push(data(result).createSystemApiKey.entity.id);
+        ids.push(data(result).systemApiKeyCreate.entity.id);
       }
       const em = orm.em.fork();
       const admin = await em.findOneOrFail(User, {
@@ -423,8 +423,8 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
           ).toBe(true);
           for (const denied of [
             "{ systemAccounts(first: 1) { edges { node { id } } } }",
-            'mutation { createSystemAccount(input: { name: "Denied" }) { id } }',
-            'mutation($id: ID!) { createSystemApiKey(input: {systemAccountId: $id,name: "Denied"}) { entity { id } } }',
+            'mutation { systemAccountCreate(input: { name: "Denied" }) { id } }',
+            'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "Denied"}) { entity { id } } }',
           ]) {
             expect(
               (await graphql(denied, { id: first }, ordinaryCookies))
@@ -440,7 +440,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     } finally {
       for (const id of [first, second]) {
         await graphql(
-          "mutation($id: ID!) { deleteSystemAccount(id: $id) { id } }",
+          "mutation($id: ID!) { systemAccountDelete(id: $id) { id } }",
           { id },
         );
       }
@@ -450,18 +450,18 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
   it("cascades system key deletion after account deletion and rejects authentication", async () => {
     const accountId = data(
       await graphql(
-        'mutation { createSystemAccount(input: {name: "Cascade owner", permissions: [USER__READ]}) {id} }',
+        'mutation { systemAccountCreate(input: {name: "Cascade owner", permissions: [USER__READ]}) {id} }',
       ),
-    ).createSystemAccount.id;
+    ).systemAccountCreate.id;
     const issued: { apiKey: string; entity: { id: string } } = data(
       await graphql(
-        'mutation($id: ID!) { createSystemApiKey(input: {systemAccountId: $id,name: "Cascade credential", permissions: [USER__READ]}) {apiKey entity {id}} }',
+        'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "Cascade credential", permissions: [USER__READ]}) {apiKey entity {id}} }',
         { id: accountId },
       ),
-    ).createSystemApiKey;
+    ).systemApiKeyCreate;
     data(
       await graphql(
-        "mutation($id: ID!) { deleteSystemAccount(id: $id) {id} }",
+        "mutation($id: ID!) { systemAccountDelete(id: $id) {id} }",
         { id: accountId },
       ),
     );
@@ -494,30 +494,30 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
   it("creates, manages, uses and revokes independent credentials over HTTP", async () => {
     const account = await graphql(
-      'mutation { createSystemAccount(input: {name: "Integration", permissions: [USER__READ, WORKSPACE__READ_ANY]}) { id name enabled createdById permissions } }',
+      'mutation { systemAccountCreate(input: {name: "Integration", permissions: [USER__READ, WORKSPACE__READ_ANY]}) { id name enabled createdById permissions } }',
     );
     expect(account.errors).toBeUndefined();
-    const accountId: string = data(account).createSystemAccount.id;
-    expect(data(account).createSystemAccount).toMatchObject({
+    const accountId: string = data(account).systemAccountCreate.id;
+    expect(data(account).systemAccountCreate).toMatchObject({
       name: "Integration",
       enabled: true,
       createdById: expect.any(String),
       permissions: ["USER__READ", "WORKSPACE__READ_ANY"],
     });
     const key = await graphql(
-      'mutation($id: ID!) { createSystemApiKey(input: {systemAccountId: $id,name: "Deployment", permissions: [USER__READ, WORKSPACE__READ_ANY]}) { apiKey entity { id name lastModifiedAt createdBy { id } lastModifiedBy { id } revokedBy { id } } } }',
+      'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "Deployment", permissions: [USER__READ, WORKSPACE__READ_ANY]}) { apiKey entity { id name lastModifiedAt createdBy { id } lastModifiedBy { id } revokedBy { id } } } }',
       { id: accountId },
     );
     expect(key.errors).toBeUndefined();
-    const keyId: string = data(key).createSystemApiKey.entity.id;
-    const creatorId: string = data(key).createSystemApiKey.entity.createdBy.id;
-    expect(data(key).createSystemApiKey.entity).toMatchObject({
+    const keyId: string = data(key).systemApiKeyCreate.entity.id;
+    const creatorId: string = data(key).systemApiKeyCreate.entity.createdBy.id;
+    expect(data(key).systemApiKeyCreate.entity).toMatchObject({
       lastModifiedAt: expect.any(String),
       createdBy: { id: expect.any(String) },
       lastModifiedBy: { id: creatorId },
       revokedBy: null,
     });
-    const plaintext: string = data(key).createSystemApiKey.apiKey;
+    const plaintext: string = data(key).systemApiKeyCreate.apiKey;
     expect(plaintext).toMatch(/^sys_[A-Za-z0-9_-]{64}$/u);
     const stored = await orm.em.fork().findOneOrFail(ApiKey, keyId);
     expect(stored.key).not.toBe(plaintext);
@@ -567,7 +567,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
         .currentUser,
     ).toBeNull();
     const denied = await graphql(
-      'mutation { createSystemAccount(input: {name: "Escalation"}) { id } }',
+      'mutation { systemAccountCreate(input: {name: "Escalation"}) { id } }',
       {},
       plaintext,
       true,
@@ -575,11 +575,11 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     expect(denied.errors?.[0]?.extensions.code).toBe("FORBIDDEN");
 
     const changed = await graphql(
-      'mutation($id: ID!) { updateSystemApiKey(id: $id, input: {name: "Renamed", permissions: [USER__READ]}) { id name permissions } }',
+      'mutation($id: ID!) { systemApiKeyUpdate(id: $id, input: {name: "Renamed", permissions: [USER__READ]}) { id name permissions } }',
       { id: keyId },
     );
     expect(changed.errors).toBeUndefined();
-    expect(data(changed).updateSystemApiKey.name).toBe("Renamed");
+    expect(data(changed).systemApiKeyUpdate.name).toBe("Renamed");
     const readOnly = await graphql(
       "{ workspaces(first: 1) { edges { node { id } } } }",
       {},
@@ -595,7 +595,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     );
     expect(deniedCount.errors?.[0]?.extensions.code).toBe("FORBIDDEN");
     const disabled = await graphql(
-      "mutation($id: ID!) { updateSystemAccount(id: $id, input: {enabled: false}) { id enabled } }",
+      "mutation($id: ID!) { systemAccountUpdate(id: $id, input: {enabled: false}) { id enabled } }",
       { id: accountId },
     );
     expect(disabled.errors).toBeUndefined();
@@ -612,11 +612,11 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     expect(response.status).toBe(401);
 
     const revoked = await graphql(
-      "mutation($id: ID!) { revokeSystemApiKey(id: $id) { id revokedAt lastModifiedAt revokedBy { id } lastModifiedBy { id } } }",
+      "mutation($id: ID!) { systemApiKeyRevoke(id: $id) { id revokedAt lastModifiedAt revokedBy { id } lastModifiedBy { id } } }",
       { id: keyId },
     );
     expect(revoked.errors).toBeUndefined();
-    expect(data(revoked).revokeSystemApiKey).toMatchObject({
+    expect(data(revoked).systemApiKeyRevoke).toMatchObject({
       id: keyId,
       revokedAt: expect.any(String),
       lastModifiedAt: expect.any(String),
@@ -624,17 +624,17 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
       lastModifiedBy: { id: creatorId },
     });
     const editAfterRevoke = await graphql(
-      'mutation($id: ID!) { updateSystemApiKey(id: $id, input: {name: "Denied"}) { id } }',
+      'mutation($id: ID!) { systemApiKeyUpdate(id: $id, input: {name: "Denied"}) { id } }',
       { id: keyId },
     );
     expect(editAfterRevoke.errors?.[0]?.message).toBe("API key is revoked");
     expect(await orm.em.fork().count(ApiKey, keyId)).toBe(1);
     const deletedAccount = await graphql(
-      "mutation($id: ID!) { deleteSystemAccount(id: $id) { id } }",
+      "mutation($id: ID!) { systemAccountDelete(id: $id) { id } }",
       { id: accountId },
     );
     expect(deletedAccount.errors).toBeUndefined();
-    expect(data(deletedAccount).deleteSystemAccount.id).toBe(accountId);
+    expect(data(deletedAccount).systemAccountDelete.id).toBe(accountId);
     expect(await orm.em.fork().count(ApiKey, keyId)).toBe(0);
   });
 
@@ -644,9 +644,9 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     // 1. UserApiKey audit lifecycle, filters, and post-revoke read-only enforcement
     const createdUserKey = data(
       await graphql(
-        'mutation { createUserApiKey(input: { name: "Personal CLI", permissions: [USER__READ] }) { entity { id name lastModifiedAt createdBy { id } lastModifiedBy { id } revokedBy { id } } } }',
+        'mutation { userApiKeyCreate(input: { name: "Personal CLI", permissions: [USER__READ] }) { entity { id name lastModifiedAt createdBy { id } lastModifiedBy { id } revokedBy { id } } } }',
       ),
-    ).createUserApiKey.entity;
+    ).userApiKeyCreate.entity;
     expect(createdUserKey).toMatchObject({
       name: "Personal CLI",
       lastModifiedAt: expect.any(String),
@@ -657,10 +657,10 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
     const updatedUserKey = data(
       await graphql(
-        'mutation($id: ID!) { updateUserApiKey(id: $id, input: { name: "Personal CLI v2" }) { id name lastModifiedAt lastModifiedBy { id } } }',
+        'mutation($id: ID!) { userApiKeyUpdate(id: $id, input: { name: "Personal CLI v2" }) { id name lastModifiedAt lastModifiedBy { id } } }',
         { id: createdUserKey.id },
       ),
-    ).updateUserApiKey;
+    ).userApiKeyUpdate;
     expect(updatedUserKey).toMatchObject({
       id: createdUserKey.id,
       name: "Personal CLI v2",
@@ -669,10 +669,10 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
     const revokedUserKey = data(
       await graphql(
-        "mutation($id: ID!) { revokeUserApiKey(id: $id) { id revokedAt lastModifiedAt revokedBy { id } lastModifiedBy { id } } }",
+        "mutation($id: ID!) { userApiKeyRevoke(id: $id) { id revokedAt lastModifiedAt revokedBy { id } lastModifiedBy { id } } }",
         { id: createdUserKey.id },
       ),
-    ).revokeUserApiKey;
+    ).userApiKeyRevoke;
     expect(revokedUserKey).toMatchObject({
       id: createdUserKey.id,
       revokedAt: expect.any(String),
@@ -699,7 +699,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     ).toBe(true);
 
     const postRevokeUserEdit = await graphql(
-      'mutation($id: ID!) { updateUserApiKey(id: $id, input: { name: "Forbidden" }) { id } }',
+      'mutation($id: ID!) { userApiKeyUpdate(id: $id, input: { name: "Forbidden" }) { id } }',
       { id: createdUserKey.id },
     );
     expect(postRevokeUserEdit.errors?.[0]?.message).toBe("API key is revoked");
@@ -707,9 +707,9 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     // 2. WorkspaceApiKey audit lifecycle with USER and SERVICE_ACCOUNT member actors + ON DELETE SET NULL
     const ws = data(
       await graphql(
-        'mutation { createWorkspace(input: { name: "Audit Workspace", slug: "audit-workspace" }) { id } }',
+        'mutation { workspaceCreate(input: { name: "Audit Workspace", slug: "audit-workspace" }) { id } }',
       ),
-    ).createWorkspace;
+    ).workspaceCreate;
 
     const ownerMember = data(
       await graphql(
@@ -725,13 +725,13 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     // Create a SERVICE_ACCOUNT member + initial key capable of managing workspace API keys
     const botSetup = data(
       await graphql(
-        'mutation { createWorkspaceApiKey(input: { name: "Deploy Bot", permissions: [WORKSPACE_API_KEY__READ, WORKSPACE_API_KEY__WRITE, WORKSPACE_MEMBER__READ, WORKSPACE_MEMBER__WRITE] }) { apiKey entity { id member { id type } createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
+        'mutation { workspaceApiKeyCreate(input: { name: "Deploy Bot", permissions: [WORKSPACE_API_KEY__READ, WORKSPACE_API_KEY__WRITE, WORKSPACE_MEMBER__READ, WORKSPACE_MEMBER__WRITE] }) { apiKey entity { id member { id type } createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
         {},
         cookies,
         false,
         ws.id,
       ),
-    ).createWorkspaceApiKey;
+    ).workspaceApiKeyCreate;
     const botMemberId: string = botSetup.entity.member.id;
     expect(botSetup.entity).toMatchObject({
       member: { id: botMemberId, type: "SERVICE_ACCOUNT" },
@@ -743,25 +743,25 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     // Create a temporary secondary SERVICE_ACCOUNT actor that will issue, modify, and revoke a key on the primary owner member, then be deleted
     const tempBot = data(
       await graphql(
-        'mutation { createWorkspaceApiKey(input: { name: "Temp Manager Bot", permissions: [WORKSPACE_API_KEY__READ, WORKSPACE_API_KEY__WRITE, WORKSPACE_MEMBER__READ, WORKSPACE_MEMBER__WRITE] }) { apiKey entity { id member { id type } } } }',
+        'mutation { workspaceApiKeyCreate(input: { name: "Temp Manager Bot", permissions: [WORKSPACE_API_KEY__READ, WORKSPACE_API_KEY__WRITE, WORKSPACE_MEMBER__READ, WORKSPACE_MEMBER__WRITE] }) { apiKey entity { id member { id type } } } }',
         {},
         cookies,
         false,
         ws.id,
       ),
-    ).createWorkspaceApiKey;
+    ).workspaceApiKeyCreate;
     const tempBotMemberId: string = tempBot.entity.member.id;
     const tempBotToken: string = tempBot.apiKey;
 
     const issuedByBot = data(
       await graphql(
-        'mutation($memberId: ID!) { createWorkspaceApiKey(input: { memberId: $memberId, name: "Bot-Managed Key", permissions: [WORKSPACE_MEMBER__READ] }) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
+        'mutation($memberId: ID!) { workspaceApiKeyCreate(input: { memberId: $memberId, name: "Bot-Managed Key", permissions: [WORKSPACE_MEMBER__READ] }) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
         { memberId: botMemberId },
         tempBotToken,
         true,
         ws.id,
       ),
-    ).createWorkspaceApiKey.entity;
+    ).workspaceApiKeyCreate.entity;
     expect(issuedByBot).toMatchObject({
       lastModifiedAt: expect.any(String),
       createdBy: { id: tempBotMemberId, type: "SERVICE_ACCOUNT" },
@@ -771,13 +771,13 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
     const updatedByBot = data(
       await graphql(
-        'mutation($id: ID!) { updateWorkspaceApiKey(id: $id, input: { name: "Bot-Managed Key v2" }) { id name lastModifiedBy { id type } } }',
+        'mutation($id: ID!) { workspaceApiKeyUpdate(id: $id, input: { name: "Bot-Managed Key v2" }) { id name lastModifiedBy { id type } } }',
         { id: issuedByBot.id },
         tempBotToken,
         true,
         ws.id,
       ),
-    ).updateWorkspaceApiKey;
+    ).workspaceApiKeyUpdate;
     expect(updatedByBot).toMatchObject({
       id: issuedByBot.id,
       name: "Bot-Managed Key v2",
@@ -786,13 +786,13 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
     const revokedByBot = data(
       await graphql(
-        "mutation($id: ID!) { revokeWorkspaceApiKey(id: $id) { id revokedAt revokedBy { id type } lastModifiedBy { id type } } }",
+        "mutation($id: ID!) { workspaceApiKeyRevoke(id: $id) { id revokedAt revokedBy { id type } lastModifiedBy { id type } } }",
         { id: issuedByBot.id },
         tempBotToken,
         true,
         ws.id,
       ),
-    ).revokeWorkspaceApiKey;
+    ).workspaceApiKeyRevoke;
     expect(revokedByBot).toMatchObject({
       id: issuedByBot.id,
       revokedAt: expect.any(String),
@@ -801,7 +801,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
     });
 
     const postRevokeWsEdit = await graphql(
-      'mutation($id: ID!) { updateWorkspaceApiKey(id: $id, input: { name: "Forbidden" }) { id } }',
+      'mutation($id: ID!) { workspaceApiKeyUpdate(id: $id, input: { name: "Forbidden" }) { id } }',
       { id: issuedByBot.id },
       cookies,
       false,
@@ -828,7 +828,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
     // Removing the non-owner actor member cascades tempBot's own key, but SET NULLs audit references on botMember's key
     const removedActor = await graphql(
-      "mutation($id: ID!) { removeWorkspaceMember(id: $id) { id } }",
+      "mutation($id: ID!) { workspaceMemberRemove(id: $id) { id } }",
       { id: tempBotMemberId },
       cookies,
       false,

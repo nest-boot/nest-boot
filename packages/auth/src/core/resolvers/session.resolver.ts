@@ -64,7 +64,7 @@ export class SessionResolver {
     description:
       "Revokes a single active session belonging to the current authenticated user by ID.",
   })
-  async revokeCurrentUserSession(
+  async currentUserSessionRevoke(
     @Args("id", {
       type: () => ID,
       description: "The ID of the current user's session to revoke.",
@@ -82,7 +82,7 @@ export class SessionResolver {
     description:
       "Revokes all active sessions belonging to the current user except the session making this request.",
   })
-  async revokeCurrentUserOtherSessions(): Promise<boolean> {
+  async currentUserOtherSessionsRevoke(): Promise<boolean> {
     return await this.sessionService.revokeCurrentUserOtherSessions();
   }
 
@@ -94,7 +94,7 @@ export class SessionResolver {
     description:
       "Revokes every active session belonging to the current authenticated user, including the current session.",
   })
-  async revokeCurrentUserSessions(): Promise<boolean> {
+  async currentUserSessionsRevoke(): Promise<boolean> {
     return await this.sessionService.revokeCurrentUserSessions();
   }
 

@@ -47,11 +47,7 @@ import { Module } from "@nestjs/common";
 import { OrderModule } from "./order/order.module.js";
 
 @Module({
-  imports: [
-    ConfigModule,
-    LoggerModule.forRoot(),
-    OrderModule,
-  ],
+  imports: [ConfigModule, LoggerModule.forRoot(), OrderModule],
 })
 export class AppModule {}
 ```
@@ -125,7 +121,7 @@ import { EntityManager } from "@mikro-orm/core";
 import { Logger } from "@nest-boot/logger";
 import { Injectable } from "@nestjs/common";
 
-import type { CreateOrderInput } from "../dtos/create-order.input.js";
+import type { OrderCreateInput } from "../dtos/order-create.input.js";
 import type { Order } from "../entities/order.entity.js";
 import { OrderRepository } from "../repositories/order.repository.js";
 
@@ -137,7 +133,7 @@ export class OrderService {
     private readonly logger: Logger,
   ) {}
 
-  async createOrder(input: CreateOrderInput): Promise<Order> {
+  async createOrder(input: OrderCreateInput): Promise<Order> {
     const order = await this.em.transactional(async (em) => {
       const created = this.orderRepository.create({
         customerId: input.customerId,
@@ -204,17 +200,17 @@ export class OrderService {
 
 `LoggerModuleOptions` 暴露了受控的 `pino-http` 配置子集：
 
-| 选项          | 类型                            | 默认值                                                           | 说明                                                                                                                 |
-| ------------- | ------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `redact` | `string[] \| redactOptions` | 内置敏感字段列表 | 自定义配置会替换整份默认列表。 |
-| `depth` | `number` | `5` | 序列化对象和数组的最大嵌套深度，限制在 0 到 10 之间。 |
-| `autoLogging` | `boolean \| AutoLoggingOptions` | `NODE_ENV !== "production"` 时忽略携带 `x-logging: false` 的请求 | 控制 `pino-http` 自动请求/响应访问日志行为。                                                                         |
-| `genReqId`    | `(req, res) => ReqId`           | `() => RequestContext.id ?? randomUUID()`                        | 将 `req.id` 与当前活跃的 `RequestContext.id` 统一关联。                                                              |
-| `enabled`     | `boolean`                       | `true`                                                           | 全局开启或静默日志输出（适用于单元测试隔离）。                                                                       |
-| `formatters`  | `Formatters`                    | Pino 默认值                                                      | 自定义 Pino 级别、绑定字段或日志对象格式化器。                                                                       |
-| `serializers` | `Serializers` | 内置 `req` 序列化器 | 从 `req.url` 中移除查询字符串和片段。自定义 `req` 序列化器会替换此行为。 |
-| `stream`      | `DestinationStream`             | `process.stdout`                                                 | JSON 日志行的输出目标流。                                                                                            |
-| `timestamp`   | `TimeFn \| boolean`             | `pino.stdTimeFunctions.epochTime`                                | 时间戳生成函数，设为 `false` 时省略 `"time"` 字段。                                                                  |
+| 选项          | 类型                            | 默认值                                                           | 说明                                                                     |
+| ------------- | ------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `redact`      | `string[] \| redactOptions`     | 内置敏感字段列表                                                 | 自定义配置会替换整份默认列表。                                           |
+| `depth`       | `number`                        | `5`                                                              | 序列化对象和数组的最大嵌套深度，限制在 0 到 10 之间。                    |
+| `autoLogging` | `boolean \| AutoLoggingOptions` | `NODE_ENV !== "production"` 时忽略携带 `x-logging: false` 的请求 | 控制 `pino-http` 自动请求/响应访问日志行为。                             |
+| `genReqId`    | `(req, res) => ReqId`           | `() => RequestContext.id ?? randomUUID()`                        | 将 `req.id` 与当前活跃的 `RequestContext.id` 统一关联。                  |
+| `enabled`     | `boolean`                       | `true`                                                           | 全局开启或静默日志输出（适用于单元测试隔离）。                           |
+| `formatters`  | `Formatters`                    | Pino 默认值                                                      | 自定义 Pino 级别、绑定字段或日志对象格式化器。                           |
+| `serializers` | `Serializers`                   | 内置 `req` 序列化器                                              | 从 `req.url` 中移除查询字符串和片段。自定义 `req` 序列化器会替换此行为。 |
+| `stream`      | `DestinationStream`             | `process.stdout`                                                 | JSON 日志行的输出目标流。                                                |
+| `timestamp`   | `TimeFn \| boolean`             | `pino.stdTimeFunctions.epochTime`                                | 时间戳生成函数，设为 `false` 时省略 `"time"` 字段。                      |
 
 默认会脱敏认证头、Cookie、API 密钥、响应中的 `Set-Cookie` 以及 `req.query` 中常见的令牌、密码、授权码和签名字段。若要覆盖自定义请求头（如 `x-webhook-signature`）并隐藏所有请求头、响应头和查询参数，可使用 `redact: ["req.headers.*", "res.headers.*", "req.query.*"]`。
 

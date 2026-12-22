@@ -43,15 +43,15 @@ test.describe("workspace invitations", () => {
         page,
         workspaceName,
       );
-      const { createWorkspaceInvitation } = await graphqlRequest<{
-        createWorkspaceInvitation: { id: string };
+      const { workspaceInvitationCreate } = await graphqlRequest<{
+        workspaceInvitationCreate: { id: string };
       }>(
         page.request,
         /* GraphQL */ `
-          mutation CreateExpiringWorkspaceInvitation(
-            $input: CreateWorkspaceInvitationInput!
+          mutation ExpiringWorkspaceInvitationCreate(
+            $input: WorkspaceInvitationCreateInput!
           ) {
-            createWorkspaceInvitation(input: $input) {
+            workspaceInvitationCreate(input: $input) {
               id
             }
           }
@@ -71,18 +71,18 @@ test.describe("workspace invitations", () => {
       }>(
         page.request,
         "query ($id: ID!) { workspaceInvitation(id: $id) { expiresAt } }",
-        { id: createWorkspaceInvitation.id },
+        { id: workspaceInvitationCreate.id },
         { "x-workspace": workspaceSlug },
       );
       await inviteePage.evaluate((invitationId) => {
         localStorage.setItem("invitation_id", invitationId);
-      }, createWorkspaceInvitation.id);
+      }, workspaceInvitationCreate.id);
       await expect
         .poll(() => Date.now())
         .toBeGreaterThan(new Date(invitation.expiresAt).getTime());
 
       await inviteePage.goto(
-        `/invite?invitationId=${createWorkspaceInvitation.id}`,
+        `/invite?invitationId=${workspaceInvitationCreate.id}`,
       );
       await expect(
         inviteePage.locator('[data-slot="card"]').filter({
@@ -536,7 +536,7 @@ test.describe("workspace invitations", () => {
       // Direct-permission editors do not need profile-write or role-setting ability.
       await graphqlRequest(
         page.request,
-        "mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) { setWorkspaceMemberPermissions(id: $id, input: $input) { id } }",
+        "mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) { workspaceMemberPermissionsSet(id: $id, input: $input) { id } }",
         {
           id: memberId,
           input: {
@@ -583,7 +583,7 @@ test.describe("workspace invitations", () => {
 
       await graphqlRequest(
         page.request,
-        "mutation ($id: ID!, $input: SetWorkspaceMemberRolesInput!) { setWorkspaceMemberRoles(id: $id, input: $input) { id } }",
+        "mutation ($id: ID!, $input: WorkspaceMemberRolesSetInput!) { workspaceMemberRolesSet(id: $id, input: $input) { id } }",
         { id: memberId, input: { roles: ["ADMIN"] } },
         { "x-workspace": workspaceSlug },
       );
@@ -744,10 +744,10 @@ test.describe("workspace invitations", () => {
       let permissionWrites = 0;
       page.on("request", (request) => {
         const body = request.postData() ?? "";
-        if (body.includes("setWorkspaceMemberRolesFromWorkspaceMemberRoute"))
+        if (body.includes("workspaceMemberRolesSetFromWorkspaceMemberRoute"))
           roleWrites++;
         if (
-          body.includes("setWorkspaceMemberPermissionsFromWorkspaceMemberRoute")
+          body.includes("workspaceMemberPermissionsSetFromWorkspaceMemberRoute")
         )
           permissionWrites++;
       });
@@ -778,7 +778,7 @@ test.describe("workspace invitations", () => {
           !route
             .request()
             .postData()
-            ?.includes("setWorkspaceMemberRolesFromWorkspaceMemberRoute")
+            ?.includes("workspaceMemberRolesSetFromWorkspaceMemberRoute")
         )
           return route.continue();
         await route.fulfill({
@@ -892,7 +892,7 @@ test.describe("workspace invitations", () => {
           response
             .request()
             .postData()
-            ?.includes("setWorkspaceMemberRolesFromWorkspaceMemberRoute") ===
+            ?.includes("workspaceMemberRolesSetFromWorkspaceMemberRoute") ===
           true,
       );
       await page

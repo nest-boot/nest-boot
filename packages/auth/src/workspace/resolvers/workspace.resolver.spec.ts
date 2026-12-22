@@ -148,12 +148,12 @@ describe("WorkspaceResolver", () => {
       deleteWorkspace: vi.fn(async () => workspace),
     });
     await expect(
-      resolver.createWorkspace(user, { name: "Acme", slug: "acme" }),
+      resolver.workspaceCreate(user, { name: "Acme", slug: "acme" }),
     ).resolves.toEqual({ id: workspace.id });
     await expect(
-      resolver.updateWorkspace(workspace.id, { name: "New" }),
+      resolver.workspaceUpdate(workspace.id, { name: "New" }),
     ).resolves.toEqual({ id: workspace.id });
-    await expect(resolver.deleteWorkspace(workspace.id)).resolves.toEqual({
+    await expect(resolver.workspaceDelete(workspace.id)).resolves.toEqual({
       id: workspace.id,
     });
     expect(workspaceService.createWorkspace).toHaveBeenCalledWith(user, {
@@ -179,13 +179,13 @@ describe("WorkspaceResolver", () => {
         leaveWorkspace: vi.fn(async () => member),
       },
     );
-    await expect(resolver.leaveWorkspace(member)).resolves.toEqual({
+    await expect(resolver.workspaceLeave(member)).resolves.toEqual({
       memberId: member.id,
     });
     expect(workspaceMemberService.leaveWorkspace).toHaveBeenCalledWith(member);
     const denied = new ForbiddenException();
     workspaceMemberService.leaveWorkspace.mockRejectedValueOnce(denied);
-    await expect(resolver.leaveWorkspace(member)).rejects.toBe(denied);
+    await expect(resolver.workspaceLeave(member)).rejects.toBe(denied);
   });
 });
 

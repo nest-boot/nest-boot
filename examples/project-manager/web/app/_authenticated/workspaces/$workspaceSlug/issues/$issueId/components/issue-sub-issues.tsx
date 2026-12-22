@@ -11,7 +11,7 @@ import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
 import { useIssueStatusName } from "../../components/use-issue-status-name";
 import { SubIssueCreator } from "./sub-issue-creator";
-import type { MoveIssueInput } from "@/gql/graphql";
+import type { IssueMoveInput } from "@/gql/graphql";
 
 const subIssuesQuery = graphql(`
   query IssueSubIssues($issueId: ID!, $after: String) {
@@ -49,17 +49,17 @@ const subIssuesQuery = graphql(`
   }
 `);
 
-const unlinkSubIssueMutation = graphql(`
-  mutation UnlinkSubIssue($id: ID!, $input: UpdateIssueInput!) {
-    updateIssue(id: $id, input: $input) {
+const subIssueUnlinkMutation = graphql(`
+  mutation SubIssueUnlink($id: ID!, $input: IssueUpdateInput!) {
+    issueUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const moveSubIssueMutation = graphql(`
-  mutation MoveSubIssue($id: ID!, $input: MoveIssueInput!) {
-    moveSubIssue(id: $id, input: $input) {
+const subIssueMoveMutation = graphql(`
+  mutation SubIssueMove($id: ID!, $input: IssueMoveInput!) {
+    subIssueMove(id: $id, input: $input) {
       id
     }
   }
@@ -92,10 +92,13 @@ export function IssueSubIssues({
     context,
     fetchPolicy: "no-cache",
   });
-  const [unlink, { loading: unlinking }] = useMutation(unlinkSubIssueMutation, {
-    context,
-  });
-  const [moveSubIssue] = useMutation(moveSubIssueMutation, { context });
+  const [subIssueUnlink, { loading: unlinking }] = useMutation(
+    subIssueUnlinkMutation,
+    {
+      context,
+    },
+  );
+  const [subIssueMove] = useMutation(subIssueMoveMutation, { context });
 
   const page = data?.issue.children;
   const summaryEdges = data?.issue.summaryChildren.edges;
@@ -108,7 +111,7 @@ export function IssueSubIssues({
   async function removeSubIssue(subIssueId: string) {
     setActionFailed(false);
     try {
-      await unlink({
+      await subIssueUnlink({
         variables: { id: subIssueId, input: { parentId: null } },
       });
       await Promise.all([refetch(), onChanged()]);
@@ -117,11 +120,11 @@ export function IssueSubIssues({
     }
   }
 
-  async function reorderSubIssue(subIssueId: string, input: MoveIssueInput) {
+  async function reorderSubIssue(subIssueId: string, input: IssueMoveInput) {
     setReordering(true);
     setActionFailed(false);
     try {
-      await moveSubIssue({ variables: { id: subIssueId, input } });
+      await subIssueMove({ variables: { id: subIssueId, input } });
       await refetch();
     } catch {
       setActionFailed(true);

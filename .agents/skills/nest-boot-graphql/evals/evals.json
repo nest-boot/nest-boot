@@ -26,11 +26,11 @@
     },
     {
       "id": 3,
-      "prompt": "Write CreateProjectInput and UpdateProjectInput for @nest-boot/graphql in v8 where name is required (1-120 chars), targetDate is optional/nullable, and UpdateProjectInput makes all fields optional while keeping runtime validation.",
-      "expected_output": "Uses @InputType and @Field(() => ...) from @nest-boot/graphql paired with @ZodField and ZodPartialType(CreateProjectInput, PartialType) from @nest-boot/validator.",
+      "prompt": "Write ProjectCreateInput and ProjectUpdateInput for @nest-boot/graphql in v8 where name is required (1-120 chars), targetDate is optional/nullable, and ProjectUpdateInput makes all fields optional while keeping runtime validation.",
+      "expected_output": "Uses @InputType and @Field(() => ...) from @nest-boot/graphql paired with @ZodField and ZodPartialType(ProjectCreateInput, PartialType) from @nest-boot/validator.",
       "files": [],
       "expectations": [
-        "Uses @ZodField and ZodPartialType(CreateProjectInput, PartialType) from @nest-boot/validator instead of class-validator",
+        "Uses @ZodField and ZodPartialType(ProjectCreateInput, PartialType) from @nest-boot/validator instead of class-validator",
         "Uses explicit @Field(() => String) type arrow functions and .nullish() for nullable optional fields"
       ]
     }

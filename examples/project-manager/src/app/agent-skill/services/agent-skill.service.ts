@@ -29,8 +29,8 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
 import type { AgentSkillConnectionArgs } from '../dtos/agent-skill-connection.args.js';
-import type { CreateAgentSkillInput } from '../dtos/create-agent-skill.input.js';
-import type { UpdateAgentSkillInput } from '../dtos/update-agent-skill.input.js';
+import type { AgentSkillCreateInput } from '../dtos/agent-skill-create.input.js';
+import type { AgentSkillUpdateInput } from '../dtos/agent-skill-update.input.js';
 import { AgentSkill } from '../entities/agent-skill.entity.js';
 import { AgentSkillRepository } from '../repositories/agent-skill.repository.js';
 
@@ -97,7 +97,7 @@ export class AgentSkillService {
   }
 
   @PreAuthorize('create', AgentSkill)
-  async create(workspace: Workspace | null, input: CreateAgentSkillInput) {
+  async create(workspace: Workspace | null, input: AgentSkillCreateInput) {
     const currentWorkspace = requireWorkspace(workspace);
     const { shared, ...fields } = input;
 
@@ -121,7 +121,7 @@ export class AgentSkillService {
   async update(
     workspace: Workspace | null,
     id: string,
-    input: UpdateAgentSkillInput,
+    input: AgentSkillUpdateInput,
   ) {
     const currentWorkspace = requireWorkspace(workspace);
     const { shared, ...fields } = input;

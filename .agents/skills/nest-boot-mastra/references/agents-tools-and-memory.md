@@ -12,11 +12,11 @@ import { toZodSchema } from "@nest-boot/validator";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
-import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { IssueCreateInput } from "../dtos/issue-create.input.js";
 import { Issue } from "../entities/issue.entity.js";
 import { IssueService } from "../services/issue.service.js";
 
-const inputSchema = toZodSchema(CreateIssueInput).strict();
+const inputSchema = toZodSchema(IssueCreateInput).strict();
 const outputSchema = z.object({
   id: z.uuid(),
   number: z.int(),
@@ -53,7 +53,7 @@ In this example, `IssueModule` registers and exports `CreateIssueTool`. `AgentMo
 ```ts
 import { handleChatStream } from "@mastra/ai-sdk";
 import { Mastra } from "@mastra/core/mastra";
-import { createSkill } from "@mastra/core/skills";
+import { skillCreate } from "@mastra/core/skills";
 import { ConfigService } from "@nest-boot/config";
 import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
@@ -78,7 +78,7 @@ export class WorkspaceAgent extends BaseAgent({
       skills: async () => {
         const visible = await agentSkillService.listForAgent();
         return visible.map((s) =>
-          createSkill({
+          skillCreate({
             name: s.name,
             description: s.description,
             instructions: s.instructions,

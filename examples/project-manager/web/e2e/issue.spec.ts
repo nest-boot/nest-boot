@@ -25,7 +25,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     await issues.click();
   }
 
-  async function createIssue(
+  async function issueCreate(
     title: string,
     workspaceSelector: string,
     estimate?: number,
@@ -39,7 +39,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
       page.waitForRequest(
         (target) =>
           target.url().endsWith("/graphql") &&
-          target.postDataJSON()?.operationName === "CreateIssue",
+          target.postDataJSON()?.operationName === "IssueCreate",
       ),
       page.getByRole("button", { name: "Save", exact: true }).click(),
     ]);
@@ -47,7 +47,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   }
 
-  await createIssue("Engineering issue", workspace.slug, 5);
+  await issueCreate("Engineering issue", workspace.slug, 5);
   await expect(page.getByText("#1", { exact: true })).toBeVisible();
   const engineeringIssue = page.getByRole("listitem").filter({
     has: page.getByRole("button", { name: "Edit #1" }),
@@ -55,7 +55,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   await expect(
     engineeringIssue.getByText("5 pts", { exact: true }),
   ).toBeVisible();
-  await createIssue("Platform issue", workspace.slug);
+  await issueCreate("Platform issue", workspace.slug);
   await expect(page.getByText("#2", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit #1" }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
@@ -85,7 +85,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   ).toHaveCount(0);
 
   await switchWorkspace(otherWorkspace);
-  await createIssue("Other engineering issue", otherWorkspace.slug);
+  await issueCreate("Other engineering issue", otherWorkspace.slug);
   await expect(page.getByText("#1", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Engineering issue", { exact: true }),
@@ -161,27 +161,27 @@ test("searches, filters across dimensions, and sorts issues", async ({
     ({ node }) => node.type === "STARTED",
   )!.node.id;
 
-  const { createProject } = await graphqlRequest<{
-    createProject: { id: string };
+  const { projectCreate } = await graphqlRequest<{
+    projectCreate: { id: string };
   }>(
     page.request,
-    "mutation ($input: CreateProjectInput!) { createProject(input: $input) { id } }",
+    "mutation ($input: ProjectCreateInput!) { projectCreate(input: $input) { id } }",
     { input: { name: "Core Platform" } },
     headers,
   );
-  const { createLabel } = await graphqlRequest<{
-    createLabel: { id: string };
+  const { labelCreate } = await graphqlRequest<{
+    labelCreate: { id: string };
   }>(
     page.request,
-    "mutation ($input: CreateLabelInput!) { createLabel(input: $input) { id } }",
+    "mutation ($input: LabelCreateInput!) { labelCreate(input: $input) { id } }",
     { input: { name: "Backend", color: "#2563eb" } },
     headers,
   );
-  const { createIssue: alpha } = await graphqlRequest<{
-    createIssue: { id: string };
+  const { issueCreate: alpha } = await graphqlRequest<{
+    issueCreate: { id: string };
   }>(
     page.request,
-    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    "mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }",
     {
       input: {
         title: "Alpha API task",
@@ -189,14 +189,14 @@ test("searches, filters across dimensions, and sorts issues", async ({
         statusId: todoStatusId,
         priority: 3,
         estimate: 2,
-        projectId: createProject.id,
+        projectId: projectCreate.id,
       },
     },
     headers,
   );
   await graphqlRequest(
     page.request,
-    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    "mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }",
     {
       input: {
         title: "Beta urgent fix",
@@ -210,8 +210,8 @@ test("searches, filters across dimensions, and sorts issues", async ({
   );
   await graphqlRequest(
     page.request,
-    "mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }",
-    { id: alpha.id, input: { labelIdsToAdd: [createLabel.id] } },
+    "mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }",
+    { id: alpha.id, input: { labelIdsToAdd: [labelCreate.id] } },
     headers,
   );
 
@@ -293,7 +293,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
 
   await graphqlRequest(
     page.request,
-    "mutation ($input: CreateIssueStatusInput!) { createIssueStatus(input: $input) { id } }",
+    "mutation ($input: IssueStatusCreateInput!) { issueStatusCreate(input: $input) { id } }",
     { input: { type: "DUPLICATE", name: "Duplicate" } },
     headers,
   );
@@ -311,19 +311,19 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     ({ node }) => node.type === "UNSTARTED",
   )!.node.id;
 
-  const { createIssue: parentIssue } = await graphqlRequest<{
-    createIssue: { id: string };
+  const { issueCreate: parentIssue } = await graphqlRequest<{
+    issueCreate: { id: string };
   }>(
     page.request,
-    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    "mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }",
     { input: { title: "Parent epic", statusId: todoStatusId, priority: 1 } },
     headers,
   );
-  const { createIssue: dupCandidate } = await graphqlRequest<{
-    createIssue: { id: string };
+  const { issueCreate: dupCandidate } = await graphqlRequest<{
+    issueCreate: { id: string };
   }>(
     page.request,
-    "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+    "mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }",
     {
       input: {
         title: "Duplicate candidate",
@@ -335,7 +335,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   );
   await graphqlRequest(
     page.request,
-    "mutation ($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input: $input) { id } }",
+    "mutation ($input: CustomFieldDefinitionCreateInput!) { customFieldDefinitionCreate(input: $input) { id } }",
     {
       input: {
         ownerType: "ISSUE",
@@ -383,7 +383,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
 
   await graphqlRequest(
     page.request,
-    "mutation ($id: ID!) { deleteIssue(id: $id) }",
+    "mutation ($id: ID!) { issueDelete(id: $id) }",
     { id: parentIssue.id },
     headers,
   );
@@ -397,7 +397,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
 
   await graphqlRequest(
     page.request,
-    "mutation ($id: ID!) { unarchiveIssue(id: $id) { id } }",
+    "mutation ($id: ID!) { issueUnarchive(id: $id) { id } }",
     { id: parentIssue.id },
     headers,
   );

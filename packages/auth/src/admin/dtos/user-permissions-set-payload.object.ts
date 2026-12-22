@@ -1,0 +1,14 @@
+import { Field, ID, ObjectType } from "@nest-boot/graphql";
+
+/** Permission-updated user identifier without restricted user relations. */
+@ObjectType({
+  description:
+    "Payload returned after replacing explicit platform permissions on a user account.",
+})
+export class UserPermissionsSetPayload {
+  /** Identifier of the affected user. */
+  @Field(() => ID, {
+    description: "ID of the user account whose permissions were updated.",
+  })
+  id!: string;
+}

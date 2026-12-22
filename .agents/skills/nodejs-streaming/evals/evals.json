@@ -16,10 +16,10 @@
     {
       "id": 2,
       "prompt": "In our Nest Boot v8 app, a developer wants to add a `@Post('upload')` controller that buffers up to 500 MB user video uploads in memory before uploading to S3. What should we recommend instead, and what if the server itself generates a large CSV export stream?",
-      "expected_output": "Recommends @nest-boot/file's createTemporaryFileUploads direct-to-S3 presigned upload flow for browser video uploads so bytes bypass NestJS entirely, and for server-generated CSV exports uses bounded streaming (or TemporaryDirectoryService + workspaceFileService.uploadWorkspaceFile) with disconnect AbortSignal propagation.",
+      "expected_output": "Recommends @nest-boot/file's temporaryFileUploadCreate direct-to-S3 presigned upload flow for browser video uploads so bytes bypass NestJS entirely, and for server-generated CSV exports uses bounded streaming (or TemporaryDirectoryService + workspaceFileService.uploadWorkspaceFile) with disconnect AbortSignal propagation.",
       "files": [],
       "expectations": [
-        "Replaces the 500 MB memory-buffering upload controller with @nest-boot/file createTemporaryFileUploads direct-to-S3 presigned POST + createWorkspaceFile/createUserFile",
+        "Replaces the 500 MB memory-buffering upload controller with @nest-boot/file temporaryFileUploadCreate direct-to-S3 presigned POST + workspaceFileCreate/userFileCreate",
         "Shows bounded streaming for server-generated CSV exports using pipeline() / workspaceFileService.uploadWorkspaceFile or response close AbortController propagation"
       ]
     }

@@ -44,7 +44,7 @@ ruleTester.run("graphql-require-description", rule, {
       }
 
       @InputType({ description: "Create issue payload." })
-      class CreateIssueInput {
+      class IssueCreateInput {
         @Field(() => String, { description: \`Title for \${"issue"}.\` })
         title!: string;
       }
@@ -90,12 +90,12 @@ ruleTester.run("graphql-require-description", rule, {
         }
 
         @Mutation(() => Issue, { description: "Creates an issue." })
-        createIssue(
+        issueCreate(
           @Args("input", {
-            type: () => CreateIssueInput,
+            type: () => IssueCreateInput,
             description: "Creation payload.",
           })
-          input: CreateIssueInput,
+          input: IssueCreateInput,
           @Args({
             name: "dryRun",
             type: () => Boolean,

@@ -33,7 +33,7 @@ describe("SessionResolver", () => {
     expect(AuthResolver.prototype).not.toHaveProperty("currentSession");
     expect(AuthResolver.prototype).not.toHaveProperty("authSessions");
     expect(UserResolver.prototype).not.toHaveProperty("userSessions");
-    expect(UserResolver.prototype).not.toHaveProperty("impersonateUser");
+    expect(UserResolver.prototype).not.toHaveProperty("userImpersonationStart");
   });
 
   it("returns the application session and resolves computed fields", () => {
@@ -67,11 +67,11 @@ describe("SessionResolver", () => {
       revokeCurrentUserSession: vi.fn(async () => true),
       revokeCurrentUserSessions: vi.fn(async () => true),
     });
-    await expect(resolver.revokeCurrentUserSession("session-2")).resolves.toBe(
+    await expect(resolver.currentUserSessionRevoke("session-2")).resolves.toBe(
       true,
     );
-    await expect(resolver.revokeCurrentUserOtherSessions()).resolves.toBe(true);
-    await expect(resolver.revokeCurrentUserSessions()).resolves.toBe(true);
+    await expect(resolver.currentUserOtherSessionsRevoke()).resolves.toBe(true);
+    await expect(resolver.currentUserSessionsRevoke()).resolves.toBe(true);
     expect(sessionService.revokeCurrentUserSession).toHaveBeenCalledWith(
       "session-2",
     );

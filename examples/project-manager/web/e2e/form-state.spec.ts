@@ -17,7 +17,7 @@ test("validates login fields and retries unchanged values after a server failure
     release = resolve;
   });
   await page.route("**/graphql", async (route) => {
-    if (!route.request().postData()?.includes("signInFromLoginForm"))
+    if (!route.request().postData()?.includes("authSignInFromLoginForm"))
       return route.continue();
     attempts++;
     if (attempts === 1) await pending;
@@ -60,14 +60,19 @@ test("validates matching passwords before submitting a reset and recovers from r
 }) => {
   let attempts = 0;
   await page.route("**/graphql", async (route) => {
-    if (!route.request().postData()?.includes("resetPasswordFromResetPassword"))
+    if (
+      !route
+        .request()
+        .postData()
+        ?.includes("authPasswordResetFromResetPassword")
+    )
       return route.continue();
     attempts++;
     await route.fulfill({
       json:
         attempts === 1
           ? { errors: [{ message: "Temporary password reset failure" }] }
-          : { data: { resetPassword: true } },
+          : { data: { authPasswordReset: true } },
     });
   });
   await page.goto("/auth/reset-password?token=form-regression-token");
@@ -115,7 +120,7 @@ test("submits administrator forms with Enter and preserves drafts in other cards
   await page.goto("/admin/users/create");
   let attempts = 0;
   await page.route("**/graphql", async (route) => {
-    if (!route.request().postData()?.includes("createUserFromCreateUserRoute"))
+    if (!route.request().postData()?.includes("userCreateFromCreateUserRoute"))
       return route.continue();
     attempts++;
     if (attempts === 1)
@@ -146,12 +151,12 @@ test("submits administrator forms with Enter and preserves drafts in other cards
       response
         .request()
         .postData()
-        ?.includes("createUserFromCreateUserRoute") === true,
+        ?.includes("userCreateFromCreateUserRoute") === true,
   );
   await page.getByRole("button", { name: "Create user", exact: true }).click();
   const result = await (await created).json();
   expect(result.errors).toBeUndefined();
-  const id = result.data.createUser.id;
+  const id = result.data.userCreate.id;
   await expect(page).toHaveURL(/\/admin\/users(?:\?.*)?$/);
   await expect(page.getByRole("row").filter({ hasText: email })).toBeVisible();
   expect(attempts).toBe(2);
@@ -163,7 +168,7 @@ test("submits administrator forms with Enter and preserves drafts in other cards
   await page.getByRole("checkbox", { name: "Admin", exact: true }).check();
   const rolesSaved = page.waitForResponse(
     (response) =>
-      response.request().postData()?.includes("setUserRolesFromUserRoute") ===
+      response.request().postData()?.includes("userRolesSetFromUserRoute") ===
       true,
   );
   await page

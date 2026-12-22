@@ -39,11 +39,11 @@ async function backToList(page: Page) {
 async function createUsers(page: Page, seed: string) {
   const users: Array<{ id: string; name: string; email: string }> = [];
   for (const letter of ["A", "B", "C"]) {
-    const { createUser } = await graphqlRequest<{
-      createUser: { id: string };
+    const { userCreate } = await graphqlRequest<{
+      userCreate: { id: string };
     }>(
       page.request,
-      "mutation($input: CreateUserInput!) { createUser(input: $input) { id } }",
+      "mutation($input: UserCreateInput!) { userCreate(input: $input) { id } }",
       {
         input: {
           name: `${seed} ${letter}`,
@@ -53,7 +53,7 @@ async function createUsers(page: Page, seed: string) {
       },
     );
     users.push({
-      ...createUser,
+      ...userCreate,
       name: `${seed} ${letter}`,
       email: `${seed}-${letter.toLowerCase()}@example.com`,
     });

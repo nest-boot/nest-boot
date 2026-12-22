@@ -6,13 +6,13 @@ import { z } from 'zod';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { UpdateProjectInput } from '../dtos/update-project.input.js';
+import { ProjectUpdateInput } from '../dtos/project-update.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
-  input: toZodSchema(UpdateProjectInput).strict(),
+  input: toZodSchema(ProjectUpdateInput).strict(),
 });
 const resultSchema = z.object({
   id: uuidIdSchema,

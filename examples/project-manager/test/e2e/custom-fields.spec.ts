@@ -34,13 +34,13 @@ describe('Custom fields (e2e)', () => {
       bearerToken: issueManager.apiKey,
     };
     const create = `mutation($type: CustomFieldOwnerType!) {
-      createCustomFieldDefinition(input: {ownerType: $type, key: "size", name: "Size", type: TEXT}) { id }
+      customFieldDefinitionCreate(input: {ownerType: $type, key: "size", name: "Size", type: TEXT}) { id }
     }`;
     const update = `mutation($id: ID!) {
-      updateCustomFieldDefinition(input: {id: $id, name: "New size"}) { id }
+      customFieldDefinitionUpdate(input: {id: $id, name: "New size"}) { id }
     }`;
     const remove =
-      'mutation($id: ID!) { deleteCustomFieldDefinition(id: $id) }';
+      'mutation($id: ID!) { customFieldDefinitionDelete(id: $id) }';
     for (const [scope, type] of [
       [memberScope, 'ISSUE'],
       [issueScope, 'PROJECT'],
@@ -59,8 +59,8 @@ describe('Custom fields (e2e)', () => {
     });
     expectNoGraphQLErrors(issue);
     expectNoGraphQLErrors(project);
-    const issueId: string = issue.body.data.createCustomFieldDefinition.id;
-    const projectId: string = project.body.data.createCustomFieldDefinition.id;
+    const issueId: string = issue.body.data.customFieldDefinitionCreate.id;
+    const projectId: string = project.body.data.customFieldDefinitionCreate.id;
     for (const mutation of [update, remove]) {
       for (const scope of [memberScope, issueScope]) {
         const denied = await gql(mutation, {
@@ -75,14 +75,14 @@ describe('Custom fields (e2e)', () => {
     }
     const filled = await gql(
       `mutation {
-      createProject(input: {name: "Small project", customFields: [{key: "size", value: "S"}]}) {
+      projectCreate(input: {name: "Small project", customFields: [{key: "size", value: "S"}]}) {
         customField(key: "size") { jsonValue }
       }
     }`,
       memberScope,
     );
     expectNoGraphQLErrors(filled);
-    expect(filled.body.data.createProject.customField.jsonValue).toBe('S');
+    expect(filled.body.data.projectCreate.customField.jsonValue).toBe('S');
 
     await setWorkspaceMemberRoles(owner, workspace.id, editor.id, ['ADMIN']);
     expectNoGraphQLErrors(
@@ -99,13 +99,13 @@ describe('Custom fields (e2e)', () => {
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const setup = await gql(
       `mutation {
-      createCustomFieldDefinition(input:{ownerType:PROJECT,key:"size",name:"Size",type:TEXT}) { id }
-      createProject(input:{name:"Release"}) { id }
+      customFieldDefinitionCreate(input:{ownerType:PROJECT,key:"size",name:"Size",type:TEXT}) { id }
+      projectCreate(input:{name:"Release"}) { id }
     }`,
       scope,
     );
     expectNoGraphQLErrors(setup);
-    const variables = { id: setup.body.data.createProject.id as string };
+    const variables = { id: setup.body.data.projectCreate.id as string };
     for (const [selection, requested, actual] of [
       ['customField(key:"size"){jsonValue}', 2, 2],
       ['customFields(keys:["size"]){jsonValue}', 2, 2],
@@ -136,12 +136,12 @@ describe('Custom fields (e2e)', () => {
     });
     const writer = { workspaceId: workspace.id, bearerToken: key.apiKey };
     const definition = await gql(
-      'mutation { createCustomFieldDefinition(input:{ownerType:PROJECT, key:"codes", name:"Codes", type:TEXT_LIST, validations:{required:true}}) { id } }',
+      'mutation { customFieldDefinitionCreate(input:{ownerType:PROJECT, key:"codes", name:"Codes", type:TEXT_LIST, validations:{required:true}}) { id } }',
       scope,
     );
     expectNoGraphQLErrors(definition);
     const create =
-      'mutation($input:CreateProjectInput!){createProject(input:$input){id}}';
+      'mutation($input:ProjectCreateInput!){projectCreate(input:$input){id}}';
     const input = {
       name: 'Release',
       customFields: [{ key: 'codes', value: '["A"]' }],
@@ -171,9 +171,9 @@ describe('Custom fields (e2e)', () => {
     expect(await usage()).toEqual([{ used: true }]);
     const created = await gql(create, { ...writer, variables: { input } });
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createProject.id as string;
+    const id = created.body.data.projectCreate.id as string;
     const rejected = await gql(
-      'mutation($id:ID!){updateProject(id:$id,input:{customFields:[{key:"codes",value:"[]"}]}){id}}',
+      'mutation($id:ID!){projectUpdate(id:$id,input:{customFields:[{key:"codes",value:"[]"}]}){id}}',
       { ...writer, variables: { id } },
     );
     expect(rejected.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
@@ -194,20 +194,20 @@ describe('Custom fields (e2e)', () => {
     const memberScope = { workspaceId: workspace.id, cookies: member.cookies };
     const definition = await gql(
       `mutation {
-      createCustomFieldDefinition(input: {ownerType:PROJECT, key:"budget", name:"Budget", type:INTEGER, writeRoles:[OWNER]}) { id readRoles writeRoles }
+      customFieldDefinitionCreate(input: {ownerType:PROJECT, key:"budget", name:"Budget", type:INTEGER, writeRoles:[OWNER]}) { id readRoles writeRoles }
     }`,
       ownerScope,
     );
     expectNoGraphQLErrors(definition);
-    const field = definition.body.data.createCustomFieldDefinition;
+    const field = definition.body.data.customFieldDefinitionCreate;
     expect(field).toMatchObject({ readRoles: null, writeRoles: ['OWNER'] });
     const create =
-      'mutation {createProject(input:{name:"Budget project",customFields:[{key:"budget",value:"5"}]}){id}}';
+      'mutation {projectCreate(input:{name:"Budget project",customFields:[{key:"budget",value:"5"}]}){id}}';
     const deniedCreate = await gql(create, memberScope);
     expect(deniedCreate.body.errors[0].extensions.code).toBe('FORBIDDEN');
     const created = await gql(create, ownerScope);
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createProject.id as string;
+    const id = created.body.data.projectCreate.id as string;
     const variables = { id };
     const read =
       'query($id:ID!){project(id:$id){name customField(key:"budget"){jsonValue}}}';
@@ -216,12 +216,12 @@ describe('Custom fields (e2e)', () => {
         .customField.jsonValue,
     ).toBe(5);
     const deniedEdit = await gql(
-      'mutation($id:ID!){updateProject(id:$id,input:{name:"Incorrect",customFields:[{key:"budget",value:null}]}){id}}',
+      'mutation($id:ID!){projectUpdate(id:$id,input:{name:"Incorrect",customFields:[{key:"budget",value:null}]}){id}}',
       { ...memberScope, variables },
     );
     expect(deniedEdit.body.errors[0].extensions.code).toBe('FORBIDDEN');
     const update =
-      'mutation($input:UpdateCustomFieldDefinitionInput!){updateCustomFieldDefinition(input:$input){id}}';
+      'mutation($input:CustomFieldDefinitionUpdateInput!){customFieldDefinitionUpdate(input:$input){id}}';
     const invalid = await gql(update, {
       ...ownerScope,
       variables: { input: { id: field.id, readRoles: [] } },
@@ -245,11 +245,11 @@ describe('Custom fields (e2e)', () => {
     const workspace = await createWorkspace(owner, 'Role catalog');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const created = await gql(
-      'mutation { createCustomFieldDefinition(input:{ownerType:PROJECT, key:"budget", name:"Budget", type:INTEGER}) { id } }',
+      'mutation { customFieldDefinitionCreate(input:{ownerType:PROJECT, key:"budget", name:"Budget", type:INTEGER}) { id } }',
       scope,
     );
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createCustomFieldDefinition.id as string;
+    const id = created.body.data.customFieldDefinitionCreate.id as string;
     // Simulate a persisted policy from a deployment that registered finance.
     await ctx.migrationOrm.em.execute(
       "update custom_field_definition set read_roles = array['finance', 'owner'], write_roles = array['finance'] where id = ?",
@@ -272,14 +272,14 @@ describe('Custom fields (e2e)', () => {
     const workspace = await createWorkspace(user, 'Custom field list size');
     const scope = { cookies: user.cookies, workspaceId: workspace.id };
     const definition = await gql(
-      'mutation { createCustomFieldDefinition(input:{ownerType:PROJECT, type:TEXT_LIST, key:"notes", name:"Notes"}) { id } }',
+      'mutation { customFieldDefinitionCreate(input:{ownerType:PROJECT, type:TEXT_LIST, key:"notes", name:"Notes"}) { id } }',
       scope,
     );
     expectNoGraphQLErrors(definition);
     const values = Array.from({ length: 128 }, (_, index) => String(index));
     const create = () =>
       gql(
-        'mutation($input: CreateProjectInput!) { createProject(input:$input) { id } }',
+        'mutation($input: ProjectCreateInput!) { projectCreate(input:$input) { id } }',
         {
           ...scope,
           variables: {
@@ -304,7 +304,7 @@ describe('Custom fields (e2e)', () => {
     const scope = { cookies: user.cookies, workspaceId: workspace.id };
     expectNoGraphQLErrors(
       await gql(
-        'mutation { createCustomFieldDefinition(input: { ownerType: PROJECT, key: "data", name: "Data", type: JSON }) { id } }',
+        'mutation { customFieldDefinitionCreate(input: { ownerType: PROJECT, key: "data", name: "Data", type: JSON }) { id } }',
         scope,
       ),
     );
@@ -313,7 +313,7 @@ describe('Custom fields (e2e)', () => {
       nested = level % 2 === 0 ? [nested] : { child: nested };
     }
     const created = await gql(
-      'mutation($input:CreateProjectInput!){createProject(input:$input){id}}',
+      'mutation($input:ProjectCreateInput!){projectCreate(input:$input){id}}',
       {
         ...scope,
         variables: {
@@ -325,9 +325,9 @@ describe('Custom fields (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createProject.id as string;
+    const id = created.body.data.projectCreate.id as string;
     const update =
-      'mutation($id:ID!, $value:String!){updateProject(id:$id,input:{customFields:[{key:"data",value:$value}]}){customField(key:"data"){jsonValue}}}';
+      'mutation($id:ID!, $value:String!){projectUpdate(id:$id,input:{customFields:[{key:"data",value:$value}]}){customField(key:"data"){jsonValue}}}';
     const rejected = await gql(update, {
       ...scope,
       variables: { id, value: JSON.stringify([nested]) },
@@ -356,7 +356,7 @@ describe('Custom fields (e2e)', () => {
       variables: { id, value: JSON.stringify('hello') },
     });
     expectNoGraphQLErrors(updated);
-    expect(updated.body.data.updateProject.customField.jsonValue).toBe('hello');
+    expect(updated.body.data.projectUpdate.customField.jsonValue).toBe('hello');
   });
 
   it('isolates custom fields by workspace and owner type and applies patches atomically', async () => {
@@ -371,7 +371,7 @@ describe('Custom fields (e2e)', () => {
     ) => gql(query, { ...scope, workspaceId, variables });
     const define = async (ownerType: string, type: string) => {
       const result = await run(
-        'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id ownerType } }',
+        'mutation($input: CustomFieldDefinitionCreateInput!) { customFieldDefinitionCreate(input:$input) { id ownerType } }',
         {
           input: {
             ownerType,
@@ -383,10 +383,10 @@ describe('Custom fields (e2e)', () => {
         },
       );
       expectNoGraphQLErrors(result);
-      expect(result.body.data.createCustomFieldDefinition.ownerType).toBe(
+      expect(result.body.data.customFieldDefinitionCreate.ownerType).toBe(
         ownerType,
       );
-      return result.body.data.createCustomFieldDefinition.id as string;
+      return result.body.data.customFieldDefinitionCreate.id as string;
     };
     const issueDefinition = await define('ISSUE', 'INTEGER');
     const projectDefinition = await define('PROJECT', 'TEXT');
@@ -422,7 +422,7 @@ describe('Custom fields (e2e)', () => {
     ).toBeDefined();
     const [status] = await workspaceIssueStatuses(scope);
     const createProject =
-      'mutation($input: CreateProjectInput!) { createProject(input:$input) { id customField(key:"estimate") { jsonValue } } }';
+      'mutation($input: ProjectCreateInput!) { projectCreate(input:$input) { id customField(key:"estimate") { jsonValue } } }';
     expect(
       (await run(createProject, { input: { name: 'Missing required' } })).body
         .errors,
@@ -434,9 +434,9 @@ describe('Custom fields (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(project);
-    expect(project.body.data.createProject.customField.jsonValue).toBe('large');
+    expect(project.body.data.projectCreate.customField.jsonValue).toBe('large');
     const issue = await run(
-      'mutation($input: CreateIssueInput!) { createIssue(input:$input) { id customFields(keys:["missing","estimate"]) { key jsonValue } } }',
+      'mutation($input: IssueCreateInput!) { issueCreate(input:$input) { id customFields(keys:["missing","estimate"]) { key jsonValue } } }',
       {
         input: {
           title: 'Sized issue',
@@ -447,16 +447,16 @@ describe('Custom fields (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(issue);
-    expect(issue.body.data.createIssue.customFields).toEqual([
+    expect(issue.body.data.issueCreate.customFields).toEqual([
       null,
       { key: 'estimate', jsonValue: 5 },
     ]);
-    const ownerId = issue.body.data.createIssue.id as string;
+    const ownerId = issue.body.data.issueCreate.id as string;
     const updateIssue =
-      'mutation($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id title } }';
+      'mutation($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id title } }';
     const updateProject =
-      'mutation($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { id name customField(key:"estimate") { jsonValue } } }';
-    const projectId = project.body.data.createProject.id as string;
+      'mutation($id: ID!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { id name customField(key:"estimate") { jsonValue } } }';
+    const projectId = project.body.data.projectCreate.id as string;
     const editProject = await run(updateProject, {
       id: projectId,
       input: {
@@ -465,7 +465,7 @@ describe('Custom fields (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(editProject);
-    expect(editProject.body.data.updateProject).toMatchObject({
+    expect(editProject.body.data.projectUpdate).toMatchObject({
       name: 'Resized project',
       customField: { jsonValue: 'small' },
     });
@@ -490,7 +490,7 @@ describe('Custom fields (e2e)', () => {
       input: { customFields: [] },
     });
     expectNoGraphQLErrors(persistedProject);
-    expect(persistedProject.body.data.updateProject).toMatchObject({
+    expect(persistedProject.body.data.projectUpdate).toMatchObject({
       name: 'Resized project',
       customField: { jsonValue: 'small' },
     });
@@ -517,11 +517,11 @@ describe('Custom fields (e2e)', () => {
     // GraphQL executes top-level mutation fields serially in the same request.
     const renamed = await run(
       `mutation($issue: ID!, $definition: ID!) {
-        before: updateIssue(id: $issue, input: {}) {
+        before: issueUpdate(id: $issue, input: {}) {
           customFields(keys: ["estimate", "points"]) { jsonValue }
         }
-        updateCustomFieldDefinition(input: { id: $definition, key: "points" }) { key }
-        after: updateIssue(id: $issue, input: {}) {
+        customFieldDefinitionUpdate(input: { id: $definition, key: "points" }) { key }
+        after: issueUpdate(id: $issue, input: {}) {
           customFields(keys: ["estimate", "points", "points"]) { jsonValue }
         }
       }`,
@@ -538,7 +538,7 @@ describe('Custom fields (e2e)', () => {
       { jsonValue: 6 },
     ]);
     const noteDefinition = await run(
-      'mutation($input: CreateCustomFieldDefinitionInput!) { createCustomFieldDefinition(input:$input) { id } }',
+      'mutation($input: CustomFieldDefinitionCreateInput!) { customFieldDefinitionCreate(input:$input) { id } }',
       {
         input: {
           ownerType: 'ISSUE',
@@ -549,7 +549,7 @@ describe('Custom fields (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(noteDefinition);
-    const noteId = noteDefinition.body.data.createCustomFieldDefinition
+    const noteId = noteDefinition.body.data.customFieldDefinitionCreate
       .id as string;
     const invalidBatch = await run(updateIssue, {
       id: ownerId,
@@ -609,12 +609,12 @@ describe('Custom fields (e2e)', () => {
     ).toEqual([{ last_modified_by_id: editor.memberId }]);
     expectNoGraphQLErrors(await patch(noteId, 'note'));
     const remove = await run(
-      'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',
+      'mutation($id:ID!) { customFieldDefinitionDelete(id:$id) }',
       { id: noteId },
     );
     expectNoGraphQLErrors(remove);
     expectNoGraphQLErrors(
-      await run('mutation($id: ID!) { archiveIssue(id: $id) { id } }', {
+      await run('mutation($id: ID!) { issueArchive(id: $id) { id } }', {
         id: ownerId,
       }),
     );
@@ -622,7 +622,7 @@ describe('Custom fields (e2e)', () => {
     expectGraphQLError(archivedEdit);
     expect(archivedEdit.body.errors[0].message).toContain('Restore this issue');
     expectNoGraphQLErrors(
-      await run('mutation($id: ID!) { deleteProject(id: $id) }', {
+      await run('mutation($id: ID!) { projectDelete(id: $id) }', {
         id: projectId,
       }),
     );
@@ -635,7 +635,7 @@ describe('Custom fields (e2e)', () => {
       'Restore this project',
     );
     const removeProjectField = await run(
-      'mutation($id:ID!) { deleteCustomFieldDefinition(id:$id) }',
+      'mutation($id:ID!) { customFieldDefinitionDelete(id:$id) }',
       { id: projectDefinition },
     );
     expectNoGraphQLErrors(removeProjectField);
@@ -671,8 +671,8 @@ describe('Custom fields (e2e)', () => {
 
     // Scheduled cleanup must not be attributed to the member restoring the owner.
     for (const [mutation, id] of [
-      ['unarchiveIssue', ownerId],
-      ['unarchiveProject', projectId],
+      ['issueUnarchive', ownerId],
+      ['projectUnarchive', projectId],
     ] as const) {
       const restored = await run(
         `mutation($id: ID!) {
@@ -686,7 +686,7 @@ describe('Custom fields (e2e)', () => {
       const { changedFields } =
         restored.body.data[mutation].history.edges[0].node;
       expect(changedFields).toContain(
-        mutation === 'unarchiveIssue' ? 'archivedAt' : 'trashedAt',
+        mutation === 'issueUnarchive' ? 'archivedAt' : 'trashedAt',
       );
       expect(changedFields).not.toContain('customFields');
     }

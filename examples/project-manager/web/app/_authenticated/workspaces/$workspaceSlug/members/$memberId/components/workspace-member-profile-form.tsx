@@ -22,12 +22,12 @@ import { Input } from "@/components/thread-ui/input";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import type { WorkspaceMemberFormProps } from "./workspace-member-form-props";
 
-const UPDATE_WORKSPACE_MEMBER = graphql(`
-  mutation updateWorkspaceMemberFromWorkspaceMemberRoute(
+const WORKSPACE_MEMBER_UPDATE_FROM_WORKSPACE_MEMBER_ROUTE = graphql(`
+  mutation workspaceMemberUpdateFromWorkspaceMemberRoute(
     $id: ID!
-    $input: UpdateWorkspaceMemberInput!
+    $input: WorkspaceMemberUpdateInput!
   ) {
-    updateWorkspaceMember(id: $id, input: $input) {
+    workspaceMemberUpdate(id: $id, input: $input) {
       id
     }
   }
@@ -45,7 +45,9 @@ export function WorkspaceMemberProfileForm({
   const fields = isWorkspaceServiceAccount
     ? (["name"] as const)
     : (["name", "email"] as const);
-  const [updateWorkspaceMember] = useMutation(UPDATE_WORKSPACE_MEMBER);
+  const [workspaceMemberUpdate] = useMutation(
+    WORKSPACE_MEMBER_UPDATE_FROM_WORKSPACE_MEMBER_ROUTE,
+  );
   const profileChanges = useFormChanges(
     {
       name: member.name.trim(),
@@ -93,7 +95,7 @@ export function WorkspaceMemberProfileForm({
       };
       if (!Object.keys(input).length) return;
       const saved = await onSave(() =>
-        updateWorkspaceMember({
+        workspaceMemberUpdate({
           variables: {
             id: member.id,
             input,

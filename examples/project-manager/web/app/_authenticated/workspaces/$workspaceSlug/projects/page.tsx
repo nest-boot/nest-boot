@@ -79,21 +79,21 @@ const projectsCountQuery = graphql(`
   }
 `);
 
-const archiveProjectMutation = graphql(`
-  mutation ArchiveProject($id: ID!) {
-    archiveProject(id: $id) {
+const projectArchiveMutation = graphql(`
+  mutation ProjectArchive($id: ID!) {
+    projectArchive(id: $id) {
       id
     }
   }
 `);
-const deleteProjectMutation = graphql(`
-  mutation DeleteProject($id: ID!) {
-    deleteProject(id: $id)
+const projectDeleteMutation = graphql(`
+  mutation ProjectDelete($id: ID!) {
+    projectDelete(id: $id)
   }
 `);
-const unarchiveProjectMutation = graphql(`
-  mutation UnarchiveProject($id: ID!) {
-    unarchiveProject(id: $id) {
+const projectUnarchiveMutation = graphql(`
+  mutation ProjectUnarchive($id: ID!) {
+    projectUnarchive(id: $id) {
       id
     }
   }
@@ -173,11 +173,11 @@ function WorkspaceProjects() {
   const count = countData?.projectsCount;
   const formattedCount =
     count && new Intl.NumberFormat(i18n.resolvedLanguage).format(count.count);
-  const [archiveProject] = useMutation(archiveProjectMutation, { context });
+  const [projectArchive] = useMutation(projectArchiveMutation, { context });
   const canUpdate = ability.can("update", "Project");
   const canDelete = ability.can("delete", "Project");
-  const [deleteProject] = useMutation(deleteProjectMutation, { context });
-  const [unarchiveProject] = useMutation(unarchiveProjectMutation, { context });
+  const [projectDelete] = useMutation(projectDeleteMutation, { context });
+  const [projectUnarchive] = useMutation(projectUnarchiveMutation, { context });
   const projects = data?.projects;
 
   function toggleView(target: "archive" | "trash") {
@@ -211,7 +211,7 @@ function WorkspaceProjects() {
       cancelText: t("cancel"),
     });
     if (confirmed) {
-      await runAction(() => deleteProject({ variables: { id: project.id } }));
+      await runAction(() => projectDelete({ variables: { id: project.id } }));
     }
   }
 
@@ -341,7 +341,7 @@ function WorkspaceProjects() {
                           disabled={actionPending}
                           onClick={() =>
                             void runAction(() =>
-                              archiveProject({ variables: { id: node.id } }),
+                              projectArchive({ variables: { id: node.id } }),
                             )
                           }
                         >
@@ -355,7 +355,7 @@ function WorkspaceProjects() {
                           disabled={actionPending}
                           onClick={() =>
                             void runAction(() =>
-                              unarchiveProject({ variables: { id: node.id } }),
+                              projectUnarchive({ variables: { id: node.id } }),
                             )
                           }
                         >

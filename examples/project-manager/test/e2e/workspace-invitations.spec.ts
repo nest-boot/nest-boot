@@ -49,8 +49,12 @@ describe('Workspace invitations (e2e)', () => {
         email: recipient.email,
         roles: ['MEMBER'],
       });
+      const operation =
+        action === 'reject'
+          ? 'workspaceInvitationReject'
+          : 'workspaceInvitationCancel';
       const response = await gql(
-        `mutation ($id: ID!) { ${action}WorkspaceInvitation(id: $id) { __typename id } }`,
+        `mutation ($id: ID!) { ${operation}(id: $id) { __typename id } }`,
         {
           cookies:
             action === 'reject' ? recipient.cookies : administrator.cookies,
@@ -59,11 +63,11 @@ describe('Workspace invitations (e2e)', () => {
         },
       );
       expectNoGraphQLErrors(response);
-      expect(response.body.data[`${action}WorkspaceInvitation`]).toEqual({
+      expect(response.body.data[operation]).toEqual({
         __typename:
           action === 'reject'
-            ? 'RejectWorkspaceInvitationPayload'
-            : 'CancelWorkspaceInvitationPayload',
+            ? 'WorkspaceInvitationRejectPayload'
+            : 'WorkspaceInvitationCancelPayload',
         id: invitation.id,
       });
       expect(
@@ -91,7 +95,7 @@ describe('Workspace invitations (e2e)', () => {
       const createOperations = {
         member: () =>
           gql(
-            `mutation ($input: AddWorkspaceMemberInput!) { addWorkspaceMember(input: $input) { id } }`,
+            `mutation ($input: WorkspaceMemberAddInput!) { workspaceMemberAdd(input: $input) { id } }`,
             {
               cookies: owner.cookies,
               workspaceId: workspace.id,
@@ -100,7 +104,7 @@ describe('Workspace invitations (e2e)', () => {
           ),
         invitation: () =>
           gql(
-            `mutation ($input: CreateWorkspaceInvitationInput!) { createWorkspaceInvitation(input: $input) { id } }`,
+            `mutation ($input: WorkspaceInvitationCreateInput!) { workspaceInvitationCreate(input: $input) { id } }`,
             {
               cookies: owner.cookies,
               workspaceId: workspace.id,
@@ -111,7 +115,7 @@ describe('Workspace invitations (e2e)', () => {
           ),
         acceptance: () =>
           gql(
-            `mutation ($invitationId: ID!) { acceptWorkspaceInvitation(id: $invitationId) { id } }`,
+            `mutation ($invitationId: ID!) { workspaceInvitationAccept(id: $invitationId) { id } }`,
             {
               cookies: invitee.cookies,
               variables: { invitationId: invitation?.id },
@@ -121,7 +125,7 @@ describe('Workspace invitations (e2e)', () => {
       const responses = await raceWithWorkspaceLock(workspace.id, [
         () =>
           gql(
-            'mutation ($workspaceId: ID!) { deleteWorkspace(id: $workspaceId) { id } }',
+            'mutation ($workspaceId: ID!) { workspaceDelete(id: $workspaceId) { id } }',
             {
               cookies: owner.cookies,
               workspaceId: workspace.id,
@@ -168,7 +172,7 @@ describe('Workspace invitations (e2e)', () => {
         );
         pending = Promise.resolve(
           gql(
-            'mutation ($input: CreateWorkspaceInvitationInput!) { createWorkspaceInvitation(input: $input) { id } }',
+            'mutation ($input: WorkspaceInvitationCreateInput!) { workspaceInvitationCreate(input: $input) { id } }',
             {
               cookies: owner.cookies,
               workspaceId: workspace.id,
@@ -232,7 +236,7 @@ describe('Workspace invitations (e2e)', () => {
       const operations = {
         add: () =>
           gql(
-            `mutation ($input: AddWorkspaceMemberInput!) { addWorkspaceMember(input: $input) { id } }`,
+            `mutation ($input: WorkspaceMemberAddInput!) { workspaceMemberAdd(input: $input) { id } }`,
             {
               cookies: owner.cookies,
               workspaceId: workspace.id,
@@ -241,7 +245,7 @@ describe('Workspace invitations (e2e)', () => {
           ),
         accept: () =>
           gql(
-            `mutation ($invitationId: ID!) { acceptWorkspaceInvitation(id: $invitationId) { id } }`,
+            `mutation ($invitationId: ID!) { workspaceInvitationAccept(id: $invitationId) { id } }`,
             {
               cookies: invitee.cookies,
               variables: { invitationId: invitation.id },
@@ -502,7 +506,7 @@ describe('Workspace invitations (e2e)', () => {
     ] as const) {
       expectNoGraphQLErrors(
         await gql(
-          'mutation ($id: ID!, $input: UpdateWorkspaceMemberInput!) { updateWorkspaceMember(id: $id, input: $input) { id } }',
+          'mutation ($id: ID!, $input: WorkspaceMemberUpdateInput!) { workspaceMemberUpdate(id: $id, input: $input) { id } }',
           {
             cookies: owner.cookies,
             workspaceId: workspace.id,
@@ -511,7 +515,7 @@ describe('Workspace invitations (e2e)', () => {
         ),
       );
       const rejected = await gql(
-        'mutation ($input: CreateWorkspaceInvitationInput!) { createWorkspaceInvitation(input: $input) { id } }',
+        'mutation ($input: WorkspaceInvitationCreateInput!) { workspaceInvitationCreate(input: $input) { id } }',
         {
           cookies: owner.cookies,
           workspaceId: workspace.id,
@@ -565,14 +569,14 @@ describe('Workspace invitations (e2e)', () => {
         invitee = await createAuthenticatedUser('New invitee', email);
       }
       const accepted = await gql(
-        'mutation ($invitationId: ID!) { acceptWorkspaceInvitation(id: $invitationId) { id memberId workspaceId } }',
+        'mutation ($invitationId: ID!) { workspaceInvitationAccept(id: $invitationId) { id memberId workspaceId } }',
         {
           cookies: invitee.cookies,
           variables: { invitationId: invitation.id },
         },
       );
       expectNoGraphQLErrors(accepted);
-      expect(accepted.body.data.acceptWorkspaceInvitation).toEqual({
+      expect(accepted.body.data.workspaceInvitationAccept).toEqual({
         id: invitation.id,
         memberId: expect.any(String),
         workspaceId: workspace.id,
@@ -580,7 +584,7 @@ describe('Workspace invitations (e2e)', () => {
       expect(
         await connection.execute(
           'select email from workspace_member where id = ?',
-          [accepted.body.data.acceptWorkspaceInvitation.memberId],
+          [accepted.body.data.workspaceInvitationAccept.memberId],
         ),
       ).toEqual([{ email }]);
       expect(
@@ -592,12 +596,12 @@ describe('Workspace invitations (e2e)', () => {
       // Editing a contact address must allow sharing another member's email too.
       for (const contactEmail of [null, email.toUpperCase()]) {
         const updated = await gql(
-          'mutation ($id: ID!, $input: UpdateWorkspaceMemberInput!) { updateWorkspaceMember(id: $id, input: $input) { id } }',
+          'mutation ($id: ID!, $input: WorkspaceMemberUpdateInput!) { workspaceMemberUpdate(id: $id, input: $input) { id } }',
           {
             cookies: owner.cookies,
             workspaceId: workspace.id,
             variables: {
-              id: accepted.body.data.acceptWorkspaceInvitation.memberId,
+              id: accepted.body.data.workspaceInvitationAccept.memberId,
               input: { email: contactEmail },
             },
           },
@@ -606,7 +610,7 @@ describe('Workspace invitations (e2e)', () => {
         expect(
           await connection.execute(
             'select email from workspace_member where id = ?',
-            [updated.body.data.updateWorkspaceMember.id],
+            [updated.body.data.workspaceMemberUpdate.id],
           ),
         ).toEqual([{ email: contactEmail === null ? null : email }]);
       }

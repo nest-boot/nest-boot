@@ -93,7 +93,7 @@ describe("custom field owner registration", () => {
   let directory: string | undefined;
   let path: string;
   const query =
-    'mutation ($owner: CustomFieldOwnerType!) { createCustomFieldDefinition(input: {ownerType: $owner, key: "size", name: "Size", type: TEXT}) { ownerType readRoles writeRoles } }';
+    'mutation ($owner: CustomFieldOwnerType!) { customFieldDefinitionCreate(input: {ownerType: $owner, key: "size", name: "Size", type: TEXT}) { ownerType readRoles writeRoles } }';
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "custom-field-schema-"));
@@ -157,7 +157,7 @@ describe("custom field owner registration", () => {
       }),
     ).toEqual({
       data: {
-        createCustomFieldDefinition: {
+        customFieldDefinitionCreate: {
           ownerType: "ISSUE",
           readRoles: ["ADMIN"],
           writeRoles: [],
@@ -254,14 +254,14 @@ describe("custom field owner registration", () => {
         schema,
         contextValue: { req: {} },
         source: `mutation {
-            updateCustomFieldDefinition(input: { id: "existing", name: "Updated" }) { name }
-            deleteCustomFieldDefinition(id: "existing")
+            customFieldDefinitionUpdate(input: { id: "existing", name: "Updated" }) { name }
+            customFieldDefinitionDelete(id: "existing")
           }`,
       }),
     ).toEqual({
       data: {
-        updateCustomFieldDefinition: { name: "Updated" },
-        deleteCustomFieldDefinition: "existing",
+        customFieldDefinitionUpdate: { name: "Updated" },
+        customFieldDefinitionDelete: "existing",
       },
     });
     expect(update).toHaveBeenCalledWith({ id: "existing", name: "Updated" });

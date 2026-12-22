@@ -27,11 +27,11 @@ import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 import type { GetWorkspaceServiceAccountGrantsFromCreateWorkspaceMemberRouteQuery } from "@/gql/graphql";
 
-const ADD_SERVICE_ACCOUNT = graphql(`
-  mutation addWorkspaceServiceAccountFromWorkspaceMembersRoute(
-    $input: AddWorkspaceMemberInput!
+const WORKSPACE_MEMBER_ADD_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
+  mutation workspaceMemberAddFromWorkspaceMembersRoute(
+    $input: WorkspaceMemberAddInput!
   ) {
-    addWorkspaceMember(input: $input) {
+    workspaceMemberAdd(input: $input) {
       id
     }
   }
@@ -50,7 +50,9 @@ export function WorkspaceServiceAccountForm({
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
-  const [addWorkspaceMember] = useMutation(ADD_SERVICE_ACCOUNT);
+  const [workspaceMemberAdd] = useMutation(
+    WORKSPACE_MEMBER_ADD_FROM_WORKSPACE_MEMBERS_ROUTE,
+  );
   const form = useForm({
     ...defaultFormOptions,
     defaultValues: {
@@ -72,7 +74,7 @@ export function WorkspaceServiceAccountForm({
 
     onSubmit: async ({ value, formApi }) => {
       try {
-        const result = await addWorkspaceMember({
+        const result = await workspaceMemberAdd({
           variables: {
             input: {
               type: WorkspaceMemberType.SERVICE_ACCOUNT,
@@ -84,7 +86,7 @@ export function WorkspaceServiceAccountForm({
             },
           },
         });
-        const memberId = result.data?.addWorkspaceMember.id;
+        const memberId = result.data?.workspaceMemberAdd.id;
         if (!memberId)
           throw new Error(t("workspace-member:service_account.failed"));
         await navigate({

@@ -13,12 +13,12 @@ import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 import { SelectedWorkspace } from "../../workspace/decorators/selected-workspace.decorator.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { CreateWorkspaceApiKeyInput } from "../dtos/create-workspace-api-key.input.js";
-import { CreateWorkspaceApiKeyResult } from "../dtos/create-workspace-api-key-result.object.js";
-import { UpdateWorkspaceApiKeyInput } from "../dtos/update-workspace-api-key.input.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
 import { WorkspaceApiKeyConnectionArgs } from "../dtos/workspace-api-key-connection.args.js";
+import { WorkspaceApiKeyCreateInput } from "../dtos/workspace-api-key-create.input.js";
+import { WorkspaceApiKeyCreateResult } from "../dtos/workspace-api-key-create-result.object.js";
 import { WorkspaceApiKeyPermissionOption } from "../dtos/workspace-api-key-permission-option.object.js";
+import { WorkspaceApiKeyUpdateInput } from "../dtos/workspace-api-key-update.input.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js";
@@ -59,18 +59,18 @@ export class WorkspaceApiKeyResolver {
    * @param workspace - The workspace that scopes this operation.
    * @returns Created key metadata and its one-time plaintext credential.
    */
-  @Mutation(() => CreateWorkspaceApiKeyResult, {
+  @Mutation(() => WorkspaceApiKeyCreateResult, {
     description:
       "Issues a new workspace API key in the selected workspace and returns its plaintext token once.",
   })
-  async createWorkspaceApiKey(
+  async workspaceApiKeyCreate(
     @Args("input", {
       description:
         "Owning member (optional), display name, expiration, prefix, and scoped permissions.",
     })
-    input: CreateWorkspaceApiKeyInput,
+    input: WorkspaceApiKeyCreateInput,
     @SelectedWorkspace() workspace: Workspace,
-  ): Promise<CreateWorkspaceApiKeyResult> {
+  ): Promise<WorkspaceApiKeyCreateResult> {
     const { memberId, ...options } = input;
     return await this.apiKeyService.createWorkspaceApiKey(workspace, {
       ...options,
@@ -88,7 +88,7 @@ export class WorkspaceApiKeyResolver {
     description:
       "Updates the display name, expiration, or permissions of an active workspace API key.",
   })
-  async updateWorkspaceApiKey(
+  async workspaceApiKeyUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace API key to update.",
@@ -97,7 +97,7 @@ export class WorkspaceApiKeyResolver {
     @Args("input", {
       description: "Partial changes to apply to the workspace API key.",
     })
-    input: UpdateWorkspaceApiKeyInput,
+    input: WorkspaceApiKeyUpdateInput,
   ): Promise<ApiKeyRecord<WorkspaceApiKey>> {
     return await this.apiKeyService.updateWorkspaceApiKey(id, input);
   }
@@ -111,7 +111,7 @@ export class WorkspaceApiKeyResolver {
     description:
       "Permanently revokes a workspace API key while retaining its audit metadata.",
   })
-  revokeWorkspaceApiKey(
+  workspaceApiKeyRevoke(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace API key to revoke.",

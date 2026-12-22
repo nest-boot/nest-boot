@@ -73,7 +73,7 @@ Retrieve the active request's `AuthAbility` anywhere inside an active [`RequestC
 - **`authorize(action, subject, field?) => void`** — Throws `ForbiddenException` (`403`) unless `can(action, subject, field)` returns `true`.
 - **`getAuthAbility().canUnrestricted(action, SubjectClass) => boolean`** & **`getAuthAbility().authorizeUnrestricted(action, SubjectClass) => void`** — Requires an **explicit, unconditional, non-field-restricted** grant across every record and field of `SubjectClass` (unaffected by higher-priority `cannot` denials). Use `authorizeUnrestricted` for type-wide operations—such as modifying workspace schema definitions or bulk exports—where a conditional grant like `{ reporterId: member.id }` must not pass.
 
-> **Do not cache `getAuthAbility()` across identity transitions:** Operations like `signIn`, `impersonateUser`, or `updateWorkspace` rebuild `AuthAbility` in `RequestContext`. Call `can()`, `authorize()`, or `getAuthAbility()` at check time.
+> **Do not cache `getAuthAbility()` across identity transitions:** Operations like `authSignIn`, `userImpersonationStart`, or `workspaceUpdate` rebuild `AuthAbility` in `RequestContext`. Call `can()`, `authorize()`, or `getAuthAbility()` at check time.
 
 ## Authorization Decorators: `@GuardAuthorize`, `@PreAuthorize` & `@PostAuthorize`
 
@@ -98,8 +98,8 @@ import {
 } from "@nest-boot/auth";
 import { Injectable, NotFoundException } from "@nestjs/common";
 
-import type { CreateIssueInput } from "../dtos/create-issue.input.js";
-import type { UpdateIssueInput } from "../dtos/update-issue.input.js";
+import type { IssueCreateInput } from "../dtos/issue-create.input.js";
+import type { IssueUpdateInput } from "../dtos/issue-update.input.js";
 import { Issue } from "../entities/issue.entity.js";
 import { IssueRepository } from "../repositories/issue.repository.js";
 
@@ -120,7 +120,7 @@ export class IssueService {
   async create(
     workspace: Workspace,
     reporter: WorkspaceMember,
-    input: CreateIssueInput,
+    input: IssueCreateInput,
   ): Promise<Issue> {
     const issue = this.issueRepository.create({
       title: input.title,
@@ -134,7 +134,7 @@ export class IssueService {
   }
 
   @PreAuthorize("update", Issue)
-  async update(id: string, input: UpdateIssueInput): Promise<Issue> {
+  async update(id: string, input: IssueUpdateInput): Promise<Issue> {
     return await this.em.transactional(async () => {
       const issue = await this.issueRepository.findOne({ id });
       if (!issue) {

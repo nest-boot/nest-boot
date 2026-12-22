@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { UpdateIssueInput } from '../dtos/update-issue.input.js';
+import { IssueUpdateInput } from '../dtos/issue-update.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
 import {
@@ -15,7 +15,7 @@ import {
 } from '../utils/to-issue-tool-result.util.js';
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
-  input: toZodSchema(UpdateIssueInput).strict(),
+  input: toZodSchema(IssueUpdateInput).strict(),
 });
 
 @MastraAuthorize('update', Issue)

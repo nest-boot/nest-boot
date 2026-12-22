@@ -18,12 +18,12 @@ import { SubmitButton } from "@/components/form/submit-button";
 import type { GetWorkspaceMemberFromWorkspaceMemberRouteQuery } from "@/gql/graphql";
 import type { WorkspaceMemberFormProps } from "./workspace-member-form-props";
 
-const SET_WORKSPACE_MEMBER_ROLES = graphql(`
-  mutation setWorkspaceMemberRolesFromWorkspaceMemberRoute(
+const WORKSPACE_MEMBER_ROLES_SET_FROM_WORKSPACE_MEMBER_ROUTE = graphql(`
+  mutation workspaceMemberRolesSetFromWorkspaceMemberRoute(
     $id: ID!
-    $input: SetWorkspaceMemberRolesInput!
+    $input: WorkspaceMemberRolesSetInput!
   ) {
-    setWorkspaceMemberRoles(id: $id, input: $input) {
+    workspaceMemberRolesSet(id: $id, input: $input) {
       id
     }
   }
@@ -39,7 +39,9 @@ export function WorkspaceMemberRolesForm({
 }) {
   const { t } = useTranslation();
   const formId = useId();
-  const [setRoles] = useMutation(SET_WORKSPACE_MEMBER_ROLES);
+  const [workspaceMemberRolesSet] = useMutation(
+    WORKSPACE_MEMBER_ROLES_SET_FROM_WORKSPACE_MEMBER_ROUTE,
+  );
   const roleChanges = useFormChanges(
     { roles: member.roles },
     { revision: member.updatedAt, setFields: ["roles"] },
@@ -71,7 +73,9 @@ export function WorkspaceMemberRolesForm({
     onSubmit: async ({ value }) => {
       if (!roleChanges.getChanges(value).roles) return;
       const saved = await onSave(async () => {
-        await setRoles({ variables: { id: member.id, input: value } });
+        await workspaceMemberRolesSet({
+          variables: { id: member.id, input: value },
+        });
       }, true);
       if (saved) {
         roleChanges.accept(value);

@@ -60,9 +60,9 @@ Define `Comment.bodyFiles(first: 20)` in `CommentResolver` with `@ResolveField((
 When embedding uploaded workspace images in Markdown (`Issue.description`, `Project.description`, `Comment.body`, `Document.content`):
 
 1. **Client upload**:
-   - Call `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])`.
+   - Call `temporaryFileUploadCreate(input: [{ name, mimeType, fileSize }])`.
    - `POST` multipart fields + `file` to the returned S3 `url`.
-   - Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` and poll `currentWorkspace { file(id) { status url } }` until `status === "READY"`.
+   - Call `workspaceFileCreate(input: { originalSource: resourceUrl, filename })` and poll `currentWorkspace { file(id) { status url } }` until `status === "READY"`.
    - Insert the returned signed `url` (which includes `#file=<file-id>`) into the Markdown editor.
 
 2. **Server write (the example calls `persist` and `sync` in one transaction)**
@@ -118,6 +118,6 @@ Select `used` on the file and use `filter: { used: false }` or `query: "used:fal
 
 ## 3. Deletion & Worker Lifecycle
 
-- `deleteWorkspaceFile` / `deleteUserFile` marks the row `FileStatus.DELETING` (immediately hidden from file lists and attachment connections by the default `activeFile` filter) and returns its ID.
+- `workspaceFileDelete` / `userFileDelete` marks the row `FileStatus.DELETING` (immediately hidden from file lists and attachment connections by the default `activeFile` filter) and returns its ID.
 - Deleting a `User` or `Workspace` sets `file.user_id` or `file.workspace_id` to `NULL` (`ON DELETE SET NULL`).
 - Run `pnpm exec nb queue start --queue file --queue schedule` alongside the API so `ImportFileProcessor` imports queued files and `FileRetentionScheduler` deletes `DELETING`, orphaned, and >24h abandoned objects from S3 before removing their database rows.

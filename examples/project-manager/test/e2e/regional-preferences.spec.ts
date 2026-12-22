@@ -26,15 +26,15 @@ describe('Regional preferences (e2e)', () => {
     });
 
     const userUpdate =
-      'mutation ($input: AuthUpdateUserInput!) { updateCurrentUser(input: $input) }';
+      'mutation ($input: CurrentUserUpdateInput!) { currentUserUpdate(input: $input) }';
     const workspaceUpdate =
-      'mutation ($id: ID!, $input: UpdateWorkspaceInput!) { updateWorkspace(id: $id, input: $input) { id } }';
+      'mutation ($id: ID!, $input: WorkspaceUpdateInput!) { workspaceUpdate(id: $id, input: $input) { id } }';
     const user = await gql(userUpdate, {
       ...scope,
       variables: { input: { timezone: 'Asia/Singapore', language: ' JA ' } },
     });
     expectNoGraphQLErrors(user);
-    expect(user.body.data.updateCurrentUser).toBe(true);
+    expect(user.body.data.currentUserUpdate).toBe(true);
     const updated = await gql(workspaceUpdate, {
       ...scope,
       variables: {
@@ -43,7 +43,7 @@ describe('Regional preferences (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(updated);
-    expect(updated.body.data.updateWorkspace.id).toBe(workspace.id);
+    expect(updated.body.data.workspaceUpdate.id).toBe(workspace.id);
 
     const invalidUser = await gql(userUpdate, {
       ...scope,

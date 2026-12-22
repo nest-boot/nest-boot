@@ -36,15 +36,15 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
       headers,
     );
     const statusId = selectedWorkspace.issueStatuses.edges[0].node.id;
-    const { createIssue } = await graphqlRequest<{
-      createIssue: { id: string };
+    const { issueCreate } = await graphqlRequest<{
+      issueCreate: { id: string };
     }>(
       page.request,
-      "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+      "mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }",
       { input: { title: name, statusId } },
       headers,
     );
-    return createIssue.id;
+    return issueCreate.id;
   }
   const issueId = await createWorkspaceWithIssue("MCP workspace");
   const otherIssueId = await createWorkspaceWithIssue("Other workspace");

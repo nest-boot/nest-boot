@@ -74,9 +74,9 @@ describe("auth GraphQL schema", () => {
   });
 
   it("returns the user ID and a nullable token on sign-up", () => {
-    expect(mutations.signUp.type.toString()).toBe("SignUpPayload!");
+    expect(mutations.authSignUp.type.toString()).toBe("AuthSignUpPayload!");
     const signUpFields = (
-      schema.getType("SignUpPayload") as GraphQLObjectType
+      schema.getType("AuthSignUpPayload") as GraphQLObjectType
     ).getFields();
     expect(Object.keys(signUpFields).sort()).toEqual(["id", "token"]);
     expect(signUpFields.id.type.toString()).toBe("ID!");
@@ -85,28 +85,28 @@ describe("auth GraphQL schema", () => {
 
   it("returns a single non-null ID for user and workspace changes", () => {
     for (const [operation, payload, field] of [
-      ["createUser", "CreateUserPayload", "id"],
-      ["updateUser", "UpdateUserPayload", "id"],
-      ["setUserPermissions", "SetUserPermissionsPayload", "id"],
-      ["setUserRoles", "SetUserRolesPayload", "id"],
-      ["banUser", "BanUserPayload", "id"],
-      ["unbanUser", "UnbanUserPayload", "id"],
-      ["createWorkspace", "CreateWorkspacePayload", "id"],
-      ["updateWorkspace", "UpdateWorkspacePayload", "id"],
-      ["addWorkspaceMember", "AddWorkspaceMemberPayload", "id"],
-      ["setWorkspaceMemberRoles", "SetWorkspaceMemberRolesPayload", "id"],
+      ["userCreate", "UserCreatePayload", "id"],
+      ["userUpdate", "UserUpdatePayload", "id"],
+      ["userPermissionsSet", "UserPermissionsSetPayload", "id"],
+      ["userRolesSet", "UserRolesSetPayload", "id"],
+      ["userBan", "UserBanPayload", "id"],
+      ["userUnban", "UserUnbanPayload", "id"],
+      ["workspaceCreate", "WorkspaceCreatePayload", "id"],
+      ["workspaceUpdate", "WorkspaceUpdatePayload", "id"],
+      ["workspaceMemberAdd", "WorkspaceMemberAddPayload", "id"],
+      ["workspaceMemberRolesSet", "WorkspaceMemberRolesSetPayload", "id"],
       [
-        "setWorkspaceMemberPermissions",
-        "SetWorkspaceMemberPermissionsPayload",
+        "workspaceMemberPermissionsSet",
+        "WorkspaceMemberPermissionsSetPayload",
         "id",
       ],
-      ["createWorkspaceInvitation", "CreateWorkspaceInvitationPayload", "id"],
-      ["rejectWorkspaceInvitation", "RejectWorkspaceInvitationPayload", "id"],
-      ["cancelWorkspaceInvitation", "CancelWorkspaceInvitationPayload", "id"],
-      ["deleteWorkspace", "DeleteWorkspacePayload", "id"],
-      ["deleteUser", "DeleteUserPayload", "id"],
-      ["removeWorkspaceMember", "RemoveWorkspaceMemberPayload", "id"],
-      ["leaveWorkspace", "LeaveWorkspacePayload", "memberId"],
+      ["workspaceInvitationCreate", "WorkspaceInvitationCreatePayload", "id"],
+      ["workspaceInvitationReject", "WorkspaceInvitationRejectPayload", "id"],
+      ["workspaceInvitationCancel", "WorkspaceInvitationCancelPayload", "id"],
+      ["workspaceDelete", "WorkspaceDeletePayload", "id"],
+      ["userDelete", "UserDeletePayload", "id"],
+      ["workspaceMemberRemove", "WorkspaceMemberRemovePayload", "id"],
+      ["workspaceLeave", "WorkspaceLeavePayload", "memberId"],
     ]) {
       expect(mutations[operation].type.toString()).toBe(`${payload}!`);
       const fields = (schema.getType(payload) as GraphQLObjectType).getFields();
@@ -116,13 +116,13 @@ describe("auth GraphQL schema", () => {
   });
 
   it("exposes workspace membership and paginated invitations", () => {
-    expect(mutations.updateWorkspaceMember.type.toString()).toBe(
-      "UpdateWorkspaceMemberPayload",
+    expect(mutations.workspaceMemberUpdate.type.toString()).toBe(
+      "WorkspaceMemberUpdatePayload",
     );
     expect(
       Object.keys(
         (
-          schema.getType("UpdateWorkspaceMemberPayload") as GraphQLObjectType
+          schema.getType("WorkspaceMemberUpdatePayload") as GraphQLObjectType
         ).getFields(),
       ),
     ).toEqual(["id"]);
@@ -195,28 +195,28 @@ describe("auth GraphQL schema", () => {
       ["SystemApiKey", "permissions", "SystemApiKeyPermission"],
 
       [
-        "CreateWorkspaceApiKeyInput",
+        "WorkspaceApiKeyCreateInput",
         "permissions",
         "WorkspaceApiKeyPermission",
       ],
       [
-        "UpdateWorkspaceApiKeyInput",
+        "WorkspaceApiKeyUpdateInput",
         "permissions",
         "WorkspaceApiKeyPermission",
       ],
-      ["CreateUserInput", "roles", "UserRole"],
-      ["CreateUserInput", "permissions", "UserPermission"],
-      ["CreateWorkspaceInvitationInput", "roles", "WorkspaceRole"],
-      ["SetUserRolesInput", "roles", "UserRole"],
-      ["SetWorkspaceMemberRolesInput", "roles", "WorkspaceRole"],
-      ["SetUserPermissionsInput", "permissions", "UserPermission"],
+      ["UserCreateInput", "roles", "UserRole"],
+      ["UserCreateInput", "permissions", "UserPermission"],
+      ["WorkspaceInvitationCreateInput", "roles", "WorkspaceRole"],
+      ["UserRolesSetInput", "roles", "UserRole"],
+      ["WorkspaceMemberRolesSetInput", "roles", "WorkspaceRole"],
+      ["UserPermissionsSetInput", "permissions", "UserPermission"],
       [
-        "SetWorkspaceMemberPermissionsInput",
+        "WorkspaceMemberPermissionsSetInput",
         "permissions",
         "WorkspacePermission",
       ],
-      ["CreateUserApiKeyInput", "permissions", "UserApiKeyPermission"],
-      ["UpdateUserApiKeyInput", "permissions", "UserApiKeyPermission"],
+      ["UserApiKeyCreateInput", "permissions", "UserApiKeyPermission"],
+      ["UserApiKeyUpdateInput", "permissions", "UserApiKeyPermission"],
     ]) {
       expect(
         (schema.getType(type) as GraphQLObjectType)
@@ -284,16 +284,18 @@ describe("auth GraphQL schema", () => {
       ["Workspace", "member", "WorkspaceMember", "WorkspaceMember"],
       ["System", "systemAccount", "SystemAccount", "User"],
     ]) {
-      expect(mutations[`create${scope}ApiKey`].type.toString()).toBe(
-        `Create${scope}ApiKeyResult!`,
+      expect(
+        mutations[`${scope.toLowerCase()}ApiKeyCreate`].type.toString(),
+      ).toBe(`${scope}ApiKeyCreateResult!`);
+      expect(
+        mutations[`${scope.toLowerCase()}ApiKeyUpdate`].type.toString(),
+      ).toBe(`${scope}ApiKey!`);
+      expect(
+        mutations[`${scope.toLowerCase()}ApiKeyRevoke`].type.toString(),
+      ).toBe(`${scope}ApiKey!`);
+      expect(mutations).not.toHaveProperty(
+        `${scope.toLowerCase()}ApiKeyDelete`,
       );
-      expect(mutations[`update${scope}ApiKey`].type.toString()).toBe(
-        `${scope}ApiKey!`,
-      );
-      expect(mutations[`revoke${scope}ApiKey`].type.toString()).toBe(
-        `${scope}ApiKey!`,
-      );
-      expect(mutations).not.toHaveProperty(`delete${scope}ApiKey`);
       const edge = schema.getType(`${scope}ApiKeyEdge`) as GraphQLObjectType;
       expect(edge.extensions.cost).toBe(1);
       const edgeFields = edge.getFields();
@@ -342,20 +344,20 @@ describe("auth GraphQL schema", () => {
     expect(
       Object.keys(
         (
-          schema.getType("UpdateWorkspaceMemberInput") as GraphQLInputObjectType
+          schema.getType("WorkspaceMemberUpdateInput") as GraphQLInputObjectType
         ).getFields(),
       ),
     ).toEqual(["name", "email", "status"]);
-    expect(mutations.createWorkspaceApiKey?.type.toString()).toBe(
-      "CreateWorkspaceApiKeyResult!",
+    expect(mutations.workspaceApiKeyCreate?.type.toString()).toBe(
+      "WorkspaceApiKeyCreateResult!",
     );
-    expect(mutations.updateWorkspaceApiKey?.type.toString()).toBe(
+    expect(mutations.workspaceApiKeyUpdate?.type.toString()).toBe(
       "WorkspaceApiKey!",
     );
-    expect(mutations.revokeWorkspaceApiKey?.type.toString()).toBe(
+    expect(mutations.workspaceApiKeyRevoke?.type.toString()).toBe(
       "WorkspaceApiKey!",
     );
-    expect(mutations).not.toHaveProperty("deleteWorkspaceApiKey");
+    expect(mutations).not.toHaveProperty("workspaceApiKeyDelete");
   });
 
   it("defines sign-in results, providers and authentication operations", () => {
@@ -366,67 +368,67 @@ describe("auth GraphQL schema", () => {
     ).toBe("User!");
     expect(queries.socialProviders).toBeDefined();
     for (const name of [
-      "signUp",
-      "signIn",
-      "signInSocial",
-      "signOut",
-      "sendVerificationEmail",
-      "requestPasswordReset",
-      "resetPassword",
-      "updateCurrentUser",
-      "deleteCurrentUser",
-      "changeCurrentUserEmail",
-      "changeCurrentUserPassword",
-      "setCurrentUserPassword",
-      "linkCurrentUserAccount",
-      "unlinkCurrentUserAccount",
+      "authSignUp",
+      "authSignIn",
+      "authSocialSignIn",
+      "authSignOut",
+      "authVerificationEmailSend",
+      "authPasswordResetRequest",
+      "authPasswordReset",
+      "currentUserUpdate",
+      "currentUserDelete",
+      "currentUserEmailChange",
+      "currentUserPasswordChange",
+      "currentUserPasswordSet",
+      "currentUserAccountLink",
+      "currentUserAccountUnlink",
     ]) {
       expect(mutations[name]).toBeDefined();
     }
     expect(
-      mutations.setWorkspaceMemberRoles?.args
+      mutations.workspaceMemberRolesSet?.args
         .find(({ name }) => name === "input")
         ?.type.toString(),
-    ).toBe("SetWorkspaceMemberRolesInput!");
+    ).toBe("WorkspaceMemberRolesSetInput!");
     for (const name of [
-      "revokeCurrentUserSession",
-      "revokeCurrentUserOtherSessions",
-      "revokeCurrentUserSessions",
-      "revokeSession",
-      "revokeUserSessions",
+      "currentUserSessionRevoke",
+      "currentUserOtherSessionsRevoke",
+      "currentUserSessionsRevoke",
+      "sessionRevoke",
+      "userSessionsRevoke",
     ]) {
       expect(mutations[name].type.toString()).toBe("Boolean!");
     }
   });
 
   it("requires scoped IDs for session and membership actions", () => {
-    expect(mutations.impersonateUser.type.toString()).toBe("User!");
+    expect(mutations.userImpersonationStart.type.toString()).toBe("User!");
     for (const operation of [
-      "acceptWorkspaceInvitation",
-      "rejectWorkspaceInvitation",
-      "cancelWorkspaceInvitation",
-      "revokeCurrentUserSession",
-      "unlinkCurrentUserAccount",
+      "workspaceInvitationAccept",
+      "workspaceInvitationReject",
+      "workspaceInvitationCancel",
+      "currentUserSessionRevoke",
+      "currentUserAccountUnlink",
     ]) {
       expect(mutations[operation].args.map(({ name }) => name)).toEqual(["id"]);
       expect(mutations[operation].args[0].type.toString()).toBe("ID!");
     }
-    expect(mutations.revokeSession.args.map(({ name }) => name)).toEqual([
+    expect(mutations.sessionRevoke.args.map(({ name }) => name)).toEqual([
       "userId",
       "id",
     ]);
-    expect(mutations.revokeUserSessions.args.map(({ name }) => name)).toEqual([
+    expect(mutations.userSessionsRevoke.args.map(({ name }) => name)).toEqual([
       "userId",
     ]);
-    expect(mutations.stopImpersonating.type.toString()).toBe("User");
+    expect(mutations.userImpersonationStop.type.toString()).toBe("User");
   });
 
   it("returns the invitation, member and workspace IDs on acceptance", () => {
     const accepted = schema.getType(
-      "AcceptWorkspaceInvitationPayload",
+      "WorkspaceInvitationAcceptPayload",
     ) as GraphQLObjectType;
-    expect(mutations.acceptWorkspaceInvitation.type.toString()).toBe(
-      "AcceptWorkspaceInvitationPayload!",
+    expect(mutations.workspaceInvitationAccept.type.toString()).toBe(
+      "WorkspaceInvitationAcceptPayload!",
     );
     expect(Object.keys(accepted.getFields()).sort()).toEqual([
       "id",

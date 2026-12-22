@@ -41,9 +41,9 @@ const labelChoicesQuery = graphql(`
   }
 `);
 
-const updateLabels = graphql(`
-  mutation AssignIssueLabels($id: ID!, $input: UpdateIssueInput!) {
-    updateIssue(id: $id, input: $input) {
+const issueLabelsAssignMutation = graphql(`
+  mutation IssueLabelsAssign($id: ID!, $input: IssueUpdateInput!) {
+    issueUpdate(id: $id, input: $input) {
       id
     }
   }
@@ -64,7 +64,9 @@ export function IssueLabels({
     context,
     fetchPolicy: "no-cache",
   });
-  const [assign] = useMutation(updateLabels, { context });
+  const [issueLabelsAssign] = useMutation(issueLabelsAssignMutation, {
+    context,
+  });
   return (
     <AssignedLabels
       title={t("title")}
@@ -74,7 +76,7 @@ export function IssueLabels({
       loading={loading}
       error={error}
       saveLabels={async (input) => {
-        await assign({ variables: { id: issueId, input } });
+        await issueLabelsAssign({ variables: { id: issueId, input } });
         await refetch();
       }}
     />

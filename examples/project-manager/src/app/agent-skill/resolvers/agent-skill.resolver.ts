@@ -20,8 +20,8 @@ import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util
 
 import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
 import { AgentSkillConnectionArgs } from '../dtos/agent-skill-connection.args.js';
-import { CreateAgentSkillInput } from '../dtos/create-agent-skill.input.js';
-import { UpdateAgentSkillInput } from '../dtos/update-agent-skill.input.js';
+import { AgentSkillCreateInput } from '../dtos/agent-skill-create.input.js';
+import { AgentSkillUpdateInput } from '../dtos/agent-skill-update.input.js';
 import { AgentSkill } from '../entities/agent-skill.entity.js';
 import { AgentSkillService } from '../services/agent-skill.service.js';
 
@@ -78,10 +78,10 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     description:
       'Creates a personal or workspace-shared AI assistant skill in the current workspace.',
   })
-  async createAgentSkill(
+  async agentSkillCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The agent skill details to create.' })
-    input: CreateAgentSkillInput,
+    input: AgentSkillCreateInput,
   ) {
     return await this.agentSkillService.create(workspace, input);
   }
@@ -91,7 +91,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     description:
       'Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires workspace update permission.',
   })
-  async updateAgentSkill(
+  async agentSkillUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -102,7 +102,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     @Args('input', {
       description: 'The partial fields to update on the agent skill.',
     })
-    input: UpdateAgentSkillInput,
+    input: AgentSkillUpdateInput,
   ) {
     return await this.agentSkillService.update(workspace, id, input);
   }
@@ -112,7 +112,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
     description:
       'Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires workspace update permission.',
   })
-  async deleteAgentSkill(
+  async agentSkillDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

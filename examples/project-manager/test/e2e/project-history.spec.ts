@@ -37,7 +37,7 @@ describe('Project history (e2e)', () => {
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const created = await ctx.gql(
       `mutation {
-        createProject(input: {
+        projectCreate(input: {
           name: "First" description: "Original" startDate: "2026-01-03"
           targetDate: "2026-04-30" priority: 0
         }) { id status { id } createdBy { id } }
@@ -45,11 +45,11 @@ describe('Project history (e2e)', () => {
       scope,
     );
     expectNoGraphQLErrors(created);
-    const project = created.body.data.createProject;
+    const project = created.body.data.projectCreate;
     const id = project.id as string;
     const options = { ...scope, cookies: editor.cookies, variables: { id } };
     const rename =
-      'mutation ($id: ID!) { updateProject(id: $id, input: { name: "Second" }) { id } }';
+      'mutation ($id: ID!) { projectUpdate(id: $id, input: { name: "Second" }) { id } }';
     expectNoGraphQLErrors(await ctx.gql(rename, options));
     // Updating only the audit fields should not produce another snapshot.
     expectNoGraphQLErrors(
@@ -127,13 +127,13 @@ describe('Project history (e2e)', () => {
     const workspace = await createWorkspace(owner, 'Project retention');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const created = await ctx.gql(
-      'mutation { createProject(input: { name: "Retained" }) { id } }',
+      'mutation { projectCreate(input: { name: "Retained" }) { id } }',
       scope,
     );
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createProject.id as string;
+    const id = created.body.data.projectCreate.id as string;
     const options = { ...scope, variables: { id } };
-    const trash = 'mutation ($id: ID!) { deleteProject(id: $id) }';
+    const trash = 'mutation ($id: ID!) { projectDelete(id: $id) }';
     const readLatest = async () => {
       const result = await ctx.gql(history, options);
       expectNoGraphQLErrors(result);
@@ -141,7 +141,7 @@ describe('Project history (e2e)', () => {
     };
     expectNoGraphQLErrors(
       await ctx.gql(
-        'mutation ($id: ID!) { archiveProject(id: $id) { id } }',
+        'mutation ($id: ID!) { projectArchive(id: $id) { id } }',
         options,
       ),
     );
@@ -150,7 +150,7 @@ describe('Project history (e2e)', () => {
     expect((await readLatest()).changedFields).toContain('trashedAt');
     expectNoGraphQLErrors(
       await ctx.gql(
-        'mutation ($id: ID!) { unarchiveProject(id: $id) { id } }',
+        'mutation ($id: ID!) { projectUnarchive(id: $id) { id } }',
         options,
       ),
     );

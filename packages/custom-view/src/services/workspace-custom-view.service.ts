@@ -9,10 +9,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import type { CreateWorkspaceCustomViewInput } from "../dtos/create-workspace-custom-view.input.js";
-import type { UpdateWorkspaceCustomViewInput } from "../dtos/update-workspace-custom-view.input.js";
 import { WorkspaceCustomViewConnection } from "../dtos/workspace-custom-view.connection.js";
 import type { WorkspaceCustomViewConnectionArgs } from "../dtos/workspace-custom-view-connection.args.js";
+import type { WorkspaceCustomViewCreateInput } from "../dtos/workspace-custom-view-create.input.js";
+import type { WorkspaceCustomViewUpdateInput } from "../dtos/workspace-custom-view-update.input.js";
 import type { WorkspaceCustomView } from "../entities/workspace-custom-view.entity.js";
 import { WorkspaceCustomViewRepository } from "../repositories/workspace-custom-view.repository.js";
 import { CustomViewRegistryService } from "./custom-view-registry.service.js";
@@ -79,7 +79,7 @@ export class WorkspaceCustomViewService {
     return value;
   }
 
-  async create(input: CreateWorkspaceCustomViewInput) {
+  async create(input: WorkspaceCustomViewCreateInput) {
     const fields = this.customViewRegistryService.fields(
       "workspace",
       input.resourceType,
@@ -123,7 +123,7 @@ export class WorkspaceCustomViewService {
     return view;
   }
 
-  async update(input: UpdateWorkspaceCustomViewInput) {
+  async update(input: WorkspaceCustomViewUpdateInput) {
     return await this.em.transactional(
       async () => {
         const view = await this.lock(input.id);

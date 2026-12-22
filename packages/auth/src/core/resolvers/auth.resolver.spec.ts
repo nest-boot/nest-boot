@@ -103,7 +103,7 @@ describe("AuthResolver", () => {
         email: "alice@example.com",
         password: "password",
       };
-      await expect(resolver.signUp(input)).resolves.toEqual(payload);
+      await expect(resolver.authSignUp(input)).resolves.toEqual(payload);
       expect(authService.signUpPayload).toHaveBeenCalledWith(input);
     },
   );
@@ -112,7 +112,7 @@ describe("AuthResolver", () => {
     const { resolver, authService } = createResolver({
       unlinkCurrentUserAccount: vi.fn().mockResolvedValue(true),
     });
-    await expect(resolver.unlinkCurrentUserAccount("account-1")).resolves.toBe(
+    await expect(resolver.currentUserAccountUnlink("account-1")).resolves.toBe(
       true,
     );
     expect(authService.unlinkCurrentUserAccount).toHaveBeenCalledWith({
@@ -161,7 +161,7 @@ describe("AuthResolver", () => {
     });
 
     await expect(
-      resolver.signIn({
+      resolver.authSignIn({
         email: "alice@example.com",
         password: "password",
       }),
@@ -187,7 +187,7 @@ describe("AuthResolver", () => {
       provider: "company",
     };
 
-    await expect(resolver.signInSocial(input)).resolves.toBe(result);
+    await expect(resolver.authSocialSignIn(input)).resolves.toBe(result);
     expect(authService.signInSocialEntity).toHaveBeenCalledWith({
       ...input,
       disableRedirect: true,
@@ -207,7 +207,7 @@ describe("AuthResolver", () => {
       scopes: ["openid"],
     };
 
-    await expect(resolver.linkCurrentUserAccount(input)).resolves.toBe(result);
+    await expect(resolver.currentUserAccountLink(input)).resolves.toBe(result);
     expect(authService.linkCurrentUserAccount).toHaveBeenCalledWith({
       ...input,
       disableRedirect: true,
@@ -219,7 +219,7 @@ describe("AuthResolver", () => {
       updateCurrentUser: vi.fn(async () => true),
     });
 
-    await expect(resolver.updateCurrentUser({ name: "Renamed" })).resolves.toBe(
+    await expect(resolver.currentUserUpdate({ name: "Renamed" })).resolves.toBe(
       true,
     );
     expect(authService.updateCurrentUser).toHaveBeenCalledWith({
@@ -238,7 +238,7 @@ describe("AuthResolver", () => {
       revokeOtherSessions: true,
     };
 
-    await expect(resolver.changeCurrentUserPassword(input)).resolves.toBe(
+    await expect(resolver.currentUserPasswordChange(input)).resolves.toBe(
       result,
     );
     expect(authService.changeCurrentUserPassword).toHaveBeenCalledWith(input);
@@ -253,7 +253,7 @@ describe("AuthResolver", () => {
       newEmail: "next@example.com",
     };
 
-    await expect(resolver.changeCurrentUserEmail(input)).resolves.toBe(true);
+    await expect(resolver.currentUserEmailChange(input)).resolves.toBe(true);
     expect(authService.changeCurrentUserEmail).toHaveBeenCalledWith(input);
   });
 
@@ -264,7 +264,7 @@ describe("AuthResolver", () => {
     });
 
     await expect(
-      resolver.deleteCurrentUser({ password: "password" }),
+      resolver.currentUserDelete({ password: "password" }),
     ).resolves.toBe(result);
     expect(authService.deleteCurrentUser).toHaveBeenCalledWith({
       password: "password",

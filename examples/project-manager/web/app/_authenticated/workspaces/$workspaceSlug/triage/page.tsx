@@ -75,17 +75,17 @@ const inboxQuery = graphql(`
   }
 `);
 
-const enableMutation = graphql(`
-  mutation EnableWorkspaceTriage {
-    createIssueStatus(input: { type: TRIAGE, name: "Triage" }) {
+const workspaceTriageEnableMutation = graphql(`
+  mutation WorkspaceTriageEnable {
+    issueStatusCreate(input: { type: TRIAGE, name: "Triage" }) {
       id
     }
   }
 `);
 
-const submitMutation = graphql(`
-  mutation SubmitIssueToTriage($title: String!) {
-    createIssue(input: { title: $title }) {
+const issueSubmitToTriageMutation = graphql(`
+  mutation IssueSubmitToTriage($title: String!) {
+    issueCreate(input: { title: $title }) {
       id
     }
   }
@@ -126,8 +126,15 @@ function WorkspaceTriage() {
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [creating, setCreating] = useState(false);
   const { pending, failed, submit } = useFormRequest();
-  const [enable, enabling] = useMutation(enableMutation, { context });
-  const [create] = useMutation(submitMutation, { context });
+  const [workspaceTriageEnable, enabling] = useMutation(
+    workspaceTriageEnableMutation,
+    {
+      context,
+    },
+  );
+  const [issueSubmitToTriage] = useMutation(issueSubmitToTriageMutation, {
+    context,
+  });
   const { data, error, refetch } = useQuery(inboxQuery, {
     context,
     variables: { view, after: cursors.at(-1) },
@@ -175,7 +182,7 @@ function WorkspaceTriage() {
           <Button
             loading={enabling.loading}
             onClick={() =>
-              void enable()
+              void workspaceTriageEnable()
                 .then(refresh)
                 .catch(() => undefined)
             }
@@ -231,7 +238,7 @@ function WorkspaceTriage() {
           className="space-y-3 rounded-md border p-4"
           onSubmit={(event) =>
             void submit(event, async (values) => {
-              await create({
+              await issueSubmitToTriage({
                 variables: { title: formValue(values, "title") },
               });
               setCreating(false);

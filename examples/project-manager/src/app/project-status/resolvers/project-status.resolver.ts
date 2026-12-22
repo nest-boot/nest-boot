@@ -3,9 +3,9 @@ import { Args, ID, Mutation, Resolver } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 
-import { CreateProjectStatusInput } from '../dtos/create-project-status.input.js';
-import { MoveProjectStatusInput } from '../dtos/move-project-status.input.js';
-import { UpdateProjectStatusInput } from '../dtos/update-project-status.input.js';
+import { ProjectStatusCreateInput } from '../dtos/project-status-create.input.js';
+import { ProjectStatusMoveInput } from '../dtos/project-status-move.input.js';
+import { ProjectStatusUpdateInput } from '../dtos/project-status-update.input.js';
 import { ProjectStatus } from '../entities/project-status.entity.js';
 import { ProjectStatusService } from '../services/project-status.service.js';
 
@@ -18,10 +18,10 @@ export class ProjectStatusResolver {
     description:
       'Creates a new project status in the current workspace. Requires workspace update permission.',
   })
-  async createProjectStatus(
+  async projectStatusCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The project status details to create.' })
-    input: CreateProjectStatusInput,
+    input: ProjectStatusCreateInput,
   ) {
     return await this.projectStatusService.create(workspace, input);
   }
@@ -31,7 +31,7 @@ export class ProjectStatusResolver {
     description:
       'Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.',
   })
-  async updateProjectStatus(
+  async projectStatusUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -45,7 +45,7 @@ export class ProjectStatusResolver {
     @Args('input', {
       description: 'The partial fields to update on the project status.',
     })
-    input: UpdateProjectStatusInput,
+    input: ProjectStatusUpdateInput,
   ) {
     return await this.projectStatusService.update(workspace, id, input);
   }
@@ -55,7 +55,7 @@ export class ProjectStatusResolver {
     description:
       'Reorders a project status relative to another project status in the same `type` category. Requires workspace update permission.',
   })
-  async moveProjectStatus(
+  async projectStatusMove(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -70,7 +70,7 @@ export class ProjectStatusResolver {
       description:
         'Same-category anchor specifying either `beforeId` or `afterId`.',
     })
-    input: MoveProjectStatusInput,
+    input: ProjectStatusMoveInput,
   ) {
     return await this.projectStatusService.move(workspace, id, input);
   }
@@ -80,7 +80,7 @@ export class ProjectStatusResolver {
     description:
       'Archives a project status with no active projects assigned. Each category must retain an active status.',
   })
-  async archiveProjectStatus(
+  async projectStatusArchive(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -100,7 +100,7 @@ export class ProjectStatusResolver {
     description:
       'Restores an archived project status so projects can be assigned to it again.',
   })
-  async unarchiveProjectStatus(
+  async projectStatusUnarchive(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

@@ -15,11 +15,11 @@ import {
 
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
-import type { CreateIssueStatusInput } from '../dtos/create-issue-status.input.js';
 import { IssueStatusConnection } from '../dtos/issue-status.connection.js';
 import type { IssueStatusConnectionArgs } from '../dtos/issue-status-connection.args.js';
-import type { MoveIssueStatusInput } from '../dtos/move-issue-status.input.js';
-import type { UpdateIssueStatusInput } from '../dtos/update-issue-status.input.js';
+import type { IssueStatusCreateInput } from '../dtos/issue-status-create.input.js';
+import type { IssueStatusMoveInput } from '../dtos/issue-status-move.input.js';
+import type { IssueStatusUpdateInput } from '../dtos/issue-status-update.input.js';
 import { IssueStatus } from '../entities/issue-status.entity.js';
 import { IssueStatusType } from '../enums/issue-status-type.enum.js';
 import { IssueStatusRepository } from '../repositories/issue-status.repository.js';
@@ -55,7 +55,7 @@ export class IssueStatusService {
     );
   }
 
-  async create(workspace: Workspace | null, input: CreateIssueStatusInput) {
+  async create(workspace: Workspace | null, input: IssueStatusCreateInput) {
     return await this.editStatuses(workspace, (em, statuses, workspaceId) => {
       if (statuses.length >= 50) {
         throw new ConflictException(
@@ -84,7 +84,7 @@ export class IssueStatusService {
   async update(
     workspace: Workspace | null,
     id: string,
-    input: UpdateIssueStatusInput,
+    input: IssueStatusUpdateInput,
   ): Promise<IssueStatus> {
     return await this.editStatuses(workspace, (_em, statuses) => {
       const status = statuses.find((item) => item.id === id);
@@ -106,7 +106,7 @@ export class IssueStatusService {
   async move(
     workspace: Workspace | null,
     id: string,
-    { afterId, beforeId }: MoveIssueStatusInput,
+    { afterId, beforeId }: IssueStatusMoveInput,
   ) {
     const anchorId = beforeId ?? afterId;
     if (!anchorId || (beforeId != null && afterId != null) || anchorId === id) {

@@ -16,7 +16,7 @@ Build workflows from injected steps and finish the constructor with `this.commit
 ## Authorize each entry point
 
 - Apply `@MastraAuthorize` to tools, sub-agents and workflows. Stacked conditions all have to pass. Agent capability lists reflect the current caller's ability.
-- Studio discovers registered tools independently of an agent's list. The API defaults to `GuardAuthorize("manage", Mastra)`. Enforce record-level authorization in domain services even for callers who pass that guard. Reuse input validation with `toZodSchema(CreateIssueInput).strict()`.
+- Studio discovers registered tools independently of an agent's list. The API defaults to `GuardAuthorize("manage", Mastra)`. Enforce record-level authorization in domain services even for callers who pass that guard. Reuse input validation with `toZodSchema(IssueCreateInput).strict()`.
 - For MCP, configure `MastraMcpModule.forRootAsync` with the exported providers to publish. Set `path` and `decorators` alongside `useFactory`. Each published capability needs `@MastraAuthorize`. The controller builds a server after workspace authentication and closes it per request. Root registration contributes the MCP path to Auth. Use its public URL as the OAuth audience and register it only once.
 
 ## Stream and persist

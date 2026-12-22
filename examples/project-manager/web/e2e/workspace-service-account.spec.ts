@@ -27,7 +27,7 @@ test("validates service account names and preserves grants when creation is retr
       !route
         .request()
         .postData()
-        ?.includes("addWorkspaceServiceAccountFromWorkspaceMembersRoute")
+        ?.includes("workspaceMemberAddFromWorkspaceMembersRoute")
     )
       return route.continue();
     attempts++;
@@ -207,7 +207,7 @@ test("guards service account creation and limits available grants", async ({
     ).toHaveCount(0);
     await graphqlRequest(
       page.request,
-      `mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) { setWorkspaceMemberPermissions(id: $id, input: $input) { id } }`,
+      `mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) { workspaceMemberPermissionsSet(id: $id, input: $input) { id } }`,
       {
         id: memberId,
         input: {

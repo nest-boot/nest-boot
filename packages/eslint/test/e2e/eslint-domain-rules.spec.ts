@@ -583,7 +583,7 @@ export class BillingModule {}
       ],
       [
         "issue.ts",
-        'import { InputType } from "@nest-boot/graphql";\n@InputType() export class CreateIssueInput {}',
+        'import { InputType } from "@nest-boot/graphql";\n@InputType() export class IssueCreateInput {}',
         ["file"],
       ],
       [

@@ -124,12 +124,12 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
         const saved = await graphql({
           schema: executable,
           contextValue: { req: {} },
-          source: `mutation Save($input: CreateWorkspaceCustomViewInput!) { createWorkspaceCustomView(input: $input) { id ownerId shared ... on CustomView { resourceType definition { filter } } } }`,
+          source: `mutation WorkspaceCustomViewCreate($input: WorkspaceCustomViewCreateInput!) { workspaceCustomViewCreate(input: $input) { id ownerId shared ... on CustomView { resourceType definition { filter } } } }`,
           variableValues: { input: { ...input, shared: true } },
         });
         expect(saved.errors).toBeUndefined();
-        expect(ViewGuard.handlers.has("createWorkspaceCustomView")).toBe(true);
-        const shared = saved.data?.createWorkspaceCustomView as {
+        expect(ViewGuard.handlers.has("workspaceCustomViewCreate")).toBe(true);
+        const shared = saved.data?.workspaceCustomViewCreate as {
           id: string;
           ownerId: string;
           shared: boolean;
@@ -333,12 +333,12 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
         select(alice);
         expect(
           await execute(
-            "mutation($input: UpdateWorkspaceCustomViewInput!) { updateWorkspaceCustomView(input: $input) { name shared } }",
+            "mutation($input: WorkspaceCustomViewUpdateInput!) { workspaceCustomViewUpdate(input: $input) { name shared } }",
             { input: { id: shared.id, name: "Private", shared: false } },
           ),
         ).toEqual({
           data: {
-            updateWorkspaceCustomView: { name: "Private", shared: false },
+            workspaceCustomViewUpdate: { name: "Private", shared: false },
           },
         });
         select(bob);
@@ -351,10 +351,10 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
         select(alice);
         expect(
           await execute(
-            "mutation($id: ID!) { deleteWorkspaceCustomView(id: $id) }",
+            "mutation($id: ID!) { workspaceCustomViewDelete(id: $id) }",
             { id: shared.id },
           ),
-        ).toEqual({ data: { deleteWorkspaceCustomView: shared.id } });
+        ).toEqual({ data: { workspaceCustomViewDelete: shared.id } });
         expect(await service.get(shared.id)).toBeNull();
       },
       { type: "test" },

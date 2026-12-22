@@ -37,9 +37,11 @@ import { graphql } from "@/gql";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 
-const CHANGE_PASSWORD_FROM_USER_SECURITY = graphql(`
-  mutation changePasswordFromUserSecurity($input: AuthChangePasswordInput!) {
-    changeCurrentUserPassword(input: $input) {
+const CURRENT_USER_PASSWORD_CHANGE_FROM_USER_SECURITY = graphql(`
+  mutation currentUserPasswordChangeFromUserSecurity(
+    $input: CurrentUserPasswordChangeInput!
+  ) {
+    currentUserPasswordChange(input: $input) {
       token
     }
   }
@@ -73,15 +75,15 @@ const GET_SESSIONS_FROM_USER_SECURITY = graphql(`
   }
 `);
 
-const REVOKE_SESSION_FROM_USER_SECURITY = graphql(`
-  mutation revokeSessionFromUserSecurity($id: ID!) {
-    revokeCurrentUserSession(id: $id)
+const CURRENT_USER_SESSION_REVOKE_FROM_USER_SECURITY = graphql(`
+  mutation currentUserSessionRevokeFromUserSecurity($id: ID!) {
+    currentUserSessionRevoke(id: $id)
   }
 `);
 
-const REVOKE_OTHER_SESSIONS_FROM_USER_SECURITY = graphql(`
-  mutation revokeOtherSessionsFromUserSecurity {
-    revokeCurrentUserOtherSessions
+const CURRENT_USER_OTHER_SESSIONS_REVOKE_FROM_USER_SECURITY = graphql(`
+  mutation currentUserOtherSessionsRevokeFromUserSecurity {
+    currentUserOtherSessionsRevoke
   }
 `);
 
@@ -121,24 +123,26 @@ const GET_SOCIAL_PROVIDERS_FROM_USER_SECURITY = graphql(`
   }
 `);
 
-const UNLINK_ACCOUNT_FROM_USER_SECURITY = graphql(`
-  mutation unlinkAccountFromUserSecurity($id: ID!) {
-    unlinkCurrentUserAccount(id: $id)
+const CURRENT_USER_ACCOUNT_UNLINK_FROM_USER_SECURITY = graphql(`
+  mutation currentUserAccountUnlinkFromUserSecurity($id: ID!) {
+    currentUserAccountUnlink(id: $id)
   }
 `);
 
-const LINK_ACCOUNT_FROM_USER_SECURITY = graphql(`
-  mutation linkAccountFromUserSecurity($input: AuthLinkSocialAccountInput!) {
-    linkCurrentUserAccount(input: $input) {
+const CURRENT_USER_ACCOUNT_LINK_FROM_USER_SECURITY = graphql(`
+  mutation currentUserAccountLinkFromUserSecurity(
+    $input: CurrentUserAccountLinkInput!
+  ) {
+    currentUserAccountLink(input: $input) {
       url
       redirect
     }
   }
 `);
 
-const DELETE_USER_FROM_USER_SECURITY = graphql(`
-  mutation deleteUserFromUserSecurity($input: AuthDeleteUserInput) {
-    deleteCurrentUser(input: $input) {
+const CURRENT_USER_DELETE_FROM_USER_SECURITY = graphql(`
+  mutation currentUserDeleteFromUserSecurity($input: CurrentUserDeleteInput) {
+    currentUserDelete(input: $input) {
       success
       message
     }
@@ -170,14 +174,24 @@ function UserSecurityComponent() {
   const { data: socialProviderData } = useQuery(
     GET_SOCIAL_PROVIDERS_FROM_USER_SECURITY,
   );
-  const [changePassword] = useMutation(CHANGE_PASSWORD_FROM_USER_SECURITY);
-  const [revokeSession] = useMutation(REVOKE_SESSION_FROM_USER_SECURITY);
-  const [revokeOtherSessionList] = useMutation(
-    REVOKE_OTHER_SESSIONS_FROM_USER_SECURITY,
+  const [currentUserPasswordChange] = useMutation(
+    CURRENT_USER_PASSWORD_CHANGE_FROM_USER_SECURITY,
   );
-  const [unlinkAccount] = useMutation(UNLINK_ACCOUNT_FROM_USER_SECURITY);
-  const [linkAccount] = useMutation(LINK_ACCOUNT_FROM_USER_SECURITY);
-  const [deleteUser, { client }] = useMutation(DELETE_USER_FROM_USER_SECURITY);
+  const [currentUserSessionRevoke] = useMutation(
+    CURRENT_USER_SESSION_REVOKE_FROM_USER_SECURITY,
+  );
+  const [currentUserOtherSessionsRevoke] = useMutation(
+    CURRENT_USER_OTHER_SESSIONS_REVOKE_FROM_USER_SECURITY,
+  );
+  const [currentUserAccountUnlink] = useMutation(
+    CURRENT_USER_ACCOUNT_UNLINK_FROM_USER_SECURITY,
+  );
+  const [currentUserAccountLink] = useMutation(
+    CURRENT_USER_ACCOUNT_LINK_FROM_USER_SECURITY,
+  );
+  const [currentUserDelete, { client }] = useMutation(
+    CURRENT_USER_DELETE_FROM_USER_SECURITY,
+  );
   const [revokingSessionId, setRevokingSessionId] = useState<string>();
   const [revokingOthers, setRevokingOthers] = useState(false);
   const [unlinkingAccountId, setUnlinkingAccountId] = useState<string>();
@@ -201,8 +215,10 @@ function UserSecurityComponent() {
   const handleRevokeSession = async (sessionId: string) => {
     setRevokingSessionId(sessionId);
     try {
-      const result = await revokeSession({ variables: { id: sessionId } });
-      if (!result.data?.revokeCurrentUserSession) {
+      const result = await currentUserSessionRevoke({
+        variables: { id: sessionId },
+      });
+      if (!result.data?.currentUserSessionRevoke) {
         throw new Error(t("user:security.sessions.toast.revoke_failed"));
       }
       await refreshAfterMutation(() => refetch(), { retryInPage: true });
@@ -226,8 +242,8 @@ function UserSecurityComponent() {
   const handleRevokeOtherSessions = async () => {
     setRevokingOthers(true);
     try {
-      const result = await revokeOtherSessionList();
-      if (!result.data?.revokeCurrentUserOtherSessions) {
+      const result = await currentUserOtherSessionsRevoke();
+      if (!result.data?.currentUserOtherSessionsRevoke) {
         throw new Error(t("user:security.sessions.toast.revoke_failed"));
       }
       await refreshAfterMutation(() => refetch(), { retryInPage: true });
@@ -260,7 +276,7 @@ function UserSecurityComponent() {
 
     onSubmit: async ({ value, formApi }) => {
       try {
-        const result = await changePassword({
+        const result = await currentUserPasswordChange({
           variables: {
             input: {
               currentPassword: value.currentPassword,
@@ -270,7 +286,7 @@ function UserSecurityComponent() {
           },
         });
 
-        if (!result.data?.changeCurrentUserPassword) {
+        if (!result.data?.currentUserPasswordChange) {
           throw new Error(t("user:security.toast.update_failed"));
         }
 
@@ -311,8 +327,10 @@ function UserSecurityComponent() {
 
     setUnlinkingAccountId(accountId);
     try {
-      const result = await unlinkAccount({ variables: { id: accountId } });
-      if (!result.data?.unlinkCurrentUserAccount) {
+      const result = await currentUserAccountUnlink({
+        variables: { id: accountId },
+      });
+      if (!result.data?.currentUserAccountUnlink) {
         throw new Error(t("user:security.accounts.unlink_failed"));
       }
       await refreshAfterMutation(() => refetchAccounts());
@@ -337,7 +355,7 @@ function UserSecurityComponent() {
     setLinkingProviderId(providerId);
     try {
       const callbackURL = new URL("/user/security", window.location.origin);
-      const result = await linkAccount({
+      const result = await currentUserAccountLink({
         variables: {
           input: {
             provider: providerId,
@@ -346,7 +364,7 @@ function UserSecurityComponent() {
           },
         },
       });
-      const url = result.data?.linkCurrentUserAccount.url;
+      const url = result.data?.currentUserAccountLink.url;
       if (!url) throw new Error(t("user:security.accounts.link_failed"));
       window.location.assign(url);
     } catch (cause) {
@@ -381,12 +399,12 @@ function UserSecurityComponent() {
       if (!confirmed) return;
 
       try {
-        const result = await deleteUser({
+        const result = await currentUserDelete({
           variables: { input: { password: value.password } },
         });
-        if (!result.data?.deleteCurrentUser.success) {
+        if (!result.data?.currentUserDelete.success) {
           throw new Error(
-            result.data?.deleteCurrentUser.message ||
+            result.data?.currentUserDelete.message ||
               t("user:security.delete.failed"),
           );
         }

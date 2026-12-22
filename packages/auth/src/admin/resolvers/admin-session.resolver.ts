@@ -28,7 +28,7 @@ export class AdminSessionResolver {
     description:
       "Administratively revokes a single active session belonging to the specified user.",
   })
-  async revokeSession(
+  async sessionRevoke(
     @Args("userId", {
       type: () => ID,
       description: "ID of the user who owns the session.",
@@ -52,7 +52,7 @@ export class AdminSessionResolver {
     description:
       "Administratively revokes all active sessions belonging to the specified user.",
   })
-  async revokeUserSessions(
+  async userSessionsRevoke(
     @Args("userId", {
       type: () => ID,
       description: "ID of the user whose sessions should be revoked.",
@@ -72,7 +72,7 @@ export class AdminSessionResolver {
     description:
       "Starts an administrative impersonation session acting as the target user.",
   })
-  async impersonateUser(
+  async userImpersonationStart(
     @Args("id", {
       type: () => ID,
       description: "ID of the user account to impersonate.",
@@ -91,7 +91,7 @@ export class AdminSessionResolver {
     description:
       "Ends the current impersonation session and restores the original administrator session, or returns null if not impersonating.",
   })
-  async stopImpersonating(): Promise<User | null> {
+  async userImpersonationStop(): Promise<User | null> {
     return await this.adminUserService.stopImpersonatingSession();
   }
 }

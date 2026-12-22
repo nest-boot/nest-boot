@@ -32,8 +32,8 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
     input: Record<string, unknown>,
   ) => {
     const res = await gql(
-      `mutation ($input: CreateIssueInput!) {
-        createIssue(input: $input) {
+      `mutation ($input: IssueCreateInput!) {
+        issueCreate(input: $input) {
           id
           number
           title
@@ -46,7 +46,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       { ...scope, variables: { input } },
     );
     expectNoGraphQLErrors(res);
-    return res.body.data.createIssue as {
+    return res.body.data.issueCreate as {
       id: string;
       number: number;
       title: string;
@@ -168,8 +168,8 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
 
     // moveSubIssue reorders sibling sub-issues without modifying global `position`
     const moveSubBefore = await gql(
-      `mutation ($id: ID!, $input: MoveIssueInput!) {
-        moveSubIssue(id: $id, input: $input) { id position subIssuePosition }
+      `mutation ($id: ID!, $input: IssueMoveInput!) {
+        subIssueMove(id: $id, input: $input) { id position subIssuePosition }
       }`,
       {
         ...scope,
@@ -177,7 +177,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(moveSubBefore);
-    expect(moveSubBefore.body.data.moveSubIssue.position).toBe(child3.position);
+    expect(moveSubBefore.body.data.subIssueMove.position).toBe(child3.position);
 
     const afterSubReorder = await inspectHierarchy();
     expect(
@@ -193,8 +193,8 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
 
     // moveIssue reorders global `position` without modifying `subIssuePosition`
     const moveGlobal = await gql(
-      `mutation ($id: ID!, $input: MoveIssueInput!) {
-        moveIssue(id: $id, input: $input) { id position subIssuePosition }
+      `mutation ($id: ID!, $input: IssueMoveInput!) {
+        issueMove(id: $id, input: $input) { id position subIssuePosition }
       }`,
       {
         ...scope,
@@ -222,7 +222,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       [child1.id, {}],
     ] as const) {
       const badMove = await gql(
-        'mutation ($id: ID!, $input: MoveIssueInput!) { moveSubIssue(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: IssueMoveInput!) { subIssueMove(id: $id, input: $input) { id } }',
         { ...scope, variables: { id: badId, input: badInput } },
       );
       expect(badMove.body.errors?.[0].extensions.code).toBe('BAD_REQUEST');
@@ -230,8 +230,8 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
 
     // Unlinking a sub-issue clears subIssuePosition; re-linking appends after existing siblings
     const unlinked = await gql(
-      `mutation ($id: ID!, $input: UpdateIssueInput!) {
-        updateIssue(id: $id, input: $input) { id subIssuePosition parent { id } }
+      `mutation ($id: ID!, $input: IssueUpdateInput!) {
+        issueUpdate(id: $id, input: $input) { id subIssuePosition parent { id } }
       }`,
       {
         ...scope,
@@ -239,15 +239,15 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(unlinked);
-    expect(unlinked.body.data.updateIssue).toEqual({
+    expect(unlinked.body.data.issueUpdate).toEqual({
       id: child2.id,
       subIssuePosition: null,
       parent: null,
     });
 
     const relinked = await gql(
-      `mutation ($id: ID!, $input: UpdateIssueInput!) {
-        updateIssue(id: $id, input: $input) { id subIssuePosition parent { id } }
+      `mutation ($id: ID!, $input: IssueUpdateInput!) {
+        issueUpdate(id: $id, input: $input) { id subIssuePosition parent { id } }
       }`,
       {
         ...scope,
@@ -255,14 +255,14 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(relinked);
-    expect(relinked.body.data.updateIssue.subIssuePosition).toEqual(
+    expect(relinked.body.data.issueUpdate.subIssuePosition).toEqual(
       expect.any(String),
     );
 
     for (const extraChildId of [child2.id, child3.id]) {
       expectNoGraphQLErrors(
         await gql(
-          'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
+          'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }',
           {
             ...scope,
             variables: { id: extraChildId, input: { parentId: null } },
@@ -278,7 +278,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       [canceledStatus, 'CANCELED'],
     ] as const) {
       const updated = await gql(
-        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }',
         {
           ...scope,
           variables: { id: child1.id, input: { statusId: nextStatus.id } },
@@ -320,7 +320,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
     // Self-parent, multi-hop ancestor cycle, cross-workspace parent, and archived parent are rejected
     for (const badParentId of [parent.id, grandchild.id, foreignIssue.id]) {
       const cycleRes = await gql(
-        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }',
         {
           ...scope,
           variables: { id: parent.id, input: { parentId: badParentId } },
@@ -330,13 +330,13 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
     }
 
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { archiveIssue(id: $id) { id } }', {
+      await gql('mutation ($id: ID!) { issueArchive(id: $id) { id } }', {
         ...scope,
         variables: { id: parent.id },
       }),
     );
     const archivedParentRes = await gql(
-      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
       {
         ...scope,
         variables: {
@@ -353,7 +353,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       'BAD_REQUEST',
     );
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { unarchiveIssue(id: $id) { id } }', {
+      await gql('mutation ($id: ID!) { issueUnarchive(id: $id) { id } }', {
         ...scope,
         variables: { id: parent.id },
       }),
@@ -361,7 +361,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
 
     const [concurrentChild, concurrentParentUpdate] = await Promise.all([
       gql(
-        'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id parent { id } } }',
+        'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id parent { id } } }',
         {
           ...scope,
           variables: {
@@ -375,7 +375,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
         },
       ),
       gql(
-        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id title } }',
+        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id title } }',
         {
           ...scope,
           variables: {
@@ -387,13 +387,13 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
     ]);
     expectNoGraphQLErrors(concurrentChild);
     expectNoGraphQLErrors(concurrentParentUpdate);
-    const concurrentChildId = concurrentChild.body.data.createIssue
+    const concurrentChildId = concurrentChild.body.data.issueCreate
       .id as string;
 
     // Permanently deleting a parent detaches its child's parent_id and sub_issue_position
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!) { deleteIssue(id: $id, permanentlyDelete: true) }',
+        'mutation ($id: ID!) { issueDelete(id: $id, permanentlyDelete: true) }',
         { ...scope, variables: { id: child1.id } },
       ),
     );
@@ -424,7 +424,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
 
     // Retention purge of an expired trashed parent also detaches its remaining sub-issues cleanly
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { deleteIssue(id: $id) }', {
+      await gql('mutation ($id: ID!) { issueDelete(id: $id) }', {
         ...scope,
         variables: { id: parent.id },
       }),

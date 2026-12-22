@@ -5,8 +5,8 @@ import { t } from "i18next";
 import { SystemApiKeyPermission } from "@/gql/graphql";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
 import {
-  CREATE_SYSTEM_API_KEY,
   SYSTEM_API_KEY_ACCOUNTS,
+  SYSTEM_API_KEY_CREATE,
 } from "@/graphql/system-accounts";
 import {
   getDefaultApiKeyPermissions,
@@ -69,7 +69,7 @@ function Create() {
     key: [user.id, ...adminApiKeysResourceKey],
     searchSchema: apiKeySearchSchema,
   });
-  const [createKey] = useMutation(CREATE_SYSTEM_API_KEY, {
+  const [systemApiKeyCreate] = useMutation(SYSTEM_API_KEY_CREATE, {
     fetchPolicy: "no-cache",
   });
   return (
@@ -99,12 +99,12 @@ function Create() {
         if (!issued.current) {
           if (!systemAccountId && !canCreateAccount)
             throw new Error(t("admin:system_accounts.select_required"));
-          const { data } = await createKey({
+          const { data } = await systemApiKeyCreate({
             variables: {
               input: { systemAccountId, name, permissions },
             },
           });
-          const created = data?.createSystemApiKey;
+          const created = data?.systemApiKeyCreate;
           if (!created) throw new Error(t("api-key:form.save_failed"));
           issued.current = { id: created.entity.id, secret: created.apiKey };
         }

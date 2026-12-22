@@ -11,7 +11,7 @@ import {
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 
-import { CreateProjectAttachmentInput } from '../dtos/create-project-attachment.input.js';
+import { ProjectAttachmentCreateInput } from '../dtos/project-attachment-create.input.js';
 import { ProjectAttachment } from '../entities/project-attachment.entity.js';
 import { AttachmentService } from '../services/attachment.service.js';
 
@@ -30,10 +30,10 @@ export class ProjectAttachmentResolver {
     description:
       'Attaches a workspace file to the project or returns its existing attachment.',
   })
-  createProjectAttachment(
+  projectAttachmentCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The project and workspace file to link.' })
-    input: CreateProjectAttachmentInput,
+    input: ProjectAttachmentCreateInput,
   ) {
     return this.attachmentService.createProjectAttachment(workspace, input);
   }
@@ -42,7 +42,7 @@ export class ProjectAttachmentResolver {
     description:
       'Removes the project attachment and returns its UUID. The file stays in the workspace library.',
   })
-  deleteProjectAttachment(
+  projectAttachmentDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

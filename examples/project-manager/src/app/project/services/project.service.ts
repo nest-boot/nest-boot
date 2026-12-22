@@ -25,11 +25,11 @@ import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.
 import { ProjectLabelService } from '@/app/project-label/services/project-label.service.js';
 import { ProjectStatusService } from '@/app/project-status/services/project-status.service.js';
 
-import type { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
 import type { ProjectConnectionArgs } from '../dtos/project-connection.args.js';
 import type { ProjectCountArgs } from '../dtos/project-count.args.js';
-import type { UpdateProjectInput } from '../dtos/update-project.input.js';
+import type { ProjectCreateInput } from '../dtos/project-create.input.js';
+import type { ProjectUpdateInput } from '../dtos/project-update.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectRepository } from '../repositories/project.repository.js';
 import { assertValidProjectPriorityFilters } from '../utils/assert-valid-project-priority-filters.util.js';
@@ -117,7 +117,7 @@ export class ProjectService {
   }
 
   @PreAuthorize('create', Project)
-  async create(workspace: Workspace | null, input: CreateProjectInput) {
+  async create(workspace: Workspace | null, input: ProjectCreateInput) {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor();
@@ -175,7 +175,7 @@ export class ProjectService {
   async update(
     workspace: Workspace | null,
     id: string,
-    input: UpdateProjectInput,
+    input: ProjectUpdateInput,
   ): Promise<Project> {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>

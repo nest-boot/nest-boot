@@ -22,33 +22,30 @@ export const SYSTEM_ACCOUNT_DETAILS = graphql(`
     }
   }
 `);
-export const CREATE_SYSTEM_ACCOUNT = graphql(`
-  mutation createManagedSystemAccount($input: CreateSystemAccountInput!) {
-    createSystemAccount(input: $input) {
+export const SYSTEM_ACCOUNT_CREATE = graphql(`
+  mutation systemAccountCreate($input: SystemAccountCreateInput!) {
+    systemAccountCreate(input: $input) {
       id
     }
   }
 `);
-export const UPDATE_SYSTEM_ACCOUNT = graphql(`
-  mutation updateManagedSystemAccount(
-    $id: ID!
-    $input: UpdateSystemAccountInput!
-  ) {
-    updateSystemAccount(id: $id, input: $input) {
+export const SYSTEM_ACCOUNT_UPDATE = graphql(`
+  mutation systemAccountUpdate($id: ID!, $input: SystemAccountUpdateInput!) {
+    systemAccountUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
-export const DELETE_SYSTEM_ACCOUNT = graphql(`
-  mutation deleteManagedSystemAccount($id: ID!) {
-    deleteSystemAccount(id: $id) {
+export const SYSTEM_ACCOUNT_DELETE = graphql(`
+  mutation systemAccountDelete($id: ID!) {
+    systemAccountDelete(id: $id) {
       id
     }
   }
 `);
-export const CREATE_SYSTEM_API_KEY = graphql(`
-  mutation createSystemApiKey($input: CreateSystemApiKeyInput!) {
-    createSystemApiKey(input: $input) {
+export const SYSTEM_API_KEY_CREATE = graphql(`
+  mutation systemApiKeyCreate($input: SystemApiKeyCreateInput!) {
+    systemApiKeyCreate(input: $input) {
       apiKey
       entity {
         id
@@ -78,9 +75,9 @@ export const SYSTEM_API_KEY_DETAILS = graphql(`
     }
   }
 `);
-export const UPDATE_SYSTEM_API_KEY = graphql(`
-  mutation updateSystemApiKey($id: ID!, $input: UpdateSystemApiKeyInput!) {
-    updateSystemApiKey(id: $id, input: $input) {
+export const SYSTEM_API_KEY_UPDATE = graphql(`
+  mutation systemApiKeyUpdate($id: ID!, $input: SystemApiKeyUpdateInput!) {
+    systemApiKeyUpdate(id: $id, input: $input) {
       id
     }
   }
@@ -120,9 +117,9 @@ export const SYSTEM_API_KEY_ACCOUNTS = graphql(`
   }
 `);
 
-export const REVOKE_SYSTEM_API_KEY = graphql(`
-  mutation revokeSystemApiKey($id: ID!) {
-    revokeSystemApiKey(id: $id) {
+export const SYSTEM_API_KEY_REVOKE = graphql(`
+  mutation systemApiKeyRevoke($id: ID!) {
+    systemApiKeyRevoke(id: $id) {
       id
       revokedAt
     }
