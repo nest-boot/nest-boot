@@ -24,6 +24,10 @@
     "name": "Edit Issue Labels",
     "description": "Create, view, edit, and delete issue labels"
   },
+  "cycle_read": {
+    "name": "View Cycles",
+    "description": "View the workspace cycle schedule and issue assignments"
+  },
   "issue_status_read": {
     "name": "View Issue Statuses",
     "description": "View issue statuses"

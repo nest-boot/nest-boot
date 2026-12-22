@@ -25,7 +25,11 @@ import { IssueSubIssues } from "./components/issue-sub-issues";
 const duplicateRelationFilter = { type: { $eq: "DUPLICATE" } };
 
 const issueQuery = graphql(`
-  query IssueDetails($id: ID!, $duplicateFilter: IssueRelationFilter) {
+  query IssueDetails(
+    $id: ID!
+    $withCycles: Boolean!
+    $duplicateFilter: IssueRelationFilter
+  ) {
     issue(id: $id) {
       id
       title
@@ -38,6 +42,10 @@ const issueQuery = graphql(`
       startedAt
       completedAt
       canceledAt
+      cycle @include(if: $withCycles) {
+        id
+        number
+      }
       parent {
         id
         number
@@ -88,7 +96,11 @@ function IssueDetails({ issueId }: { issueId: string }) {
   const ability = useAbility();
   const canRead = ability.can("read", "Issue");
   const { data, loading, error, refetch } = useQuery(issueQuery, {
-    variables: { id: issueId, duplicateFilter: duplicateRelationFilter },
+    variables: {
+      id: issueId,
+      withCycles: ability.can("read", "Cycle"),
+      duplicateFilter: duplicateRelationFilter,
+    },
     context: workspaceRequest(workspace.slug),
     fetchPolicy: "no-cache",
     skip: !canRead,
@@ -124,6 +136,12 @@ function IssueDetails({ issueId }: { issueId: string }) {
                 <dt className="text-muted-foreground">{t("assignee")}</dt>
                 <dd>{issue.assignee?.name ?? t("unassigned")}</dd>
               </div>
+              {issue.cycle && (
+                <div>
+                  <dt className="text-muted-foreground">{t("cycle:field")}</dt>
+                  <dd>{t("cycle:number", { number: issue.cycle.number })}</dd>
+                </div>
+              )}
               {issue.parent && (
                 <div>
                   <dt className="text-muted-foreground">{t("parent_issue")}</dt>

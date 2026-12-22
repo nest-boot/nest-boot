@@ -9,12 +9,14 @@ import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { formValue, workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import { CycleSelect } from "../../cycles/cycle-select";
 import { usePriorityOptions } from "../../hooks/use-priority-options";
 
 export interface IssueFilterState {
   statusId: string | null;
   priority: string | null;
   assignee: string | null;
+  cycle: string | null;
   project: string | null;
   label: string | null;
 }
@@ -201,6 +203,7 @@ export function IssueListFilters({
     filters.statusId !== null ||
     filters.priority !== null ||
     filters.assignee !== null ||
+    filters.cycle !== null ||
     filters.project !== null ||
     filters.label !== null;
 
@@ -293,6 +296,13 @@ export function IssueListFilters({
               </Button>
             )}
           </>
+        )}
+        {ability.can("read", "Cycle") && (
+          <CycleSelect
+            filter
+            value={filters.cycle}
+            onChange={(cycle) => onFiltersChange({ ...filters, cycle })}
+          />
         )}
         {canReadProjects && (
           <>

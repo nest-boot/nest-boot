@@ -24,6 +24,10 @@
     "name": "编辑议题标签",
     "description": "创建、查看、编辑和删除议题标签"
   },
+  "cycle_read": {
+    "name": "查看迭代",
+    "description": "查看工作区迭代计划和事项分配"
+  },
   "issue_status_read": {
     "name": "查看议题状态",
     "description": "查看议题状态"

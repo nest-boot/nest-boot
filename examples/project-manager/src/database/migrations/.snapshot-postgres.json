@@ -2663,6 +2663,237 @@
       "rlsEnabled": true
     },
     {
+      "name": "cycle",
+      "schema": "public",
+      "columns": {
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "duration_weeks": {
+          "name": "duration_weeks",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "date"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "number": {
+          "name": "number",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "date"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": ["closed_at", "end_date"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "cycle_closed_at_end_date_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "cycle_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "cycle_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "number"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "cycle_workspace_id_number_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "cycle_duration_check",
+          "expression": "end_date = start_date + (duration_weeks * 7 - 1) and duration_weeks between 1 and 8",
+          "definition": "check (end_date = start_date + (duration_weeks * 7 - 1) and duration_weeks between 1 and 8)"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        }
+      ],
+      "foreignKeys": {
+        "cycle_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "cycle_workspace_id_foreign",
+          "localTableName": "public.cycle",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "cycle_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
       "name": "file",
       "schema": "public",
       "columns": {
@@ -3229,6 +3460,23 @@
           "enumItems": [],
           "mappedType": "json"
         },
+        "cycle_id": {
+          "name": "cycle_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "description": {
           "name": "description",
           "type": "text",
@@ -3580,6 +3828,15 @@
           "type": "gin"
         },
         {
+          "columnNames": ["cycle_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_cycle_id_workspace_id_index",
+          "primary": false,
+          "unique": false,
+          "type": "btree"
+        },
+        {
           "columnNames": ["parent_id", "workspace_id"],
           "composite": true,
           "constraint": false,
@@ -3748,6 +4005,13 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
+        },
+        "issue_workspace_cycle_foreign": {
+          "columnNames": ["cycle_id", "workspace_id"],
+          "constraintName": "issue_workspace_cycle_foreign",
+          "localTableName": "public.issue",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.cycle"
         },
         "issue_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
@@ -4363,6 +4627,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "json"
+        },
+        "cycle_id": {
+          "name": "cycle_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
         },
         "description": {
           "name": "description",

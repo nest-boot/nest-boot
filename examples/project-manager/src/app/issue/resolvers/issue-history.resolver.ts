@@ -5,11 +5,12 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import { Parent, ResolveField, Resolver } from '@nest-boot/graphql';
+import { ID, Parent, ResolveField, Resolver } from '@nest-boot/graphql';
 
 import { HistoryResolver } from '@/app/common/resolvers/history.resolver.js';
 import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspace-member-actor.util.js';
 
+import { Cycle } from '../entities/cycle.entity.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueHistory } from '../entities/issue-history.entity.js';
 
@@ -24,6 +25,15 @@ export class IssueHistoryResolver extends HistoryResolver {
       dataloader: true,
       populate: ['status', 'project'],
     });
+  }
+
+  @PreAuthorize('read', Cycle)
+  @ResolveField(() => ID, {
+    nullable: true,
+    description: 'UUID of the cycle at the time of the change, or null.',
+  })
+  cycleId(@Parent() snapshot: IssueHistory): string | null {
+    return snapshot.cycle?.id ?? null;
   }
 
   @ResolveField(() => WorkspaceMember, {

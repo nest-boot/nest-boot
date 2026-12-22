@@ -48,6 +48,7 @@ import { IssueRelationRepository } from '../repositories/issue-relation.reposito
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
+import { CycleService } from './cycle.service.js';
 import { IssueOrderService } from './issue-order.service.js';
 
 @Injectable()
@@ -62,6 +63,7 @@ export class IssueService {
     private readonly customFieldService: CustomFieldService,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
+    private readonly cycleService: CycleService,
     private readonly projectService: ProjectService,
     private readonly issueStatusService: IssueStatusService,
   ) {}
@@ -154,13 +156,15 @@ export class IssueService {
 
   @PreAuthorize('create', Issue)
   async createIssue(workspace: Workspace | null, input: CreateIssueInput) {
-    const { id } = requireWorkspace(workspace);
+    const current = requireWorkspace(workspace);
+    const { id } = current;
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
           const {
             statusId,
             projectId,
+            cycleId,
             parentId,
             assigneeId,
             description,
@@ -207,6 +211,7 @@ export class IssueService {
             description: content.markdown,
             workspace: id,
             status,
+            cycle: await this.cycleService.requireAssignable(current, cycleId),
             project,
             parent,
             subIssuePosition,
@@ -259,6 +264,7 @@ export class IssueService {
           const {
             statusId,
             projectId,
+            cycleId,
             parentId,
             assigneeId,
             description,
@@ -323,6 +329,10 @@ export class IssueService {
               ...lifecycle,
               description: content.markdown,
               status: nextStatus,
+              cycle:
+                cycleId === undefined
+                  ? issue.cycle
+                  : await this.cycleService.requireAssignable(current, cycleId),
               project,
               parent: parentChanged ? resolvedParent : issue.parent,
               subIssuePosition,

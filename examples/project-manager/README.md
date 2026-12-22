@@ -1,7 +1,7 @@
 # Project manager
 
 Nest Boot hosts the [TanStack Start web app](web/) and the project management API on one port. It provides workspaces,
-issue statuses, issues, projects, project statuses, and project labels through GraphQL. It uses Auth permissions,
+issue statuses, issues, cycles, projects, project statuses, and project labels through GraphQL. It uses Auth permissions,
 MikroORM, and PostgreSQL row-level security to limit access to each workspace.
 
 ## Run locally
@@ -105,7 +105,7 @@ Workspace roles grant the following application permissions automatically. Membe
 | Resources                                                                                      | Member, admin, and owner permissions |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `issue`, `project`, `issue-label`, `project-label`, `comment`, `agent-skill`, `workspace-file` | `:read` and `:write`                 |
-| `issue-history`, `project-history`, `issue-status`, `project-status`                           | `:read`                              |
+| `cycle`, `issue-history`, `project-history`, `issue-status`, `project-status`                  | `:read`                              |
 
 API keys can request individual permissions. OAuth clients can request the member permissions. Each `:write` permission includes `:read` for the same resource. History, statuses, and related resources have separate permissions. To query `Issue.project`, for example, request both `issue:read` and `project:read`. Replace legacy combined scopes on existing credentials and renew OAuth consent before use.
 
@@ -430,6 +430,36 @@ Both history types implement `HasCustomFields`. Use `customField(key:)` or `cust
 
 On creation, `changedFields` lists all tracked properties. On update, it lists only tracked properties in the current MikroORM change set. Each snapshot still contains the full persisted state of the tracked properties. Label assignments and direct SQL updates do not produce snapshots. Moving an issue or project to the trash preserves its history. Permanent deletion removes its snapshots. The API offers no separate snapshot update or delete mutation.
 
+## Workspace cycles
+
+Open **Cycles** as an owner or admin and choose the first day and duration
+(1–8 weeks). Each workspace can enable one repeating schedule with
+`enableCycles(input: { startDate, durationWeeks })`. Pick today or a day in
+the next 365 days, using the workspace time zone. Enabling cycles creates
+the first period and the next three. The schedule is fixed once enabled.
+
+Use `cycles(first: 20)` to list the latest periods. Each cycle has a
+workspace-local `number`, inclusive calendar dates `startDate` and `endDate`,
+and absolute boundaries `startsAt` (inclusive) and `endsAt` (exclusive) in the
+current workspace time zone. Select a period on the **Cycles** page to see
+its assigned issues and completed count.
+
+Choose a current or upcoming cycle when creating or editing an issue.
+In GraphQL, pass `cycleId` to `createIssue` or `updateIssue`, omit it to
+preserve an assignment, or pass `null` to clear it. Read `Issue.cycle` and
+`IssueHistory.cycleId`. Filter `issues` and `issuesCount` by `cycle_id`,
+including `{ cycle_id: { $eq: null } }` for unscheduled issues.
+Members have `cycle:read` by default. API keys need it to read cycles,
+filter by cycle or change assignments, in addition to the applicable issue
+permissions. Enabling cycles also requires `workspace:update`.
+
+Run the [schedule worker](#archive-and-trash) alongside the server.
+Every hour it closes expired cycles, schedules replacements and moves open,
+unarchived issues outside the trash to the current cycle. Completed, canceled
+and duplicate issues stay in their original cycle. The worker catches up
+after downtime in one transaction per workspace. Each reassignment creates
+a history snapshot with a null actor.
+
 ## Archive and trash
 
 `archiveIssue(id)` records `archivedAt`. `deleteIssue(id)` records `trashedAt`
@@ -657,7 +687,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 ### P2: Project planning, cycles, and documents
 
 - [ ] **Expanded `Project` planning model**: Add completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
-- [ ] **`Cycle` time-boxed sprints**: Add workspace-scoped recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) with `@nest-boot/schedule` jobs to create upcoming cycles and roll over unfinished issues.
+- [x] **[Workspace cycles](#workspace-cycles)** use recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) and an hourly `@nest-boot/schedule` job to create upcoming cycles and roll over unfinished issues.
 - [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `FileModule.forFeature([DocumentFile])` for tracked file references.
 
 ### P3: Saved views, favorites, label groups, and triage

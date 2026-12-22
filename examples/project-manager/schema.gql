@@ -1014,6 +1014,11 @@ input CreateIssueInput {
   customFields: [CustomFieldValueInput!]
 
   """
+  UUID of the current or an upcoming cycle in the workspace, or null to clear it.
+  """
+  cycleId: ID
+
+  """
   The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
   """
   description: String
@@ -1741,6 +1746,82 @@ enum CustomViewResourceType {
   WORKSPACE_FILE
 }
 
+"""A recurring period for planning issues in a workspace."""
+type Cycle {
+  """
+  When the worker finished rolling open issues into the next cycle, or null before rollover.
+  """
+  closedAt: DateTime
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """Number of weeks in this cycle, from one to eight."""
+  durationWeeks: Int!
+
+  """Last day, inclusive, in the workspace time zone."""
+  endDate: Date!
+
+  """Exclusive end instant at midnight after the final workspace day."""
+  endsAt: DateTime!
+
+  """The resource's unique identifier, stable across updates and renames."""
+  id: ID!
+
+  """Sequential workspace cycle number, starting at one."""
+  number: Int!
+
+  """First day in the workspace time zone."""
+  startDate: Date!
+
+  """Inclusive start instant at midnight on the first workspace day."""
+  startsAt: DateTime!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""A paginated connection of workspace cycles and pagination metadata."""
+type CycleConnection {
+  """A list of edges."""
+  edges: [CycleEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one Cycle and a cursor during pagination.
+"""
+type CycleEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of CycleEdge."""
+  node: Cycle!
+}
+
+"""A filter for Cycle that accepts MongoDB query syntax."""
+scalar CycleFilter
+
+"""Ordering options for cycle connections."""
+input CycleOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order cycles by."""
+  field: CycleOrderField!
+}
+
+"""Properties by which cycle connections can be ordered."""
+enum CycleOrderField {
+  """Order cycles by unique identifier."""
+  ID
+
+  """Order cycles by `number`."""
+  NUMBER
+}
+
 """
 A Gregorian calendar date in YYYY-MM-DD format, with no time or timezone.
 """
@@ -1761,6 +1842,17 @@ type DeleteUserPayload {
 type DeleteWorkspacePayload {
   """ID of the deleted workspace."""
   id: ID!
+}
+
+"""Start a repeating cycle schedule for the current workspace."""
+input EnableCyclesInput {
+  """Number of weeks per cycle, from one to eight."""
+  durationWeeks: Int!
+
+  """
+  First day of cycle one, today or within the next year in the workspace time zone.
+  """
+  startDate: Date!
 }
 
 """
@@ -1904,7 +1996,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -1971,6 +2063,9 @@ type Issue implements HasCustomFields {
     """Ordered list of custom field definition `key` values to resolve."""
     keys: [String!]!
   ): [CustomField]!
+
+  """The planning cycle assigned to the issue, or null when unscheduled."""
+  cycle: Cycle
 
   """
   The issue description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored.
@@ -2305,7 +2400,7 @@ type IssueEdge {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, cycle_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
 """
 scalar IssueFilter
 
@@ -2361,6 +2456,9 @@ type IssueHistory implements HasCustomFields {
     """Ordered list of current custom field keys."""
     keys: [String!]!
   ): [CustomField]!
+
+  """UUID of the cycle at the time of the change, or null."""
+  cycleId: ID
 
   """Stored Markdown description at the time of the change, or null."""
   description: String
@@ -2774,7 +2872,7 @@ type IssueStatus {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -3339,6 +3437,14 @@ type Mutation {
   ): ID!
 
   """
+  Starts recurring cycles in the current workspace and returns cycle one. Requires workspace update and cycle read permissions.
+  """
+  enableCycles(
+    """First day and length of the recurring cycles."""
+    input: EnableCyclesInput!
+  ): Cycle!
+
+  """
   Starts an administrative impersonation session acting as the target user.
   """
   impersonateUser(
@@ -3884,6 +3990,9 @@ enum OAuthScope {
   """Grants the `comment:write` permission."""
   COMMENT__WRITE
 
+  """Grants the `cycle:read` permission."""
+  CYCLE__READ
+
   """Grants the `issue-history:read` permission."""
   ISSUE_HISTORY__READ
 
@@ -4173,7 +4282,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -4888,6 +4997,38 @@ type Query {
   ): CustomFieldDefinitionConnection!
 
   """
+  Lists workspace cycles, newest first by default. Filter issues by cycle_id to read their work.
+  """
+  cycles(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter cycles using MongoDB query syntax."""
+    filter: CycleFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned cycles."""
+    orderBy: CycleOrder
+
+    """
+    Optional search query string for cycles (no search filter parameters are configured on this connection).
+    """
+    query: String
+  ): CycleConnection!
+
+  """
   Finds an issue in the current workspace by UUID, including archived or recoverable trashed issues. Fails with `NOT_FOUND` if the issue does not exist.
   """
   issue(
@@ -4937,7 +5078,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -4965,7 +5106,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -6172,7 +6313,7 @@ input UpdateCustomFieldDefinitionInput {
 }
 
 """
-The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.
+The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `cycleId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.
 """
 input UpdateIssueInput {
   """
@@ -6184,6 +6325,11 @@ input UpdateIssueInput {
   Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
   """
   customFields: [CustomFieldValueInput!]
+
+  """
+  UUID of the current or an upcoming cycle in the workspace, or null to clear it.
+  """
+  cycleId: ID
 
   """
   The issue description in Markdown, up to 100,000 characters. Pass null to clear the description.
@@ -6901,6 +7047,9 @@ enum UserApiKeyPermission {
 
   """Grants the `comment:write` permission."""
   COMMENT__WRITE
+
+  """Grants the `cycle:read` permission."""
+  CYCLE__READ
 
   """Grants the `issue-history:read` permission."""
   ISSUE_HISTORY__READ
@@ -7643,6 +7792,9 @@ enum WorkspaceApiKeyPermission {
   """Grants the `comment:write` permission."""
   COMMENT__WRITE
 
+  """Grants the `cycle:read` permission."""
+  CYCLE__READ
+
   """Grants the `issue-history:read` permission."""
   ISSUE_HISTORY__READ
 
@@ -8285,6 +8437,9 @@ enum WorkspacePermission {
 
   """Grants the `comment:write` permission."""
   COMMENT__WRITE
+
+  """Grants the `cycle:read` permission."""
+  CYCLE__READ
 
   """Grants the `issue-history:read` permission."""
   ISSUE_HISTORY__READ

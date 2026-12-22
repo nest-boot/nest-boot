@@ -34,6 +34,8 @@ import type { IssueLabelAssignment } from '@/app/issue-label/entities/issue-labe
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 
+import { Cycle } from './cycle.entity.js';
+
 @ObjectType({
   description:
     'A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.',
@@ -148,6 +150,14 @@ export class Issue extends mixinCustomFields(
     deleteRule: 'set null',
   })
   assignee: Ref<WorkspaceMember> | null = null;
+
+  @WorkspaceManyToOne(() => Cycle, {
+    foreignKeyName: 'issue_workspace_cycle_foreign',
+    nullable: true,
+    index: true,
+    deleteRule: 'no action',
+  })
+  cycle: Ref<Cycle> | null = null;
 
   @WorkspaceManyToOne(() => Project, {
     foreignKeyName: 'issue_workspace_project_foreign',
