@@ -7,6 +7,7 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
+import { ParseUUIDPipe } from "@nestjs/common";
 
 import { UserFile } from "../entities/user-file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
@@ -82,10 +83,14 @@ export class UserFileResolver {
       "Updates the display filename or alternative text of a user-owned file.",
   })
   async updateUserFile(
-    @Args("id", {
-      type: () => ID,
-      description: "The ID of the user file to update.",
-    })
+    @Args(
+      "id",
+      {
+        type: () => ID,
+        description: "The ID of the user file to update.",
+      },
+      new ParseUUIDPipe(),
+    )
     id: string,
     @Args("input", {
       description: "The partial metadata fields to update on the user file.",
@@ -100,10 +105,14 @@ export class UserFileResolver {
       "Marks an unreferenced user-owned file for deletion and background storage cleanup, returning its ID.",
   })
   async deleteUserFile(
-    @Args("id", {
-      type: () => ID,
-      description: "The ID of the user file to delete.",
-    })
+    @Args(
+      "id",
+      {
+        type: () => ID,
+        description: "The ID of the user file to delete.",
+      },
+      new ParseUUIDPipe(),
+    )
     id: string,
   ) {
     return await this.userFileService.deleteUserFile(id);

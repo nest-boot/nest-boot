@@ -2,8 +2,6 @@
 
 `FileModule`, `UserFileModule`, and `WorkspaceFileModule` manage user-owned and workspace-owned files in a MikroORM database and an S3-compatible bucket. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module, and import bare `FileModule` in feature modules that inject `FileService` (bare `FileModule` does not mount `FileRedirectController` or `TemporaryFileUploadResolver`). Import `UserFileModule` and/or `WorkspaceFileModule` to enable each ownership scope and inject `UserFileService` or `WorkspaceFileService`. The module imports `JwtModule` and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
 
-Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads require UUIDv7 filenames.
-
 Browser uploads, Node.js streams and external URL imports all start in `tmp/`. Configure the bucket lifecycle to expire that prefix. Before copying an object to `files/YYYY/MM/DD/`, the module commits a `PENDING` File with its destination key. The copy uses the staged object's ETag. A failed copy or rolled-back owner edit leaves a record for the retention worker to clean up. A successful transaction publishes the File as `READY`.
 
 ```ts

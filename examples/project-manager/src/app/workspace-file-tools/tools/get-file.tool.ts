@@ -3,9 +3,11 @@ import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
+
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
-const inputSchema = z.strictObject({ id: z.string() });
+const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @MastraAuthorize('read', WorkspaceFile)
 @Injectable()

@@ -5,6 +5,7 @@ import { expectTypeOf } from "vitest";
 import type {
   File,
   FileModule,
+  FileModuleOptions,
   UserFile,
   UserFileConnectionArgs,
   WorkspaceFile,
@@ -47,3 +48,8 @@ expectTypeOf<"position">().not.toExtend<keyof Cover>();
 class OrderedImage extends mixinPosition(mixinWorkspaceFile(BaseEntity)) {}
 expectTypeOf(OrderedImage).toExtend<Link>();
 expectTypeOf<OrderedImage["position"]>().toEqualTypeOf<string>();
+
+expectTypeOf<"primaryKey">().not.toExtend<keyof FileModuleOptions>();
+expectTypeOf<"primaryKey">().not.toExtend<
+  keyof NonNullable<Parameters<typeof FileModule.forRoot>[0]>
+>();

@@ -3,7 +3,7 @@ import { basename } from "node:path";
 import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { ApiKey, authorize, getAuthAbility, User } from "@nest-boot/auth";
-import { type IdOrEntity, nullOnInvalidId } from "@nest-boot/database";
+import type { IdOrEntity } from "@nest-boot/database";
 import {
   type ConnectionArgsInterface,
   type ConnectionInterface,
@@ -19,6 +19,7 @@ import {
   type Type,
   UnauthorizedException,
 } from "@nestjs/common";
+import { z } from "zod";
 
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
@@ -38,15 +39,7 @@ interface ScopedFileConfig<TFile extends File> {
   repository?: Pick<FileRepository, "findOne">;
 }
 
-/**
- * Converts a rejected key literal into the same client error as a non-string ID.
- * @param error - Error from a scoped file lookup.
- * @throws {BadRequestException} The database cannot represent the supplied ID.
- */
-function invalidFileId(error: unknown): never {
-  nullOnInvalidId(error);
-  throw new BadRequestException("Invalid file ID");
-}
+const fileIdSchema = z.uuid();
 
 @Injectable()
 export class FileService {
@@ -57,10 +50,6 @@ export class FileService {
     private readonly fileStorageService: FileStorageService,
     private readonly em: EntityManager,
   ) {}
-
-  createDraft<TFile extends File>(type: Type<TFile>): TFile {
-    return this.fileRepository.createDraft(type);
-  }
 
   getFileUrl(key: string): string {
     return this.fileLinkService.getFileDownloadUrl(key);
@@ -130,17 +119,15 @@ export class FileService {
     config: ScopedFileConfig<TFile>,
     fileIdOrEntity: IdOrEntity<File>,
   ): Promise<TFile | null> {
+    this.requireAuthenticatedManager();
     const where: FilterQuery<File> = {
       $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
     };
-    this.requireAuthenticatedManager();
     const repository = config.repository ?? this.fileRepository;
-    const file = await repository
-      .findOne(where, {
-        filters: { activeFile: false },
-        refresh: true,
-      })
-      .catch(invalidFileId);
+    const file = await repository.findOne(where, {
+      filters: { activeFile: false },
+      refresh: true,
+    });
     return file instanceof config.subjectType ? file : null;
   }
 
@@ -156,9 +143,9 @@ export class FileService {
   ): Promise<string | null> {
     this.requireAuthenticatedManager();
     // Sign persisted metadata without refreshing a caller's in-progress edits.
-    const file = await this.fileRepository
-      .load(this.fileId(fileIdOrEntity), { disableIdentityMap: true })
-      .catch(invalidFileId);
+    const file = await this.fileRepository.load(this.fileId(fileIdOrEntity), {
+      disableIdentityMap: true,
+    });
     if (!(file instanceof subjectType)) {
       return null;
     }
@@ -183,7 +170,7 @@ export class FileService {
         mimeType: file.mimeType,
       },
     );
-    return `${url}#file=${encodeURIComponent(file.id)}`;
+    return `${url}#file=${file.id}`;
   }
 
   async importScopedFile<TFile extends File>(
@@ -258,13 +245,11 @@ export class FileService {
     fileIdOrEntity: IdOrEntity<File>,
     input: BaseFileFieldsInput,
   ): Promise<TFile> {
-    return await this.requireAuthenticatedManager().transactional(
+    const em = this.requireAuthenticatedManager();
+    const where = this.fileWhere(fileIdOrEntity);
+    return await em.transactional(
       async () => {
-        const file = await this.lockFileForWrite(
-          config,
-          fileIdOrEntity,
-          "update",
-        );
+        const file = await this.lockFileForWrite(config, where, "update");
         if (input.filename !== undefined) {
           file.filename = input.filename;
         }
@@ -283,13 +268,11 @@ export class FileService {
     config: ScopedFileConfig<TFile>,
     fileIdOrEntity: IdOrEntity<File>,
   ): Promise<string> {
-    return await this.requireAuthenticatedManager().transactional(
+    const em = this.requireAuthenticatedManager();
+    const where = this.fileWhere(fileIdOrEntity);
+    return await em.transactional(
       async () => {
-        const file = await this.lockFileForWrite(
-          config,
-          fileIdOrEntity,
-          "delete",
-        );
+        const file = await this.lockFileForWrite(config, where, "delete");
         file.status = FileStatus.DELETING;
         file.originalSource = null;
         return file.id;
@@ -316,12 +299,13 @@ export class FileService {
   }
 
   private fileId(fileIdOrEntity: IdOrEntity<File>) {
-    const id =
-      typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id;
-    if (typeof id !== "string") {
+    const parsed = fileIdSchema.safeParse(
+      typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity?.id,
+    );
+    if (!parsed.success) {
       throw new BadRequestException("Invalid file ID");
     }
-    return id;
+    return parsed.data.toLowerCase();
   }
 
   private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
@@ -333,19 +317,17 @@ export class FileService {
 
   private async lockFileForWrite<TFile extends File>(
     config: ScopedFileConfig<TFile>,
-    fileIdOrEntity: IdOrEntity<File>,
+    fileWhere: FilterQuery<File>,
     action: "update" | "delete",
   ) {
     const repository = config.repository ?? this.fileRepository;
-    const file = await repository
-      .findOne(
-        { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
-        {
-          filters: { activeFile: action === "update" },
-          lockMode: LockMode.PESSIMISTIC_WRITE,
-        },
-      )
-      .catch(invalidFileId);
+    const file = await repository.findOne(
+      { $and: [fileWhere, config.scopeWhere] },
+      {
+        filters: { activeFile: action === "update" },
+        lockMode: LockMode.PESSIMISTIC_WRITE,
+      },
+    );
     if (!(file instanceof config.subjectType)) {
       throw new NotFoundException("File not found");
     }

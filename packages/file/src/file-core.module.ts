@@ -1,9 +1,6 @@
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import {
-  DatabaseModule,
-  type EntityPrimaryKeyOptions,
-} from "@nest-boot/database";
+import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { JwtModule } from "@nest-boot/jwt";
 import { QueueModule } from "@nest-boot/queue";
@@ -48,14 +45,8 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
     ValidatorModule,
     DatabaseModule.forFeatureAsync({
       imports: [DiscoveryModule],
-      inject: [
-        DiscoveryService,
-        { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
-      ],
-      useFactory: (
-        discovery: DiscoveryService,
-        options?: EntityPrimaryKeyOptions,
-      ) => {
+      inject: [DiscoveryService],
+      useFactory: (discovery: DiscoveryService) => {
         const providers = discovery.getProviders();
         const user = providers.some(
           (provider) => provider.token === UserFileService,
@@ -71,10 +62,7 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
           .flatMap(
             (provider) => provider.instance as readonly FileAttachmentEntity[],
           );
-        return {
-          ...createFileMapping(references, { user, workspace }),
-          primaryKey: options?.primaryKey,
-        };
+        return createFileMapping(references, { user, workspace });
       },
     }),
   ],
