@@ -1,4 +1,5 @@
 export { CustomFieldModule } from "./custom-field.module.js";
+export { CustomField } from "./dtos/custom-field.object.js";
 export { CustomFieldValueInput } from "./dtos/custom-field-value.input.js";
 export { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
 export { CustomFieldType } from "./enums/custom-field-type.enum.js";

@@ -159,7 +159,7 @@ export class AttachmentService {
   async deleteIssueAttachment(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(
-      async () => {
+      async (em) => {
         const where = { workspace: current.id, id };
         const attachment = await this.issueAttachmentRepository.findOne(where);
         if (!attachment) {
@@ -169,7 +169,13 @@ export class AttachmentService {
           current.id,
           attachment.issue.id,
         );
-        if (await this.issueAttachmentRepository.nativeDelete(where)) {
+        // Lock the owner first, then check whether another request removed this link.
+        const link = await this.issueAttachmentRepository.findOne(
+          { ...where, issue: issue.id },
+          { lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
+        if (link) {
+          em.remove(link);
           this.touch(issue);
         }
         return attachment.id;
@@ -182,7 +188,7 @@ export class AttachmentService {
   async deleteProjectAttachment(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(
-      async () => {
+      async (em) => {
         const where = { workspace: current.id, id };
         const attachment =
           await this.projectAttachmentRepository.findOne(where);
@@ -193,7 +199,13 @@ export class AttachmentService {
           current.id,
           attachment.project.id,
         );
-        if (await this.projectAttachmentRepository.nativeDelete(where)) {
+        // Lock the owner first, then check whether another request removed this link.
+        const link = await this.projectAttachmentRepository.findOne(
+          { ...where, project: project.id },
+          { lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
+        if (link) {
+          em.remove(link);
           this.touch(project);
         }
         return attachment.id;

@@ -193,7 +193,7 @@ export class WorkspaceService {
     this.assertCurrentWorkspaceCanChange(id);
     const workspace = await runAuthQuery(this.em, (em) =>
       em.transactional(
-        async () => {
+        async (tx) => {
           const workspace = await this.workspaceRepository.findOne(
             { id },
             { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -202,7 +202,7 @@ export class WorkspaceService {
             throw new NotFoundException("Workspace not found");
           }
           authorize("delete-any", workspace);
-          await this.workspaceRepository.nativeDelete({ id });
+          tx.remove(workspace);
           return workspace;
         },
         { clear: true },
@@ -535,6 +535,7 @@ export class WorkspaceService {
       async (em) => {
         await this.workspaceRepository.lockForUpdate(workspace, em);
         authorize("delete", workspace);
+        // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Verify exactly one workspace was deleted before completing cleanup.
         const count = await this.workspaceRepository.nativeDelete({
           id: workspace.id,
         });

@@ -10,6 +10,7 @@ import { CheckboxGroup } from "@/components/thread-ui/checkbox-group";
 import { Select } from "@/components/thread-ui/select";
 import { graphql } from "@/gql";
 import { OAuthScope } from "@/gql/graphql";
+import { getPermissionOption } from "@/lib/permissions";
 
 const workspaces = graphql(`
   query oauthConsentWorkspaces($after: String) {
@@ -49,19 +50,14 @@ function ConsentPage() {
   const { oauth_query } = Route.useSearch();
   const query = new URLSearchParams(oauth_query);
   const requested = query.get("scope")?.split(" ") ?? [];
-  const labels: Record<OAuthScope, string> = {
-    [OAuthScope.PROJECT_MANAGEMENT__READ]: t("auth:oauthProvider.read"),
-    [OAuthScope.PROJECT_MANAGEMENT__WRITE]: t("auth:oauthProvider.write"),
-    [OAuthScope.OFFLINE_ACCESS]: t("auth:oauthProvider.offline"),
-  };
   const [workspace, setWorkspace] = useState("");
   const [selected, setSelected] = useState<Array<OAuthScope>>();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const { data, loading, error, fetchMore } = useQuery(workspaces);
   const connection = data?.currentUser?.workspaces;
-  const permissions = (data?.oauthScopes ?? []).filter(
-    ({ scope, value }) => labels[scope] && requested.includes(value),
+  const permissions = (data?.oauthScopes ?? []).filter(({ value }) =>
+    requested.includes(value),
   );
   const allowed = permissions.filter(
     ({ scope }) => !selected || selected.includes(scope),
@@ -196,7 +192,10 @@ function ConsentPage() {
           onValueChange={setSelected}
           items={permissions.map(({ scope }) => ({
             value: scope,
-            label: labels[scope],
+            label:
+              scope === OAuthScope.OFFLINE_ACCESS
+                ? t("auth:oauthProvider.offline")
+                : t(getPermissionOption(scope).description),
           }))}
         />
         <p className="text-muted-foreground text-sm">

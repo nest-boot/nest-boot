@@ -5,7 +5,6 @@ import {
 } from "@mikro-orm/core";
 import type { BaseEntity, EntityRepository } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
-import { vi } from "vitest";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
@@ -55,15 +54,14 @@ export function testRepositories(manager: unknown) {
     }
     // Manager doubles do not implement MikroORM's transaction/request context resolution.
     const repository = new RepositoryClass(manager as SqlManager, entity);
-    const contextualRepository: EntityRepository<E> = repository;
-    vi.spyOn(contextualRepository, "getEntityManager").mockImplementation(
-      () =>
+    Object.defineProperty(repository, "em", {
+      get: () =>
         (TransactionContext.getEntityManager() ??
           (RequestContext.isActive()
             ? RequestContext.get(EntityManager)
             : undefined) ??
           manager) as SqlManager,
-    );
+    });
     return repository;
   }
   return {

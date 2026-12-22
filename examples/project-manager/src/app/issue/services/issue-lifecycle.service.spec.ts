@@ -30,7 +30,6 @@ describe('IssueLifecycleService', () => {
       findOne: vi.fn(),
       find: vi.fn(),
       detachChildrenFromParents: vi.fn().mockResolvedValue(undefined),
-      nativeDelete: vi.fn().mockResolvedValue(1),
     };
     const service = new IssueLifecycleService(
       em as unknown as EntityManager,
@@ -88,8 +87,6 @@ describe('IssueLifecycleService', () => {
     expect(issueRepository.detachChildrenFromParents).toHaveBeenCalledWith([
       issueId,
     ]);
-    expect(issueRepository.nativeDelete).toHaveBeenCalledWith({
-      id: { $in: [issueId] },
-    });
+    expect(em.remove).toHaveBeenLastCalledWith([{ id: issueId }]);
   });
 });

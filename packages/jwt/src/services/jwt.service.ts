@@ -223,11 +223,12 @@ export class JwtService {
   }
 
   private async createAndPersistKey(): Promise<Jwk> {
-    const repository = this.em.isInTransaction()
-      ? this.jwkRepository
-      : this.jwkRepository.withManager(this.em.fork());
-    const key = repository.create(await this.createKey(), { persist: false });
-    await repository.insert(key);
+    // Share the caller's transaction but flush only the new signing key.
+    const em = this.em.fork({ keepTransactionContext: true });
+    const key = this.jwkRepository
+      .withManager(em)
+      .create(await this.createKey());
+    await em.persist(key).flush();
     return key;
   }
 

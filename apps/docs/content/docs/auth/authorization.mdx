@@ -347,5 +347,5 @@ export class IssueIndexingService {
 
 > **Notes on Scoped Forks:**
 >
-> - Always execute queries through `EntityRepository` methods or `SqlEntityManager.execute(...)` so MikroORM applies the `EntityManager`'s session role and variables (`em.getConnection().execute(...)` bypasses `EntityManager` session state completely).
+> - Read through repositories so MikroORM applies the session role and variables. Direct calls to `em.getConnection().execute(...)` bypass the manager’s session state.
 > - Binding a forked `EntityManager` in `RequestContext.run` enforces PostgreSQL RLS policies, but does **not** populate `User`, `Workspace`, `WorkspaceMember`, or `AuthAbility` tokens in `RequestContext`.

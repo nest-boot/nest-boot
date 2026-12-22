@@ -26,7 +26,8 @@ export class IssueRelationRepository extends EntityRepository<IssueRelation> {
       targetIssueId,
       excludeRelationId,
     } = query;
-    const row = await this.getEntityManager().execute<{ found?: number }>(
+    // eslint-disable-next-line nest-boot/database-no-raw-sql -- Use a recursive CTE to detect cycles across directed relations.
+    const row = await this.em.execute<{ found?: number }>(
       `with recursive reachable (issue_id) as (
          select ?::uuid
          union

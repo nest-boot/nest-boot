@@ -14,7 +14,7 @@ export class CustomFieldDefinitionRepository extends EntityRepository<CustomFiel
   >();
 
   loadByKeys(workspace: string, ownerType: string, keys: string[]) {
-    const em = this.getEntityManager().getContext();
+    const em = this.em.getContext();
     let scopes = this.definitionLoaders.get(em);
     if (!scopes) {
       scopes = new Map();
@@ -64,6 +64,7 @@ export class CustomFieldDefinitionRepository extends EntityRepository<CustomFiel
     const { affectedRows } = await em
       .createQueryBuilder(registered)
       .with("cleanup_batch", batch, { columns: ["owner_id"] })
+      // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Remove the JSON key in a bounded CTE update without overwriting concurrent edits.
       .update({ customFields: raw("?? - ?::text", [column, definitionId]) })
       .where({
         workspace: workspace,

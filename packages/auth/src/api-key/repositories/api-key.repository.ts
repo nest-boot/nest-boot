@@ -13,7 +13,7 @@ export class ApiKeyRepository extends EntityRepository<ApiKey> {
    * @returns The fresh credential or null when it is no longer visible.
    */
   async findAfterConcurrentWrite(entity: EntityClass<ApiKey>, id: string) {
-    return await this.getEntityManager().findOne(
+    return await this.em.findOne(
       entity,
       { id },
       { refresh: true, disableIdentityMap: true },
@@ -29,6 +29,7 @@ export class ApiKeyRepository extends EntityRepository<ApiKey> {
     const condition = await em.applyFilters(entity, where, {}, "update");
     const row = await em
       .createQueryBuilder(entity)
+      // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Return the database timestamp from the same conditional write.
       .update(data)
       .where((condition ?? where) as FilterObject<ApiKey>)
       .returning("updatedAt")

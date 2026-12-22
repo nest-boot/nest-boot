@@ -60,6 +60,16 @@ export function createMikroOrmCustomAdapter({
       callback: (em: EntityManager) => Promise<T>,
     ): Promise<T> => await runAuthQuery(em, callback);
 
+    const deleteMatching = (model: string, where: Required<Where>[]) =>
+      runUnrestricted(
+        async (em) =>
+          // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Apply the adapter predicate atomically and return the affected row count.
+          await em.nativeDelete(
+            resolver.getEntityClass(model),
+            convertWhere(model, where),
+          ),
+      );
+
     return {
       create: async ({ data, model }) =>
         await runUnrestricted(async (em) => {
@@ -113,6 +123,7 @@ export function createMikroOrmCustomAdapter({
               name: data.name,
             });
           }
+          // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Better Auth needs the affected row count for a dynamic model filter.
           return await em.nativeUpdate(
             entity,
             convertWhere(model, where),
@@ -120,21 +131,10 @@ export function createMikroOrmCustomAdapter({
           );
         }),
       delete: async ({ model, where }) => {
-        await runUnrestricted(async (em) => {
-          await em.nativeDelete(
-            resolver.getEntityClass(model),
-            convertWhere(model, where),
-          );
-        });
+        await deleteMatching(model, where);
       },
       deleteMany: async ({ model, where }) =>
-        await runUnrestricted(
-          async (em) =>
-            await em.nativeDelete(
-              resolver.getEntityClass(model),
-              convertWhere(model, where),
-            ),
-        ),
+        await deleteMatching(model, where),
       consumeOne: async ({ model, where }) =>
         await runUnrestricted(
           async (em) =>

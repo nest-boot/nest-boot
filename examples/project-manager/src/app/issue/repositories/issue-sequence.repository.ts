@@ -12,7 +12,8 @@ export class IssueSequenceRepository extends EntityRepository<IssueSequence> {
    * @returns The allocated issue number.
    */
   async nextNumber(workspaceId: string): Promise<number> {
-    const { last_number } = await this.getEntityManager().execute<{
+    // eslint-disable-next-line nest-boot/database-no-raw-sql -- Increment and return the workspace counter atomically on conflict.
+    const { last_number } = await this.em.execute<{
       last_number: number;
     }>(
       `insert into issue_sequence (id, workspace_id, last_number)

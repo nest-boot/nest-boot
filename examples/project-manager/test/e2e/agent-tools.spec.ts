@@ -109,7 +109,12 @@ describe('Agent tools (e2e)', () => {
 
       const writeKey = await createUserApiKey(owner, {
         name: 'Personal agent key',
-        permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+        permissions: [
+          'ISSUE__WRITE',
+          'ISSUE_STATUS__READ',
+          'PROJECT__WRITE',
+          'PROJECT_STATUS__READ',
+        ],
       });
       const home = await request(ctx.baseUrl)
         .post(endpoint)
@@ -249,13 +254,32 @@ describe('Agent tools (e2e)', () => {
     }
     const home = await seed(workspace.id, 'Workspace release');
     const other = await seed(foreign.id, 'Foreign release');
+    const readPermissions = [
+      'ISSUE__READ',
+      'ISSUE_LABEL__READ',
+      'PROJECT__READ',
+      'PROJECT_LABEL__READ',
+      'COMMENT__READ',
+      'WORKSPACE_FILE__READ',
+      'ISSUE_STATUS__READ',
+      'PROJECT_STATUS__READ',
+    ];
     const reader = await createUserApiKey(owner, {
       name: 'Agent query key',
-      permissions: ['PROJECT_MANAGEMENT__READ'],
+      permissions: readPermissions,
     });
     const writer = await createUserApiKey(owner, {
       name: 'Agent mutation key',
-      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+      permissions: [
+        'ISSUE_STATUS__READ',
+        'PROJECT_STATUS__READ',
+        'ISSUE__WRITE',
+        'ISSUE_LABEL__WRITE',
+        'PROJECT__WRITE',
+        'PROJECT_LABEL__WRITE',
+        'COMMENT__WRITE',
+        'WORKSPACE_FILE__WRITE',
+      ],
     });
     interface ScriptCall {
       name: string;

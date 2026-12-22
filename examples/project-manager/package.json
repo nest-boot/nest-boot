@@ -67,6 +67,7 @@
     "@nest-boot/graphql-rate-limit": "workspace:^",
     "@nest-boot/hash": "workspace:^",
     "@nest-boot/health-check": "workspace:^",
+    "@nest-boot/history": "workspace:^",
     "@nest-boot/i18n": "workspace:^",
     "@nest-boot/jwt": "workspace:^",
     "@nest-boot/logger": "workspace:^",

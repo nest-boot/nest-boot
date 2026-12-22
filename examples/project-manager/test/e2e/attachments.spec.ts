@@ -179,7 +179,7 @@ describe('Workspace attachments (e2e)', () => {
     }
     const reader = await createWorkspaceApiKey(owner, workspaceId, {
       name: 'Reader',
-      permissions: ['PROJECT_MANAGEMENT__READ'],
+      permissions: ['ISSUE__READ', 'PROJECT__READ', 'WORKSPACE_FILE__READ'],
     });
     const variables = { issueId, fileId: file.id };
     const denied = await gql(attach, {

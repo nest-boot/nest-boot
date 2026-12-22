@@ -45,6 +45,7 @@ export class UserDeletionService {
 
         await beforeDelete?.();
         // Delete only the root; foreign keys clean up dependants even under RLS.
+        // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Check the affected count while the database cascades dependent deletes.
         const count = await this.userRepository.nativeDelete({
           id: userId,
         });

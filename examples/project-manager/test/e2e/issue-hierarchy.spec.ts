@@ -398,14 +398,28 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       ),
     );
     const afterPermanentDelete = await gql(
-      'query ($id: ID!) { issue(id: $id) { id subIssuePosition parent { id } } }',
+      'query ($id: ID!) { issue(id: $id) { id subIssuePosition parent { id } history(first: 1) { edges { node { parentId subIssuePosition changedFields } } } } }',
       { ...scope, variables: { id: grandchild.id } },
     );
     expectNoGraphQLErrors(afterPermanentDelete);
-    expect(afterPermanentDelete.body.data.issue).toEqual({
+    expect.soft(afterPermanentDelete.body.data.issue).toEqual({
       id: grandchild.id,
       subIssuePosition: null,
       parent: null,
+      history: {
+        edges: [
+          {
+            node: {
+              parentId: null,
+              subIssuePosition: null,
+              changedFields: expect.arrayContaining([
+                'parent',
+                'subIssuePosition',
+              ]),
+            },
+          },
+        ],
+      },
     });
 
     // Retention purge of an expired trashed parent also detaches its remaining sub-issues cleanly
@@ -424,7 +438,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
     await runRetentionSchedules(['IssueRetentionScheduler.purgeDeletedIssues']);
 
     const afterRetentionPurge = await gql(
-      'query ($id: ID!) { issue(id: $id) { id subIssuePosition parent { id } } }',
+      'query ($id: ID!) { issue(id: $id) { id subIssuePosition parent { id } history(first: 1) { edges { node { parentId subIssuePosition changedFields } } } } }',
       { ...scope, variables: { id: concurrentChildId } },
     );
     expectNoGraphQLErrors(afterRetentionPurge);
@@ -432,6 +446,20 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       id: concurrentChildId,
       subIssuePosition: null,
       parent: null,
+      history: {
+        edges: [
+          {
+            node: {
+              parentId: null,
+              subIssuePosition: null,
+              changedFields: expect.arrayContaining([
+                'parent',
+                'subIssuePosition',
+              ]),
+            },
+          },
+        ],
+      },
     });
   }, 30_000);
 });

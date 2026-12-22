@@ -7,10 +7,12 @@ import databaseEntityPropertyDefiniteAssignment from "./database-entity-property
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
 import databaseEntityPropertyOpt from "./database-entity-property-opt.js";
 import databaseNoEntityConstruction from "./database-no-entity-construction.js";
+import databaseNoRawSql from "./database-no-raw-sql.js";
 import databaseNoRedundantModuleImport from "./database-no-redundant-module-import.js";
 import databaseNoRepositoryLookup from "./database-no-repository-lookup.js";
 import databaseNoSessionContextMutation from "./database-no-session-context-mutation.js";
 import databasePreferRepository from "./database-prefer-repository.js";
+import databasePreferUnitOfWork from "./database-prefer-unit-of-work.js";
 import databaseRepositoryDefinition from "./database-repository-definition.js";
 import dependencyInjectionParameterName from "./dependency-injection-parameter-name.js";
 import graphqlFieldConfigFromTypes from "./graphql-field-config-from-types.js";
@@ -37,10 +39,12 @@ export const rules: Record<
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,
   "database-entity-property-opt": databaseEntityPropertyOpt,
   "database-no-entity-construction": databaseNoEntityConstruction,
+  "database-no-raw-sql": databaseNoRawSql,
   "database-no-redundant-module-import": databaseNoRedundantModuleImport,
   "database-no-repository-lookup": databaseNoRepositoryLookup,
   "database-no-session-context-mutation": databaseNoSessionContextMutation,
   "database-prefer-repository": databasePreferRepository,
+  "database-prefer-unit-of-work": databasePreferUnitOfWork,
   "database-repository-definition": databaseRepositoryDefinition,
   "dependency-injection-parameter-name": dependencyInjectionParameterName,
   "graphql-field-config-from-types": graphqlFieldConfigFromTypes,

@@ -16,7 +16,7 @@ const typedRuleTester = new RuleTester({
     parserOptions: {
       projectService: {
         allowDefaultProject: ["*.ts*"],
-        defaultProject: "tsconfig.json",
+        defaultProject: "test/fixtures/tsconfig.json",
       },
       tsconfigRootDir: path.resolve(import.meta.dirname, "../.."),
     },
@@ -26,6 +26,21 @@ const typedRuleTester = new RuleTester({
 typedRuleTester.run("database-repository-definition", rule, {
   valid: [
     `
+      class Service { getEntityManager() { return 42; } manager() { return this.getEntityManager(); } }
+      const repository = { getEntityManager() { return 42; } };
+      repository.getEntityManager();
+    `,
+    `
+      import { SqlEntityRepository } from "@mikro-orm/sql";
+      class Scoped extends SqlEntityRepository<object> {
+        override getEntityManager() { return this.em.fork(); }
+      }
+      class Child extends Scoped {
+        getManager() { return this.getEntityManager(); }
+      }
+    `,
+
+    `
       ${dbImport}
       import { Inject, Optional } from "./local-decorators.js";
       class User extends BaseEntity {}
@@ -34,7 +49,7 @@ typedRuleTester.run("database-repository-definition", rule, {
         static #provide = 1;
         static lookup() { return this.#provide; }
         @Inject() @Optional() inject!: string;
-        useFactory() { return this.getEntityManager(); }
+        useFactory() { return this.em; }
       }
     `,
     `
@@ -133,6 +148,87 @@ typedRuleTester.run("database-repository-definition", rule, {
     `,
   ],
   invalid: [
+    {
+      code: `
+        ${dbImport}
+        class User extends BaseEntity {}
+        @Repository(User)
+        class UserRepository extends EntityRepository<User> {}
+        class UserService {
+          constructor(private readonly users: UserRepository) {}
+          run() { return this.users.getEntityManager().fork(); }
+        }
+      `,
+      output: null,
+      errors: [{ messageId: "injectEntityManager" }],
+    },
+    {
+      code: `
+        import { EntityRepository as Repo } from "@mikro-orm/core";
+        declare const repo: Repo<object> | undefined;
+        repo?.getEntityManager();
+        repo?.["getEntityManager"]();
+        repo?.getEntityManager?.();
+        const key = "getEntityManager";
+        repo?.[key]();
+        declare const subset: Pick<Repo<object>, "getEntityManager">;
+        subset.getEntityManager();
+      `,
+      output: null,
+      errors: Array.from({ length: 5 }, () => ({
+        messageId: "injectEntityManager" as const,
+      })),
+    },
+    {
+      code: `
+        ${dbImport}
+        class User extends BaseEntity {}
+        @Repository(User)
+        class UserRepository extends EntityRepository<User> {
+          fetch() { return this.getEntityManager().isInTransaction(); }
+          context = () => this.getEntityManager().getContext();
+        }
+      `,
+      output: `
+        ${dbImport}
+        class User extends BaseEntity {}
+        @Repository(User)
+        class UserRepository extends EntityRepository<User> {
+          fetch() { return this.em.isInTransaction(); }
+          context = () => this.em.getContext();
+        }
+      `,
+      errors: [{ messageId: "preferEm" }, { messageId: "preferEm" }],
+    },
+    {
+      code: `
+        import { SqlEntityRepository as Base } from "@mikro-orm/sql";
+        abstract class AbstractRepo extends Base<object> {}
+        class Concrete extends AbstractRepo {
+          task() { return () => this.getEntityManager(); }
+        }
+      `,
+      output: `
+        import { SqlEntityRepository as Base } from "@mikro-orm/sql";
+        abstract class AbstractRepo extends Base<object> {}
+        class Concrete extends AbstractRepo {
+          task() { return () => this.em; }
+        }
+      `,
+      errors: [{ messageId: "preferEm" }],
+    },
+    {
+      code: `
+        import * as db from "@nest-boot/database";
+        abstract class Custom extends db.EntityRepository<db.BaseEntity> {
+          read() { return this.getEntityManager(/* keep */); }
+          more() { return this["getEntityManager"](); }
+        }
+      `,
+      output: null,
+      errors: [{ messageId: "preferEm" }, { messageId: "preferEm" }],
+    },
+
     {
       code: `
         ${dbImport}

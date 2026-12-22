@@ -477,13 +477,19 @@ describe('Projects and issue statuses (e2e)', () => {
       'ProjectRetentionScheduler.purgeDeletedProjects',
     ]);
     const result = await gql(
-      'query ($projectId: ID!, $issueId: ID!) { project(id: $projectId) { id } issue(id: $issueId) { title project { id } } }',
+      'query ($projectId: ID!, $issueId: ID!) { project(id: $projectId) { id } issue(id: $issueId) { title project { id } history(first: 1) { edges { node { projectId changedFields } } } } }',
       { ...scope, variables: { projectId: id, issueId } },
     );
     expectNoGraphQLErrors(result);
     expect(result.body.data).toEqual({
       project: null,
-      issue: { title: 'Keep issue', project: null },
+      issue: {
+        title: 'Keep issue',
+        project: null,
+        history: {
+          edges: [{ node: { projectId: null, changedFields: ['project'] } }],
+        },
+      },
     });
   });
 });

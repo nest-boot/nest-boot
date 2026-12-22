@@ -25,10 +25,12 @@ describe("@nest-boot/eslint public plugin API", () => {
       "database-entity-property-no-spread",
       "database-entity-property-opt",
       "database-no-entity-construction",
+      "database-no-raw-sql",
       "database-no-redundant-module-import",
       "database-no-repository-lookup",
       "database-no-session-context-mutation",
       "database-prefer-repository",
+      "database-prefer-unit-of-work",
       "database-repository-definition",
       "dependency-injection-parameter-name",
       "graphql-field-config-from-types",
@@ -57,10 +59,12 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/database-entity-property-no-spread": "error",
       "nest-boot/database-entity-property-opt": "error",
       "nest-boot/database-no-entity-construction": "error",
+      "nest-boot/database-no-raw-sql": "error",
       "nest-boot/database-no-redundant-module-import": "error",
       "nest-boot/database-no-repository-lookup": "error",
       "nest-boot/database-no-session-context-mutation": "error",
       "nest-boot/database-prefer-repository": "error",
+      "nest-boot/database-prefer-unit-of-work": "error",
       "nest-boot/database-repository-definition": "error",
       "nest-boot/dependency-injection-parameter-name": [
         "error",
@@ -93,6 +97,8 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(tsTestEntry.plugins).toEqual({ "nest-boot": nestBoot });
     expect(tsTestEntry.rules).toEqual({
       "nest-boot/database-no-entity-construction": "off",
+      "nest-boot/database-no-raw-sql": "off",
+      "nest-boot/database-prefer-unit-of-work": "off",
       "nest-boot/graphql-require-describe-enum-type": "off",
       "nest-boot/graphql-require-description": "off",
     });

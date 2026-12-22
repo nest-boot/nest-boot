@@ -19,6 +19,7 @@ import {
   unwrapExpression,
 } from "../utils/database.js";
 import {
+  mikroOrmMethodOwner,
   resolveCanonicalClassSymbol,
   resolveReferencedClassName,
 } from "../utils/database-repository.js";
@@ -101,6 +102,8 @@ function findEntityRepositoryTypeArgument(
 
 export default createRule<
   [],
+  | "preferEm"
+  | "injectEntityManager"
   | "noEntityRepositoryOption"
   | "missingDecorator"
   | "missingBaseClass"
@@ -120,8 +123,12 @@ export default createRule<
       recommended: true,
       requiresTypeChecking: true,
     },
+    fixable: "code",
     schema: [],
     messages: {
+      preferEm: 'Use "this.em" inside the repository.',
+      injectEntityManager:
+        'Inject "EntityManager" in the service instead of calling "repository.getEntityManager()".',
       noEntityRepositoryOption:
         '"@Entity({ repository })" bypasses Nest provider registration. Remove the repository option and annotate the repository class with "@Repository(Entity)".',
       missingDecorator:
@@ -348,6 +355,38 @@ export default createRule<
     };
 
     return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          !services ||
+          callee.type !== AST_NODE_TYPES.MemberExpression ||
+          callee.object.type === AST_NODE_TYPES.Super ||
+          ASTUtils.getPropertyName(callee, source.getScope(callee)) !==
+            "getEntityManager"
+        ) {
+          return;
+        }
+        const call = services.esTreeNodeToTSNodeMap.get(node);
+        const owner = mikroOrmMethodOwner(
+          services.checker.getResolvedSignature(call)?.declaration,
+        );
+        if (!owner?.endsWith("EntityRepository")) {
+          return;
+        }
+        const internal =
+          callee.object.type === AST_NODE_TYPES.ThisExpression &&
+          source
+            .getAncestors(node)
+            .some((ancestor) => ancestor.type === AST_NODE_TYPES.ClassBody);
+        context.report({
+          node,
+          messageId: internal ? "preferEm" : "injectEntityManager",
+          fix: (fixer) =>
+            internal && source.getText(node) === "this.getEntityManager()"
+              ? fixer.replaceText(node, "this.em")
+              : null,
+        });
+      },
       ClassDeclaration: checkClass,
       ClassExpression: checkClass,
     };

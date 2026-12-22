@@ -2,6 +2,8 @@
 
 📝 Enforce repository naming, entity binding, and MikroORM-managed construction.
 
+🔧 This rule is automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/latest/user-guide/command-line-interface#--fix).
+
 💭 This rule requires [type information](https://typescript-eslint.io/linting/typed-linting).
 
 <!-- end auto-generated rule header -->
@@ -16,30 +18,22 @@ Nest calls the factory installed by `@Repository(User)`. MikroORM creates and ca
 - Inject dependencies into the service and pass query values to repository methods.
 - Reserve the static names `provide`, `inject`, `useFactory`, `useClass`, `useValue`, and `useExisting` for Nest provider registration. Rename conflicting static fields, methods, or accessors. Instance members and JavaScript private names such as `#provide` are allowed.
 
+## Accessing the repository manager
+
+Use `this.em` inside repositories. The rule fixes plain, inherited `this.getEntityManager()` calls. In services, inject `EntityManager` directly. For `repository.withManager(fork)`, use that fork for the transaction and flush.
+
 ## Examples
 
 ### Incorrect
 
 ```ts
-import { EntityManager } from "@mikro-orm/core";
 import { EntityRepository, Repository } from "@nest-boot/database";
-import { Inject, Injectable } from "@nestjs/common";
 import { User } from "../entities/user.entity.js";
 
-@Injectable()
 @Repository(User)
 class UserRepository extends EntityRepository<User> {
-  static provide = "users";
-
-  @Inject("USER_LIMIT")
-  private readonly limit!: number;
-
-  constructor(em: EntityManager) {
-    super(em, User);
-  }
-
-  list() {
-    return this.findAll({ limit: this.limit });
+  inTransaction() {
+    return this.getEntityManager().isInTransaction();
   }
 }
 ```
@@ -56,7 +50,11 @@ import { Inject, Injectable, Module } from "@nestjs/common";
 import { User } from "../entities/user.entity.js";
 
 @Repository(User)
-class UserRepository extends EntityRepository<User> {}
+class UserRepository extends EntityRepository<User> {
+  inTransaction() {
+    return this.em.isInTransaction();
+  }
+}
 
 @Injectable()
 class UserService {

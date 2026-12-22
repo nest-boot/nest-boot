@@ -94,17 +94,21 @@ export class IssueLifecycleService {
   }
 
   async purgeDeletedIssues(): Promise<void> {
-    await this.em.transactional(async () => {
+    await this.em.transactional(async (em) => {
       const issues = await this.issueRepository.find(
         { trashedAt: { $lte: trashCutoff() } },
-        { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
+        {
+          fields: ['id'],
+          orderBy: { id: 'asc' },
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
       );
       if (issues.length === 0) {
         return;
       }
       const ids = issues.map(({ id }) => id);
       await this.issueRepository.detachChildrenFromParents(ids);
-      await this.issueRepository.nativeDelete({ id: { $in: ids } });
+      em.remove(issues);
     });
   }
 

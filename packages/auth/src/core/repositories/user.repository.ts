@@ -11,7 +11,7 @@ export class UserRepository extends EntityRepository<User> {
    * @returns The matching user ID, or null if the account does not exist.
    */
   async findIdForWorkspaceInvitation(email: string): Promise<string | null> {
-    const em = this.getEntityManager();
+    const em = this.em;
     const read = async () => {
       const user = await this.findOne(
         { email: email.trim().toLowerCase() },
@@ -28,14 +28,17 @@ export class UserRepository extends EntityRepository<User> {
     return await reader.transactional(async (manager) => {
       const connection = manager.getConnection();
       const transaction = manager.getTransactionContext();
+      // eslint-disable-next-line nest-boot/database-no-raw-sql -- Read the actual role on this transaction before temporarily switching it.
       const [{ role }]: { role: string }[] = await connection.execute(
         "select current_user as role",
         [],
         "all",
         transaction,
       );
+      // eslint-disable-next-line nest-boot/database-no-raw-sql -- Switch roles locally without releasing the workspace lock.
       await connection.execute("set local role none", [], "run", transaction);
       const result = await read();
+      // eslint-disable-next-line nest-boot/database-no-raw-sql -- Restore the caller's role on the same transaction.
       await connection.execute(
         `set local role "${role.replaceAll('"', '""')}"`,
         [],

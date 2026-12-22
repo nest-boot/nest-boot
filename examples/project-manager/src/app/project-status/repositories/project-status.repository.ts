@@ -1,12 +1,15 @@
 import { EntityRepository, Repository } from '@nest-boot/database';
 
+import { Project } from '@/app/project/entities/project.entity.js';
+
 import { ProjectStatus } from '../entities/project-status.entity.js';
 
 @Repository(ProjectStatus)
 export class ProjectStatusRepository extends EntityRepository<ProjectStatus> {
   async lockWorkspaceConfiguration(workspaceId: string): Promise<void> {
     // Allow concurrent foreign-key checks against the workspace during project creation.
-    await this.getEntityManager().execute(
+    // eslint-disable-next-line nest-boot/database-no-raw-sql -- FOR NO KEY UPDATE permits concurrent foreign key checks.
+    await this.em.execute(
       'select id from workspace where id = ? for no key update',
       [workspaceId],
     );
@@ -16,10 +19,16 @@ export class ProjectStatusRepository extends EntityRepository<ProjectStatus> {
     workspaceId: string,
     statusId: string,
   ): Promise<boolean> {
-    const rows = await this.getEntityManager().execute<{ id: string }[]>(
-      'select id from project where workspace_id = ? and status_id = ? and archived_at is null and trashed_at is null limit 1',
-      [workspaceId, statusId],
+    const project = await this.em.findOne(
+      Project,
+      {
+        workspace: workspaceId,
+        status: statusId,
+        archivedAt: null,
+        trashedAt: null,
+      },
+      { fields: ['id'] },
     );
-    return rows.length > 0;
+    return project !== null;
   }
 }

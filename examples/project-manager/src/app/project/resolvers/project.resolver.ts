@@ -31,9 +31,12 @@ import { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
 import { ProjectConnectionArgs } from '../dtos/project-connection.args.js';
 import { ProjectCountArgs } from '../dtos/project-count.args.js';
+import { ProjectHistoryConnection } from '../dtos/project-history.connection.js';
+import { ProjectHistoryConnectionArgs } from '../dtos/project-history-connection.args.js';
 import { UpdateProjectInput } from '../dtos/update-project.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
+import { ProjectHistoryService } from '../services/project-history.service.js';
 
 @Resolver(() => Project)
 export class ProjectResolver extends mixinTrashResolver(
@@ -41,6 +44,7 @@ export class ProjectResolver extends mixinTrashResolver(
 ) {
   constructor(
     private readonly projectService: ProjectService,
+    private readonly projectHistoryService: ProjectHistoryService,
     private readonly fileMarkdownService: FileMarkdownService,
   ) {
     super();
@@ -75,6 +79,19 @@ export class ProjectResolver extends mixinTrashResolver(
     return this.fileMarkdownService.listFiles(project, args);
   }
 
+  @ResolveField(() => ProjectHistoryConnection, {
+    description:
+      'Read-only project snapshots in the current workspace, newest first by default.',
+  })
+  async history(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() project: Project,
+    @Args() args: ProjectHistoryConnectionArgs,
+  ) {
+    return await this.projectHistoryService.list(workspace, project, args);
+  }
+
+  @PreAuthorize('read', ProjectStatus)
   @ResolveField(() => ProjectStatus, {
     description: 'The current lifecycle status of the project.',
   })

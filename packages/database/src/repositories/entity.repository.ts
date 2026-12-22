@@ -88,7 +88,7 @@ export class EntityRepository<
   ): (key: Key) => Promise<Value> {
     const load = createRepositoryLoader(batch);
     return (key) => {
-      const em = this.getEntityManager().getContext();
+      const em = this.em.getContext();
       return load(em, key, em.getMetadata().find(this.entityName)?.schema);
     };
   }
@@ -247,7 +247,7 @@ export class EntityRepository<
     value: LookupValue<Entity, Key>,
     options?: LoadOptions<Entity>,
   ): Promise<Loaded<Entity> | null> {
-    const em = this.getEntityManager().getContext();
+    const em = this.em.getContext();
     const meta = em.getMetadata().find(this.entityName);
     if (!this.#isBaseEntityTarget(meta)) {
       throw new Error(
@@ -320,7 +320,7 @@ export class EntityRepository<
   ): Promise<Loaded<Entity>> {
     const entity = await this.loadBy(property, value, options);
     if (entity === null) {
-      const root = this.getEntityManager();
+      const root = this.em;
       const fail = resolveFailHandler<Entity>(
         root,
         root.getContext(),
@@ -375,7 +375,7 @@ export class EntityRepository<
       using?: Using | Using[];
     },
   ): Promise<Loaded<Entity, Hint, Fields, Excludes>> {
-    const rootEm = this.getEntityManager();
+    const rootEm = this.em;
     const em = rootEm.getContext?.() ?? rootEm;
     return await super.findOneOrFail(where as FilterQuery<Entity>, {
       ...options,
@@ -412,7 +412,7 @@ export class EntityRepository<
     ) {
       throw new RangeError("chunkById limit must be a positive integer.");
     }
-    const rootEm = this.getEntityManager();
+    const rootEm = this.em;
     const em = rootEm.getContext?.() ?? rootEm;
     const meta = em.getMetadata?.().find(this.entityName);
     if (!this.#isBaseEntityTarget(meta)) {

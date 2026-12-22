@@ -7,13 +7,33 @@ import { RequestContext } from '@nest-boot/request-context';
 import { AgentSkill } from '@/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '@/app/comment/entities/comment.entity.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
+import { IssueHistory } from '@/app/issue/entities/issue-history.entity.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
+import { ProjectHistory } from '@/app/project/entities/project-history.entity.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
-import type { projectManagementPermissions } from '../constants/auth.constants.js';
+import {
+  type projectManagementPermissions,
+  readableResources,
+  writableResources,
+} from '../constants/auth.constants.js';
+
+const subjects = {
+  issue: Issue,
+  'issue-history': IssueHistory,
+  'issue-label': IssueLabel,
+  'issue-status': IssueStatus,
+  project: Project,
+  'project-history': ProjectHistory,
+  'project-label': ProjectLabel,
+  'project-status': ProjectStatus,
+  comment: Comment,
+  'agent-skill': AgentSkill,
+  'workspace-file': WorkspaceFile,
+} as const;
 
 /**
  * Builds authentication options and workspace authorization policy.
@@ -36,32 +56,18 @@ export function createAuthOptions(
         builder.can('manage', Project);
         builder.can('read', [ProjectLabel, ProjectStatus]);
       }
-      if (permissions.includes('project-management:read')) {
-        builder.can('read', [
-          Issue,
-          Project,
-          AgentSkill,
-          IssueStatus,
-          ProjectStatus,
-          ProjectLabel,
-          IssueLabel,
-          Comment,
-          WorkspaceFile,
-        ]);
+      for (const resource of readableResources) {
+        if (permissions.includes(`${resource}:read`)) {
+          builder.can('read', subjects[resource]);
+        }
       }
-      if (permissions.includes('project-management:write')) {
-        builder.can(
-          ['create', 'update', 'delete'],
-          [
-            Issue,
-            Project,
-            AgentSkill,
-            IssueLabel,
-            ProjectLabel,
-            Comment,
-            WorkspaceFile,
-          ],
-        );
+      for (const resource of writableResources) {
+        if (permissions.includes(`${resource}:write`)) {
+          builder.can(
+            ['read', 'create', 'update', 'delete'],
+            subjects[resource],
+          );
+        }
       }
     },
 

@@ -213,7 +213,7 @@ export class SessionService {
         this.assertRevocationCanCommit();
       }
       const count = await em.transactional(
-        async () => {
+        async (tx) => {
           const sessions = await this.sessionRepository.find(
             {
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
@@ -226,10 +226,9 @@ export class SessionService {
           if (sessions.length === 0) {
             return 0;
           }
-          // Delete only the locked, authorized snapshot; never include unchecked new sessions.
-          return await this.sessionRepository.nativeDelete({
-            id: { $in: sessions.map(({ id }) => id) },
-          });
+          // Remove only the locked sessions that passed authorization.
+          await tx.remove(sessions).flush();
+          return sessions.length;
         },
         { clear: true },
       );

@@ -93,6 +93,7 @@ export class AdminUserModerationService {
       try {
         await queryEm.transactional(
           async (tx) => {
+            // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Revoke all affected sessions in one statement before flushing the moderation change.
             await this.sessionRepository.nativeDelete({
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
             });

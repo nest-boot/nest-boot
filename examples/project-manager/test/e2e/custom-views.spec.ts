@@ -23,7 +23,7 @@ describe('Workspace custom views (e2e)', () => {
     const workspace = await createWorkspace(owner, 'Saved views');
     const { apiKey } = await createUserApiKey(owner, {
       name: 'View reader',
-      permissions: ['PROJECT_MANAGEMENT__READ'],
+      permissions: ['PROJECT__READ'],
     });
     const scope = { bearerToken: apiKey, workspaceId: workspace.id };
     const created = await gql(

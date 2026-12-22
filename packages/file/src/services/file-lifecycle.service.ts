@@ -119,22 +119,11 @@ export class FileLifecycleService {
       return;
     }
     const where: FilterQuery<File> = { $and: [{ id }, importable] };
-    const claimed = await this.fileRepository.nativeUpdate(
-      where,
-      { status: FileStatus.PROCESSING },
-      { filters },
-    );
-    if (!claimed) {
+    const file = await this.fileRepository.startImport(id, importable);
+    if (!file?.originalSource) {
       return;
     }
     try {
-      const file = await this.fileRepository.findOne(where, {
-        filters,
-        refresh: true,
-      });
-      if (!file?.originalSource) {
-        return;
-      }
       const upload = await this.fileStorageService.prepareUpload(
         { url: file.originalSource },
         false,
@@ -185,11 +174,7 @@ export class FileLifecycleService {
         // eslint-disable-next-line preserve-caught-error -- Storage errors may expose signed URLs in worker logs.
         throw new Error("File import attempt failed");
       }
-      const failed = await this.fileRepository.nativeUpdate(
-        where,
-        { status: FileStatus.FAILED, originalSource: null },
-        { filters },
-      );
+      const failed = await this.fileRepository.failImport(id, importable);
       if (failed) {
         throw new UnrecoverableError("File import failed");
       }
@@ -202,31 +187,24 @@ export class FileLifecycleService {
       return;
     }
     const cutoff = new Date(Date.now() - 60_000);
-    await this.forEachFileId(
-      { $and: [importable, { updatedAt: { $lt: cutoff } }] },
-      async (id) => {
-        const job = await this.importFileJob.enqueue(id);
-        if ((await job.getState()) === "failed") {
-          await this.fileRepository.nativeUpdate(
-            { $and: [{ id }, importable] },
-            { status: FileStatus.FAILED, originalSource: null },
-            { filters },
-          );
-        }
-      },
-    );
-  }
-
-  private async forEachFileId(
-    where: FilterQuery<File>,
-    visit: (id: string) => Promise<void>,
-  ): Promise<void> {
     await this.fileRepository.chunkById(
-      where,
-      { fields: ["id"], filters, limit: 100, disableIdentityMap: true },
+      { $and: [importable, { updatedAt: { $lt: cutoff } }] },
+      {
+        fields: ["id", "updatedAt", "status"],
+        filters,
+        limit: 100,
+        disableIdentityMap: true,
+      },
       async (files) => {
-        for (const { id } of files) {
-          await visit(id);
+        for (const { id, updatedAt, status } of files) {
+          const job = await this.importFileJob.enqueue(id);
+          if ((await job.getState()) === "failed") {
+            // A later retry may already have refreshed this file while Redis was queried.
+            await this.fileRepository.failImport(id, importable, {
+              updatedAt,
+              status,
+            });
+          }
         }
       },
     );
@@ -242,33 +220,41 @@ export class FileLifecycleService {
     }
     const where = File.purgeCriteria(new Date(Date.now() - 86_400_000), scopes);
     const failures: unknown[] = [];
-    await this.forEachFileId(where, async (id) => {
-      try {
-        await this.em.transactional(
-          async () => {
-            const file = await this.fileRepository.findOne(
-              { $and: [{ id }, where] },
-              {
-                filters,
-                lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,
-              },
-            );
-            if (file) {
-              if (file.storageKey) {
-                await this.fileStorageService.deleteObject(file.storageKey);
-              }
-              this.em.remove(file);
-            }
-          },
-          { clear: true },
-        );
-      } catch (error) {
-        failures.push(error);
-      }
-    });
+    await this.fileRepository.chunkById(
+      where,
+      { fields: ["id"], filters, limit: 100, disableIdentityMap: true },
+      async (files) => {
+        for (const { id } of files) {
+          try {
+            await this.purgeFile(id, where);
+          } catch (error) {
+            failures.push(error);
+          }
+        }
+      },
+    );
     if (failures.length) {
       throw new AggregateError(failures, "Could not clean up deleted files");
     }
+  }
+
+  private async purgeFile(id: string, where: FilterQuery<File>): Promise<void> {
+    await this.em.transactional(
+      async () => {
+        const file = await this.fileRepository.findOne(
+          { $and: [{ id }, where] },
+          { filters, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE },
+        );
+        if (!file) {
+          return;
+        }
+        if (file.storageKey) {
+          await this.fileStorageService.deleteObject(file.storageKey);
+        }
+        this.em.remove(file);
+      },
+      { clear: true },
+    );
   }
 
   private resolveScopes(): { user: boolean; workspace: boolean } | null {
@@ -308,6 +294,7 @@ export class FileLifecycleService {
     // Insert only the file so owner edits stay in the caller's transaction.
     // Native inserts skip the searchable property's onCreate hook.
     file.searchableText = toSearchableText(file.filename);
+    // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Insert only this file in the independent transaction without cascading owner edits.
     await em.transactional(() => this.fileRepository.insert(file), {
       propagation: "requires_new",
       clear: true,
