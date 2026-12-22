@@ -8,7 +8,7 @@ import { getOptionalParserServices } from "./database.js";
 import { mikroOrmMethodOwner } from "./database-repository.js";
 
 /**
- * Reports calls whose resolved signature belongs to a restricted MikroORM API.
+ * Reports calls to methods declared by a restricted MikroORM API.
  * @param context - ESLint rule context.
  * @param methods - Candidate method names to check before resolving types.
  * @param matches - Matches the declaring class or interface and method name.
@@ -34,9 +34,12 @@ export function restrictDatabaseMethods(
       if (!method || !methods.has(method)) {
         return;
       }
-      const call = services.esTreeNodeToTSNodeMap.get(node);
+      // Resolving the call would also type-check recursive QueryBuilder arguments.
+      const receiver = services.checker.getTypeAtLocation(
+        services.esTreeNodeToTSNodeMap.get(callee.object),
+      );
       const owner = mikroOrmMethodOwner(
-        services.checker.getResolvedSignature(call)?.declaration,
+        receiver.getNonNullableType().getProperty(method)?.valueDeclaration,
       );
       if (!owner || !matches(owner, method)) {
         return;
