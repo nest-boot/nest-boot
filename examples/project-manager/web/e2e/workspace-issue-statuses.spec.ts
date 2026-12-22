@@ -115,9 +115,10 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   );
   await graphqlRequest(
     page.request,
-    "mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }",
+    "mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }",
     {
-      input: { issueId: issues.edges[0].node.id, labelIds: [createLabel.id] },
+      id: issues.edges[0].node.id,
+      input: { labelIdsToAdd: [createLabel.id] },
     },
     { "x-workspace": workspace.slug },
   );

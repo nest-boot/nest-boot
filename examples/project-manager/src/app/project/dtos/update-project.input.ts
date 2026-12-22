@@ -21,4 +21,13 @@ export class UpdateProjectInput extends ZodPartialType(
   })
   @ZodField(uuidIdSchema.array().max(100).optional())
   memberIdsToRemove?: string[];
+
+  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- This list contains GraphQL IDs even though the field ends in a verb.
+  @Field(() => [ID], {
+    nullable: true,
+    description:
+      'Workspace project label IDs to remove. Up to 100 labels can be assigned.',
+  })
+  @ZodField(uuidIdSchema.array().max(100).optional())
+  labelIdsToRemove?: string[];
 }

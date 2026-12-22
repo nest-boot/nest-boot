@@ -210,8 +210,8 @@ test("searches, filters across dimensions, and sorts issues", async ({
   );
   await graphqlRequest(
     page.request,
-    "mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }",
-    { input: { issueId: alpha.id, labelIds: [createLabel.id] } },
+    "mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }",
+    { id: alpha.id, input: { labelIdsToAdd: [createLabel.id] } },
     headers,
   );
 

@@ -5,11 +5,11 @@ import { z } from 'zod';
 import { toolPaginationSchema } from '@/app/common/schemas/tool-pagination.schema.js';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
-import { IssueService } from '@/app/issue/services/issue.service.js';
+import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
+import { issueLabelToolResultSchema } from '@/app/issue-label/schemas/issue-label-tool-result.schema.js';
+import { IssueLabelService } from '@/app/issue-label/services/issue-label.service.js';
 
-import { IssueLabel } from '../entities/issue-label.entity.js';
-import { issueLabelToolResultSchema } from '../schemas/issue-label-tool-result.schema.js';
-import { IssueLabelService } from '../services/issue-label.service.js';
+import { IssueService } from '../services/issue.service.js';
 
 const inputSchema = toolPaginationSchema.extend({
   issueId: uuidIdSchema.optional(),

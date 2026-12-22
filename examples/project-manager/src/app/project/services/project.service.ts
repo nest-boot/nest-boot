@@ -22,6 +22,7 @@ import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
+import { ProjectLabelService } from '@/app/project-label/services/project-label.service.js';
 import { ProjectStatusService } from '@/app/project-status/services/project-status.service.js';
 
 import type { CreateProjectInput } from '../dtos/create-project.input.js';
@@ -39,6 +40,7 @@ export class ProjectService {
   constructor(
     private readonly em: EntityManager,
     private readonly projectRepository: ProjectRepository,
+    private readonly projectLabelService: ProjectLabelService,
     private readonly customFieldService: CustomFieldService,
     private readonly projectStatusService: ProjectStatusService,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -125,6 +127,7 @@ export class ProjectService {
         description,
         leaderId,
         memberIdsToAdd,
+        labelIdsToAdd,
         ...fields
       } = input;
       const status =
@@ -159,6 +162,7 @@ export class ProjectService {
         project,
         customFields ?? [],
       );
+      await this.projectLabelService.applyChanges(project, labelIdsToAdd);
       em.persist(project);
       if (content?.fileIds.length) {
         await this.fileMarkdownService.sync(project, content.fileIds);
@@ -185,6 +189,8 @@ export class ProjectService {
             leaderId,
             memberIdsToAdd,
             memberIdsToRemove,
+            labelIdsToAdd,
+            labelIdsToRemove,
             ...fields
           } = input;
           await this.projectMemberService.apply(project, {
@@ -199,6 +205,11 @@ export class ProjectService {
             );
             this.projectRepository.assign(project, { status });
           }
+          await this.projectLabelService.applyChanges(
+            project,
+            labelIdsToAdd,
+            labelIdsToRemove,
+          );
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
               project,

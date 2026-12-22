@@ -40,6 +40,7 @@ import { GetIssueTool } from '@/app/issue/tools/get-issue.tool.js';
 import { ListIssueAssigneesTool } from '@/app/issue/tools/list-issue-assignees.tool.js';
 import { ListIssueRelationsTool } from '@/app/issue/tools/list-issue-relations.tool.js';
 import { ListIssuesTool } from '@/app/issue/tools/list-issues.tool.js';
+import { ListLabelsTool } from '@/app/issue/tools/list-labels.tool.js';
 import { MoveIssueTool } from '@/app/issue/tools/move-issue.tool.js';
 import { MoveSubIssueTool } from '@/app/issue/tools/move-sub-issue.tool.js';
 import { UnarchiveIssueTool } from '@/app/issue/tools/unarchive-issue.tool.js';
@@ -48,8 +49,6 @@ import { UpdateIssueRelationTool } from '@/app/issue/tools/update-issue-relation
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { CreateLabelTool } from '@/app/issue-label/tools/create-label.tool.js';
 import { GetLabelTool } from '@/app/issue-label/tools/get-label.tool.js';
-import { ListLabelsTool } from '@/app/issue-label/tools/list-labels.tool.js';
-import { SetIssueLabelsTool } from '@/app/issue-label/tools/set-issue-labels.tool.js';
 import { UpdateLabelTool } from '@/app/issue-label/tools/update-label.tool.js';
 import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { CreateIssueStatusTool } from '@/app/issue-status/tools/create-issue-status.tool.js';
@@ -61,12 +60,10 @@ import { ArchiveProjectTool } from '@/app/project/tools/archive-project.tool.js'
 import { CountProjectsTool } from '@/app/project/tools/count-projects.tool.js';
 import { CreateProjectTool } from '@/app/project/tools/create-project.tool.js';
 import { GetProjectTool } from '@/app/project/tools/get-project.tool.js';
+import { ListProjectLabelsTool } from '@/app/project/tools/list-project-labels.tool.js';
 import { ListProjectsTool } from '@/app/project/tools/list-projects.tool.js';
 import { UnarchiveProjectTool } from '@/app/project/tools/unarchive-project.tool.js';
 import { UpdateProjectTool } from '@/app/project/tools/update-project.tool.js';
-import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
-import { ListProjectLabelsTool } from '@/app/project-label/tools/list-project-labels.tool.js';
-import { SetProjectLabelsTool } from '@/app/project-label/tools/set-project-labels.tool.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 import { ListProjectStatusesTool } from '@/app/project-status/tools/list-project-statuses.tool.js';
 import { CreateFileTool } from '@/app/workspace-file-tools/tools/create-file.tool.js';
@@ -125,7 +122,6 @@ import { languages } from '../../i18n.js';
         IssueLabelModule,
         IssueStatusModule,
         ProjectModule,
-        ProjectLabelModule,
         ProjectStatusModule,
         WorkspaceFileToolsModule,
       ],
@@ -150,7 +146,6 @@ import { languages } from '../../i18n.js';
         CreateLabelTool,
         GetLabelTool,
         ListLabelsTool,
-        SetIssueLabelsTool,
         UpdateLabelTool,
         CreateIssueStatusTool,
         ListIssueStatusesTool,
@@ -164,7 +159,6 @@ import { languages } from '../../i18n.js';
         UnarchiveProjectTool,
         UpdateProjectTool,
         ListProjectLabelsTool,
-        SetProjectLabelsTool,
         ListProjectStatusesTool,
         CreateFileTool,
         GetFileTool,
@@ -185,7 +179,6 @@ import { languages } from '../../i18n.js';
     FileMarkdownModule,
     IssueStatusModule,
     ProjectModule,
-    ProjectLabelModule,
     IssueModule,
     IssueLabelModule,
     CommentModule,

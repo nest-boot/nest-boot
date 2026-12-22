@@ -17,6 +17,10 @@ import { workspaceRequest } from "./workspace-form";
 
 import type { TypedDocumentNode } from "@apollo/client";
 
+type LabelChanges = {
+  labelIdsToAdd: Array<string>;
+  labelIdsToRemove: Array<string>;
+};
 type Label = { id: string; name: string; color: string };
 type ChoicesDocument = TypedDocumentNode<
   {
@@ -43,7 +47,7 @@ export function AssignedLabels({
   editable: boolean;
   loading: boolean;
   error?: Error;
-  saveLabels: (ids: Array<string>) => Promise<unknown>;
+  saveLabels: (changes: LabelChanges) => Promise<unknown>;
 }) {
   const { t } = useTranslation("label");
   const [editing, setEditing] = useState(false);
@@ -90,13 +94,14 @@ function LabelEditor({
   close,
 }: {
   choices: ChoicesDocument;
-  saveLabels: (ids: Array<string>) => Promise<unknown>;
+  saveLabels: (changes: LabelChanges) => Promise<unknown>;
   assignedIds: Array<string>;
   close: () => void;
 }) {
   const { t } = useTranslation(["label", "common"]);
   const workspace = useSelectedWorkspaceContext();
-  const [ids, setIds] = useState(assignedIds);
+  const [initial] = useState(assignedIds);
+  const [ids, setIds] = useState(initial);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -111,7 +116,11 @@ function LabelEditor({
     setPending(true);
     setFailed(false);
     try {
-      await saveLabels(ids);
+      const labelIdsToAdd = ids.filter((id) => !initial.includes(id));
+      const labelIdsToRemove = initial.filter((id) => !ids.includes(id));
+      if (labelIdsToAdd.length || labelIdsToRemove.length) {
+        await saveLabels({ labelIdsToAdd, labelIdsToRemove });
+      }
       close();
     } catch {
       setFailed(true);

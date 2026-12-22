@@ -4,7 +4,7 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import { PreAuthorize, type Workspace } from '@nest-boot/auth';
+import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
@@ -18,13 +18,12 @@ import {
 
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
-import { Issue } from '@/app/issue/entities/issue.entity.js';
-import { IssueService } from '@/app/issue/services/issue.service.js';
+import { resolveLabelChanges } from '@/app/common/utils/resolve-label-changes.util.js';
+import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import type { CreateLabelInput } from '../dtos/create-label.input.js';
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
 import type { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.args.js';
-import type { SetIssueLabelsInput } from '../dtos/set-issue-labels.input.js';
 import type { UpdateLabelInput } from '../dtos/update-label.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
@@ -37,7 +36,6 @@ export class IssueLabelService {
     private readonly issueLabelRepository: IssueLabelRepository,
     private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
     private readonly cm: ConnectionManager,
-    private readonly issueService: IssueService,
   ) {}
 
   @PreAuthorize('read', IssueLabel)
@@ -129,54 +127,44 @@ export class IssueLabelService {
     });
   }
 
-  @PreAuthorize('update', Issue)
-  @PreAuthorize('read', IssueLabel)
-  async setIssueLabels(
-    workspace: Workspace | null,
-    input: SetIssueLabelsInput,
+  async applyChanges(
+    issue: Issue,
+    toAdd: string[] = [],
+    toRemove: string[] = [],
   ) {
-    const current = requireWorkspace(workspace);
-    const ids = [...new Set(input.labelIds)];
-
-    return await this.em.transactional(async (em) => {
-      const issue = await this.issueService.requireWritableIssue(
-        current.id,
-        input.issueId,
-      );
+    if (!toAdd.length && !toRemove.length) {
+      return;
+    }
+    authorize('read', IssueLabel);
+    const workspace = issue.workspace.id;
+    const links = await this.issueLabelAssignmentRepository.find({
+      workspace,
+      issue: { id: issue.id, workspace },
+    });
+    const { add, remove } = resolveLabelChanges(links, toAdd, toRemove);
+    if (add.length) {
       const labels = await this.issueLabelRepository.find(
-        { id: { $in: ids }, workspace: current.id },
+        { id: { $in: add }, workspace },
         { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: 'ASC' } },
       );
-      if (labels.length !== ids.length) {
+      if (labels.length !== add.length) {
         throw new BadRequestException(
           'A label is unavailable in this workspace',
         );
       }
-
-      const links = await this.issueLabelAssignmentRepository.find({
-        workspace: current.id,
-        issue: { id: issue.id, workspace: current.id },
-      });
-      const linked = new Set(links.map((link) => link.label.id));
-      const requested = new Set(ids);
-      for (const link of links) {
-        if (!requested.has(link.label.id)) {
-          em.remove(link);
-        }
-      }
       for (const label of labels) {
-        if (!linked.has(label.id)) {
-          em.persist(
-            this.issueLabelAssignmentRepository.create({
-              workspace: current.id,
-              issue,
-              label,
-            }),
-          );
-        }
+        this.em.persist(
+          this.issueLabelAssignmentRepository.create({
+            workspace,
+            issue,
+            label,
+          }),
+        );
       }
-      return labels;
-    });
+    }
+    for (const link of remove) {
+      this.em.remove(link);
+    }
   }
 
   private async findForWrite(workspaceId: string, id: string) {

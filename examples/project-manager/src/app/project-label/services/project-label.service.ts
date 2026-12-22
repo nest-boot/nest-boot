@@ -4,7 +4,7 @@ import {
   raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
-import { PreAuthorize, type Workspace } from '@nest-boot/auth';
+import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
@@ -18,13 +18,12 @@ import {
 
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
-import { Project } from '@/app/project/entities/project.entity.js';
-import { ProjectService } from '@/app/project/services/project.service.js';
+import { resolveLabelChanges } from '@/app/common/utils/resolve-label-changes.util.js';
+import type { Project } from '@/app/project/entities/project.entity.js';
 
 import type { CreateProjectLabelInput } from '../dtos/create-project-label.input.js';
 import { ProjectLabelConnection } from '../dtos/project-label.connection.js';
 import type { ProjectLabelConnectionArgs } from '../dtos/project-label-connection.args.js';
-import type { SetProjectLabelsInput } from '../dtos/set-project-labels.input.js';
 import type { UpdateProjectLabelInput } from '../dtos/update-project-label.input.js';
 import { ProjectLabel } from '../entities/project-label.entity.js';
 import { ProjectLabelRepository } from '../repositories/project-label.repository.js';
@@ -37,7 +36,6 @@ export class ProjectLabelService {
     private readonly projectLabelRepository: ProjectLabelRepository,
     private readonly projectLabelAssignmentRepository: ProjectLabelAssignmentRepository,
     private readonly cm: ConnectionManager,
-    private readonly projectService: ProjectService,
   ) {}
 
   @PreAuthorize('read', ProjectLabel)
@@ -129,54 +127,44 @@ export class ProjectLabelService {
     });
   }
 
-  @PreAuthorize('update', Project)
-  @PreAuthorize('read', ProjectLabel)
-  async setProjectLabels(
-    workspace: Workspace | null,
-    input: SetProjectLabelsInput,
+  async applyChanges(
+    project: Project,
+    toAdd: string[] = [],
+    toRemove: string[] = [],
   ) {
-    const current = requireWorkspace(workspace);
-    const ids = [...new Set(input.labelIds)];
-
-    return await this.em.transactional(async (em) => {
-      const project = await this.projectService.requireWritableProject(
-        current.id,
-        input.projectId,
-      );
+    if (!toAdd.length && !toRemove.length) {
+      return;
+    }
+    authorize('read', ProjectLabel);
+    const workspace = project.workspace.id;
+    const links = await this.projectLabelAssignmentRepository.find({
+      workspace,
+      project: { id: project.id, workspace },
+    });
+    const { add, remove } = resolveLabelChanges(links, toAdd, toRemove);
+    if (add.length) {
       const labels = await this.projectLabelRepository.find(
-        { id: { $in: ids }, workspace: current.id },
+        { id: { $in: add }, workspace },
         { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: 'ASC' } },
       );
-      if (labels.length !== ids.length) {
+      if (labels.length !== add.length) {
         throw new BadRequestException(
           'A label is unavailable in this workspace',
         );
       }
-
-      const links = await this.projectLabelAssignmentRepository.find({
-        workspace: current.id,
-        project: { id: project.id, workspace: current.id },
-      });
-      const linked = new Set(links.map((link) => link.label.id));
-      const requested = new Set(ids);
-      for (const link of links) {
-        if (!requested.has(link.label.id)) {
-          em.remove(link);
-        }
-      }
       for (const label of labels) {
-        if (!linked.has(label.id)) {
-          em.persist(
-            this.projectLabelAssignmentRepository.create({
-              workspace: current.id,
-              project,
-              label,
-            }),
-          );
-        }
+        this.em.persist(
+          this.projectLabelAssignmentRepository.create({
+            workspace,
+            project,
+            label,
+          }),
+        );
       }
-      return labels;
-    });
+    }
+    for (const link of remove) {
+      this.em.remove(link);
+    }
   }
 
   private async findForWrite(workspaceId: string, id: string) {

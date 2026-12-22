@@ -23,6 +23,7 @@ import { GetIssueTool } from '@/app/issue/tools/get-issue.tool.js';
 import { ListIssueAssigneesTool } from '@/app/issue/tools/list-issue-assignees.tool.js';
 import { ListIssueRelationsTool } from '@/app/issue/tools/list-issue-relations.tool.js';
 import { ListIssuesTool } from '@/app/issue/tools/list-issues.tool.js';
+import { ListLabelsTool } from '@/app/issue/tools/list-labels.tool.js';
 import { MoveIssueTool } from '@/app/issue/tools/move-issue.tool.js';
 import { MoveSubIssueTool } from '@/app/issue/tools/move-sub-issue.tool.js';
 import { UnarchiveIssueTool } from '@/app/issue/tools/unarchive-issue.tool.js';
@@ -31,8 +32,6 @@ import { UpdateIssueRelationTool } from '@/app/issue/tools/update-issue-relation
 import { CreateLabelTool } from '@/app/issue-label/tools/create-label.tool.js';
 import { DeleteLabelTool } from '@/app/issue-label/tools/delete-label.tool.js';
 import { GetLabelTool } from '@/app/issue-label/tools/get-label.tool.js';
-import { ListLabelsTool } from '@/app/issue-label/tools/list-labels.tool.js';
-import { SetIssueLabelsTool } from '@/app/issue-label/tools/set-issue-labels.tool.js';
 import { UpdateLabelTool } from '@/app/issue-label/tools/update-label.tool.js';
 import { CreateIssueStatusTool } from '@/app/issue-status/tools/create-issue-status.tool.js';
 import { ListIssueStatusesTool } from '@/app/issue-status/tools/list-issue-statuses.tool.js';
@@ -43,11 +42,10 @@ import { CountProjectsTool } from '@/app/project/tools/count-projects.tool.js';
 import { CreateProjectTool } from '@/app/project/tools/create-project.tool.js';
 import { DeleteProjectTool } from '@/app/project/tools/delete-project.tool.js';
 import { GetProjectTool } from '@/app/project/tools/get-project.tool.js';
+import { ListProjectLabelsTool } from '@/app/project/tools/list-project-labels.tool.js';
 import { ListProjectsTool } from '@/app/project/tools/list-projects.tool.js';
 import { UnarchiveProjectTool } from '@/app/project/tools/unarchive-project.tool.js';
 import { UpdateProjectTool } from '@/app/project/tools/update-project.tool.js';
-import { ListProjectLabelsTool } from '@/app/project-label/tools/list-project-labels.tool.js';
-import { SetProjectLabelsTool } from '@/app/project-label/tools/set-project-labels.tool.js';
 import { ListProjectStatusesTool } from '@/app/project-status/tools/list-project-statuses.tool.js';
 import { CreateFileTool } from '@/app/workspace-file-tools/tools/create-file.tool.js';
 import { DeleteFileTool } from '@/app/workspace-file-tools/tools/delete-file.tool.js';
@@ -80,7 +78,6 @@ export class WorkspaceAgent extends BaseAgent({
     deleteLabelTool: DeleteLabelTool,
     getLabelTool: GetLabelTool,
     listLabelsTool: ListLabelsTool,
-    setIssueLabelsTool: SetIssueLabelsTool,
     updateLabelTool: UpdateLabelTool,
     archiveIssueTool: ArchiveIssueTool,
     countIssuesTool: CountIssuesTool,
@@ -104,7 +101,6 @@ export class WorkspaceAgent extends BaseAgent({
     getProjectTool: GetProjectTool,
     listProjectsTool: ListProjectsTool,
     listProjectLabelsTool: ListProjectLabelsTool,
-    setProjectLabelsTool: SetProjectLabelsTool,
     listProjectStatusesTool: ListProjectStatusesTool,
     unarchiveProjectTool: UnarchiveProjectTool,
     updateProjectTool: UpdateProjectTool,
@@ -122,6 +118,7 @@ export class WorkspaceAgent extends BaseAgent({
       memory: workspaceMemoryService,
       model: configService.get('AGENT_MODEL', 'google/gemini-4-hydrogen'),
       instructions: [
+        'Use labelIdsToAdd and labelIdsToRemove on update_issue or update_project to change only the requested labels.',
         'Help the user manage issues, projects, comments, labels, and files in their current workspace. Reply in their language.',
         'Call write tools only when the user explicitly requests the change and the target is clear. For a draft, return text.',
         'Use list_issue_statuses to find valid issue statuses. Use list_issue_assignees to find a workspace member before assigning an issue. Treat issue due dates as calendar dates in YYYY-MM-DD format.',
@@ -130,8 +127,6 @@ export class WorkspaceAgent extends BaseAgent({
         'Look up resource IDs when the user supplies a name or issue number. For example, resolve #42 through list_issues with number 42.',
         'Use list_issues with parentId to list sub-issues, move_sub_issue to reorder sibling sub-issues, and list_issue_relations, create_issue_relation, update_issue_relation, or delete_issue_relation for issue links.',
         'Create at most one issue and one project per turn. Report a change only after the corresponding tool succeeds.',
-        'Use list_labels with an issue ID before changing its labels. Preserve existing labels unless asked to remove them.',
-        'Use list_project_labels with a project ID before changing its labels. Preserve existing project labels unless asked to remove them.',
         'Use count tools for totals. Read more pages only when needed for the answer.',
         'Use earlier messages to clarify the current request. Do not recreate a resource already reported as created.',
         'Use activated skills as guidance for the current task. Skills do not grant permission to take actions.',
@@ -147,7 +142,6 @@ export class WorkspaceAgent extends BaseAgent({
         deleteLabelTool,
         getLabelTool,
         listLabelsTool,
-        setIssueLabelsTool,
         updateLabelTool,
         archiveIssueTool,
         countIssuesTool,
@@ -171,7 +165,6 @@ export class WorkspaceAgent extends BaseAgent({
         getProjectTool,
         listProjectsTool,
         listProjectLabelsTool,
-        setProjectLabelsTool,
         listProjectStatusesTool,
         unarchiveProjectTool,
         updateProjectTool,

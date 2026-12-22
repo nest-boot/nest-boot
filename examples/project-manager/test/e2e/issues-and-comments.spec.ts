@@ -60,15 +60,29 @@ describe('Issues and comments (e2e)', () => {
       'CONFLICT',
     );
 
-    const setLabels = (labelIds: string[]) =>
+    const changeLabels = (
+      labelIdsToAdd: string[],
+      labelIdsToRemove: string[] = [],
+    ) =>
       gql(
-        'mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }',
-        { ...alphaScope, variables: { input: { issueId, labelIds } } },
+        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id:$id,input: $input) { id } }',
+        {
+          ...alphaScope,
+          variables: {
+            id: issueId,
+            input: { labelIdsToAdd, labelIdsToRemove },
+          },
+        },
       );
-    expectNoGraphQLErrors(await setLabels([localId, localId]));
-    expect((await setLabels([foreignId])).body.errors[0].extensions.code).toBe(
-      'BAD_REQUEST',
-    );
+    expectNoGraphQLErrors(await changeLabels([localId, localId]));
+    expectNoGraphQLErrors(await changeLabels([]));
+    expect(
+      (await changeLabels([localId], [localId])).body.errors[0].extensions.code,
+    ).toBe('BAD_REQUEST');
+    expect(
+      (await changeLabels([foreignId], [localId])).body.errors[0].extensions
+        .code,
+    ).toBe('BAD_REQUEST');
 
     const scoped = ctx.migrationOrm.em.fork({
       session: {
@@ -113,11 +127,11 @@ describe('Issues and comments (e2e)', () => {
     expectNoGraphQLErrors(foreignLookup);
     expect(foreignLookup.body.data.label).toBeNull();
 
-    expectNoGraphQLErrors(await setLabels([]));
+    expectNoGraphQLErrors(await changeLabels([], [localId]));
     const cleared = await readLabels();
     expectNoGraphQLErrors(cleared);
     expect(cleared.body.data.issue.labels.edges).toEqual([]);
-    expectNoGraphQLErrors(await setLabels([localId]));
+    expectNoGraphQLErrors(await changeLabels([localId]));
 
     expectNoGraphQLErrors(
       await gql('mutation ($id: ID!) { deleteLabel(id: $id) }', {

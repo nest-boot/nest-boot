@@ -1031,6 +1031,9 @@ input CreateIssueInput {
   """
   estimate: Int
 
+  """Workspace issue label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
   """
   The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
   """
@@ -1136,6 +1139,9 @@ input CreateProjectInput {
   Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
   """
   description: String
+
+  """Workspace project label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
 
   """
   Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
@@ -3663,22 +3669,6 @@ type Mutation {
     newPassword: String!
   ): Boolean!
 
-  """
-  Replaces the full set of labels assigned to an active issue and returns the resulting labels.
-  """
-  setIssueLabels(
-    """The target issue UUID and replacement label UUIDs."""
-    input: SetIssueLabelsInput!
-  ): [IssueLabel!]!
-
-  """
-  Replaces the full set of labels assigned to an active project and returns the resulting labels.
-  """
-  setProjectLabels(
-    """The target project UUID and replacement label UUIDs."""
-    input: SetProjectLabelsInput!
-  ): [ProjectLabel!]!
-
   """Administratively replaces the credential password for a user account."""
   setUserPassword(
     """ID of the user account whose password will be set."""
@@ -5823,32 +5813,6 @@ enum SessionOrderField {
 }
 
 """
-The complete set of workspace labels to assign to an active issue, replacing any previously assigned labels.
-"""
-input SetIssueLabelsInput {
-  """The UUID of the active issue whose labels will be replaced."""
-  issueId: ID!
-
-  """
-  UUIDs of workspace labels to assign to the issue (up to 100; duplicates are ignored, and an empty list removes all labels).
-  """
-  labelIds: [String!]!
-}
-
-"""
-The complete set of workspace labels to assign to an active project, replacing any previously assigned labels.
-"""
-input SetProjectLabelsInput {
-  """
-  UUIDs of workspace labels to assign to the project (up to 100; duplicates are ignored, and an empty list removes all labels).
-  """
-  labelIds: [String!]!
-
-  """The UUID of the active project whose labels will be replaced."""
-  projectId: ID!
-}
-
-"""
 Replacement password for administratively resetting a user's credential password.
 """
 input SetUserPasswordInput {
@@ -6429,6 +6393,12 @@ input UpdateIssueInput {
   """
   estimate: Int
 
+  """Workspace issue label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """Workspace issue label IDs to remove. Up to 100 labels can be assigned."""
+  labelIdsToRemove: [ID!]
+
   """
   The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.
   """
@@ -6524,6 +6494,14 @@ input UpdateProjectInput {
   Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
   """
   description: String
+
+  """Workspace project label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """
+  Workspace project label IDs to remove. Up to 100 labels can be assigned.
+  """
+  labelIdsToRemove: [ID!]
 
   """
   Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
