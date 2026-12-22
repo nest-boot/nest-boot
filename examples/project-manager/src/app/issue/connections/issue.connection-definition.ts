@@ -92,6 +92,12 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: true,
   })
   .addField({
+    field: 'cycle_id',
+    replacement: 'cycle.id',
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
     field: 'project_id',
     replacement: 'project.id',
     type: 'string',

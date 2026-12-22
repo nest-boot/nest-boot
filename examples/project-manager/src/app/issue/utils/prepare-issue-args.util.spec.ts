@@ -55,6 +55,8 @@ describe('prepareIssueArgs', () => {
       { filter: { status: { id: 'not-a-uuid' } } },
       { filter: { parent: { id: 'not-a-uuid' } } },
       { query: 'parent_id:not-a-uuid' },
+      { query: 'cycle_id:not-a-uuid' },
+      { filter: { cycle: { id: 'not-a-uuid' } } },
       {
         filter: {
           status: { type: 'INVALID' },

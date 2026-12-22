@@ -41,6 +41,7 @@ import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
 import { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.args.js';
 import { MoveIssueInput } from '../dtos/move-issue.input.js';
 import { UpdateIssueInput } from '../dtos/update-issue.input.js';
+import { Cycle } from '../entities/cycle.entity.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueService } from '../services/issue.service.js';
 import { IssueHistoryService } from '../services/issue-history.service.js';
@@ -120,6 +121,16 @@ export class IssueResolver extends mixinTrashResolver(
   })
   status(@Parent() issue: Issue): IssueStatus {
     return issue.status.getEntity();
+  }
+
+  @PreAuthorize('read', Cycle)
+  @ResolveField(() => Cycle, {
+    nullable: true,
+    description:
+      'The planning cycle assigned to the issue, or null when unscheduled.',
+  })
+  async cycle(@Parent() issue: Issue): Promise<Cycle | null> {
+    return (await issue.cycle?.load({ dataloader: true })) ?? null;
   }
 
   @PreAuthorize('read', Project)

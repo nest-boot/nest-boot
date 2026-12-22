@@ -1,6 +1,4 @@
-import { extractQueryFieldValues } from './extract-query-field-values.util.js';
-
-const LABEL_FIELDS = new Set(['label_id']);
+import { hasRelationFilter } from './has-relation-filter.util.js';
 
 /**
  * Returns whether a filter object or search query expression targets `label_id` (`labelAssignments`).
@@ -12,31 +10,5 @@ export function hasLabelAssignmentFilter(
   filter: unknown,
   query?: string | null,
 ): boolean {
-  const hasLabelCondition = (node: unknown): boolean => {
-    if (Array.isArray(node)) {
-      return node.some((item) => hasLabelCondition(item));
-    }
-    if (!node || typeof node !== 'object' || node instanceof Date) {
-      return false;
-    }
-
-    const record = node as Record<string, unknown>;
-    if (
-      Object.hasOwn(record, 'labelAssignments') ||
-      Object.hasOwn(record, 'label_id')
-    ) {
-      return true;
-    }
-
-    return Object.values(record).some((value) => hasLabelCondition(value));
-  };
-
-  if (hasLabelCondition(filter)) {
-    return true;
-  }
-  if (!query) {
-    return false;
-  }
-
-  return extractQueryFieldValues(query, LABEL_FIELDS).length > 0;
+  return hasRelationFilter(filter, query, 'labelAssignments', 'label_id');
 }

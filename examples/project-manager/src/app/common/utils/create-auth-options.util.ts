@@ -6,6 +6,7 @@ import { RequestContext } from '@nest-boot/request-context';
 
 import { AgentSkill } from '@/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '@/app/comment/entities/comment.entity.js';
+import { Cycle } from '@/app/issue/entities/cycle.entity.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueHistory } from '@/app/issue/entities/issue-history.entity.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
@@ -23,6 +24,7 @@ import {
 
 const subjects = {
   issue: Issue,
+  cycle: Cycle,
   'issue-history': IssueHistory,
   'issue-label': IssueLabel,
   'issue-status': IssueStatus,

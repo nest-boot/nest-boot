@@ -35,6 +35,7 @@ import {
   workspaceRequest,
 } from "../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
+import { CycleSelect } from "../cycles/cycle-select";
 import { IssueAssigneeSelect } from "./components/issue-assignee-select";
 import { IssueListFilters } from "./components/issue-list-filters";
 import { IssueParentSelect } from "./components/issue-parent-select";
@@ -63,6 +64,7 @@ const issuesQuery = graphql(`
   query WorkspaceIssueList(
     $after: String
     $orderBy: IssueOrder!
+    $withCycles: Boolean!
     $includeArchived: Boolean!
     $includeTrashed: Boolean!
     $filter: IssueFilter
@@ -98,6 +100,10 @@ const issuesQuery = graphql(`
             name
           }
           priority
+          cycle @include(if: $withCycles) {
+            id
+            number
+          }
           parent {
             id
             number
@@ -234,6 +240,7 @@ type IssueSortField =
 
 const emptyFilterState: IssueFilterState = {
   statusId: null,
+  cycle: null,
   priority: null,
   assignee: null,
   project: null,
@@ -291,6 +298,11 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
           filterState.assignee === "unassigned" ? null : filterState.assignee,
       },
     }),
+    ...(filterState.cycle !== null && {
+      cycle_id: {
+        $eq: filterState.cycle === "none" ? null : filterState.cycle,
+      },
+    }),
     ...(filterState.project !== null && {
       project_id: {
         $eq: filterState.project === "none" ? null : filterState.project,
@@ -312,6 +324,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
     variables: {
       ...filters,
       after: cursors.at(-1),
+      withCycles: ability.can("read", "Cycle"),
       orderBy: { field: sort, direction: sortDirections[sort] },
     },
     context: request,
@@ -607,6 +620,11 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                         })}
                       </Link>
                     )}
+                    {node.cycle && (
+                      <span className="text-muted-foreground">
+                        {t("cycle:number", { number: node.cycle.number })}
+                      </span>
+                    )}
                     {node.assignee && <span>{node.assignee.name}</span>}
                     {node.dueDate && (
                       <WorkspaceDate
@@ -775,6 +793,7 @@ function IssueEditor({
   const fields = useCustomFieldForm(workspaceSelector, "ISSUE", !!issue);
   const [create] = useMutation(createIssueMutation, { context: request });
   const [update] = useMutation(updateIssueMutation, { context: request });
+  const [cycleId, setCycleId] = useState<string | null>();
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
   const [parentId, setParentId] = useState<string | null>();
   const [assigneeId, setAssigneeId] = useState<string | null>();
@@ -835,6 +854,7 @@ function IssueEditor({
             description: formValue(values, "description") || null,
             statusId: formValue(values, "statusId"),
             projectId: projectId || null,
+            cycleId,
             parentId: issue ? parentId : (parentId ?? null),
             assigneeId,
             estimate,
@@ -949,6 +969,16 @@ function IssueEditor({
                 </Button>
               )}
           </FormLayoutItem>
+          {ability.can("read", "Cycle") && (
+            <FormLayoutItem>
+              <CycleSelect
+                current={issue?.cycle}
+                value={cycleId}
+                onChange={setCycleId}
+                disabled={pending}
+              />
+            </FormLayoutItem>
+          )}
           <FormLayoutItem>
             <IssueParentSelect
               currentIssueId={issue?.id}

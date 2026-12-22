@@ -18,15 +18,19 @@ import { Issue } from './entities/issue.entity.js';
 import { IssueDescriptionFile } from './entities/issue-description-file.entity.js';
 import { IssueHistory } from './entities/issue-history.entity.js';
 import { IssueRelationType } from './enums/issue-relation-type.enum.js';
+import { CycleRepository } from './repositories/cycle.repository.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from './repositories/issue-sequence.repository.js';
+import { CycleResolver } from './resolvers/cycle.resolver.js';
 import { IssueResolver } from './resolvers/issue.resolver.js';
 import { IssueHistoryResolver } from './resolvers/issue-history.resolver.js';
 import { IssueRelationResolver } from './resolvers/issue-relation.resolver.js';
 import { IssueStatusIssuesResolver } from './resolvers/issue-status-issues.resolver.js';
 import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
+import { CycleScheduler } from './schedulers/cycle.scheduler.js';
 import { IssueRetentionScheduler } from './schedulers/issue-retention.scheduler.js';
+import { CycleService } from './services/cycle.service.js';
 import { IssueService } from './services/issue.service.js';
 import { IssueHistoryService } from './services/issue-history.service.js';
 import { IssueLifecycleService } from './services/issue-lifecycle.service.js';
@@ -82,6 +86,10 @@ const tools = [
     IssueStatusModule,
   ],
   providers: [
+    CycleRepository,
+    CycleResolver,
+    CycleScheduler,
+    CycleService,
     IssueRepository,
     IssueRelationRepository,
     IssueSequenceRepository,

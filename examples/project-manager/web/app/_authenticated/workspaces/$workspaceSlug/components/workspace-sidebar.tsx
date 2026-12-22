@@ -1,4 +1,5 @@
 import {
+  CircleDashed,
   FileText,
   Flag,
   FolderKanban,
@@ -84,6 +85,18 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
                 icon: ListTodo,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/issues",
+                  params: { workspaceSlug },
+                }),
+              },
+            ]
+          : []),
+        ...(ability.can("read", "Cycle")
+          ? [
+              {
+                title: t("cycle:title"),
+                icon: CircleDashed,
+                link: linkOptions({
+                  to: "/workspaces/$workspaceSlug/cycles",
                   params: { workspaceSlug },
                 }),
               },

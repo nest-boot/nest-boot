@@ -63,7 +63,14 @@ export const Route = createFileRoute(
         errorPolicy: "all",
         fetchPolicy: "network-only",
       }),
-      i18n.loadNamespaces(["agent", "file", "issue", "label", "project"]),
+      i18n.loadNamespaces([
+        "agent",
+        "cycle",
+        "file",
+        "issue",
+        "label",
+        "project",
+      ]),
     ]);
 
     if (error && !isAccessDenied(error)) throw error;

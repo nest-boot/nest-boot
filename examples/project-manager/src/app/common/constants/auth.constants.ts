@@ -12,6 +12,7 @@ export const readableResources = [
   ...writableResources,
   'issue-history',
   'issue-status',
+  'cycle',
   'project-history',
   'project-status',
 ] as const;

@@ -47,6 +47,14 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   @Field(() => ID, {
     nullable: true,
     description:
+      'UUID of the current or an upcoming cycle in the workspace, or null to clear it.',
+  })
+  @ZodField(uuidIdSchema.nullish())
+  cycleId?: string | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description:
       'The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue.',
   })
   @ZodField(uuidIdSchema.nullable().optional())

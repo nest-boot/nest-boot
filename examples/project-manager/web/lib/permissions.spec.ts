@@ -54,6 +54,7 @@ describe("permission options", () => {
         "WORKSPACE_FILE__READ",
         "ISSUE_HISTORY__READ",
         "ISSUE_STATUS__READ",
+        "CYCLE__READ",
         "PROJECT_HISTORY__READ",
         "PROJECT_STATUS__READ",
         "ISSUE__WRITE",
