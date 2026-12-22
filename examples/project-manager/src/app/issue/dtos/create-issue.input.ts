@@ -31,10 +31,12 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   description?: string | null;
 
   @Field(() => ID, {
-    description: 'The UUID of the issue status for the issue.',
+    nullable: true,
+    description:
+      'Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.',
   })
-  @ZodField(uuidIdSchema)
-  statusId!: string;
+  @ZodField(uuidIdSchema.optional())
+  statusId?: string;
 
   @Field(() => ID, {
     nullable: true,

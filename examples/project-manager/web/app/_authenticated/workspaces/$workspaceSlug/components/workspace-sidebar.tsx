@@ -3,6 +3,7 @@ import {
   FileText,
   Flag,
   FolderKanban,
+  Inbox,
   KeyRound,
   LayoutDashboard,
   ListTodo,
@@ -97,6 +98,18 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
                 icon: CircleDashed,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/cycles",
+                  params: { workspaceSlug },
+                }),
+              },
+            ]
+          : []),
+        ...(ability.can("read", "Issue") && ability.can("read", "IssueStatus")
+          ? [
+              {
+                title: t("issue:status_triage"),
+                icon: Inbox,
+                link: linkOptions({
+                  to: "/workspaces/$workspaceSlug/triage",
                   params: { workspaceSlug },
                 }),
               },

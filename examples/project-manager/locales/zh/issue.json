@@ -35,7 +35,7 @@
   "status": "状态",
   "status_backlog": "待规划",
   "status_canceled": "已取消",
-  "status_triage": "待分流",
+  "status_triage": "分诊",
   "status_duplicate": "重复",
   "status_done": "已完成",
   "status_in_progress": "进行中",
@@ -131,5 +131,22 @@
     "category": "类别",
     "move_up": "上移",
     "move_down": "下移"
+  },
+  "triage": {
+    "description": "审核新收到的任务，再将其加入待办列表。",
+    "setup": "工作区管理员可以在这里启用分诊，或在任务状态中添加分诊类型的状态。",
+    "enable": "启用分诊",
+    "ready": "待分诊",
+    "snoozed": "稍后处理",
+    "empty": "暂无待分诊的任务。",
+    "none_snoozed": "暂无稍后处理的任务。",
+    "submit": "提交分诊",
+    "returns": "将于 {{time}}（{{zone}}）重新出现",
+    "until": "稍后处理至（本地时间）",
+    "accept": "接受",
+    "decline": "拒绝",
+    "duplicate": "标记为重复",
+    "snooze": "稍后处理",
+    "unsnooze": "恢复分诊"
   }
 }

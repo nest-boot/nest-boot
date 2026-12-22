@@ -62,6 +62,7 @@ import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRouteImpo
 import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/project-statuses/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/projects/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugTriagePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/triage/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/workflow/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/api-keys/create/page'
@@ -379,6 +380,12 @@ const AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute =
     path: '/settings/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
+const AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugTriagePageRouteImport.update({
+    id: '/triage/',
+    path: '/triage/',
+    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+  } as any)
 const AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRouteImport.update({
     id: '/workflow/',
@@ -488,6 +495,7 @@ export interface FileRoutesByFullPath {
   '/workspaces/$workspaceSlug/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   '/workspaces/$workspaceSlug/projects/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   '/workspaces/$workspaceSlug/settings/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
+  '/workspaces/$workspaceSlug/triage/': typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
   '/workspaces/$workspaceSlug/workflow/': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   '/workspaces/$workspaceSlug/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute
   '/workspaces/$workspaceSlug/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute
@@ -540,6 +548,7 @@ export interface FileRoutesByTo {
   '/workspaces/$workspaceSlug/project-statuses': typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   '/workspaces/$workspaceSlug/projects': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   '/workspaces/$workspaceSlug/settings': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
+  '/workspaces/$workspaceSlug/triage': typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
   '/workspaces/$workspaceSlug/workflow': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   '/workspaces/$workspaceSlug/api-keys/$apiKeyId': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute
   '/workspaces/$workspaceSlug/api-keys/create': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute
@@ -604,6 +613,7 @@ export interface FileRoutesById {
   '/_authenticated/workspaces/$workspaceSlug/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/projects/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/triage/': typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
   '/_authenticated/workspaces/$workspaceSlug/workflow/': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   '/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute
   '/_authenticated/workspaces/$workspaceSlug/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute
@@ -668,6 +678,7 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceSlug/project-statuses/'
     | '/workspaces/$workspaceSlug/projects/'
     | '/workspaces/$workspaceSlug/settings/'
+    | '/workspaces/$workspaceSlug/triage/'
     | '/workspaces/$workspaceSlug/workflow/'
     | '/workspaces/$workspaceSlug/api-keys/$apiKeyId/'
     | '/workspaces/$workspaceSlug/api-keys/create/'
@@ -720,6 +731,7 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceSlug/project-statuses'
     | '/workspaces/$workspaceSlug/projects'
     | '/workspaces/$workspaceSlug/settings'
+    | '/workspaces/$workspaceSlug/triage'
     | '/workspaces/$workspaceSlug/workflow'
     | '/workspaces/$workspaceSlug/api-keys/$apiKeyId'
     | '/workspaces/$workspaceSlug/api-keys/create'
@@ -783,6 +795,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workspaces/$workspaceSlug/project-statuses/'
     | '/_authenticated/workspaces/$workspaceSlug/projects/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/'
+    | '/_authenticated/workspaces/$workspaceSlug/triage/'
     | '/_authenticated/workspaces/$workspaceSlug/workflow/'
     | '/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/'
     | '/_authenticated/workspaces/$workspaceSlug/api-keys/create/'
@@ -1172,6 +1185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
+    '/_authenticated/workspaces/$workspaceSlug/triage/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/triage/'
+      path: '/triage'
+      fullPath: '/workspaces/$workspaceSlug/triage/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
     '/_authenticated/workspaces/$workspaceSlug/workflow/': {
       id: '/_authenticated/workspaces/$workspaceSlug/workflow/'
       path: '/workflow'
@@ -1436,6 +1456,7 @@ interface AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren {
   AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
   AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
   AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
@@ -1471,6 +1492,8 @@ const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWork
       AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute,
     AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute:

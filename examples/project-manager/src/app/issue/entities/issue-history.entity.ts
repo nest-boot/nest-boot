@@ -85,6 +85,12 @@ export class IssueHistory extends createHistoryEntity(Issue, {
   })
   declare readonly canceledAt: Date | null;
 
+  @Field(() => Date, {
+    nullable: true,
+    description: 'Recorded triage snooze deadline, in UTC, or null.',
+  })
+  declare readonly triageSnoozedUntil: Date | null;
+
   @Field(() => String, {
     description: 'Manual sort position at the time of the change.',
   })

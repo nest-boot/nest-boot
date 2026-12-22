@@ -60,6 +60,7 @@ import { Cycle } from './cycle.entity.js';
   expression:
     "(parent_id is null and sub_issue_position is null) or (parent_id is not null and sub_issue_position is not null and sub_issue_position ~ '^[!-~]*[\"-~]$')",
 })
+@Index({ properties: ['workspace', 'status', 'triageSnoozedUntil'] })
 @Index({ properties: ['parent', 'workspace'] })
 @Unique({ properties: ['parent', 'workspace', 'subIssuePosition'] })
 @Unique({ properties: ['workspace', 'number'] })
@@ -143,6 +144,14 @@ export class Issue extends mixinCustomFields(
   })
   @Property({ type: t.datetime, length: 3, nullable: true })
   canceledAt: Date | null = null;
+
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'UTC time when this issue returns to the triage inbox. Past timestamps are no longer snoozed.',
+  })
+  @Property({ type: t.datetime, length: 3, nullable: true })
+  triageSnoozedUntil: Date | null = null;
 
   @ManyToOne(() => WorkspaceMember, {
     ref: true,

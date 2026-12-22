@@ -133,5 +133,22 @@
     "category": "Category",
     "move_up": "Move up",
     "move_down": "Move down"
+  },
+  "triage": {
+    "description": "Review incoming issues before moving them to the backlog.",
+    "setup": "A workspace admin can enable triage here or add a Triage status in Issue statuses.",
+    "enable": "Enable triage",
+    "ready": "Ready",
+    "snoozed": "Snoozed",
+    "empty": "No issues waiting for review.",
+    "none_snoozed": "No snoozed issues.",
+    "submit": "Send to triage",
+    "returns": "Returns {{time}} ({{zone}})",
+    "until": "Snooze until (local time)",
+    "accept": "Accept",
+    "decline": "Decline",
+    "duplicate": "Mark as duplicate",
+    "snooze": "Snooze",
+    "unsnooze": "Unsnooze"
   }
 }

@@ -160,6 +160,24 @@ export class IssueStatusService {
     });
   }
 
+  async resolveForCreation(
+    workspaceId: string,
+    statusId?: string,
+  ): Promise<IssueStatus> {
+    if (statusId !== undefined) {
+      return await this.requireInWorkspace(workspaceId, statusId);
+    }
+    const triage = await this.findFirstByTypes(workspaceId, [
+      IssueStatusType.TRIAGE,
+    ]);
+    if (!triage) {
+      throw new BadRequestException(
+        'Configure a triage status or specify a status ID',
+      );
+    }
+    return triage;
+  }
+
   async requireInWorkspace(
     workspaceId: string,
     id: string,

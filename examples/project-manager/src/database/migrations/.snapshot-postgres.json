@@ -3782,6 +3782,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "triage_snoozed_until": {
+          "name": "triage_snoozed_until",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamptz(3)",
@@ -3900,6 +3917,14 @@
           "keyName": "issue_workspace_id_position_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "status_id", "triage_snoozed_until"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_workspace_id_status_id_triage_snoozed_until_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [
@@ -4916,6 +4941,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "triage_snoozed_until": {
+          "name": "triage_snoozed_until",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "updated_at": {
           "name": "updated_at",

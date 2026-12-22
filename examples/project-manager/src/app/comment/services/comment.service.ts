@@ -1,6 +1,7 @@
 import { EntityManager } from '@mikro-orm/core';
 import {
   authorize,
+  can,
   PreAuthorize,
   type Workspace,
   WorkspaceMember,
@@ -94,6 +95,11 @@ export class CommentService {
           lastModifiedAt: new Date(),
           lastModifiedBy: actor,
         });
+        if (issue.triageSnoozedUntil && can('update', issue)) {
+          issue.triageSnoozedUntil = null;
+          issue.lastModifiedAt = comment.lastModifiedAt;
+          issue.lastModifiedBy = actor;
+        }
         em.persist(comment);
         if (content.fileIds.length) {
           await this.fileMarkdownService.sync(comment, content.fileIds);

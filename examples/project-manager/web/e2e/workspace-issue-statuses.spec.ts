@@ -154,7 +154,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     page.getByRole("option", { name: "Ready for review", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("option", { name: "待分流", exact: true }),
+    page.getByRole("option", { name: "分诊", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("option", { name: "重复", exact: true }),
