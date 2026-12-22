@@ -419,3 +419,31 @@ test("manages project labels and uses them to filter the project list", async ({
     .click();
   await expect(page.getByText("Platform team", { exact: true })).toHaveCount(0);
 });
+
+test("keeps the former leader until explicitly removed", async ({ page }) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project membership");
+  await page.goto(`/workspaces/${workspace.slug}/projects`);
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name", { exact: true }).fill("Member launch");
+  const leader = page.getByRole("combobox", { name: "Project leader" });
+  const member = page.getByRole("checkbox", { name: "E2E Administrator" });
+  await expect(member).toBeVisible();
+  await leader.click();
+  await page.getByRole("option", { name: "E2E Administrator" }).click();
+  await expect(member).toBeChecked();
+  await expect(member).toBeDisabled();
+  await page.getByRole("button", { name: "Create project" }).click();
+  const details = page.locator("dl").filter({ hasText: "Project members" });
+  await expect(
+    details.getByText("E2E Administrator", { exact: true }),
+  ).toHaveCount(2);
+  await page.getByRole("button", { name: "Edit project" }).click();
+  await leader.click();
+  await page.getByRole("option", { name: "No leader" }).click();
+  await expect(member).toBeChecked();
+  await member.click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(details).toContainText("No leader");
+  await expect(details).toContainText("No members");
+});

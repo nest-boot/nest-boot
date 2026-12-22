@@ -70,5 +70,14 @@
     "title": "Project labels",
     "delete_description": "The label will also be removed from projects that use it.",
     "filter": "Filter by project label"
-  }
+  },
+  "leader": "Project leader",
+  "no_leader": "No leader",
+  "members": "Project members",
+  "no_members": "No members",
+  "more_project_members": "Load more project members",
+  "more_workspace_members": "Load more workspace members",
+  "members_failed": "Could not load members.",
+  "load_before_edit": "Load all project members above to edit membership.",
+  "leader_help": "The leader is always a member. Changing the leader keeps the previous one as a member."
 }

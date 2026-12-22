@@ -32,6 +32,12 @@ export const projectConnectionDefinition = new ConnectionBuilder(Project)
     filterable: true,
   })
   .addField({
+    field: 'leader_id',
+    replacement: 'leader.id',
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
     field: 'label_id',
     replacement: createLabelAssignmentFilter,
     type: 'string',

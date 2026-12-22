@@ -69,5 +69,14 @@
     "title": "项目标签",
     "delete_description": "使用此标签的项目也会移除该标签。",
     "filter": "按项目标签筛选"
-  }
+  },
+  "leader": "项目负责人",
+  "no_leader": "未指定",
+  "members": "项目成员",
+  "no_members": "暂无成员",
+  "more_project_members": "加载更多项目成员",
+  "more_workspace_members": "加载更多工作区成员",
+  "members_failed": "无法加载成员。",
+  "load_before_edit": "请先在上方加载全部项目成员，再编辑成员。",
+  "leader_help": "负责人自动加入项目。更换负责人后，原负责人仍是项目成员。"
 }

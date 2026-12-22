@@ -32,6 +32,7 @@ import type { UpdateProjectInput } from '../dtos/update-project.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectRepository } from '../repositories/project.repository.js';
 import { assertValidProjectPriorityFilters } from '../utils/assert-valid-project-priority-filters.util.js';
+import { ProjectMemberService } from './project-member.service.js';
 
 @Injectable()
 export class ProjectService {
@@ -41,6 +42,7 @@ export class ProjectService {
     private readonly customFieldService: CustomFieldService,
     private readonly projectStatusService: ProjectStatusService,
     private readonly fileMarkdownService: FileMarkdownService,
+    private readonly projectMemberService: ProjectMemberService,
     private readonly cm: ConnectionManager,
   ) {}
 
@@ -80,9 +82,12 @@ export class ProjectService {
       authorize('read', ProjectLabel);
     }
     assertValidProjectPriorityFilters(args);
-    assertValidFilterUuids(args.filter, ['status.id'], args.query, [
-      'status_id',
-    ]);
+    assertValidFilterUuids(
+      args.filter,
+      ['status.id', 'leader.id'],
+      args.query,
+      ['status_id', 'leader_id'],
+    );
   }
 
   private projectsWhere(
@@ -114,7 +119,14 @@ export class ProjectService {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor();
-      const { customFields, statusId, description, ...fields } = input;
+      const {
+        customFields,
+        statusId,
+        description,
+        leaderId,
+        memberIdsToAdd,
+        ...fields
+      } = input;
       const status =
         statusId === undefined
           ? await this.projectStatusService.requireFirstActive(workspaceId)
@@ -126,16 +138,23 @@ export class ProjectService {
         description == null
           ? null
           : await this.fileMarkdownService.persist(description);
-      const project = this.projectRepository.create({
-        ...fields,
-        description: content?.markdown ?? null,
-        status,
-        workspace: workspaceId,
-        createdBy: actor,
-        lastModifiedAt: new Date(),
-        lastModifiedBy: actor,
-      });
+      const project = this.projectRepository.create(
+        {
+          ...fields,
+          description: content?.markdown ?? null,
+          status,
+          workspace: workspaceId,
+          createdBy: actor,
+          lastModifiedAt: new Date(),
+          lastModifiedBy: actor,
+        },
+        { persist: false },
+      );
       authorize('create', project);
+      await this.projectMemberService.apply(project, {
+        leaderId,
+        memberIdsToAdd,
+      });
       await this.customFieldService.applyValueChanges(
         project,
         customFields ?? [],
@@ -159,7 +178,20 @@ export class ProjectService {
       this.em.transactional(
         async () => {
           const project = await this.requireWritableProject(workspaceId, id);
-          const { customFields, statusId, description, ...fields } = input;
+          const {
+            customFields,
+            statusId,
+            description,
+            leaderId,
+            memberIdsToAdd,
+            memberIdsToRemove,
+            ...fields
+          } = input;
+          await this.projectMemberService.apply(project, {
+            leaderId,
+            memberIdsToAdd,
+            memberIdsToRemove,
+          });
           if (statusId !== undefined) {
             const status = await this.projectStatusService.requireAssignable(
               workspaceId,

@@ -25,7 +25,12 @@ import {
 } from "../../hooks/use-priority-options";
 
 const projectQuery = graphql(`
-  query WorkspaceProject($projectId: ID!, $after: String) {
+  query WorkspaceProject(
+    $projectId: ID!
+    $after: String
+    $withMembers: Boolean!
+    $memberAfter: String
+  ) {
     project(id: $projectId) {
       id
       name
@@ -33,6 +38,22 @@ const projectQuery = graphql(`
       startDate
       targetDate
       priority
+      leader @include(if: $withMembers) {
+        id
+        name
+      }
+      members(first: 30, after: $memberAfter) @include(if: $withMembers) {
+        edges {
+          node {
+            id
+            name
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
       status {
         id
         name
@@ -99,12 +120,41 @@ function ProjectDetails({
   const priority = usePriorityOptions();
   const [editing, setEditing] = useState(false);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
-  const { data, loading, error, refetch } = useQuery(projectQuery, {
-    variables: { projectId, after: cursors.at(-1) },
+  const [membersFailed, setMembersFailed] = useState(false);
+  const { data, loading, error, refetch, fetchMore } = useQuery(projectQuery, {
+    variables: {
+      projectId,
+      withMembers: ability.can("read", "WorkspaceMember"),
+      after: cursors.at(-1),
+    },
     context: { headers: { "x-workspace": workspaceSelector } },
     fetchPolicy: "no-cache",
   });
   const project = data?.project;
+  const members = project?.members;
+  async function loadMembers() {
+    setMembersFailed(false);
+    try {
+      await fetchMore({
+        variables: { memberAfter: members?.pageInfo.endCursor },
+        updateQuery(previous, { fetchMoreResult }) {
+          const next = fetchMoreResult.project?.members;
+          if (!previous.project?.members || !next) return previous;
+          return {
+            project: {
+              ...previous.project,
+              members: {
+                ...next,
+                edges: [...previous.project.members.edges, ...next.edges],
+              },
+            },
+          };
+        },
+      });
+    } catch {
+      setMembersFailed(true);
+    }
+  }
   const selectedPriority = priority.options.find(
     ({ value }) => value === String(project?.priority ?? unsetPriority),
   );
@@ -164,6 +214,35 @@ function ProjectDetails({
                       />
                     </dd>
                   </div>
+                )}
+                {members && (
+                  <>
+                    <div className="flex gap-2">
+                      <dt className="font-medium">{t("leader")}</dt>
+                      <dd>{project.leader?.name ?? t("no_leader")}</dd>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <dt className="font-medium">{t("members")}</dt>
+                      <dd>
+                        {members.edges
+                          .map(({ node }) => node.name)
+                          .join(", ") || t("no_members")}
+                        {members.pageInfo.hasNextPage && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={loading}
+                            onClick={() => void loadMembers()}
+                          >
+                            {t("more_project_members")}
+                          </Button>
+                        )}
+                        {membersFailed && (
+                          <span role="alert">{t("members_failed")}</span>
+                        )}
+                      </dd>
+                    </div>
+                  </>
                 )}
               </dl>
               {project.trashedAt && (
