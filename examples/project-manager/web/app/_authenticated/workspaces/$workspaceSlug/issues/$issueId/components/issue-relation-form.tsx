@@ -68,11 +68,13 @@ export function IssueRelationForm({
   issueId,
   relation,
   onSaved,
+  onDuplicate,
   onCancel,
 }: {
   issueId: string;
   relation: EditableRelationItem | null;
   onSaved: () => Promise<void>;
+  onDuplicate?: (relatedIssueId: string) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useTranslation(["issue", "common"]);
@@ -146,7 +148,9 @@ export function IssueRelationForm({
         relatedIssueId,
         relationType,
       );
-      if (relation) {
+      if (onDuplicate) {
+        await onDuplicate(relatedIssueId);
+      } else if (relation) {
         await update({ variables: { id: relation.id, input } });
       } else {
         await create({ variables: { input } });
@@ -163,22 +167,27 @@ export function IssueRelationForm({
     <div className="space-y-3 rounded-md border p-3">
       <FieldSet disabled={pending}>
         <FormLayout>
-          <FormLayoutItem>
-            <Select<RelationPerspective>
-              label={t("relation_type")}
-              value={relationType}
-              onValueChange={(value) => {
-                if (value) setRelationType(value);
-              }}
-              items={[
-                { value: "BLOCKS", label: t("relation_blocks") },
-                { value: "BLOCKED_BY", label: t("relation_blocked_by") },
-                { value: "RELATED", label: t("relation_related") },
-                { value: "DUPLICATE", label: t("relation_duplicate") },
-                { value: "DUPLICATED_BY", label: t("relation_duplicated_by") },
-              ]}
-            />
-          </FormLayoutItem>
+          {!onDuplicate && (
+            <FormLayoutItem>
+              <Select<RelationPerspective>
+                label={t("relation_type")}
+                value={relationType}
+                onValueChange={(value) => {
+                  if (value) setRelationType(value);
+                }}
+                items={[
+                  { value: "BLOCKS", label: t("relation_blocks") },
+                  { value: "BLOCKED_BY", label: t("relation_blocked_by") },
+                  { value: "RELATED", label: t("relation_related") },
+                  { value: "DUPLICATE", label: t("relation_duplicate") },
+                  {
+                    value: "DUPLICATED_BY",
+                    label: t("relation_duplicated_by"),
+                  },
+                ]}
+              />
+            </FormLayoutItem>
+          )}
           <FormLayoutItem>
             <Input
               label={t("search_related_issue")}

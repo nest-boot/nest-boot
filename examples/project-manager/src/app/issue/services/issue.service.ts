@@ -48,6 +48,7 @@ import { IssueRelationRepository } from '../repositories/issue-relation.reposito
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
+import { triageVisibility } from '../utils/triage-visibility.util.js';
 import { CycleService } from './cycle.service.js';
 import { IssueOrderService } from './issue-order.service.js';
 
@@ -171,7 +172,7 @@ export class IssueService {
             customFields,
             ...fields
           } = input;
-          const status = await this.issueStatusService.requireInWorkspace(
+          const status = await this.issueStatusService.resolveForCreation(
             id,
             statusId,
           );
@@ -333,6 +334,10 @@ export class IssueService {
                 cycleId === undefined
                   ? issue.cycle
                   : await this.cycleService.requireAssignable(current, cycleId),
+              triageSnoozedUntil:
+                nextStatus.type === IssueStatusType.TRIAGE
+                  ? issue.triageSnoozedUntil
+                  : null,
               project,
               parent: parentChanged ? resolvedParent : issue.parent,
               subIssuePosition,
@@ -391,7 +396,9 @@ export class IssueService {
     return {
       $and: [
         { workspace: id },
-        trashVisibility(args.includeTrashed, args.includeArchived),
+        args.triage
+          ? triageVisibility(args.triage)
+          : trashVisibility(args.includeTrashed, args.includeArchived),
       ],
     };
   }

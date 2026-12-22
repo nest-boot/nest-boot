@@ -15,6 +15,7 @@ import { WorkspaceDate } from "../../components/workspace-date";
 import { workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
 import { useWorkspaceToday } from "../../hooks/use-workspace-today";
+import { TriageActions } from "../../triage/triage-actions";
 import { useIssueStatusName } from "../components/use-issue-status-name";
 import { IssueComments } from "./components/issue-comments";
 import { IssueDescriptionFiles } from "./components/issue-description-files";
@@ -46,6 +47,7 @@ const issueQuery = graphql(`
         id
         number
       }
+      triageSnoozedUntil
       parent {
         id
         number
@@ -108,6 +110,12 @@ function IssueDetails({ issueId }: { issueId: string }) {
   const issue = data?.issue;
   const duplicateOf = issue?.duplicateRelations.edges[0]?.node.relatedIssue;
   const writable = !!issue && !issue.archivedAt && !issue.trashedAt;
+  const snoozed =
+    !!issue?.triageSnoozedUntil &&
+    Date.parse(issue.triageSnoozedUntil) > Date.now();
+  async function refreshIssue() {
+    await refetch();
+  }
   const dateTimeFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -232,6 +240,32 @@ function IssueDetails({ issueId }: { issueId: string }) {
             </dl>
           )}
           {issue?.description && <Markdown>{issue.description}</Markdown>}
+          {writable && issue.status.type === "TRIAGE" && (
+            <section aria-label={t("status_triage")} className="space-y-2">
+              <Link
+                className="text-sm underline"
+                to="/workspaces/$workspaceSlug/triage"
+                params={{ workspaceSlug: workspace.slug }}
+              >
+                {t("status_triage")}
+              </Link>
+              {snoozed && issue.triageSnoozedUntil && (
+                <div className="text-muted-foreground text-sm">
+                  {t("triage.snoozed")} ·{" "}
+                  <time dateTime={issue.triageSnoozedUntil}>
+                    {dateTimeFormat.format(new Date(issue.triageSnoozedUntil))}
+                  </time>
+                </div>
+              )}
+              {ability.can("update", "Issue") && (
+                <TriageActions
+                  issueId={issueId}
+                  snoozed={snoozed}
+                  refresh={refreshIssue}
+                />
+              )}
+            </section>
+          )}
         </PageLayoutSection>
         {issue && (
           <>
@@ -241,13 +275,15 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   issueId={issueId}
                   editable={writable && ability.can("update", "Issue")}
                   canCreate={writable && ability.can("create", "Issue")}
-                  onChanged={async () => {
-                    await refetch();
-                  }}
+                  onChanged={refreshIssue}
                 />
                 {(ability.can("read", "Comment") ||
                   (writable && ability.can("create", "Comment"))) && (
-                  <IssueComments issueId={issueId} writable={writable} />
+                  <IssueComments
+                    issueId={issueId}
+                    writable={writable}
+                    onCreated={snoozed ? refreshIssue : undefined}
+                  />
                 )}
               </div>
             </PageLayoutSection>
@@ -256,9 +292,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
                 <IssueRelations
                   issueId={issueId}
                   editable={writable && ability.can("update", "Issue")}
-                  onChanged={async () => {
-                    await refetch();
-                  }}
+                  onChanged={refreshIssue}
                 />
                 {ability.can("read", "IssueLabel") && (
                   <IssueLabels

@@ -77,9 +77,11 @@ const deleteComment = graphql(`
 export function IssueComments({
   issueId,
   writable,
+  onCreated,
 }: {
   issueId: string;
   writable: boolean;
+  onCreated?: () => Promise<void>;
 }) {
   const { t, i18n } = useTranslation(["issue", "common"]);
   const workspace = useSelectedWorkspaceContext();
@@ -218,6 +220,7 @@ export function IssueComments({
           onSaved={async () => {
             setRevision((previous) => previous + 1);
             if (canRead) await refetch();
+            await onCreated?.();
           }}
         />
       )}

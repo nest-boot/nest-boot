@@ -590,6 +590,45 @@ unset. On update, omit it to keep the current value or pass `null` to clear it.
 Transitioning an issue across `IssueStatus.type` categories automatically maintains `startedAt`, `completedAt`, and `canceledAt` (recording when active work starts, when work finishes or is canceled, preserving earlier start timestamps when transitioning within active/done or from started to canceled, and clearing superseded completion/cancellation or reset timestamps).
 Issues also support a same-workspace `parent` / `children` hierarchy (enforcing cycle rejection and decoupled `subIssuePosition` ordering via `moveSubIssue`) and typed canonical `IssueRelation` links (`BLOCKS`, `RELATED`, and `DUPLICATE`, exposed via `relations` / `inverseRelations`, with `DUPLICATE` automatically moving the source issue to a status of type `IssueStatusType.DUPLICATE`).
 
+**Workspace triage**
+
+In the workspace sidebar, open **Triage** and choose **Enable triage** as an admin
+or owner. This adds a status of type `TRIAGE`. A custom status in that category
+also enables intake. From the inbox, choose **New issue** to submit a report.
+Integrations with `issue:write` can submit through GraphQL by omitting `statusId`.
+
+```graphql
+mutation SubmitReport {
+  createIssue(input: { title: "Sign-in fails on mobile" }) {
+    id
+    number
+  }
+}
+```
+
+The first active triage status in workspace order receives the report. If the
+workspace has no active triage status, supply an explicit `statusId` or enable
+triage first. Explicit status choices and the regular issue form keep their
+existing behavior.
+
+Use `issues(first: 20, triage: READY)` and `issuesCount(triage: READY)` for
+pending reviews. Use `SNOOZED` for deferred reports. Both views exclude
+archived and trashed issues. Open an issue to read the description and comment.
+With `issue:write`, use `triageIssue(id: $id, input: $input)` to act on an
+active triage issue.
+
+| Action      | Effect                                                                                  |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `ACCEPT`    | Move to the first active backlog status, falling back to an unstarted status.           |
+| `DECLINE`   | Move to the first active canceled status.                                               |
+| `DUPLICATE` | Set `relatedIssueId` to link the original and move the report to duplicate or canceled. |
+| `SNOOZE`    | Set `until` to a future date and time to defer review for the whole workspace.          |
+| `UNSNOOZE`  | Return the report to the ready queue immediately.                                       |
+
+The server checks `triageSnoozedUntil` at query time. The inbox refreshes every
+30 seconds. An issue update or a new comment by someone who can edit the issue
+clears the snooze early. Issue history records the deadline and status changes.
+
 Each workspace starts with one project status in each of the five lifecycle categories.
 Workspace admins manage the statuses from **Project statuses**. `Workspace.projectStatuses`
 lists the available choices. `Project.status` is required, and omitting `statusId` when
@@ -693,7 +732,8 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 ### P3: Saved views, favorites, label groups, and triage
 
 - [ ] **`CustomView` and `Favorite`**: Persist filter and sort presets as personal or workspace-shared views (following `AgentSkill`'s personal-by-default / `shared: true` RLS model) with sidebar favorites.
-- [ ] **`Triage` intake workflow and label groups**: Activate `IssueStatusType.TRIAGE` intake rules and actions (accept, decline, snooze) for inbound/API-created issues, and add mutually exclusive parent label groups for `IssueLabel`.
+- [x] **Workspace triage** supports inbound API submissions, acceptance, decline, duplicate links and shared snoozing.
+- [ ] **Label groups** will support mutually exclusive parent groups for `IssueLabel`.
 
 ### P4: Realtime sync, webhooks, and Git integration
 

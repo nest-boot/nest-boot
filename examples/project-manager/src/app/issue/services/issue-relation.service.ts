@@ -81,6 +81,7 @@ export class IssueRelationService {
   async createIssueRelation(
     workspace: Workspace | null,
     input: CreateIssueRelationInput,
+    options?: { requireTriage: boolean },
   ): Promise<IssueRelation> {
     const current = requireWorkspace(workspace);
     if (input.issueId === input.relatedIssueId) {
@@ -96,6 +97,12 @@ export class IssueRelationService {
             input.issueId,
             input.relatedIssueId,
           );
+          if (
+            options?.requireTriage &&
+            subjectIssue.status.getEntity().type !== IssueStatusType.TRIAGE
+          ) {
+            throw new ConflictException('This issue is no longer in triage');
+          }
           const { sourceIssue, targetIssue, canonicalType } =
             canonicalizeIssueRelation(subjectIssue, otherIssue, input.type);
 
@@ -337,6 +344,7 @@ export class IssueRelationService {
         const now = new Date();
         this.issueRepository.assign(sourceIssue, {
           status: targetStatus,
+          triageSnoozedUntil: null,
           ...resolveIssueLifecycleTimestamps(
             targetStatus.type,
             sourceIssue,

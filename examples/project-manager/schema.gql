@@ -1046,8 +1046,10 @@ input CreateIssueInput {
   """
   projectId: ID
 
-  """The UUID of the issue status for the issue."""
-  statusId: ID!
+  """
+  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
+  """
+  statusId: ID
 
   """The issue title, trimmed and between 1 and 240 characters."""
   title: String!
@@ -1999,6 +2001,11 @@ type Issue implements HasCustomFields {
     `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
+
+    """
+    Restricts results to the specified triage queue. Always excludes archived and trashed issues.
+    """
+    triage: IssueTriageView
   ): IssueConnection!
 
   """
@@ -2313,6 +2320,11 @@ type Issue implements HasCustomFields {
   """
   trashedBy: WorkspaceMember
 
+  """
+  UTC time when this issue returns to the triage inbox. Past timestamps are no longer snoozed.
+  """
+  triageSnoozedUntil: DateTime
+
   """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
@@ -2511,6 +2523,9 @@ type IssueHistory implements HasCustomFields {
   The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace.
   """
   trashedBy: WorkspaceMember
+
+  """Recorded triage snooze deadline, in UTC, or null."""
+  triageSnoozedUntil: DateTime
 }
 
 """A page of snapshots for a single issue."""
@@ -2875,6 +2890,11 @@ type IssueStatus {
     `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
+
+    """
+    Restricts results to the specified triage queue. Always excludes archived and trashed issues.
+    """
+    triage: IssueTriageView
   ): IssueConnection!
 
   """
@@ -2977,6 +2997,33 @@ enum IssueStatusType {
   Planned open category for issues ready to be picked up next; clears `startedAt`, `completedAt`, and `canceledAt`.
   """
   UNSTARTED
+}
+
+"""A decision on an active issue in the workspace triage inbox."""
+enum IssueTriageAction {
+  """Move to the first active backlog or unstarted status."""
+  ACCEPT
+
+  """Move to the first active canceled status."""
+  DECLINE
+
+  """Link to an original issue and move to duplicate or canceled."""
+  DUPLICATE
+
+  """Hide from the ready queue until a future time."""
+  SNOOZE
+
+  """Return to the ready queue immediately."""
+  UNSNOOZE
+}
+
+"""A workspace triage inbox view evaluated at query time."""
+enum IssueTriageView {
+  """Issues awaiting review, including expired snoozes."""
+  READY
+
+  """Issues snoozed until a future time."""
+  SNOOZED
 }
 
 """
@@ -3718,6 +3765,17 @@ type Mutation {
   stopImpersonating: User
 
   """
+  Review an active issue in the workspace triage inbox. Fails if the issue has already left triage.
+  """
+  triageIssue(
+    """The UUID of the issue under review."""
+    id: ID!
+
+    """The triage decision to apply."""
+    input: TriageIssueInput!
+  ): Issue!
+
+  """
   Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.
   """
   unarchiveIssue(
@@ -4285,6 +4343,11 @@ type Project implements HasCustomFields {
     `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
+
+    """
+    Restricts results to the specified triage queue. Always excludes archived and trashed issues.
+    """
+    triage: IssueTriageView
   ): IssueConnection!
 
   """
@@ -5081,6 +5144,11 @@ type Query {
     `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
+
+    """
+    Restricts results to the specified triage queue. Always excludes archived and trashed issues.
+    """
+    triage: IssueTriageView
   ): IssueConnection!
 
   """
@@ -5109,6 +5177,11 @@ type Query {
     `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
+
+    """
+    Restricts results to the specified triage queue. Always excludes archived and trashed issues.
+    """
+    triage: IssueTriageView
   ): Count!
 
   """
@@ -6229,6 +6302,18 @@ input TemporaryFileUploadInput {
   name: String!
 }
 
+"""A triage decision and any details required by the action."""
+input TriageIssueInput {
+  """The decision to apply to this issue."""
+  action: IssueTriageAction!
+
+  """The original issue UUID, required only for DUPLICATE."""
+  relatedIssueId: ID
+
+  """Future UTC deadline, required only for SNOOZE."""
+  until: DateTime
+}
+
 """Payload returned after lifting a ban on a platform user account."""
 type UnbanUserPayload {
   """ID of the unbanned user account."""
@@ -6359,7 +6444,9 @@ input UpdateIssueInput {
   """
   projectId: ID
 
-  """The UUID of the issue status for the issue."""
+  """
+  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
+  """
   statusId: ID
 
   """The issue title, trimmed and between 1 and 240 characters."""

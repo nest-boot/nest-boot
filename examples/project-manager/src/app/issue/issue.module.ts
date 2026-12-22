@@ -18,6 +18,8 @@ import { Issue } from './entities/issue.entity.js';
 import { IssueDescriptionFile } from './entities/issue-description-file.entity.js';
 import { IssueHistory } from './entities/issue-history.entity.js';
 import { IssueRelationType } from './enums/issue-relation-type.enum.js';
+import { IssueTriageAction } from './enums/issue-triage-action.enum.js';
+import { IssueTriageView } from './enums/issue-triage-view.enum.js';
 import { CycleRepository } from './repositories/cycle.repository.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
@@ -27,6 +29,7 @@ import { IssueResolver } from './resolvers/issue.resolver.js';
 import { IssueHistoryResolver } from './resolvers/issue-history.resolver.js';
 import { IssueRelationResolver } from './resolvers/issue-relation.resolver.js';
 import { IssueStatusIssuesResolver } from './resolvers/issue-status-issues.resolver.js';
+import { IssueTriageResolver } from './resolvers/issue-triage.resolver.js';
 import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
 import { CycleScheduler } from './schedulers/cycle.scheduler.js';
 import { IssueRetentionScheduler } from './schedulers/issue-retention.scheduler.js';
@@ -36,6 +39,7 @@ import { IssueHistoryService } from './services/issue-history.service.js';
 import { IssueLifecycleService } from './services/issue-lifecycle.service.js';
 import { IssueOrderService } from './services/issue-order.service.js';
 import { IssueRelationService } from './services/issue-relation.service.js';
+import { IssueTriageService } from './services/issue-triage.service.js';
 import { ArchiveIssueTool } from './tools/archive-issue.tool.js';
 import { CountIssuesTool } from './tools/count-issues.tool.js';
 import { CreateIssueTool } from './tools/create-issue.tool.js';
@@ -72,7 +76,9 @@ const tools = [
 
 @Module({
   imports: [
-    GraphQLModule.forFeature({ enums: [IssueRelationType] }),
+    GraphQLModule.forFeature({
+      enums: [IssueRelationType, IssueTriageAction, IssueTriageView],
+    }),
     DatabaseModule,
     HistoryModule.forFeature([IssueHistory]),
     CustomFieldModule.forFeature([Issue]),
@@ -99,6 +105,8 @@ const tools = [
     IssueOrderService,
     IssueRelationService,
     IssueResolver,
+    IssueTriageResolver,
+    IssueTriageService,
     IssueHistoryResolver,
     IssueRelationResolver,
     ProjectIssuesResolver,
