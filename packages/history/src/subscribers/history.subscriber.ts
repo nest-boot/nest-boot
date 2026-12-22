@@ -5,25 +5,20 @@ import {
   MikroORM,
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
-import type { BaseEntity, EntityPrimaryKey } from "@nest-boot/database";
+import type { BaseEntity } from "@nest-boot/database";
 import { Inject, Injectable } from "@nestjs/common";
+import { v7 } from "uuid";
 
 import type { HistoryDefinition } from "../interfaces/history-definition.interface.js";
 import { HISTORY_DEFINITION } from "../utils/create-history-entity.util.js";
 import { snapshotQuery } from "../utils/snapshot-query.util.js";
-
-interface Registration {
-  fields: string[];
-  sql: string;
-  generateId: EntityPrimaryKey["generate"];
-}
 
 /** Captures inserts and updates to tracked properties during a unit-of-work flush. */
 @Injectable()
 export class HistorySubscriber implements EventSubscriber<BaseEntity> {
   private readonly registrations = new Map<
     EntityCtor<BaseEntity>,
-    Map<EntityCtor<BaseEntity>, Registration>
+    Map<EntityCtor<BaseEntity>, HistoryDefinition & { sql: string }>
   >();
 
   constructor(@Inject(MikroORM) private readonly orm: MikroORM) {
@@ -33,7 +28,7 @@ export class HistorySubscriber implements EventSubscriber<BaseEntity> {
   /**
    * Binds a concrete snapshot class once, even across multiple feature imports.
    * @param history - Concrete entity derived from createHistoryEntity.
-   * @throws {TypeError} If the class lacks a snapshot mapping or ID generator.
+   * @throws {TypeError} If the class does not describe a snapshot.
    */
   register(history: EntityCtor<BaseEntity>) {
     const definition = Reflect.getMetadata(HISTORY_DEFINITION, history) as
@@ -44,26 +39,18 @@ export class HistorySubscriber implements EventSubscriber<BaseEntity> {
         `${history.name} must extend createHistoryEntity(source)`,
       );
     }
-    const { source, fields } = definition;
+    const { source } = definition;
     const metadata = this.orm.getMetadata();
-    const snapshot = metadata.get(history);
-    // BaseEntity and feature-specific keys both install a zero-argument generator.
-    const generateId = snapshot.properties.id.onCreate as
-      | EntityPrimaryKey["generate"]
-      | undefined;
-    if (!generateId) {
-      throw new TypeError(`${history.name} requires an ID generator`);
-    }
     const sql = snapshotQuery(
       this.orm.em.getDriver().getPlatform(),
       metadata.get(source),
-      snapshot,
+      metadata.get(history),
       definition,
     );
     if (!this.registrations.has(source)) {
       this.registrations.set(source, new Map());
     }
-    this.registrations.get(source)?.set(history, { fields, sql, generateId });
+    this.registrations.get(source)?.set(history, { ...definition, sql });
   }
 
   /**
@@ -95,7 +82,7 @@ export class HistorySubscriber implements EventSubscriber<BaseEntity> {
     if (!registered) {
       return;
     }
-    for (const { sql, fields, generateId } of registered.values()) {
+    for (const { sql, fields } of registered.values()) {
       const changedFields = payload
         ? fields.filter((field) => Object.hasOwn(payload, field))
         : fields;
@@ -105,11 +92,7 @@ export class HistorySubscriber implements EventSubscriber<BaseEntity> {
       // eslint-disable-next-line nest-boot/database-no-raw-sql -- Copy the persisted snapshot in the source transaction without recursively flushing.
       await (em as SqlEntityManager).execute(
         sql,
-        [
-          generateId(),
-          em.getPlatform().marshallArray(changedFields),
-          entity.id,
-        ],
+        [v7(), em.getPlatform().marshallArray(changedFields), entity.id],
         "run",
       );
     }

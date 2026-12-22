@@ -9,6 +9,7 @@ import {
   TenantManyToOne,
 } from "@nest-boot/database";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { version } from "uuid";
 
 import { createHistoryEntity, HistoryModule } from "../../src/index.js";
 
@@ -75,11 +76,60 @@ class TitleHistory extends createHistoryEntity(Issue, { include: ["title"] }) {}
 @Entity()
 class MemberHistory extends createHistoryEntity(Member) {}
 
+it("rejects a conflicting snapshot key before the first write", async () => {
+  const app = Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        entities: [Member],
+      }),
+      HistoryModule.forFeature([MemberHistory]),
+      DatabaseModule.forFeature({
+        entities: [MemberHistory],
+        primaryKey: { type: "bigint", generate: () => "1" },
+      }),
+    ],
+  });
+  await expect(app.compile()).rejects.toThrow(
+    /Conflicting primaryKey registrations for MemberHistory/,
+  );
+});
+
+it.each([
+  ["bigint", "9007199254740993"],
+  ["text", "member-1"],
+] as const)("uses UUIDv7 snapshots for a %s source key", async (type, id) => {
+  const app = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({ driver: PgliteDriver, dbName: "memory://" }),
+      DatabaseModule.forFeature({
+        entities: [Member],
+        primaryKey: { type, generate: () => id },
+      }),
+      HistoryModule.forFeature([MemberHistory]),
+    ],
+  }).compile();
+  try {
+    await app.init();
+    const orm = app.get<MikroORM<PgliteDriver>>(MikroORM);
+    await orm.schema.create();
+    const em = orm.em.fork();
+    em.create(Member, { name: "Ada" });
+    await em.flush();
+    em.clear();
+    const snapshot = await em.findOneOrFail(MemberHistory, { source: id });
+    expect(version(snapshot.id)).toBe(7);
+    expect(snapshot.source.id).toBe(id);
+  } finally {
+    await app.close();
+  }
+});
+
 describe("HistoryModule", () => {
   let app: TestingModule;
   let orm: MikroORM<PgliteDriver>;
   beforeAll(async () => {
-    let nextId = 9007199254740993n;
     app = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
@@ -89,14 +139,6 @@ describe("HistoryModule", () => {
         }),
         HistoryModule.forFeature([IssueHistory]),
         HistoryModule.forFeature([MemberHistory, TitleHistory]),
-        DatabaseModule.forFeature({
-          entities: [MemberHistory],
-          primaryKey: { type: "bigint", generate: () => String(nextId++) },
-        }),
-        DatabaseModule.forFeature({
-          entities: [TitleHistory],
-          primaryKey: { type: "text", generate: () => `title-${nextId++}` },
-        }),
       ],
     }).compile();
     await app.init();
@@ -143,10 +185,6 @@ describe("HistoryModule", () => {
     });
     await em.flush();
     expect(await em.count(MemberHistory, { source: member })).toBe(1);
-    const snapshot = await em.findOneOrFail(MemberHistory, { source: member });
-    expect(BigInt(snapshot.id)).toBeGreaterThan(
-      BigInt(Number.MAX_SAFE_INTEGER),
-    );
     issue.priority = 2;
     issue.secret = "edited";
     await em.flush();
@@ -178,10 +216,6 @@ describe("HistoryModule", () => {
       { orderBy: { createdAt: "asc", id: "asc" } },
     );
     expect(titles.map((row) => row.title)).toEqual(["First", "Updated"]);
-    expect(titles.map((row) => row.id)).toEqual([
-      expect.stringMatching(/^title-\d+$/),
-      expect.stringMatching(/^title-\d+$/),
-    ]);
     expect(titles[0]).not.toHaveProperty("priority");
     expect(snapshots[0].source.id).toBe(issue.id);
     expect(snapshots[0].workspace.id).toBe(workspace.id);
