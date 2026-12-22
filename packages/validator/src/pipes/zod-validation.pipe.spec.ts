@@ -16,10 +16,13 @@ describe("ZodValidationPipe", () => {
     const defaultModule = await Test.createTestingModule({
       providers: [ZodValidationPipe],
     }).compile();
-    expect(defaultModule.get(ZodValidationPipe)).toBeInstanceOf(
-      ZodValidationPipe,
-    );
-    await defaultModule.close();
+    try {
+      expect(defaultModule.get(ZodValidationPipe)).toBeInstanceOf(
+        ZodValidationPipe,
+      );
+    } finally {
+      await defaultModule.close();
+    }
 
     const customError = new BadRequestException("Injected error");
     const configuredModule = await Test.createTestingModule({
@@ -33,12 +36,15 @@ describe("ZodValidationPipe", () => {
         },
       ],
     }).compile();
-    await expect(
-      configuredModule
-        .get(ZodValidationPipe)
-        .transform({ email: "invalid" }, { type: "body", metatype: UserDto }),
-    ).rejects.toBe(customError);
-    await configuredModule.close();
+    try {
+      await expect(
+        configuredModule
+          .get(ZodValidationPipe)
+          .transform({ email: "invalid" }, { type: "body", metatype: UserDto }),
+      ).rejects.toBe(customError);
+    } finally {
+      await configuredModule.close();
+    }
   });
 
   it("parses decorated DTOs and passes unregistered values through", async () => {

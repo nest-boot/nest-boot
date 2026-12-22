@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 
-import { EntityManager, type EventArgs } from "@mikro-orm/core";
+import { EntityManager, type EventArgs, MikroORM } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 
-import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
 import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
 import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
-import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { resolveRequestPermissions } from "../../src/common/utils/resolve-request-permissions.util.js";
@@ -19,12 +19,7 @@ import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-op
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../../src/workspace/services/workspace.service.js";
-import {
-  createTestApiKeyService,
-  createTestAuthContext,
-} from "../fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 import {
   createSystemAccountTestHarness,
   SYSTEM_ACCOUNT_TEST_OPTIONS as options,
@@ -37,8 +32,9 @@ describe("system account and API-key lifecycle", () => {
   beforeAll(async () => {
     harness = await createSystemAccountTestHarness();
   });
+
   afterAll(async () => {
-    await harness?.orm.close();
+    await harness?.close();
   });
 
   it("recomputes grants after reducing the account ceiling and rejects disabled accounts and keys", async () => {
@@ -49,18 +45,14 @@ describe("system account and API-key lifecycle", () => {
         permissions: ["user:read"],
       }),
     );
-    await withKey(issued.apiKey, async (em) => {
+    await withKey(issued.apiKey, async (_em, activeModule) => {
       expect(
         resolveRequestPermissions(withAuthTestFeatures(options)).user,
       ).toEqual(["user:read"]);
       await expect(
-        new WorkspaceService(
-          testRepositories(em).workspace,
-          testRepositories(em).workspaceMember,
-          em,
-          options,
-          createTestAuthContext(em, options),
-        ).getPlatformWorkspace(otherWorkspace.id),
+        activeModule
+          .get(WorkspaceService)
+          .getPlatformWorkspace(otherWorkspace.id),
       ).rejects.toThrow(/not allowed/i);
     });
     await asAdministrator((accounts) =>
@@ -147,34 +139,31 @@ describe("system account and API-key lifecycle", () => {
     const operator = Object.assign(new User(), administrator, {
       roles: ["operator"],
     });
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const accounts = new SystemAccountService(
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-      );
-      await expect(
-        accounts.updateSystemAccount(issued.account.id, { enabled: true }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-      expect(
-        (
-          await orm.em
-            .fork({ disableContextResolution: true })
-            .findOneOrFail(SystemAccount, issued.account.id)
-        ).enabled,
-      ).toBe(false);
-      const narrowed = await accounts.updateSystemAccount(issued.account.id, {
-        enabled: true,
-        permissions: ["user:read"],
-      });
-      expect(narrowed.enabled).toBe(true);
-      expect(narrowed.permissions).toEqual(["user:read"]);
-      await accounts.updateSystemAccount(issued.account.id, { enabled: false });
-    }, operator);
+    await asAdministrator(
+      async (accounts) => {
+        await expect(
+          accounts.updateSystemAccount(issued.account.id, { enabled: true }),
+        ).rejects.toThrow(/exceed issuer permissions/i);
+        expect(
+          (
+            await orm.em
+              .fork({ disableContextResolution: true })
+              .findOneOrFail(SystemAccount, issued.account.id)
+          ).enabled,
+        ).toBe(false);
+        const narrowed = await accounts.updateSystemAccount(issued.account.id, {
+          enabled: true,
+          permissions: ["user:read"],
+        });
+        expect(narrowed.enabled).toBe(true);
+        expect(narrowed.permissions).toEqual(["user:read"]);
+        await accounts.updateSystemAccount(issued.account.id, {
+          enabled: false,
+        });
+      },
+      operator,
+      configuration,
+    );
     // Revocation stays available even if the administrator cannot re-grant the account's permissions.
     await asAdministrator((accounts) =>
       accounts.updateSystemAccount(issued.account.id, {
@@ -182,27 +171,22 @@ describe("system account and API-key lifecycle", () => {
         permissions: ["user:read", "workspace:read-any"],
       }),
     );
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const accounts = new SystemAccountService(
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-      );
-      expect(
-        (
-          await accounts.updateSystemAccount(issued.account.id, {
-            enabled: false,
-          })
-        ).enabled,
-      ).toBe(false);
-      await expect(
-        accounts.updateSystemAccount(issued.account.id, { enabled: true }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-    }, operator);
+    await asAdministrator(
+      async (accounts) => {
+        expect(
+          (
+            await accounts.updateSystemAccount(issued.account.id, {
+              enabled: false,
+            })
+          ).enabled,
+        ).toBe(false);
+        await expect(
+          accounts.updateSystemAccount(issued.account.id, { enabled: true }),
+        ).rejects.toThrow(/exceed issuer permissions/i);
+      },
+      operator,
+      configuration,
+    );
     await expect(withKey(issued.apiKey, () => null)).rejects.toThrow(
       /Invalid API key/,
     );
@@ -230,42 +214,33 @@ describe("system account and API-key lifecycle", () => {
       roles: ["operator"],
     });
     let changed = false;
-    orm.em.getEventManager().registerSubscriber({
-      getSubscribedEntities: () => [SystemAccount],
-      async onLoad({ entity, em }: EventArgs<SystemAccount>) {
-        if (!changed && entity.id === issued.account.id) {
-          changed = true;
-          // Reproduce a stored key changing after hydration, before the account lock.
-          // This uses a database write so a stale managed instance cannot satisfy the check.
-          await em.nativeUpdate(ApiKey, issued.entity.id, {
-            permissions: ["workspace:read-any"],
+    await asAdministrator(
+      async (_accounts, keys, _em, activeModule) => {
+        activeModule
+          .get(MikroORM)
+          .em.getEventManager()
+          .registerSubscriber({
+            getSubscribedEntities: () => [SystemAccount],
+            async onLoad({ entity, em }: EventArgs<SystemAccount>) {
+              if (!changed && entity.id === issued.account.id) {
+                changed = true;
+                // Reproduce a stored key changing after hydration, before the account lock.
+                // This uses a database write so a stale managed instance cannot satisfy the check.
+                await em.nativeUpdate(ApiKey, issued.entity.id, {
+                  permissions: ["workspace:read-any"],
+                });
+              }
+            },
           });
-        }
+        await expect(
+          keys.updateSystemApiKey(issued.entity.id, {
+            expiresAt: new Date(Date.now() + 60000),
+          }),
+        ).rejects.toThrow(/exceed issuer permissions/i);
       },
-    });
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const keys = new SystemApiKeyService(
-        testRepositories(em).systemApiKey,
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(configuration),
-        ),
-      );
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, {
-          expiresAt: new Date(Date.now() + 60000),
-        }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-    }, operator);
+      operator,
+      configuration,
+    );
     expect(changed).toBe(true);
     expect(
       (await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)).revokedAt,
@@ -311,29 +286,30 @@ describe("system account and API-key lifecycle", () => {
             ? em.create(SystemApiKey, { ...data, systemAccount: owner })
             : em.create(WorkspaceApiKey, { ...data, member: owner });
       await em.persist(credential).flush();
-      const auth = new ApiKeyAuthenticationService(
-        testRepositories(em).apiKey,
-        testRepositories(em).systemAccount,
-        testRepositories(em).user,
-        testRepositories(em).workspaceMember,
-        em,
-        withAuthTestFeatures(options),
+      const auth = harness.module.get(ApiKeyAuthenticationService);
+      await RequestContext.run(
+        async () => {
+          RequestContext.set(EntityManager, em);
+          await expect(auth.validate(plaintext)).resolves.toMatchObject({
+            apiKey: { id: credential.id },
+          });
+          if (removal === "ORM") {
+            await em.remove(kind === "workspace" ? tenant : owner).flush();
+          } else if (kind === "user") {
+            await em.nativeDelete(User, owner.id);
+          } else if (kind === "system_account") {
+            await em.nativeDelete(SystemAccount, owner.id);
+          } else if (kind === "workspace") {
+            await em.nativeDelete(Workspace, tenant.id);
+          } else {
+            await em.nativeDelete(WorkspaceMember, owner.id);
+          }
+          await expect(auth.validate(plaintext)).rejects.toThrow(
+            "Invalid API key",
+          );
+        },
+        { type: "test", moduleRef: harness.module.get(ModuleRef) },
       );
-      await expect(auth.validate(plaintext)).resolves.toMatchObject({
-        apiKey: { id: credential.id },
-      });
-      if (removal === "ORM") {
-        await em.remove(kind === "workspace" ? tenant : owner).flush();
-      } else if (kind === "user") {
-        await em.nativeDelete(User, owner.id);
-      } else if (kind === "system_account") {
-        await em.nativeDelete(SystemAccount, owner.id);
-      } else if (kind === "workspace") {
-        await em.nativeDelete(Workspace, tenant.id);
-      } else {
-        await em.nativeDelete(WorkspaceMember, owner.id);
-      }
-      await expect(auth.validate(plaintext)).rejects.toThrow("Invalid API key");
       expect(await harness.orm.em.fork().count(ApiKey, credential.id)).toBe(0);
     },
   );
@@ -365,14 +341,8 @@ describe("system account and API-key lifecycle", () => {
   it("preserves the first revocation during concurrent requests and refreshes warmed authentication state", async () => {
     const { orm, administrator, asAdministrator, issue } = harness;
     const issued = await issue(["user:read"]);
-    const auth = new ApiKeyAuthenticationService(
-      testRepositories(orm.em.fork()).apiKey,
-      testRepositories(orm.em.fork()).systemAccount,
-      testRepositories(orm.em.fork()).user,
-      testRepositories(orm.em.fork()).workspaceMember,
-      orm.em.fork(),
-      withAuthTestFeatures(options),
-    );
+    const auth = harness.module.get(ApiKeyAuthenticationService);
+    const apiKeys = harness.module.get(ApiKeyService);
     await expect(auth.validate(issued.apiKey)).resolves.toMatchObject({
       apiKey: { id: issued.entity.id },
     });
@@ -391,10 +361,7 @@ describe("system account and API-key lifecycle", () => {
           [first, second].map((em, index) =>
             RequestContext.run(() => {
               RequestContext.set(EntityManager, em);
-              return createTestApiKeyService(
-                em,
-                withAuthTestFeatures(options),
-              ).revoke(snapshots[index]);
+              return apiKeys.revoke(snapshots[index]);
             }),
           ),
         ),
@@ -449,12 +416,12 @@ describe("system account and API-key lifecycle", () => {
     const em = orm.em.fork();
     const snapshot = await em.findOneOrFail(SystemApiKey, issued.entity.id);
     await orm.em.fork().nativeDelete(ApiKey, issued.entity.id);
+    const apiKeys = harness.module.get(ApiKeyService);
     await asAdministrator(async () => {
-      await expect(
-        createTestApiKeyService(em, withAuthTestFeatures(options)).revoke(
-          snapshot,
-        ),
-      ).rejects.toThrow("API key not found");
+      RequestContext.set(EntityManager, em);
+      await expect(apiKeys.revoke(snapshot)).rejects.toThrow(
+        "API key not found",
+      );
     });
     expect(snapshot.revokedAt).toBeNull();
     expect(await orm.em.fork().count(ApiKey, issued.entity.id)).toBe(0);
@@ -469,32 +436,20 @@ describe("system account and API-key lifecycle", () => {
         cannot("write", SystemApiKey, ["revokedAt"]);
       },
     };
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const keys = new SystemApiKeyService(
-        testRepositories(em).systemApiKey,
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(configuration),
-        ),
-      );
-      await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
-        /not allowed/i,
-      );
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, {
-          name: "Allowed audit edit",
-        }),
-      ).resolves.toMatchObject({ name: "Allowed audit edit" });
-    });
+    await asAdministrator(
+      async (_accounts, keys) => {
+        await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
+          /not allowed/i,
+        );
+        await expect(
+          keys.updateSystemApiKey(issued.entity.id, {
+            name: "Allowed audit edit",
+          }),
+        ).resolves.toMatchObject({ name: "Allowed audit edit" });
+      },
+      undefined,
+      configuration,
+    );
     expect(
       (await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)).revokedAt,
     ).toBeNull();
@@ -504,16 +459,12 @@ describe("system account and API-key lifecycle", () => {
   it("rolls back account deletion and cascaded key deletion together with the surrounding transaction", async () => {
     const { orm, asAdministrator, issue, withKey } = harness;
     const issued = await issue(["user:read"]);
-    await asAdministrator(async () => {
+    await asAdministrator(async (accounts) => {
       const em = orm.em.fork({ disableContextResolution: true });
       RequestContext.set(EntityManager, em);
       await expect(
         em.transactional(async (tx) => {
-          await new SystemAccountService(
-            testRepositories(tx).systemAccount,
-            tx,
-            withAuthTestFeatures(options),
-          ).deleteSystemAccount(issued.account.id);
+          await accounts.deleteSystemAccount(issued.account.id);
           expect(await tx.count(ApiKey, issued.entity.id)).toBe(0);
           throw new Error("Abort surrounding operation");
         }),
@@ -585,30 +536,20 @@ describe("system account and API-key lifecycle", () => {
         cannot("write", SystemApiKey, ["name"]);
       },
     };
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const keys = new SystemApiKeyService(
-        testRepositories(em).systemApiKey,
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(configuration),
-        ),
-      );
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, { name: "Forbidden rename" }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        keys.revokeSystemApiKey(issued.entity.id),
-      ).resolves.toMatchObject({ revokedAt: expect.any(Date) });
-    });
+    await asAdministrator(
+      async (_accounts, keys) => {
+        await expect(
+          keys.updateSystemApiKey(issued.entity.id, {
+            name: "Forbidden rename",
+          }),
+        ).rejects.toThrow(/not allowed/i);
+        await expect(
+          keys.revokeSystemApiKey(issued.entity.id),
+        ).resolves.toMatchObject({ revokedAt: expect.any(Date) });
+      },
+      undefined,
+      configuration,
+    );
     expect(
       (await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id)).name,
     ).toBe("Integration");

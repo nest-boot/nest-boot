@@ -6,7 +6,7 @@ import {
   RequestContextMiddleware,
   RequestContextMiddlewareManager,
 } from "@nest-boot/request-context";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
@@ -55,6 +55,8 @@ function getAuthProvider() {
   };
 }
 
+const modules: TestingModule[] = [];
+
 /**
  * Resolves the auth handler in a test container.
  * @param auth - Configured Better Auth instance.
@@ -92,6 +94,7 @@ async function createAuthModule(
       AuthHandlerMiddleware,
     ],
   }).compile();
+  modules.push(moduleRef);
   return moduleRef.get(AuthHandlerMiddleware);
 }
 
@@ -143,6 +146,12 @@ describe("AuthModule lifecycle", () => {
     mockMikroOrmAdapter.mockClear();
     mockToNodeHandler.mockClear();
     clearAuthTestEnv();
+  });
+
+  afterEach(async () => {
+    while (modules.length > 0) {
+      await modules.pop()?.close();
+    }
   });
 
   it("should coordinate Better Auth user deletion through one transaction", async () => {

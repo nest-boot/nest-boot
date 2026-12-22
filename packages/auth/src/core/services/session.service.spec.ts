@@ -1,7 +1,7 @@
 import { EntityManager } from "@mikro-orm/core";
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import { makeSignature } from "better-auth/crypto";
 import { parseCookie } from "cookie";
 
@@ -67,6 +67,8 @@ const authContext = {
   secret: "R4vWrEDXeeor7VzGzQsdbQobOFtv2nRrlhOVTGpOteA",
 };
 
+const modules: TestingModule[] = [];
+
 /**
  * Returns test service and its mocked dependencies.
  * @param api - Better Auth API implementation.
@@ -109,6 +111,7 @@ async function createService(
       },
     ],
   }).compile();
+  modules.push(moduleRef);
   return {
     api,
     em,
@@ -138,6 +141,11 @@ describe("SessionService", () => {
   beforeEach(() => {
     requestHeaders.delete("authorization");
     requestHeaders.set("cookie", "session=value");
+  });
+  afterEach(async () => {
+    while (modules.length > 0) {
+      await modules.pop()?.close();
+    }
   });
   it("binds upstream calls to the current session without bypassing native cache handling", async () => {
     const { service } = await createService();

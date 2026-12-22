@@ -113,8 +113,8 @@ Multi-tenant applications combine two complementary enforcement layers (see [Aut
 
 Enforced by `nest-boot/test-layout`:
 
-| Tier                 | File Location                                                   | Database / Dependencies                                                                  |
-| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| **Unit**             | Colocated `src/**/<stem>.spec.ts` (or `<stem>.<topic>.spec.ts`) | Pure domain logic and mocked unit boundaries; zero real I/O                              |
-| **Integration**      | `test/integration/*.spec.ts`                                    | Module wiring, SDL/schema checks, or fast in-memory PGlite (`pglite://memory`)           |
-| **End-to-End (E2E)** | `test/e2e/*.spec.ts`                                            | Full HTTP/GraphQL stack against real PostgreSQL (with non-superuser RLS roles) and Redis |
+| Tier                 | File Location                                                   | Database / Dependencies                                                                                                           |
+| -------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Unit**             | Colocated `src/**/<stem>.spec.ts` (or `<stem>.<topic>.spec.ts`) | Pure domain logic and mocked unit boundaries; zero real I/O                                                                       |
+| **Integration**      | `test/integration/*.spec.ts`                                    | `Test.createTestingModule` module wiring, SDL/schema checks, or fast in-memory PGlite (`PgliteDriver` with `dbName: "memory://"`) |
+| **End-to-End (E2E)** | `test/e2e/*.spec.ts`                                            | `Test.createTestingModule` full HTTP/GraphQL stack against real PostgreSQL (with non-superuser RLS roles), Redis, and S3          |

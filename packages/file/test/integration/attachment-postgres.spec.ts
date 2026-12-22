@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   type Connection,
+  EntityManager,
   IsolationLevel,
   MikroORM,
   type Ref,
@@ -16,10 +17,13 @@ import {
   WorkspaceManyToOne,
 } from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
-import { Test } from "@nestjs/testing";
+import { QueueManager } from "@nest-boot/queue";
+import { RequestContext } from "@nest-boot/request-context";
+import { ScheduleRegistry } from "@nest-boot/schedule";
+import { ModuleRef } from "@nestjs/core";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 
 import {
-  createFileMapping,
   File,
   FileModule,
   FileStatus,
@@ -28,9 +32,9 @@ import {
   WorkspaceFileModule,
 } from "../../src/index.js";
 import { ImportFileJob } from "../../src/jobs/import-file.job.js";
+import { FileRepository } from "../../src/repositories/file.repository.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 // Keep the PostgreSQL cases in one Vitest worker. MikroORM lists tables
 // across schemas before resolving their indexes, so dropping another test's
@@ -38,6 +42,31 @@ import { testRepositories } from "../fixtures/repositories.fixture.js";
 const postgresTest = it.runIf(
   /^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""),
 );
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/**
+ * Compiles and initializes a Nest testing module with Redis queue/schedule bootstrap disabled.
+ * @param builder - Nest testing module builder.
+ * @returns Initialized Nest testing module.
+ */
+async function initApp(builder: TestingModuleBuilder) {
+  const app = await builder
+    .overrideProvider(QueueManager)
+    .useValue({ getQueues: () => [], waitForStop: () => Promise.resolve() })
+    .overrideProvider(ScheduleRegistry)
+    .useValue({ get: () => undefined })
+    .compile();
+  try {
+    await app.init();
+    return app;
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
 
 /**
  * @param connection - PostgreSQL connection for creating the roles used by file policies.
@@ -69,26 +98,32 @@ postgresTest(
   "enforces business uniqueness and cascades native deletes and prevents rekeys",
   async () => {
     const schema = `file_owner_${randomUUID().replaceAll("-", "")}`;
-    const app = await Test.createTestingModule({
-      imports: [
-        DatabaseModule.forRoot({
-          schema,
-          ...createFileMapping([ReportFile, ReportImage], { user: false }),
-        }),
-      ],
-    }).compile();
-    const orm = app.get(MikroORM);
-    const em = orm.em.fork() as SqlEntityManager;
+    const app = await initApp(
+      Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            schema,
+            entities: [Report],
+          }),
+          FileModule.forRoot({ s3: { bucket: "test" } }),
+          FileModule.forFeature([ReportFile, ReportImage]),
+        ],
+      }),
+    );
+    let em: SqlEntityManager | undefined;
     try {
-      await ensureRoles(em.getConnection());
+      const orm = app.get(MikroORM);
+      em = orm.em.fork() as SqlEntityManager;
+      const rootEm = em;
+      await ensureRoles(rootEm.getConnection());
       await orm.schema.create();
       expect(await orm.schema.getUpdateSchemaSQL({ schema, wrap: false })).toBe(
         "",
       );
-      const workspace = em.create(Workspace, { name: "Reports" });
-      const destination = em.create(Workspace, { name: "Destination" });
-      const owner = em.create(Report, { workspace });
-      const file = em.create(WorkspaceFile, {
+      const workspace = rootEm.create(Workspace, { name: "Reports" });
+      const destination = rootEm.create(Workspace, { name: "Destination" });
+      const owner = rootEm.create(Report, { workspace });
+      const file = rootEm.create(WorkspaceFile, {
         workspace,
         filename: "report",
         storageKey: "report",
@@ -96,8 +131,8 @@ postgresTest(
         size: 10,
         status: FileStatus.READY,
       });
-      await em.flush();
-      const other = em.fork();
+      await rootEm.flush();
+      const other = rootEm.fork();
       const rekey = `update "${schema}".report set id = ? where id = ?`;
       const params = [randomUUID(), owner.id];
       const move = `update "${schema}".report set workspace_id = ? where id = ?`;
@@ -106,13 +141,13 @@ postgresTest(
         IsolationLevel.REPEATABLE_READ,
         IsolationLevel.SERIALIZABLE,
       ]) {
-        const stale = em.create(Report, { workspace });
-        await em.flush();
+        const stale = rootEm.create(Report, { workspace });
+        await rootEm.flush();
         await expect(
           other.transactional(
             async (reader) => {
               await reader.findOneOrFail(Report, stale.id);
-              await em.transactional((writer) => {
+              await rootEm.transactional((writer) => {
                 writer.create(ReportFile, {
                   workspace: workspace.id,
                   report: stale.id,
@@ -124,20 +159,20 @@ postgresTest(
             { isolationLevel },
           ),
         ).rejects.toMatchObject({ code: "40001" });
-        expect(await em.count(Report, { id: stale.id })).toBe(1);
-        expect(await em.count(ReportFile, { report: { id: stale.id } })).toBe(
-          1,
-        );
-        await em.nativeDelete(Report, stale.id);
+        expect(await rootEm.count(Report, { id: stale.id })).toBe(1);
+        expect(
+          await rootEm.count(ReportFile, { report: { id: stale.id } }),
+        ).toBe(1);
+        await rootEm.nativeDelete(Report, stale.id);
       }
-      em.create(ReportFile, { workspace, report: owner, file });
-      await em.flush();
-      const otherFile = em.create(WorkspaceFile, {
+      rootEm.create(ReportFile, { workspace, report: owner, file });
+      await rootEm.flush();
+      const otherFile = rootEm.create(WorkspaceFile, {
         workspace,
         filename: "other",
         status: FileStatus.READY,
       });
-      await em.flush();
+      await rootEm.flush();
       await expect(
         other.transactional((tx) => {
           tx.create(ReportFile, {
@@ -157,7 +192,7 @@ postgresTest(
       expect(await other.count(ReportFile)).toBe(0);
     } finally {
       try {
-        await em.execute(`drop schema if exists "${schema}" cascade`);
+        await em?.execute(`drop schema if exists "${schema}" cascade`);
       } finally {
         await app.close();
       }
@@ -170,21 +205,25 @@ postgresTest(
   async () => {
     const schema = `usage_${randomUUID().replaceAll("-", "")}`;
     const open = (images: boolean) =>
-      Test.createTestingModule({
-        imports: [
-          DatabaseModule.forRoot({
-            schema,
-            ...createFileMapping(
+      initApp(
+        Test.createTestingModule({
+          imports: [
+            DatabaseModule.forRoot({
+              schema,
+              entities: [Report],
+            }),
+            FileModule.forRoot({ s3: { bucket: "test" } }),
+            FileModule.forFeature(
               images ? [ReportFile, ReportImage] : [ReportFile],
-              { user: false },
             ),
-          }),
-        ],
-      }).compile();
+          ],
+        }),
+      );
     const initial = await open(false);
-    const orm = initial.get(MikroORM);
-    const em = orm.em.fork() as SqlEntityManager;
+    let em: SqlEntityManager | undefined;
     try {
+      const orm = initial.get(MikroORM);
+      em = orm.em.fork() as SqlEntityManager;
       await ensureRoles(em.getConnection());
       await orm.schema.create();
       const workspace = em.create(Workspace, { name: "Publishing" });
@@ -199,7 +238,7 @@ postgresTest(
         const app = await open(images);
         try {
           const next = app.get(MikroORM);
-          const tx = next.em.fork() as SqlEntityManager;
+          const tx = next.em.fork({ useContext: true }) as SqlEntityManager;
           const sql = await next.schema.getUpdateSchemaSQL({
             schema,
             wrap: false,
@@ -221,16 +260,24 @@ postgresTest(
           expect(
             await tx.count(WorkspaceFile, { id: file.id, used: true }),
           ).toBe(images ? 1 : 0);
-          expect(await testRepositories(tx).file.loadUsed(file.id)).toBe(
-            images,
+          const used = await RequestContext.run(
+            () => {
+              RequestContext.set(EntityManager, tx);
+              return app.get(FileRepository).loadUsed(file.id);
+            },
+            { type: "test", moduleRef: app.get(ModuleRef) },
           );
+          expect(used).toBe(images);
         } finally {
           await app.close();
         }
       }
     } finally {
-      await em.execute(`drop schema if exists "${schema}" cascade`);
-      await initial.close();
+      try {
+        await em?.execute(`drop schema if exists "${schema}" cascade`);
+      } finally {
+        await initial.close();
+      }
     }
   },
 );
@@ -239,21 +286,23 @@ postgresTest.each(["publication", "queued import"] as const)(
   "commits only the pending file during %s when the outer transaction rolls back",
   async (operation) => {
     const schema = `file_publication_${randomUUID().replaceAll("-", "")}`;
-    const enqueue = vi.fn().mockResolvedValue(undefined);
-    const app = await Test.createTestingModule({
-      imports: [
-        DatabaseModule.forRoot({ schema, entities: [] }),
-        FileModule.forRoot({ s3: { bucket: "test" } }),
-        WorkspaceFileModule,
-      ],
-    })
-      .overrideProvider(ImportFileJob)
-      .useValue({ enqueue })
-      .compile();
-    const orm = app.get(MikroORM);
-    const em = orm.em.fork();
-    const connection = em.getConnection();
+    const app = await initApp(
+      Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({ schema, entities: [] }),
+          FileModule.forRoot({ s3: { bucket: "test" } }),
+          WorkspaceFileModule,
+        ],
+      }),
+    );
+    let connection: Connection | undefined;
     try {
+      const enqueue = vi
+        .spyOn(app.get(ImportFileJob), "enqueue")
+        .mockResolvedValue(undefined as never);
+      const orm = app.get(MikroORM);
+      const em = orm.em.fork();
+      connection = em.getConnection();
       await ensureRoles(connection);
       await orm.schema.create();
       const workspace = em.create(Workspace, { name: "File publication" });
@@ -277,28 +326,39 @@ postgresTest.each(["publication", "queued import"] as const)(
       });
       const files = app.get(FileLifecycleService);
       const rollback = new Error("Roll back the owner transaction");
-      await expect(
-        em.transactional(async (tx) => {
-          const owner = await tx.findOneOrFail(Workspace, workspace.id);
-          owner.name = "Uncommitted owner edit";
-          file.workspace = ref(owner);
-          if (operation === "publication") {
-            await files.createReadyFile(tx, file, { url: source });
-            expect(copy).toHaveBeenCalledOnce();
-            const published = await tx.findOneOrFail(File, id, {
-              refresh: true,
-            });
-            expect(published.status).toBe(FileStatus.READY);
-          } else {
-            const ability = new AuthAbility([
-              { action: "create", subject: WorkspaceFile },
-            ]);
-            await files.submitImport(tx, file, source, ability, WorkspaceFile);
-            expect(enqueue).toHaveBeenCalledWith(id);
-          }
-          throw rollback;
-        }),
-      ).rejects.toBe(rollback);
+      await RequestContext.run(
+        async () => {
+          await expect(
+            em.transactional(async (tx) => {
+              const owner = await tx.findOneOrFail(Workspace, workspace.id);
+              owner.name = "Uncommitted owner edit";
+              file.workspace = ref(owner);
+              if (operation === "publication") {
+                await files.createReadyFile(tx, file, { url: source });
+                expect(copy).toHaveBeenCalledOnce();
+                const published = await tx.findOneOrFail(File, id, {
+                  refresh: true,
+                });
+                expect(published.status).toBe(FileStatus.READY);
+              } else {
+                const ability = new AuthAbility([
+                  { action: "create", subject: WorkspaceFile },
+                ]);
+                await files.submitImport(
+                  tx,
+                  file,
+                  source,
+                  ability,
+                  WorkspaceFile,
+                );
+                expect(enqueue).toHaveBeenCalledWith(id);
+              }
+              throw rollback;
+            }),
+          ).rejects.toBe(rollback);
+        },
+        { type: "test", moduleRef: app.get(ModuleRef) },
+      );
 
       const reader = orm.em.fork();
       const owner = await reader.findOneOrFail(Workspace, workspace.id);
@@ -312,7 +372,7 @@ postgresTest.each(["publication", "queued import"] as const)(
       });
     } finally {
       try {
-        await connection.execute(`drop schema if exists "${schema}" cascade`);
+        await connection?.execute(`drop schema if exists "${schema}" cascade`);
       } finally {
         await app.close();
       }

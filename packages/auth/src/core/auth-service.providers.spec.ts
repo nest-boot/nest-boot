@@ -2,7 +2,7 @@ import { EntityManager } from "@mikro-orm/core";
 import { HashService } from "@nest-boot/hash";
 import { RequestContext } from "@nest-boot/request-context";
 import type { Type } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
 import { testRepositoryProviders } from "../../test/fixtures/repositories.fixture.js";
@@ -28,7 +28,14 @@ import type { AuthModuleOptions } from "./interfaces/auth-module-options.interfa
 import { AuthContextService } from "./services/auth-context.service.js";
 import { UserDeletionService } from "./services/user-deletion.service.js";
 
+const modules: TestingModule[] = [];
+
 describe("auth service execution boundaries", () => {
+  afterEach(async () => {
+    while (modules.length > 0) {
+      await modules.pop()?.close();
+    }
+  });
   it("isolates credential lookup and preserves the caller's database scope", async () => {
     const { em } = createWorkspaceServices();
     const { em: isolated } = createWorkspaceServices();
@@ -251,5 +258,6 @@ async function createProvider<T>(
       { provide: UserDeletionService, useValue: {} },
     ],
   }).compile();
+  modules.push(module);
   return await module.get(type);
 }

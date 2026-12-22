@@ -3,10 +3,12 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
 import { authEntityMap } from "../../src/core/constants/auth-entity-map.constants.js";
 import { oauthProviderEntityMap } from "../../src/oauth-provider/constants/oauth-provider-entity-map.constants.js";
-import { createAuthRlsOrm } from "../fixtures/auth-rls.fixture.js";
+import { createAuthRlsFixture } from "../fixtures/auth-rls.fixture.js";
 
 it("round-trips OAuth IDs and preserves grants when only the login session is deleted", async () => {
-  const orm = await createAuthRlsOrm(Object.values(oauthProviderEntityMap));
+  const { orm, close } = await createAuthRlsFixture({
+    extraEntities: Object.values(oauthProviderEntityMap),
+  });
   try {
     const em = orm.em.fork();
     const entities = { ...authEntityMap, ...oauthProviderEntityMap };
@@ -100,6 +102,6 @@ it("round-trips OAuth IDs and preserves grants when only the login session is de
       await em.count(entities.oauthResource, { identifier: resourceId }),
     ).toBe(1);
   } finally {
-    await orm.close();
+    await close();
   }
 });

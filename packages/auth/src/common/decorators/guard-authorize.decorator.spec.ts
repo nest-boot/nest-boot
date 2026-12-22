@@ -188,20 +188,19 @@ describe("@GuardAuthorize", () => {
     }).compile();
 
     const app = moduleRef.createNestApplication();
-    app.use((_req: unknown, _res: unknown, next: () => void) => {
-      void RequestContext.run(
-        () => {
-          if (activeAbility) {
-            RequestContext.set(AuthAbility, activeAbility);
-          }
-          next();
-        },
-        { type: "http" },
-      );
-    });
-    await app.listen(0, "127.0.0.1");
-
     try {
+      app.use((_req: unknown, _res: unknown, next: () => void) => {
+        void RequestContext.run(
+          () => {
+            if (activeAbility) {
+              RequestContext.set(AuthAbility, activeAbility);
+            }
+            next();
+          },
+          { type: "http" },
+        );
+      });
+      await app.listen(0, "127.0.0.1");
       const url = await app.getUrl();
 
       activeAbility = undefined;

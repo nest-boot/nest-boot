@@ -132,20 +132,27 @@ describe("ScheduleRegistry", () => {
 
   it("registers schedules when the Nest application initializes", async () => {
     const { queue, upsertJobScheduler, moduleRef } = await createRegistry();
-    await moduleRef.init();
-    expect(queue.getJobSchedulers).toHaveBeenCalledOnce();
-    expect(upsertJobScheduler).toHaveBeenCalledTimes(2);
-    await moduleRef.close();
+    try {
+      await moduleRef.init();
+      expect(queue.getJobSchedulers).toHaveBeenCalledOnce();
+      expect(upsertJobScheduler).toHaveBeenCalledTimes(2);
+    } finally {
+      await moduleRef.close();
+    }
   });
 
   it("propagates Redis schedule registration errors", async () => {
-    const { queue, registry } = await createRegistry();
-    const failure = new Error("Redis unavailable");
-    queue.getJobSchedulers.mockRejectedValue(failure);
-    await expect(registry.onApplicationBootstrap()).rejects.toBe(failure);
+    const { queue, registry, moduleRef } = await createRegistry();
+    try {
+      const failure = new Error("Redis unavailable");
+      queue.getJobSchedulers.mockRejectedValue(failure);
+      await expect(registry.onApplicationBootstrap()).rejects.toBe(failure);
+    } finally {
+      await moduleRef.close();
+    }
   });
   it("should discover decorated methods, clean stale schedulers, and register schedules", async () => {
-    const { controller, queue, upsertJobScheduler, registry } =
+    const { controller, queue, upsertJobScheduler, registry, moduleRef } =
       await createRegistry(undefined, undefined, [
         {
           key: "Old.cron",
@@ -164,30 +171,34 @@ describe("ScheduleRegistry", () => {
         },
       ]);
 
-    await registry.register();
-    await registry.get("ControllerSchedules.syncUsers")?.handler();
+    try {
+      await registry.register();
+      await registry.get("ControllerSchedules.syncUsers")?.handler();
 
-    expect(controller.calls).toEqual(["syncUsers"]);
-    expect(queue.removeJobScheduler).toHaveBeenCalledTimes(2);
-    expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.cron");
-    expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.interval");
-    expect(upsertJobScheduler).toHaveBeenCalledWith(
-      "ControllerSchedules.syncUsers",
-      {
-        pattern: "*/5 * * * *",
-        tz: "Asia/Shanghai",
-      },
-      { name: "ControllerSchedules.syncUsers" },
-      { attempts: 2 },
-    );
-    expect(upsertJobScheduler).toHaveBeenCalledWith(
-      "ProviderSchedules.refreshCache",
-      {
-        every: 1000,
-        tz: "UTC",
-      },
-      { name: "ProviderSchedules.refreshCache" },
-      { removeOnComplete: true },
-    );
+      expect(controller.calls).toEqual(["syncUsers"]);
+      expect(queue.removeJobScheduler).toHaveBeenCalledTimes(2);
+      expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.cron");
+      expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.interval");
+      expect(upsertJobScheduler).toHaveBeenCalledWith(
+        "ControllerSchedules.syncUsers",
+        {
+          pattern: "*/5 * * * *",
+          tz: "Asia/Shanghai",
+        },
+        { name: "ControllerSchedules.syncUsers" },
+        { attempts: 2 },
+      );
+      expect(upsertJobScheduler).toHaveBeenCalledWith(
+        "ProviderSchedules.refreshCache",
+        {
+          every: 1000,
+          tz: "UTC",
+        },
+        { name: "ProviderSchedules.refreshCache" },
+        { removeOnComplete: true },
+      );
+    } finally {
+      await moduleRef.close();
+    }
   });
 });

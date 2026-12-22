@@ -1,6 +1,6 @@
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 
 const {
   mockConfiguredPinoLogger,
@@ -49,10 +49,13 @@ class ParentService {
   constructor(readonly logger: Logger) {}
 }
 
+const modules: TestingModule[] = [];
+
 describe("Logger", () => {
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    await Promise.all(modules.splice(0).map((moduleRef) => moduleRef.close()));
   });
 
   it("should default context to the parent class name and allow overriding it", async () => {
@@ -356,6 +359,7 @@ async function createLogger(configured = false) {
   const moduleRef = await Test.createTestingModule({
     providers,
   }).compile();
+  modules.push(moduleRef);
 
   return moduleRef.get(ParentService).logger;
 }

@@ -14,38 +14,44 @@ describe("TemporaryFileUploadResolver", () => {
       fields: [{ name: "key", value: "tmp/file.png" }],
     };
     const createTemporaryFileUploadUrl = vi.fn().mockResolvedValue(itemResult);
-    const resolver = await createResolver(createTemporaryFileUploadUrl);
-    const input = [
-      {
-        fileSize: 123,
-        mimeType: "image/png",
-        name: "file.png",
-      },
-    ];
+    const moduleRef = await createTestingModule(createTemporaryFileUploadUrl);
+    try {
+      await moduleRef.init();
+      const resolver = moduleRef.get(TemporaryFileUploadResolver);
+      const input = [
+        {
+          fileSize: 123,
+          mimeType: "image/png",
+          name: "file.png",
+        },
+      ];
 
-    await expect(resolver.createTemporaryFileUploads(input)).resolves.toEqual([
-      itemResult,
-    ]);
-    expect(createTemporaryFileUploadUrl).toHaveBeenCalledWith(input[0]);
+      await expect(resolver.createTemporaryFileUploads(input)).resolves.toEqual(
+        [itemResult],
+      );
+      expect(createTemporaryFileUploadUrl).toHaveBeenCalledWith(input[0]);
 
-    const tooMany = Array.from(
-      { length: MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE + 1 },
-      () => input[0],
-    );
-    await expect(
-      resolver.createTemporaryFileUploads(tooMany),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(createTemporaryFileUploadUrl).toHaveBeenCalledTimes(1);
+      const tooMany = Array.from(
+        { length: MAX_TEMPORARY_FILE_UPLOAD_BATCH_SIZE + 1 },
+        () => input[0],
+      );
+      await expect(
+        resolver.createTemporaryFileUploads(tooMany),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(createTemporaryFileUploadUrl).toHaveBeenCalledTimes(1);
+    } finally {
+      await moduleRef.close();
+    }
   });
 });
 
 /**
- * Returns test resolver and its mocked dependencies.
+ * Compiles a test module for {@link TemporaryFileUploadResolver}.
  * @param createTemporaryFileUploadUrl - Mock implementation of FileStorageService.createTemporaryFileUploadUrl.
- * @returns Test resolver instance.
+ * @returns Compiled testing module.
  */
-async function createResolver(createTemporaryFileUploadUrl: Mock) {
-  const moduleRef = await Test.createTestingModule({
+async function createTestingModule(createTemporaryFileUploadUrl: Mock) {
+  return await Test.createTestingModule({
     providers: [
       TemporaryFileUploadResolver,
       {
@@ -54,6 +60,4 @@ async function createResolver(createTemporaryFileUploadUrl: Mock) {
       },
     ],
   }).compile();
-
-  return moduleRef.get(TemporaryFileUploadResolver);
 }

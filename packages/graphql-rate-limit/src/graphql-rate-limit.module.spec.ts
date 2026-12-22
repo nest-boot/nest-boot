@@ -170,9 +170,17 @@ describe("GraphQLRateLimitModule", () => {
         .useValue({})
         .compile();
 
-      expect(moduleRef.get(GraphQLRateLimitDriver)).toBe(customDriver);
-      await moduleRef.close();
-      expect(close).toHaveBeenCalledTimes(1);
+      let closed = false;
+      try {
+        expect(moduleRef.get(GraphQLRateLimitDriver)).toBe(customDriver);
+        await moduleRef.close();
+        closed = true;
+        expect(close).toHaveBeenCalledTimes(1);
+      } finally {
+        if (!closed) {
+          await moduleRef.close();
+        }
+      }
     },
   );
 

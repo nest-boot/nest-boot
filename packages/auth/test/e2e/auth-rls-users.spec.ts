@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
 
 import { EntityManager } from "@mikro-orm/core";
-import type { MikroORM } from "@mikro-orm/pglite";
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 import type { Request } from "express";
 
+import { AdminUserService } from "../../src/admin/services/admin-user.service.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
-import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import {
   Account,
   AuthMiddleware,
@@ -23,25 +24,25 @@ import {
   WorkspaceMember,
   WorkspaceMemberType,
 } from "../../src/index.js";
-import { createTestAuthContext } from "../fixtures/auth-context.fixture.js";
 import {
   AUTH_RLS_BOUNDARY_WORKSPACE_ID,
-  createAuthRlsOrm,
+  type AuthRlsFixture,
+  createAuthRlsFixture,
 } from "../fixtures/auth-rls.fixture.js";
-import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import { createTestAdminUserService } from "../fixtures/management-services.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 describe("Auth services and native RLS user boundaries", () => {
-  let orm: MikroORM;
+  let fixture: AuthRlsFixture;
+
   beforeAll(async () => {
-    orm = await createAuthRlsOrm();
+    fixture = await createAuthRlsFixture();
   });
+
   afterAll(async () => {
-    await orm?.close();
+    await fixture?.close();
   });
 
   it("isolates managed entities across identity changes and preserves unrelated session variables", async () => {
+    const { orm, module, moduleRef } = fixture;
     const admin = orm.em.fork();
     const user = admin.create(User, {
       name: "Scope",
@@ -56,6 +57,7 @@ describe("Auth services and native RLS user boundaries", () => {
       expiresAt: new Date(Date.now() + 60000),
     });
     await admin.persist([user, session]).flush();
+    const auth = module.get(AuthContextService);
     await RequestContext.run(
       async (ctx) => {
         const initial = orm.em.fork({
@@ -63,7 +65,6 @@ describe("Auth services and native RLS user boundaries", () => {
           session: { role: "anonymous", variables: { "app.locale": "en" } },
         });
         ctx.set(EntityManager, initial);
-        const auth = createTestAuthContext(orm.em);
         auth.initialize({ user, session });
         const active = orm.em.getContext();
         expect(active).not.toBe(initial);
@@ -78,27 +79,40 @@ describe("Auth services and native RLS user boundaries", () => {
         );
         await expect(orm.em.findOne(Session, session.id)).resolves.toBeNull();
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
   });
 
   it("clears managed references on a standalone manager when authorization changes", async () => {
-    const em = orm.em.fork();
+    const em = fixture.orm.em.fork();
     const workspace = await em.findOneOrFail(
       Workspace,
       AUTH_RLS_BOUNDARY_WORKSPACE_ID,
     );
-    await RequestContext.run(
-      () => {
-        createTestAuthContext(em).initialize({ user: null });
-        expect(em.getSessionContext()?.role).toBe("anonymous");
-        expect(em.getReference(Workspace, workspace.id)).not.toBe(workspace);
+    await fixture.withModule(
+      {},
+      async (standaloneModule) => {
+        const authContext = standaloneModule.get(AuthContextService);
+        await RequestContext.run(
+          () => {
+            authContext.initialize({ user: null });
+            expect(em.getSessionContext()?.role).toBe("anonymous");
+            expect(em.getReference(Workspace, workspace.id)).not.toBe(
+              workspace,
+            );
+          },
+          { type: "test" },
+        );
       },
-      { type: "test" },
+      {
+        customize: (builder) =>
+          builder.overrideProvider(EntityManager).useValue(em),
+      },
     );
   });
 
   it("enforces management writes and atomically cascades only an RLS-authorized user deletion", async () => {
+    const { orm } = fixture;
     const admin = orm.em.fork();
     const [administrator, target, other] = ["admin", "target", "other"].map(
       (name) =>
@@ -318,6 +332,7 @@ describe("Auth services and native RLS user boundaries", () => {
   });
 
   it("stages identities without passing application permissions to the database", async () => {
+    const { orm, module, moduleRef } = fixture;
     const admin = orm.em.fork();
     const user = admin.create(User, {
       name: "Context fixture",
@@ -338,41 +353,44 @@ describe("Auth services and native RLS user boundaries", () => {
       permissions: ["workspace:update"],
     });
     await admin.persist([user, workspace, member]).flush();
-    const options: AuthModuleOptions = {
-      features: { workspace: { enabled: true } },
-    };
+    const middleware = module.get(AuthMiddleware);
+    const sessionService = module.get(SessionService);
+    const apiKeyAuth = module.get(ApiKeyAuthenticationService);
+
     const readContext = async (authenticated: boolean) => {
-      const em = orm.em.fork({ session: { role: "anonymous" } });
-      const middleware = new AuthMiddleware(
-        withAuthTestFeatures(options),
-        {
-          getCurrentAuthenticatedSession: vi
-            .fn()
-            .mockResolvedValue(
-              authenticated ? { user, session: new Session() } : null,
-            ),
-        } as unknown as SessionService,
-        { validate: vi.fn() } as unknown as ApiKeyAuthenticationService,
-        createTestAuthContext(em, withAuthTestFeatures(options)),
-      );
-      const request = {
-        headers: { "x-workspace": workspace.id },
-      } as unknown as Request;
-      const context = new RequestContext({ type: "http" });
-      context.set(REQUEST, request);
-      return await RequestContext.run(async () => {
-        const next = vi.fn();
-        await middleware.use(request, {} as never, next);
-        expect(next).toHaveBeenCalledExactlyOnceWith();
-        const [values] = await em.execute(`select
-          current_setting('app.auth.user.id', true) as user_id,
-          current_setting('app.auth.workspace.id', true) as workspace_id,
-          current_setting('app.selected.workspace.id', true) as selected_workspace_id,
-          current_setting('app.auth.workspace_member.id', true) as member_id,
-          nullif(current_setting('app.user.permissions', true), '') as user_permissions,
-          nullif(current_setting('app.workspace.permissions', true), '') as workspace_permissions`);
-        return values;
-      }, context);
+      const initialEm = orm.em.fork({ session: { role: "anonymous" } });
+      const sessionSpy = vi
+        .spyOn(sessionService, "getCurrentAuthenticatedSession")
+        .mockResolvedValue(
+          authenticated ? { user, session: new Session() } : null,
+        );
+      const keySpy = vi.spyOn(apiKeyAuth, "validate");
+      try {
+        const request = {
+          headers: { "x-workspace": workspace.id },
+        } as unknown as Request;
+        return await RequestContext.run(
+          async () => {
+            RequestContext.set(EntityManager, initialEm);
+            RequestContext.set(REQUEST, request);
+            const next = vi.fn();
+            await middleware.use(request, {} as never, next);
+            expect(next).toHaveBeenCalledExactlyOnceWith();
+            const [values] = await orm.em.execute(`select
+              current_setting('app.auth.user.id', true) as user_id,
+              current_setting('app.auth.workspace.id', true) as workspace_id,
+              current_setting('app.selected.workspace.id', true) as selected_workspace_id,
+              current_setting('app.auth.workspace_member.id', true) as member_id,
+              nullif(current_setting('app.user.permissions', true), '') as user_permissions,
+              nullif(current_setting('app.workspace.permissions', true), '') as workspace_permissions`);
+            return values;
+          },
+          { type: "http", moduleRef },
+        );
+      } finally {
+        sessionSpy.mockRestore();
+        keySpy.mockRestore();
+      }
     };
     try {
       expect(await readContext(true)).toEqual({
@@ -405,6 +423,7 @@ describe("Auth services and native RLS user boundaries", () => {
   });
 
   it("keeps workspace member collections without introducing a user-to-member discovery dependency", () => {
+    const { orm } = fixture;
     expect(orm.getMetadata(User).properties).not.toHaveProperty("members");
     expect(
       orm.getMetadata(Workspace).properties.members.targetMeta?.class,
@@ -418,6 +437,7 @@ describe("Auth services and native RLS user boundaries", () => {
   });
 
   it("generates distinct policy names for composed policies", async () => {
+    const { orm } = fixture;
     expect(
       await orm.em.execute(
         "select policyname from pg_policies where tablename = 'workspace' order by policyname",
@@ -438,7 +458,7 @@ describe("Auth services and native RLS user boundaries", () => {
   });
 
   it("keeps child policies free of parent-workspace subqueries", async () => {
-    const policies = await orm.em.execute<
+    const policies = await fixture.orm.em.execute<
       {
         qual: string;
         with_check: string | null;
@@ -467,6 +487,7 @@ describe("Auth services and native RLS user boundaries", () => {
   ] as const)(
     "applies native database identity directly from AuthMiddleware for %s",
     async (kind) => {
+      const { orm, module, moduleRef } = fixture;
       const admin = orm.em.fork();
       const workspace = await admin.findOneOrFail(
         Workspace,
@@ -498,7 +519,7 @@ describe("Auth services and native RLS user boundaries", () => {
         await admin.persist(member).flush();
       }
       const hasUser = isWorkspaceMember || kind === "non-member";
-      const em = orm.em.fork(
+      const initialEm = orm.em.fork(
         kind === "unconfigured-session"
           ? {}
           : {
@@ -510,84 +531,96 @@ describe("Auth services and native RLS user boundaries", () => {
               },
             },
       );
-      const options = {
-        features: { workspace: { enabled: true } },
-      } satisfies AuthModuleOptions;
-      const middleware = new AuthMiddleware(
-        withAuthTestFeatures(options),
-        {
-          getCurrentAuthenticatedSession: vi
-            .fn()
-            .mockResolvedValue(
-              hasUser && kind !== "user-key"
-                ? { user, session: new Session() }
-                : null,
-            ),
-        } as unknown as SessionService,
-        {
-          validate: vi.fn().mockResolvedValue({
-            apiKey:
-              kind === "member-key"
-                ? Object.assign(new WorkspaceApiKey(), { member })
-                : Object.assign(new UserApiKey(), {
-                    user,
-                  }),
-            user: kind === "member-key" ? null : user,
-            ...(kind === "member-key" ? { member, workspace } : {}),
-          }),
-        } as unknown as ApiKeyAuthenticationService,
-        createTestAuthContext(em, withAuthTestFeatures(options)),
-      );
+      const middleware = module.get(AuthMiddleware);
+      const sessionSpy = vi
+        .spyOn(module.get(SessionService), "getCurrentAuthenticatedSession")
+        .mockResolvedValue(
+          hasUser && kind !== "user-key"
+            ? { user, session: new Session() }
+            : null,
+        );
+      const validateSpy = vi
+        .spyOn(module.get(ApiKeyAuthenticationService), "validate")
+        .mockResolvedValue({
+          apiKey:
+            kind === "member-key"
+              ? Object.assign(new WorkspaceApiKey(), { member })
+              : Object.assign(new UserApiKey(), {
+                  user,
+                }),
+          user: kind === "member-key" ? null : user,
+          ...(kind === "member-key" ? { member, workspace } : {}),
+        } as never);
       const request = {
         headers: {
           "x-workspace": AUTH_RLS_BOUNDARY_WORKSPACE_ID,
           ...(kind.endsWith("key") ? { authorization: "Bearer sk-key" } : {}),
         },
       } as unknown as Request;
-      const context = new RequestContext({ type: "http" });
-      context.set(REQUEST, request);
-      await RequestContext.run(async () => {
-        const next = vi.fn();
-        await middleware.use(request, {} as never, next);
-        expect(next).toHaveBeenCalledExactlyOnceWith();
-        expect(
-          await em.execute(
-            "select current_user as role, current_setting('app.auth.user.id', true) as app_user, current_setting('app.auth.workspace.id', true) as app_workspace, current_setting('app.auth.workspace_member.id', true) as app_member",
-          ),
-        ).toEqual([
-          {
-            role: kind === "anonymous" ? "anonymous" : "authenticated",
-            app_user: hasUser ? user.id : "",
-            app_workspace:
-              kind === "anonymous" || kind === "non-member"
-                ? ""
-                : AUTH_RLS_BOUNDARY_WORKSPACE_ID,
-            app_member: member?.id ?? "",
-          },
-        ]);
-        if (kind === "anonymous") {
-          expect(
-            await em.nativeUpdate(Workspace, AUTH_RLS_BOUNDARY_WORKSPACE_ID, {
-              name: "Denied",
-            }),
-          ).toBe(0);
-        } else {
-          expect(
-            await em.nativeUpdate(Workspace, AUTH_RLS_BOUNDARY_WORKSPACE_ID, {
-              name: kind,
-            }),
-          ).toBe(kind === "non-member" ? 0 : 1);
-          if (hasUser) {
+      try {
+        await RequestContext.run(
+          async () => {
+            RequestContext.set(EntityManager, initialEm);
+            RequestContext.set(REQUEST, request);
+            const next = vi.fn();
+            await middleware.use(request, {} as never, next);
+            expect(next).toHaveBeenCalledExactlyOnceWith();
+            const em = orm.em.getContext();
             expect(
-              await em.nativeUpdate(User, user.id, { name: `${kind}-updated` }),
-            ).toBe(1);
-          }
-        }
-      }, context);
+              await em.execute(
+                "select current_user as role, current_setting('app.auth.user.id', true) as app_user, current_setting('app.auth.workspace.id', true) as app_workspace, current_setting('app.auth.workspace_member.id', true) as app_member",
+              ),
+            ).toEqual([
+              {
+                role: kind === "anonymous" ? "anonymous" : "authenticated",
+                app_user: hasUser ? user.id : "",
+                app_workspace:
+                  kind === "anonymous" || kind === "non-member"
+                    ? ""
+                    : AUTH_RLS_BOUNDARY_WORKSPACE_ID,
+                app_member: member?.id ?? "",
+              },
+            ]);
+            if (kind === "anonymous") {
+              expect(
+                await em.nativeUpdate(
+                  Workspace,
+                  AUTH_RLS_BOUNDARY_WORKSPACE_ID,
+                  {
+                    name: "Denied",
+                  },
+                ),
+              ).toBe(0);
+            } else {
+              expect(
+                await em.nativeUpdate(
+                  Workspace,
+                  AUTH_RLS_BOUNDARY_WORKSPACE_ID,
+                  {
+                    name: kind,
+                  },
+                ),
+              ).toBe(kind === "non-member" ? 0 : 1);
+              if (hasUser) {
+                expect(
+                  await em.nativeUpdate(User, user.id, {
+                    name: `${kind}-updated`,
+                  }),
+                ).toBe(1);
+              }
+            }
+          },
+          { type: "http", moduleRef },
+        );
+      } finally {
+        sessionSpy.mockRestore();
+        validateSpy.mockRestore();
+      }
     },
   );
 
   it("allows authenticated User reads independently of permission names but denies anonymous reads", async () => {
+    const { orm } = fixture;
     const admin = orm.em.fork();
     const viewer = admin.create(User, {
       name: "Viewer private",
@@ -663,54 +696,53 @@ describe("Auth services and native RLS user boundaries", () => {
         rules.cannot(["read"], User, { id: { $ne: target.id } });
       },
     };
-    const service = new UserService(
-      testRepositories(scoped(viewer.id)).user,
-      scoped(viewer.id),
-      withAuthTestFeatures(options),
-    );
-    await RequestContext.run(
-      async () => {
-        viewer.roles = ["user"];
-        viewer.permissions = ["account-admin:view", "user:read"];
-        RequestContext.set(User, viewer);
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).refresh();
-        expect(await service.getUser(target.id)).toMatchObject({
-          email: target.email,
-        });
-        expect(await service.getUserByEmail(target.email)).toMatchObject({
-          id: target.id,
-        });
-        expect(
-          (
-            await service.getUserConnection({
-              first: 10,
-              filter: { id: target.id },
-            })
-          ).edges.map(({ node }) => node.id),
-        ).toContain(target.id);
-        // Class-level grants must not bypass conditional profile authorization.
-        await expect(service.getUser(viewer.id)).rejects.toThrow("not allowed");
-        await expect(service.getUserByEmail(viewer.email)).rejects.toThrow(
-          "not allowed",
-        );
-        viewer.permissions = [];
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).refresh();
-        await expect(service.getUser(target.id)).rejects.toThrow("not allowed");
-        await expect(service.getUserConnection({ first: 10 })).rejects.toThrow(
-          "not allowed",
-        );
-      },
-      { type: "test" },
-    );
+    await fixture.withModule(options, async (childModule) => {
+      const service = childModule.get(UserService);
+      const authContext = childModule.get(AuthContextService);
+      await RequestContext.run(
+        async () => {
+          RequestContext.set(EntityManager, scoped(viewer.id));
+          viewer.roles = ["user"];
+          viewer.permissions = ["account-admin:view", "user:read"];
+          RequestContext.set(User, viewer);
+          authContext.refresh();
+          expect(await service.getUser(target.id)).toMatchObject({
+            email: target.email,
+          });
+          expect(await service.getUserByEmail(target.email)).toMatchObject({
+            id: target.id,
+          });
+          expect(
+            (
+              await service.getUserConnection({
+                first: 10,
+                filter: { id: target.id },
+              })
+            ).edges.map(({ node }) => node.id),
+          ).toContain(target.id);
+          // Class-level grants must not bypass conditional profile authorization.
+          await expect(service.getUser(viewer.id)).rejects.toThrow(
+            "not allowed",
+          );
+          await expect(service.getUserByEmail(viewer.email)).rejects.toThrow(
+            "not allowed",
+          );
+          viewer.permissions = [];
+          authContext.refresh();
+          await expect(service.getUser(target.id)).rejects.toThrow(
+            "not allowed",
+          );
+          await expect(
+            service.getUserConnection({ first: 10 }),
+          ).rejects.toThrow("not allowed");
+        },
+        { type: "test", moduleRef: childModule.get(ModuleRef) },
+      );
+    });
   });
 
   it("authorizes User writes and cross-user Session reads through built-in grants in Services", async () => {
+    const { orm } = fixture;
     const admin = orm.em.fork();
     const actor = admin.create(User, {
       name: "Custom administrator",
@@ -742,62 +774,51 @@ describe("Auth services and native RLS user boundaries", () => {
         variables: { "app.auth.user.id": actor.id },
       },
     });
-    const users = createTestAdminUserService(
-      em,
-      withAuthTestFeatures(options),
-      {} as never,
-      new UserDeletionService(testRepositories(em).user, em),
-      createTestAuthContext(em, withAuthTestFeatures(options)),
-    );
-    const sessions = new SessionService(
-      testRepositories(em).session,
-      testRepositories(em).user,
-      {},
-      em,
-      createTestAuthContext(em, {}),
-    );
     try {
-      await RequestContext.run(
-        async () => {
-          RequestContext.set(User, actor);
-          const authorize = () => {
-            createTestAuthContext(
-              undefined,
-              withAuthTestFeatures(options),
-            ).refresh();
-          };
-          actor.permissions = ["account-admin:manage"];
-          authorize();
-          await expect(
-            users.updateUser(target.id, { name: "Denied" }),
-          ).rejects.toThrow("not allowed");
-          await expect(users.deleteUser(target.id)).rejects.toThrow(
-            "not allowed",
-          );
-          await expect(
-            sessions.getSessionConnectionByUser(target, { first: 10 }),
-          ).rejects.toThrow("not allowed");
-          actor.permissions = ["user:update", "user:delete", "session:read"];
-          authorize();
-          expect(
-            await users.updateUser(target.id, { name: "Allowed" }),
-          ).toMatchObject({ name: "Allowed" });
-          expect(
-            (
-              await sessions.getSessionConnectionByUser(target, { first: 10 })
-            ).edges.map(({ node }) => node.id),
-          ).toEqual([session.id]);
-          expect(await users.deleteUser(target.id)).toMatchObject({
-            id: target.id,
-          });
-          expect(await admin.count(User, target.id)).toBe(0);
-          expect(await admin.count(Session, session.id)).toBe(0);
-          expect(em.getSessionContext()?.variables).toEqual({
-            "app.auth.user.id": actor.id,
-          });
-        },
-        { type: "test" },
-      );
+      await fixture.withModule(options, async (childModule) => {
+        const users = childModule.get(AdminUserService);
+        const sessions = childModule.get(SessionService);
+        const authContext = childModule.get(AuthContextService);
+        await RequestContext.run(
+          async () => {
+            RequestContext.set(EntityManager, em);
+            RequestContext.set(User, actor);
+            const authorize = () => {
+              authContext.refresh();
+            };
+            actor.permissions = ["account-admin:manage"];
+            authorize();
+            await expect(
+              users.updateUser(target.id, { name: "Denied" }),
+            ).rejects.toThrow("not allowed");
+            await expect(users.deleteUser(target.id)).rejects.toThrow(
+              "not allowed",
+            );
+            await expect(
+              sessions.getSessionConnectionByUser(target, { first: 10 }),
+            ).rejects.toThrow("not allowed");
+            actor.permissions = ["user:update", "user:delete", "session:read"];
+            authorize();
+            expect(
+              await users.updateUser(target.id, { name: "Allowed" }),
+            ).toMatchObject({ name: "Allowed" });
+            expect(
+              (
+                await sessions.getSessionConnectionByUser(target, { first: 10 })
+              ).edges.map(({ node }) => node.id),
+            ).toEqual([session.id]);
+            expect(await users.deleteUser(target.id)).toMatchObject({
+              id: target.id,
+            });
+            expect(await admin.count(User, target.id)).toBe(0);
+            expect(await admin.count(Session, session.id)).toBe(0);
+            expect(em.getSessionContext()?.variables).toEqual({
+              "app.auth.user.id": actor.id,
+            });
+          },
+          { type: "test", moduleRef: childModule.get(ModuleRef) },
+        );
+      });
     } finally {
       await admin.nativeDelete(User, { id: [actor.id, target.id] });
     }

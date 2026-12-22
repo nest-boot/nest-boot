@@ -76,6 +76,7 @@ it("batches concurrent definition reads by workspace and owner type within a req
     );
     expect(find).toHaveBeenCalledTimes(3);
   } finally {
+    vi.restoreAllMocks();
     await app.close();
   }
 });

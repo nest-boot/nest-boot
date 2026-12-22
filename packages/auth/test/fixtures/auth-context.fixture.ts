@@ -36,10 +36,10 @@ export function createTestSessionManager() {
 }
 
 /**
- * Constructs the real provider with a native manager or the fixture's persistence mock.
- * @param em - Entity manager for this persistence boundary.
+ * Constructs the real provider with a mock manager for synchronous unit tests.
+ * @param em - Entity manager double for this unit test boundary.
  * @param options - Authentication module configuration.
- * @returns Result of the requested operation.
+ * @returns Configured AuthContextService instance.
  */
 export function createTestAuthContext(
   em?: unknown,
@@ -59,10 +59,10 @@ export function createTestAuthContext(
   );
 }
 /**
- * Constructs shared credential persistence with its real context dependency.
- * @param em - Entity manager for this persistence boundary.
+ * Constructs shared credential persistence with its context dependency for synchronous unit tests.
+ * @param em - Entity manager double for this unit test boundary.
  * @param options - Authentication module configuration.
- * @returns Result of the requested operation.
+ * @returns Configured ApiKeyService instance.
  */
 export function createTestApiKeyService(
   em: EntityManager,

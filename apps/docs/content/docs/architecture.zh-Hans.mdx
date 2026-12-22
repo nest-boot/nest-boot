@@ -113,8 +113,8 @@ export class BillingModule {}
 
 由 `nest-boot/test-layout` 统一约束：
 
-| 测试层级                    | 文件位置                                                                  | 依赖与适用范围                                                                 |
-| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **单元测试（Unit）**        | 与实现文件同目录的 `src/**/<stem>.spec.ts`（或 `<stem>.<topic>.spec.ts`） | 纯领域算法与带替身的边界逻辑，无真实外部 I/O                                   |
-| **集成测试（Integration）** | `test/integration/*.spec.ts`                                              | 模块装配、GraphQL SDL 校验，或基于内存 `pglite://memory` 的快速数据库/RLS 验证 |
-| **端到端测试（E2E）**       | `test/e2e/*.spec.ts`                                                      | 连接真实 PostgreSQL（含受限 RLS 角色）与 Redis 的完整 HTTP/GraphQL 链路验证    |
+| 测试层级                    | 文件位置                                                                  | 依赖与适用范围                                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **单元测试（Unit）**        | 与实现文件同目录的 `src/**/<stem>.spec.ts`（或 `<stem>.<topic>.spec.ts`） | 纯领域算法与带替身的边界逻辑，无真实外部 I/O                                                                                         |
+| **集成测试（Integration）** | `test/integration/*.spec.ts`                                              | 基于 `Test.createTestingModule` 的模块装配、GraphQL SDL 校验，或内存 PGlite（`PgliteDriver` + `dbName: "memory://"`）数据库/RLS 验证 |
+| **端到端测试（E2E）**       | `test/e2e/*.spec.ts`                                                      | 基于 `Test.createTestingModule` 连接真实 PostgreSQL（含受限 RLS 角色）、Redis 与 S3 的完整 HTTP/GraphQL 链路验证                     |

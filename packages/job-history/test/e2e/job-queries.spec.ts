@@ -20,7 +20,7 @@ import { z } from "zod";
 
 import { JobEntity, JobHistoryModule, JobStatus } from "../../src/index.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
-import { MockAuthModule, mockAuthService } from "../auth.fixture.js";
+import { MockAuthModule } from "../auth.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 describe("Job queries", () => {
@@ -111,7 +111,6 @@ describe("Job queries", () => {
     })
       .overrideModule(AuthModule)
       .useModule(MockAuthModule)
-      .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
       .overrideProvider(JobQueue)

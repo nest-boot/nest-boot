@@ -9,6 +9,8 @@ import {
 } from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { CustomFieldModule } from "../../src/custom-field.module.js";
@@ -19,6 +21,9 @@ import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
 
 @Entity()
 class Issue extends mixinWorkspace(mixinCustomFields(BaseEntity)) {}
+
+@Module({})
+class MockScheduleModule {}
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -40,8 +45,12 @@ it("uses UUIDv7 definition IDs for JSON patches with bigint workspace keys", asy
       }),
       CustomFieldModule.forFeature([Issue]),
     ],
-  }).compile();
+  })
+    .overrideModule(ScheduleModule)
+    .useModule(MockScheduleModule)
+    .compile();
   try {
+    await app.init();
     const orm = app.get<PgliteORM>(MikroORM);
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role anonymous nologin");

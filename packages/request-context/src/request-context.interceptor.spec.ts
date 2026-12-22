@@ -12,9 +12,6 @@ import { headers } from "./utils/headers.util.js";
 describe("RequestContextInterceptor", () => {
   class GlobalProvider {}
   let manager: RequestContextMiddlewareManager;
-  beforeEach(() => {
-    manager = new RequestContextMiddlewareManager();
-  });
 
   const globalProvider = { source: "nest" };
   const getProvider = vi.fn((token: unknown) =>
@@ -28,6 +25,11 @@ describe("RequestContextInterceptor", () => {
     get: getProvider,
   } as unknown as ModuleRef;
   const interceptor = new RequestContextInterceptor(moduleRef);
+
+  beforeEach(() => {
+    manager = new RequestContextMiddlewareManager();
+    getProvider.mockClear();
+  });
 
   it("resolves Nest providers lazily from the active context", async () => {
     const result = await lastValueFrom(

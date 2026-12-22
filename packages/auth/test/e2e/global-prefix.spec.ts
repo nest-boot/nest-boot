@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
@@ -19,7 +21,7 @@ import { AuthService } from "../../src/core/services/auth.service.js";
 describe("Auth HTTP mount", () => {
   let sharedOrm: PgliteORM;
   let sharedOrmProxy: MikroORM;
-  let app: INestApplication;
+  let app: INestApplication | undefined;
 
   beforeAll(async () => {
     sharedOrm = await MikroORM.init({
@@ -58,8 +60,12 @@ describe("Auth HTTP mount", () => {
   });
 
   afterEach(async () => {
-    vi.unstubAllEnvs();
-    await app?.close();
+    try {
+      await app?.close();
+    } finally {
+      app = undefined;
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each([
@@ -88,6 +94,7 @@ describe("Auth HTTP mount", () => {
     "mounts $path once with Nest prefix $prefix",
     async ({ prefix, basePath, path, async, exclude }) => {
       const url = await createApp({ basePath }, prefix, async, exclude);
+      assert(app);
       const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
       expect(auth.options.basePath).toBe(path);
       expect((await auth.$context).baseURL).toBe(`http://localhost${path}`);
@@ -113,6 +120,7 @@ describe("Auth HTTP mount", () => {
         ]);
       },
     );
+    assert(app);
     const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
     expect((await auth.$context).baseURL).toBe("http://localhost/api/auth");
     expect((await fetch(`${url}/api/auth/ok`)).status).toBe(200);
@@ -136,6 +144,7 @@ describe("Auth HTTP mount", () => {
   it("normalizes an inherited full auth URL before creating the backend", async () => {
     vi.stubEnv("BETTER_AUTH_URL", "http://localhost/api/auth/");
     const url = await createApp({ baseURL: undefined }, "api");
+    assert(app);
     const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
     expect((await auth.$context).baseURL).toBe("http://localhost/api/auth");
     expect((await fetch(`${url}/api/auth/ok`)).status).toBe(200);
@@ -214,6 +223,7 @@ describe("Auth HTTP mount", () => {
         user: { email: "alice@example.com" },
       });
 
+      assert(app);
       const sendMail = vi.spyOn(app.get(Mailer), "sendMail");
       const reset = await fetch(`${url}${path}/request-password-reset`, {
         method: "POST",

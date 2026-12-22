@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import { firstValueFrom, type Observable, of } from "rxjs";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
@@ -38,8 +38,16 @@ class PublicAwareAuthGuard extends AuthGuard {
 }
 
 describe("AuthGuard", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
+  const modules: TestingModule[] = [];
+
+  afterEach(async () => {
+    try {
+      while (modules.length > 0) {
+        await modules.pop()?.close();
+      }
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("allows promise-returning subclasses and adapted observable results", async () => {
@@ -173,6 +181,7 @@ describe("AuthGuard", () => {
     const moduleRef = await Test.createTestingModule({
       providers: [GuardClass, { provide: Reflector, useValue: reflector }],
     }).compile();
+    modules.push(moduleRef);
 
     return {
       guard: moduleRef.get(GuardClass),

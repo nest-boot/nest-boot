@@ -15,13 +15,17 @@ import {
   WorkspaceCustomView,
   WorkspaceCustomViewService,
 } from "../../src/index.js";
-import { compile, inspectGuardArgs, Issue } from "./custom-view.fixture.js";
+import {
+  createCustomViewApp,
+  inspectGuardArgs,
+  Issue,
+} from "./custom-view.fixture.js";
 import { ViewGuard } from "./view-guard.fixture.js";
 
 it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
   let id = 9007199254740992n;
   const viewReads: string[] = [];
-  const module = await compile(
+  const app = await createCustomViewApp(
     true,
     (sql) => {
       if (/\bfrom\s+"workspace_custom_view"/i.test(sql)) {
@@ -32,11 +36,8 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
     [],
     type === "bigint" ? { type, generate: () => String(++id) } : undefined,
   );
-  const app = module.createNestApplication();
-  app.useLogger(false);
   try {
     const orm = app.get(MikroORM);
-    await app.init();
     const executable = app.get(GraphQLSchemaHost).schema;
     await orm.em.execute("create role authenticated");
     await orm.em.execute("create role anonymous");
