@@ -1,5 +1,10 @@
 import { MikroORM, type Opt, type Ref, t } from "@mikro-orm/core";
-import { Entity, ManyToOne, Property } from "@mikro-orm/decorators/legacy";
+import {
+  Entity,
+  ManyToOne,
+  PrimaryKey,
+  Property,
+} from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import {
   BaseEntity,
@@ -76,38 +81,42 @@ class TitleHistory extends createHistoryEntity(Issue, { include: ["title"] }) {}
 @Entity()
 class MemberHistory extends createHistoryEntity(Member) {}
 
-it("rejects a conflicting snapshot key before the first write", async () => {
-  const app = Test.createTestingModule({
+@Entity()
+class BigIntSource extends BaseEntity {
+  @PrimaryKey({
+    type: new t.bigint("string"),
+    autoincrement: false,
+    onCreate: () => "9007199254740993",
+  })
+  declare id: Opt<string>;
+
+  @Property({ type: t.text })
+  name!: string;
+}
+
+@Entity()
+class TextSource extends BaseEntity {
+  @PrimaryKey({ type: t.text, onCreate: () => "member-1" })
+  declare id: Opt<string>;
+
+  @Property({ type: t.text })
+  name!: string;
+}
+
+it.each([
+  ["bigint", BigIntSource],
+  ["text", TextSource],
+] as const)("uses UUIDv7 snapshots for a %s source key", async (_, Legacy) => {
+  @Entity()
+  class LegacyHistory extends createHistoryEntity(Legacy) {}
+  const app = await Test.createTestingModule({
     imports: [
       DatabaseModule.forRoot({
         driver: PgliteDriver,
         dbName: "memory://",
-        entities: [Member],
+        entities: [Legacy],
       }),
-      HistoryModule.forFeature([MemberHistory]),
-      DatabaseModule.forFeature({
-        entities: [MemberHistory],
-        primaryKey: { type: "bigint", generate: () => "1" },
-      }),
-    ],
-  });
-  await expect(app.compile()).rejects.toThrow(
-    /Conflicting primaryKey registrations for MemberHistory/,
-  );
-});
-
-it.each([
-  ["bigint", "9007199254740993"],
-  ["text", "member-1"],
-] as const)("uses UUIDv7 snapshots for a %s source key", async (type, id) => {
-  const app = await Test.createTestingModule({
-    imports: [
-      DatabaseModule.forRoot({ driver: PgliteDriver, dbName: "memory://" }),
-      DatabaseModule.forFeature({
-        entities: [Member],
-        primaryKey: { type, generate: () => id },
-      }),
-      HistoryModule.forFeature([MemberHistory]),
+      HistoryModule.forFeature([LegacyHistory]),
     ],
   }).compile();
   try {
@@ -115,10 +124,10 @@ it.each([
     const orm = app.get<MikroORM<PgliteDriver>>(MikroORM);
     await orm.schema.create();
     const em = orm.em.fork();
-    em.create(Member, { name: "Ada" });
+    const { id } = em.create(Legacy, { name: "Ada" });
     await em.flush();
     em.clear();
-    const snapshot = await em.findOneOrFail(MemberHistory, { source: id });
+    const snapshot = await em.findOneOrFail(LegacyHistory, { source: id });
     expect(version(snapshot.id)).toBe(7);
     expect(snapshot.source.id).toBe(id);
   } finally {

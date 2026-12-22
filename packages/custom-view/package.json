@@ -105,7 +105,6 @@
   },
   "dependencies": {
     "@graphql-tools/utils": "^12.1.0",
-    "@nest-boot/common": "workspace:^",
     "inflection": "^3.0.2"
   }
 }

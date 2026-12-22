@@ -31,9 +31,6 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
     },
     [],
     type === "bigint" ? { type, generate: () => String(++id) } : undefined,
-    type === "bigint"
-      ? { type: "text", generate: () => "View_" + String(++id) }
-      : undefined,
   );
   const app = module.createNestApplication();
   app.useLogger(false);
@@ -138,9 +135,7 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
           resourceType: string;
         };
         expect(shared).toMatchObject({ shared: true, resourceType: "ISSUE" });
-        if (type === "bigint") {
-          expect(shared.id).toMatch(/^View_/);
-        }
+        expect(shared.id).toMatch(/^[0-9a-f-]{14}7/);
         expect(shared.ownerId).toBe(alice.id);
         expect((await service.list("ISSUE", { first: 10 })).edges).toHaveLength(
           2,
@@ -238,11 +233,7 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
         expect(
           await apply(shared.id, { query: "  ", filter: null, order: null }),
         ).toEqual(expectedPage([4, 3, 2, 1]));
-        for (const id of [
-          personal.id,
-          crypto.randomUUID(),
-          ...(type === "bigint" ? [shared.id.toLowerCase()] : []),
-        ]) {
+        for (const id of [personal.id, crypto.randomUUID()]) {
           expect((await apply(id, criteria)).errors?.[0]?.extensions).toEqual(
             invalidInput,
           );

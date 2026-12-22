@@ -7,8 +7,6 @@ export { BaseEntity } from "./entities/base.entity.js";
 export type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 export type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 export type { DriverConfig } from "./interfaces/driver-config.interface.js";
-export type { EntityPrimaryKey } from "./interfaces/entity-primary-key.interface.js";
-export type { EntityPrimaryKeyOptions } from "./interfaces/entity-primary-key-options.interface.js";
 export { type HasPosition } from "./interfaces/has-position.interface.js";
 export { type HasSoftDelete } from "./interfaces/has-soft-delete.interface.js";
 export type { HostConfig } from "./interfaces/host-config.interface.js";
@@ -27,6 +25,7 @@ export { EntityRepository } from "./repositories/entity.repository.js";
 export type { DatabaseDriverConstructor } from "./types/database-driver-constructor.type.js";
 export * from "./types/index.js";
 export type { MixinTenantPropertyOptions } from "./types/mixin-tenant-property-options.type.js";
+export type { PrimaryKeyType } from "./types/primary-key-type.type.js";
 export type { TenantReferentialAction } from "./types/tenant-referential-action.type.js";
 export { generatePositions } from "./utils/generate-positions.util.js";
 export { getResourceOwnerType } from "./utils/get-resource-owner-type.util.js";
@@ -38,10 +37,10 @@ export { mixinTenant } from "./utils/mixin-tenant.util.js";
 export { nullOnInvalidId } from "./utils/null-on-invalid-id.util.js";
 export { onFullTextCreate } from "./utils/on-full-text-create.util.js";
 export { onFullTextUpdate } from "./utils/on-full-text-update.util.js";
-export { primaryKeySql } from "./utils/primary-key-sql.util.js";
 export { toSearchableText } from "./utils/to-searchable-text.util.js";
 export { tokenizer } from "./utils/tokenizer.util.js";
 export { whenChanged } from "./utils/when-changed.util.js";
+export { withPrimaryKeyType } from "./utils/with-primary-key-type.util.js";
 export type { EntityName, MaybePromise } from "@mikro-orm/core";
 export type {
   MikroOrmMiddlewareModuleOptions,

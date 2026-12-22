@@ -140,44 +140,38 @@ Every concrete domain entity extends `BaseEntity`, which provides:
 - `id: Opt<string>` is an application-generated string, exposed as GraphQL `ID!`. The default is UUIDv7 stored as `t.uuid`.
 - `createdAt!: Opt<Date>` and `updatedAt!: Opt<Date>` (`timestamptz(3)` columns maintained by PostgreSQL `statement_timestamp()`, including a `BEFORE UPDATE` trigger on `updatedAt`).
 
-### Configuring primary keys by entity
+### Business entity primary keys
 
-Extend `BaseEntity` and set `primaryKey` on `DatabaseModule.forFeature` for the registered entities. This order table keeps its existing `bigint` keys. Other entities default to UUIDv7.
+Override `BaseEntity.id` with MikroORM’s `@PrimaryKey`. Use an abstract base class to share the mapping across entities.
 
 ```ts
-import { Entity } from "@mikro-orm/decorators/legacy";
-import {
-  BaseEntity,
-  DatabaseModule,
-  type EntityPrimaryKey,
-} from "@nest-boot/database";
-import { Module } from "@nestjs/common";
+import { type Opt, t } from "@mikro-orm/core";
+import { Entity, PrimaryKey } from "@mikro-orm/decorators/legacy";
+import { BaseEntity } from "@nest-boot/database";
 
 import { sonyflake } from "@/app/ids/sonyflake.js";
 
-export const primaryKey = {
-  type: "bigint",
-  generate: () => String(sonyflake.nextId()),
-} satisfies EntityPrimaryKey;
+@Entity({ abstract: true })
+export abstract class BigIntEntity extends BaseEntity {
+  @PrimaryKey({
+    type: new t.bigint("string"),
+    autoincrement: false,
+    onCreate: () => String(sonyflake.nextId()),
+  })
+  declare id: Opt<string>;
+}
 
 @Entity()
-export class Order extends BaseEntity {}
-
-@Module({
-  imports: [DatabaseModule.forFeature({ entities: [Order], primaryKey })],
-})
-export class OrderModule {}
+export class Order extends BigIntEntity {}
 ```
 
-`type` accepts `uuid`, `bigint` or `text`. The synchronous `generate` function must return globally unique strings. The application supplies `sonyflake` in this example. Return a `bigint` or string from `nextId()` to avoid rounding through a JavaScript `number`. PostgreSQL `bigint` is a signed 64-bit integer.
-
-A `forFeatureAsync` factory can also return `{ entities: [Order], primaryKey }`. List classes or class-backed `EntitySchema` instances explicitly. Repeated configurations for one entity must use the same type and generator function. The strategy replaces storage and ID generation options while preserving an explicit column name, visibility and serialization settings.
+PostgreSQL stores a `bigint`, and the application uses a string ID. Set `autoincrement: false` when the application generates IDs to avoid creating a sequence. Return a unique signed 64-bit value synchronously from `nextId()` as a `bigint` or decimal string to preserve precision.
 
 Use `orderRepository.create(data)` to get an ID immediately. MikroORM runs `onCreate` using the repository's connection and preserves an explicit ID. For a draft use `orderRepository.create(data, { persist: false })`. Direct `new Order()` leaves `id` unset until `em.persist(order)` and `await em.flush()`. Native `insert` skips this hook, so supply the ID or create a draft first. The recommended ESLint rule `nest-boot/database-no-entity-construction` flags direct construction in application code.
 
-`AuthModule`, `CustomFieldModule`, `CustomViewModule`, `JobHistoryModule` and `JwtModule` each accept an independent `primaryKey` in `forRoot` or the `forRootAsync` factory. Keep the built-in entity classes.
+Among built-in modules, only [Auth](/docs/auth/configuration) accepts a `primaryKey` option.
 
-The application passes IDs through as strings. Use the exact representation returned by the database, especially for case-sensitive text keys. The database still rejects values incompatible with the column. Changing existing key types requires an explicit migration of data, foreign keys and other references.
+The application passes IDs through as strings. Use the exact representation returned by the database. The database still rejects values incompatible with the column. Changing existing key types requires an explicit migration of data, foreign keys and other references.
 
 ### Property & Relation Conventions
 
@@ -519,6 +513,7 @@ For applications using `@nest-boot/auth`, prefer the built-in `mixinWorkspace` /
 For custom tenant models outside `@nest-boot/auth`, `@nest-boot/database` provides `mixinTenant` and `@TenantManyToOne`:
 
 - `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` adds the `Ref<Organization>` relation, a composite `UNIQUE (organization_id, id)` constraint, a SQL column default for `organization_id` that reads `current_setting('app.organization.id', true)`, and an `authenticated` RLS policy. (When `policy.variable` is omitted, it defaults to `"app.tenant.id"`.)
+- `DatabaseModule` infers the tenant ID type (`uuid` or `bigint`) for session defaults and RLS policies from the MikroORM mapping. It casts `bigserial` and `int8` as `bigint`.
 - For an entity defined with this mixin, `getResourceOwnerType(Invoice)` returns the `Organization` class. It returns `undefined` for an entity without a tenant mixin and throws if inherited mixins declare different owner types.
 - `@TenantManyToOne(() => Department, { tenantFieldName: "organization_id" })` enables `{ ref: true }` automatically and creates a same-tenant composite foreign key `(department_id, organization_id) -> (id, organization_id)` so cross-tenant references are impossible even at the SQL constraint level.
 
@@ -558,7 +553,7 @@ export class Invoice extends mixinTenant(BaseEntity, {
 
 When declaring custom `@Entity({ policies: [...] })` rules:
 
-- This example uses a UUID column. Convert empty settings to `NULL` with `nullif(current_setting('...', true), '')` and cast to the referenced column type. Use `primaryKeySql` for configurable Auth keys.
+- This example uses a UUID column. Convert empty settings to `NULL` with `nullif(current_setting('...', true), '')` and cast to the referenced column type. Use `withPrimaryKeyType` to resolve the referenced key type.
 - Specify explicit `roles: ["authenticated"]` and `command` (`"select"`, `"insert"`, `"update"`, `"delete"`, or `"all"`).
 - Layer `type: "restrictive"` policies when narrowing rows inside an inherited permissive tenant policy (permissive policies combine with `OR`, whereas restrictive policies combine with `AND`).
 

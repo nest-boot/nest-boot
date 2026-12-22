@@ -1,4 +1,4 @@
-import type { EntityPrimaryKeyOptions } from "@nest-boot/database";
+import type { PrimaryKeyType } from "@nest-boot/database";
 
 import type { OAuthResourceOptions } from "../../oauth-provider/interfaces/oauth-resource-options.interface.js";
 import type { DEFAULT_WORKSPACE_PERMISSIONS } from "../../workspace/constants/workspace.constants.js";
@@ -21,7 +21,12 @@ export interface AuthModuleOptions<
   WorkspacePermission extends string = string,
   UserRole extends string = string,
   WorkspaceRole extends string = string,
-> extends EntityPrimaryKeyOptions {
+> {
+  /** Storage and ID generation for all enabled Auth entities. Defaults to UUIDv7. */
+  primaryKey?: {
+    type: PrimaryKeyType;
+    generate: () => string;
+  };
   /** Application name used by authentication flows. */
   appName?: string;
   /** Public origin, or full URL matching the effective auth path, used to construct callbacks. */

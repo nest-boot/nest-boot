@@ -66,10 +66,20 @@ class Ticket extends mixinWorkspace(BaseEntity) {
 }
 
 @Entity()
-class Invoice extends mixinWorkspace(BaseEntity) {}
+class Invoice extends mixinWorkspace(BaseEntity) {
+  @PrimaryKey({
+    type: new t.bigint("string"),
+    autoincrement: false,
+    onCreate: () => bigintId,
+  })
+  declare id: Opt<string>;
+}
 
 @Entity()
-class AttachmentOwner extends mixinWorkspace(BaseEntity) {}
+class AttachmentOwner extends mixinWorkspace(BaseEntity) {
+  @PrimaryKey({ type: t.text, onCreate: () => "MixedCase" })
+  declare id: Opt<string>;
+}
 
 @Entity()
 class InvoiceFile extends mixinWorkspaceFile(BaseEntity) {
@@ -130,14 +140,7 @@ it("keeps native owner keys and cascades only the matching owner on hard delete"
           user: false,
         }),
       ),
-      DatabaseModule.forFeature({
-        entities: [Invoice],
-        primaryKey: { type: "bigint", generate: () => bigintId },
-      }),
-      DatabaseModule.forFeature({
-        entities: [AttachmentOwner],
-        primaryKey: { type: "text", generate: () => "MixedCase" },
-      }),
+      DatabaseModule.forFeature({ entities: [Invoice, AttachmentOwner] }),
     ],
   }).compile();
   const orm = app.get<PgliteORM>(MikroORM);

@@ -2,7 +2,6 @@ import { GraphQLModule } from "@nest-boot/graphql";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { CUSTOM_FIELD_FEATURE_OWNERS } from "./custom-field.constants.js";
-import { ConfigurableModuleClass } from "./custom-field.module-definition.js";
 import { CustomFieldCoreModule } from "./custom-field-core.module.js";
 import { CustomFieldType } from "./enums/custom-field-type.enum.js";
 import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
@@ -23,7 +22,7 @@ import { customFieldOwnerEnum } from "./utils/custom-field-owner-enum.util.js";
   providers: [CustomFieldOwnerResolver, CustomFieldRootResolver],
   exports: [CustomFieldCoreModule],
 })
-export class CustomFieldModule extends ConfigurableModuleClass {
+export class CustomFieldModule {
   /**
    * Registers the custom field owners of a domain and exports `CustomFieldService`.
    * @param owners - Entity classes that own custom fields.

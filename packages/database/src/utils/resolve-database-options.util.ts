@@ -9,10 +9,10 @@ import type { DatabaseFeatureRegistry } from "../database-feature.registry.js";
 import { DatabaseLogger } from "../database-logger.js";
 import { PostgreSqlSchemaGenerator } from "../schema-generators/postgre-sql.schema-generator.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
+import { createPrimaryKeySqlHooks } from "./create-primary-key-sql-hooks.util.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 import { hasExplicitConnectionTarget } from "./has-explicit-connection-target.util.js";
 import { loadDefaultConfig } from "./load-default-config.util.js";
-import { primaryKeyDiscovery } from "./primary-key-discovery.util.js";
 import { registerRepositoryBinding } from "./register-repository-binding.util.js";
 
 /**
@@ -122,64 +122,63 @@ export async function resolveDatabaseOptions(
     }
   }
 
-  const configureKey = primaryKeyDiscovery(features);
   const bindings = registry.getRepositoryBindings();
   const hooks = features.flatMap(({ discovery }) =>
     discovery?.onMetadata || discovery?.afterDiscovered ? [discovery] : [],
   );
   const logDiscovery = useDatabaseLogger && resolvedOptions.debug;
-  if (configureKey || hooks.length > 0 || bindings.size > 0 || logDiscovery) {
-    const rootDiscovery = resolvedOptions.discovery;
-    resolvedOptions.discovery = {
-      ...rootDiscovery,
-      async onMetadata(meta, platform) {
-        configureKey?.(meta);
-        for (const hook of hooks) {
-          await hook.onMetadata?.(meta, platform);
-        }
-        await rootDiscovery?.onMetadata?.call(this, meta, platform);
-      },
-      async afterDiscovered(metadata, platform) {
-        for (const [entity, repository] of bindings) {
-          const meta = metadata.has(entity) ? metadata.find(entity) : undefined;
-          if (meta) {
-            const existing = meta.repository?.();
-            if (existing && existing !== repository) {
-              registerRepositoryBinding(
-                bindings,
-                entity,
-                existing as typeof repository,
-              );
-            }
-            meta.repository = () => repository;
-          }
-        }
-        for (const hook of hooks) {
-          await hook.afterDiscovered?.(metadata, platform);
-        }
-        await rootDiscovery?.afterDiscovered?.call(this, metadata, platform);
-        for (const [entity, repository] of bindings) {
-          if (!metadata.has(entity)) {
-            continue;
-          }
-          const meta = metadata.find(entity);
-          const finalRepository = meta?.repository?.();
-          if (finalRepository !== repository) {
-            throw new Error(
-              `Repository binding for entity "${meta?.className ?? repository.name}" was overwritten with "${finalRepository?.name ?? "default"}" instead of "${repository.name}".`,
+  const primaryKeyHooks = createPrimaryKeySqlHooks();
+  const rootDiscovery = resolvedOptions.discovery;
+  resolvedOptions.discovery = {
+    ...rootDiscovery,
+    async onMetadata(meta, platform) {
+      for (const hook of hooks) {
+        await hook.onMetadata?.(meta, platform);
+      }
+      await rootDiscovery?.onMetadata?.call(this, meta, platform);
+      primaryKeyHooks.onMetadata(meta, platform);
+    },
+    async afterDiscovered(metadata, platform) {
+      primaryKeyHooks.afterDiscovered(metadata);
+      for (const [entity, repository] of bindings) {
+        const meta = metadata.has(entity) ? metadata.find(entity) : undefined;
+        if (meta) {
+          const existing = meta.repository?.();
+          if (existing && existing !== repository) {
+            registerRepositoryBinding(
+              bindings,
+              entity,
+              existing as typeof repository,
             );
           }
+          meta.repository = () => repository;
         }
-        if (logDiscovery) {
-          const entities = Array.from(metadata, (meta) => meta.className);
-          logger.log("Entity discovery completed", {
-            entityCount: entities.length,
-            entities,
-          });
+      }
+      for (const hook of hooks) {
+        await hook.afterDiscovered?.(metadata, platform);
+      }
+      await rootDiscovery?.afterDiscovered?.call(this, metadata, platform);
+      for (const [entity, repository] of bindings) {
+        if (!metadata.has(entity)) {
+          continue;
         }
-      },
-    };
-  }
+        const meta = metadata.find(entity);
+        const finalRepository = meta?.repository?.();
+        if (finalRepository !== repository) {
+          throw new Error(
+            `Repository binding for entity "${meta?.className ?? repository.name}" was overwritten with "${finalRepository?.name ?? "default"}" instead of "${repository.name}".`,
+          );
+        }
+      }
+      if (logDiscovery) {
+        const entities = Array.from(metadata, (meta) => meta.className);
+        logger.log("Entity discovery completed", {
+          entityCount: entities.length,
+          entities,
+        });
+      }
+    },
+  };
   if (resolvedOptions.autoLoadEntities) {
     const contributed = [
       ...features.flatMap((feature) => feature.entities ?? []),

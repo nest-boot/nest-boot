@@ -124,7 +124,7 @@ export class AppModule {}
 
 | 选项             | 类型                                                                                           | 环境变量回退 / 默认值             | 说明                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------- |
-| `primaryKey` | `EntityPrimaryKey` | UUIDv7 | 所有启用的 Auth 实体共享的主键类型和生成函数。 |
+| `primaryKey` | `AuthModuleOptions["primaryKey"]` | UUIDv7 | 所有启用的 Auth 实体共享的主键类型和生成函数。 |
 | `appName`        | `string`                                                                                       | `APP_NAME`                        | 应用显示名称，用于系统邮件及认证元数据。                                          |
 | `baseURL`        | `string`                                                                                       | `AUTH_URL` 或 `APP_URL`           | 公开访问源站地址（或完整基础 URL），用于拼接邮箱验证、密码重置与 OAuth 回调地址。 |
 | `basePath` | `string` | `"/api/auth"` | 认证接口的绝对路径，不受 Nest 全局前缀和排除规则影响。 |
@@ -141,7 +141,7 @@ export class AppModule {}
 
 ## Auth 主键
 
-Auth 默认使用 UUIDv7。将与 `DatabaseModule.forFeature` 相同的配置传给 `AuthModule.forRoot` 的 `primaryKey`，也可以从 `forRootAsync` 的 `useFactory` 返回。所有启用的 Auth 实体共用配置，继续使用原有的 `User`、`Workspace` 等类。业务实体可以单独选择主键类型。
+Auth 默认使用 UUIDv7。可在 `AuthModule.forRoot` 或 `forRootAsync` 工厂中设置 `primaryKey`，仅对启用的 Auth 实体生效。
 
 ```ts
 import { AuthModule } from "@nest-boot/auth";
@@ -156,7 +156,7 @@ AuthModule.forRoot({
 });
 ```
 
-示例使用应用提供的同步 Sonyflake 生成器。支持 `uuid`、`bigint` 和 `text`，生成器必须返回唯一的规范字符串，API 也始终使用字符串。选择 `text` 时，工作区选择器优先按 ID 查询，再按 slug 查询。请避免两者重名。
+示例使用应用提供的同步 Sonyflake 生成器。支持 `uuid` 和 `bigint`，生成器必须返回唯一的规范字符串，API 也始终使用字符串。
 
 切换配置会影响 ORM 建表、关联外键、内置 RLS 策略和触发器。已有数据库需自行迁移。若保留原有 bigint ID，请确认生成器不会与历史数据冲突。更改列类型时应保留新旧 ID 映射，迁移全部引用列和外部引用，并检查索引、自定义 SQL 和策略。上线前请检查迁移脚本并验证工作区隔离。
 

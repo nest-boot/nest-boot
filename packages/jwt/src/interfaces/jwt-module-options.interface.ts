@@ -1,9 +1,7 @@
-import type { EntityPrimaryKeyOptions } from "@nest-boot/database";
-
 import type { JwtAlgorithm } from "../types/jwt-algorithm.type.js";
 
 /** Runtime configuration for the standalone JWT module. */
-export interface JwtModuleOptions extends EntityPrimaryKeyOptions {
+export interface JwtModuleOptions {
   /** JWT issuer. Defaults to APP_URL. */
   issuer?: string;
 

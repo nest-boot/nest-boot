@@ -124,7 +124,7 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 
 | Option           | Type                                                                                           | Fallback / Default                | Description                                                                                                 |
 | ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `primaryKey` | `EntityPrimaryKey` | UUIDv7 | Key type and generator shared by all enabled Auth entities. |
+| `primaryKey` | `AuthModuleOptions["primaryKey"]` | UUIDv7 | Key type and generator shared by all enabled Auth entities. |
 | `appName`        | `string`                                                                                       | `APP_NAME`                        | Human-readable application name used in system emails and auth metadata.                                    |
 | `baseURL`        | `string`                                                                                       | `AUTH_URL` or `APP_URL`           | Public origin (or full base URL) used to build email verification, password reset, and OAuth callback URLs. |
 | `basePath` | `string` | `"/api/auth"` | Absolute authentication path, independent of the Nest global prefix and its exclusions. |
@@ -141,7 +141,7 @@ The default mount leaves `/auth/login` available to the UI. With `app.setGlobalP
 
 ## Auth primary keys
 
-Auth defaults to UUIDv7. Set `primaryKey` in `AuthModule.forRoot` or return it from the `forRootAsync` factory. All enabled Auth entities share the same configuration and keep their built-in classes, including `User` and `Workspace`. Business entities can choose their own keys independently with `DatabaseModule.forFeature`.
+Auth defaults to UUIDv7. Set `primaryKey` in `AuthModule.forRoot` or the `forRootAsync` factory. It applies only to enabled Auth entities.
 
 ```ts
 import { AuthModule } from "@nest-boot/auth";
@@ -156,7 +156,7 @@ AuthModule.forRoot({
 });
 ```
 
-The example uses a synchronous Sonyflake generator supplied by the application. The supported types are `uuid`, `bigint` and `text`. Return a unique canonical string. API IDs remain strings. With `text`, workspace selection tries the ID first and then the slug. Avoid collisions between the two.
+The example uses a synchronous Sonyflake generator supplied by the application. The supported types are `uuid` and `bigint`. Return a unique canonical string. API IDs remain strings.
 
 The configuration affects schema generation, foreign keys, built-in RLS policies and triggers. Existing data requires an explicit migration. When keeping legacy bigint keys, ensure the generator cannot collide with existing IDs. When converting types, keep an old-to-new ID map, migrate every referencing column and external reference, and review indexes, custom SQL and policies. Review migration SQL and verify workspace isolation before rollout.
 

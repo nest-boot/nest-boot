@@ -2,7 +2,7 @@
 
 ## 1. Configuring `AuthModule` (`src/app/app.module.ts`)
 
-Set `primaryKey` on `AuthModule.forRoot` or return it in the async factory to apply one `{ type, generate }` strategy to all enabled Auth entities. The default is UUIDv7. For `bigint`, return signed int64 decimal strings. For `text`, avoid collisions between workspace IDs and slugs. Review existing rows, foreign keys, external references and custom RLS SQL before migrating. Business entities select their keys separately with `DatabaseModule.forFeature`.
+Set `primaryKey` on `AuthModule.forRoot` or return it in the async factory to apply one `{ type, generate }` strategy to all enabled Auth entities. The default is UUIDv7. For `bigint`, return signed int64 decimal strings. Review existing rows, foreign keys, external references and custom RLS SQL before migrating.
 
 Role names and both parts of `resource:action` follow `KebabCaseIdentifier`. Start with a lowercase ASCII letter and use lowercase ASCII letters or digits, with single hyphens only between groups. Role names also exclude `true`, `false` and `null`. GraphQL exposes `billing-plan:read` as `BILLING_PLAN__READ`.
 

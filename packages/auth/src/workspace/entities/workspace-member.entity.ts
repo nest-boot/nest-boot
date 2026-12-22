@@ -9,8 +9,8 @@ import {
 } from "@mikro-orm/decorators/legacy";
 import {
   BaseEntity,
-  primaryKeySql,
   SearchableProperty,
+  withPrimaryKeyType,
 } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
@@ -36,7 +36,7 @@ import { Workspace } from "./workspace.entity.js";
     {
       command: "select",
       roles: ["authenticated"],
-      using: primaryKeySql(
+      using: withPrimaryKeyType(
         () => User,
         ({ user }, type) =>
           `"${user}" = nullif(current_setting('app.auth.user.id', true), '')::${type}`,
@@ -45,12 +45,12 @@ import { Workspace } from "./workspace.entity.js";
     {
       command: "all",
       roles: ["authenticated"],
-      using: primaryKeySql(
+      using: withPrimaryKeyType(
         () => Workspace,
         ({ workspace }, type) =>
           `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
       ),
-      check: primaryKeySql(
+      check: withPrimaryKeyType(
         () => Workspace,
         ({ workspace }, type) =>
           `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,

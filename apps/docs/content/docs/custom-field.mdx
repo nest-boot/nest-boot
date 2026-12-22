@@ -5,7 +5,7 @@ description: "Add workspace-scoped dynamic custom field definitions, role-restri
 
 `@nest-boot/custom-field` adds workspace-scoped, runtime-defined custom fields (`CustomFieldDefinition`) to domain entities without requiring schema migrations per tenant field. Values are validated across 16 scalar and list types (including linear-time `re2js` regular expressions and bounded streaming JSON parsing), stored in a `GIN`-indexed `custom_fields` JSONB column keyed by definition ID, protected by CASL and `WorkspaceRole` permissions, and exposed through GraphQL field resolvers.
 
-`CustomFieldModule.forRoot({ primaryKey })` controls definition IDs. JSONB stores the exact definition ID as a key. Include those keys when migrating existing definitions. See [database configuration](/docs/database).
+Field definitions use UUIDv7. JSONB keys are definition IDs, so migrate them together.
 
 ## Installation
 

@@ -5,7 +5,7 @@ description: "使用 @nest-boot/custom-field 为领域实体添加工作区级�
 
 `@nest-boot/custom-field` 支持在工作区维度动态定义业务实体的自定义字段（`CustomFieldDefinition`），无需为租户个性化字段执行数据库表结构迁移。它内置覆盖 16 种标量与列表类型的校验引擎（包含线性时间复杂度的 `re2js` 正则校验与有界流式 JSON 解析），使用以定义 ID 为键、带 `GIN` 索引的 `custom_fields` JSONB 列持久化数据，结合 CASL 与 `WorkspaceRole` 实现字段级读写权限控制，并自动挂载 GraphQL 字段解析器。
 
-`CustomFieldModule.forRoot({ primaryKey })` 配置定义表的主键。JSONB 原样使用定义 ID 作为键，迁移已有定义时也要同步更新这些键。 详见[主键配置](/docs/database)。
+字段定义使用 UUIDv7。JSONB 以定义 ID 为键，迁移定义 ID 时需同步更新这些键。
 
 ## 安装
 

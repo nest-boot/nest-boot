@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it("keeps text definition IDs case sensitive through lookups and JSON patches", async () => {
+it("uses UUIDv7 definition IDs for JSON patches with bigint workspace keys", async () => {
   vi.stubEnv("APP_SECRET", crypto.randomUUID() + crypto.randomUUID());
   const app = await Test.createTestingModule({
     imports: [
@@ -35,12 +35,8 @@ it("keeps text definition IDs case sensitive through lookups and JSON patches", 
       }),
       AuthModule.forRoot({
         baseURL: "http://localhost",
+        primaryKey: { type: "bigint", generate: () => "9007199254740993" },
         features: { workspace: { enabled: true } },
-      }),
-      CustomFieldModule.forRootAsync({
-        useFactory: () => ({
-          primaryKey: { type: "text", generate: () => "Field_A" },
-        }),
       }),
       CustomFieldModule.forFeature([Issue]),
     ],
@@ -61,7 +57,8 @@ it("keeps text definition IDs case sensitive through lookups and JSON patches", 
       type: CustomFieldType.TEXT,
     });
     await em.flush();
-    expect(definition.id).toBe("Field_A");
+    expect(workspace.id).toBe("9007199254740993");
+    expect(definition.id).toMatch(/^[0-9a-f-]{14}7/);
     const service = app.get(CustomFieldService);
     await RequestContext.run(
       async () => {
@@ -71,16 +68,15 @@ it("keeps text definition IDs case sensitive through lookups and JSON patches", 
           AuthAbility,
           new AuthAbility([{ action: "read", subject: Issue }]),
         );
-        expect(await service.getDefinition("field_a")).toBeNull();
-        expect(await service.getDefinition("Field_A")).toBe(definition);
+        expect(await service.getDefinition(definition.id)).toBe(definition);
         await em.transactional(() =>
           service.applyValueChanges(issue, [
-            { definitionId: "Field_A", value: "Open" },
+            { definitionId: definition.id, value: "Open" },
           ]),
         );
         expect(
           (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
-        ).toEqual({ Field_A: "Open" });
+        ).toEqual({ [definition.id]: "Open" });
       },
       { type: "test" },
     );

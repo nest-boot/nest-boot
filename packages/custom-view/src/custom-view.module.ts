@@ -3,7 +3,6 @@ import type { ConnectionClass } from "@nest-boot/graphql-connection";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "./custom-view.constants.js";
-import { ConfigurableModuleClass } from "./custom-view.module-definition.js";
 import { CustomViewCoreModule } from "./custom-view-core.module.js";
 import {
   CustomViewResourceType,
@@ -18,7 +17,7 @@ import { WorkspaceCustomViewModule } from "./workspace-custom-view.module.js";
   imports: [CustomViewCoreModule],
   exports: [CustomViewCoreModule],
 })
-export class CustomViewModule extends ConfigurableModuleClass {
+export class CustomViewModule {
   /**
    * Enables saved views for the supplied public list connections.
    * @param connections - Lists whose user or workspace scope can be resolved.
