@@ -10,7 +10,7 @@ import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
 import { Logger } from "@nest-boot/logger";
 import { Injectable } from "@nestjs/common";
 
-import type { CreateProjectInput } from "../dtos/create-project.input.js";
+import type { ProjectCreateInput } from "../dtos/project-create.input.js";
 import { Project } from "../entities/project.entity.js";
 import { ProjectRepository } from "../repositories/project.repository.js";
 
@@ -25,7 +25,7 @@ export class ProjectService {
   @PreAuthorize("create", Project)
   async createProject(
     workspace: Workspace,
-    input: CreateProjectInput,
+    input: ProjectCreateInput,
   ): Promise<Project> {
     this.logger.assign({ workspaceId: workspace.id });
 

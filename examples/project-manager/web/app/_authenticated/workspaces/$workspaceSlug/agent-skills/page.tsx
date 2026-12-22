@@ -49,23 +49,23 @@ const skillsQuery = graphql(`
     }
   }
 `);
-const createSkill = graphql(`
-  mutation CreateWorkspaceAgentSkill($input: CreateAgentSkillInput!) {
-    createAgentSkill(input: $input) {
+const agentSkillCreateMutation = graphql(`
+  mutation AgentSkillCreate($input: AgentSkillCreateInput!) {
+    agentSkillCreate(input: $input) {
       id
     }
   }
 `);
-const updateSkill = graphql(`
-  mutation UpdateWorkspaceAgentSkill($id: ID!, $input: UpdateAgentSkillInput!) {
-    updateAgentSkill(id: $id, input: $input) {
+const agentSkillUpdateMutation = graphql(`
+  mutation AgentSkillUpdate($id: ID!, $input: AgentSkillUpdateInput!) {
+    agentSkillUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
-const deleteSkill = graphql(`
-  mutation DeleteWorkspaceAgentSkill($id: ID!) {
-    deleteAgentSkill(id: $id)
+const agentSkillDeleteMutation = graphql(`
+  mutation AgentSkillDelete($id: ID!) {
+    agentSkillDelete(id: $id)
   }
 `);
 type Skill =
@@ -114,7 +114,10 @@ function WorkspaceSkills() {
     context,
     fetchPolicy: "no-cache",
   });
-  const [remove, { loading: removing }] = useMutation(deleteSkill, { context });
+  const [agentSkillDelete, { loading: removing }] = useMutation(
+    agentSkillDeleteMutation,
+    { context },
+  );
 
   async function refresh() {
     setCursors([null]);
@@ -131,7 +134,7 @@ function WorkspaceSkills() {
     if (!confirmed) return;
     setRemoveFailed(false);
     try {
-      await remove({ variables: { id: skill.id } });
+      await agentSkillDelete({ variables: { id: skill.id } });
       setEditing(undefined);
       await refresh();
     } catch {
@@ -234,8 +237,8 @@ function SkillForm({
   const { t } = useTranslation(["agent", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
-  const [create] = useMutation(createSkill, { context });
-  const [update] = useMutation(updateSkill, { context });
+  const [agentSkillCreate] = useMutation(agentSkillCreateMutation, { context });
+  const [agentSkillUpdate] = useMutation(agentSkillUpdateMutation, { context });
   const { pending, failed, submit } = useFormRequest();
   const wasShared = !!skill && !skill.member;
   const [shared, setShared] = useState(wasShared);
@@ -251,7 +254,7 @@ function SkillForm({
             instructions: formValue(data, "instructions"),
           };
           if (skill) {
-            await update({
+            await agentSkillUpdate({
               variables: {
                 id: skill.id,
                 input: {
@@ -261,7 +264,9 @@ function SkillForm({
               },
             });
           } else {
-            await create({ variables: { input: { ...input, shared } } });
+            await agentSkillCreate({
+              variables: { input: { ...input, shared } },
+            });
           }
           await saved();
         })

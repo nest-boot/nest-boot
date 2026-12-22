@@ -24,11 +24,11 @@ import { graphql } from "@/gql";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 
-const CREATE_WORKSPACE_FROM_CREATE_WORKSPACE_ROUTE = graphql(`
-  mutation createWorkspaceFromCreateWorkspaceRoute(
-    $input: CreateWorkspaceInput!
+const WORKSPACE_CREATE_FROM_CREATE_WORKSPACE_ROUTE = graphql(`
+  mutation workspaceCreateFromCreateWorkspaceRoute(
+    $input: WorkspaceCreateInput!
   ) {
-    createWorkspace(input: $input) {
+    workspaceCreate(input: $input) {
       id
     }
   }
@@ -58,8 +58,8 @@ function CreateWorkspaceComponent() {
   });
   const navigate = Route.useNavigate();
 
-  const [createWorkspace, { client }] = useMutation(
-    CREATE_WORKSPACE_FROM_CREATE_WORKSPACE_ROUTE,
+  const [workspaceCreate, { client }] = useMutation(
+    WORKSPACE_CREATE_FROM_CREATE_WORKSPACE_ROUTE,
   );
 
   const form = useForm({
@@ -79,14 +79,14 @@ function CreateWorkspaceComponent() {
 
     onSubmit: async ({ value, formApi }) => {
       try {
-        const { data } = await createWorkspace({
+        const { data } = await workspaceCreate({
           variables: {
             input: {
               name: value.name.trim(),
             },
           },
         });
-        const id = data?.createWorkspace.id;
+        const id = data?.workspaceCreate.id;
         if (!id) throw new Error(t("workspace:create.failed"));
         formApi.reset();
         await refreshAfterMutation(async () => {

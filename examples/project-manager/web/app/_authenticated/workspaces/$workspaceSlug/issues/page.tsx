@@ -41,7 +41,7 @@ import { IssueListFilters } from "./components/issue-list-filters";
 import { IssueParentSelect } from "./components/issue-parent-select";
 import { useIssueStatusName } from "./components/use-issue-status-name";
 import type { IssueFilterState } from "./components/issue-list-filters";
-import type { MoveIssueInput, WorkspaceIssueListQuery } from "@/gql/graphql";
+import type { IssueMoveInput, WorkspaceIssueListQuery } from "@/gql/graphql";
 
 const workspaceIssueStatusesQuery = graphql(`
   query IssueWorkspaceIssueStatuses {
@@ -141,44 +141,44 @@ const issuesCountQuery = graphql(`
   }
 `);
 
-const createIssueMutation = graphql(`
-  mutation CreateIssue($input: CreateIssueInput!) {
-    createIssue(input: $input) {
+const issueCreateMutation = graphql(`
+  mutation IssueCreate($input: IssueCreateInput!) {
+    issueCreate(input: $input) {
       id
     }
   }
 `);
-const updateIssueMutation = graphql(`
-  mutation UpdateIssue($id: ID!, $input: UpdateIssueInput!) {
-    updateIssue(id: $id, input: $input) {
+const issueUpdateMutation = graphql(`
+  mutation IssueUpdate($id: ID!, $input: IssueUpdateInput!) {
+    issueUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
-const archiveIssueMutation = graphql(`
-  mutation ArchiveIssue($id: ID!) {
-    archiveIssue(id: $id) {
+const issueArchiveMutation = graphql(`
+  mutation IssueArchive($id: ID!) {
+    issueArchive(id: $id) {
       id
     }
   }
 `);
-const moveIssueMutation = graphql(`
-  mutation MoveIssue($id: ID!, $input: MoveIssueInput!) {
-    moveIssue(id: $id, input: $input) {
+const issueMoveMutation = graphql(`
+  mutation IssueMove($id: ID!, $input: IssueMoveInput!) {
+    issueMove(id: $id, input: $input) {
       id
     }
   }
 `);
-const unarchiveIssueMutation = graphql(`
-  mutation UnarchiveIssue($id: ID!) {
-    unarchiveIssue(id: $id) {
+const issueUnarchiveMutation = graphql(`
+  mutation IssueUnarchive($id: ID!) {
+    issueUnarchive(id: $id) {
       id
     }
   }
 `);
-const deleteIssueMutation = graphql(`
-  mutation DeleteIssue($id: ID!) {
-    deleteIssue(id: $id)
+const issueDeleteMutation = graphql(`
+  mutation IssueDelete($id: ID!) {
+    issueDelete(id: $id)
   }
 `);
 const projectChoicesQuery = graphql(`
@@ -341,14 +341,14 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
   const count = countData?.issuesCount;
   const formattedCount =
     count && new Intl.NumberFormat(i18n.resolvedLanguage).format(count.count);
-  const [archiveIssue] = useMutation(archiveIssueMutation, {
+  const [issueArchive] = useMutation(issueArchiveMutation, {
     context: request,
   });
-  const [unarchiveIssue] = useMutation(unarchiveIssueMutation, {
+  const [issueUnarchive] = useMutation(issueUnarchiveMutation, {
     context: request,
   });
-  const [moveIssue] = useMutation(moveIssueMutation, { context: request });
-  const [deleteIssue] = useMutation(deleteIssueMutation, { context: request });
+  const [issueMove] = useMutation(issueMoveMutation, { context: request });
+  const [issueDelete] = useMutation(issueDeleteMutation, { context: request });
   const canUpdate = ability.can("update", "Issue");
   const canDelete = ability.can("delete", "Issue");
   const canReorder = canUpdate && sort === "POSITION" && view === "ACTIVE";
@@ -373,11 +373,11 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
     }
   }
 
-  async function reorderIssue(id: string, input: MoveIssueInput) {
+  async function reorderIssue(id: string, input: IssueMoveInput) {
     setActionPending(true);
     setActionFailed(false);
     try {
-      await moveIssue({ variables: { id, input } });
+      await issueMove({ variables: { id, input } });
       await refetch();
     } catch {
       setActionFailed(true);
@@ -395,7 +395,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
       cancelText: t("cancel"),
     });
     if (confirmed) {
-      await runAction(() => deleteIssue({ variables: { id: issue.id } }));
+      await runAction(() => issueDelete({ variables: { id: issue.id } }));
     }
   }
 
@@ -705,7 +705,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                         disabled={actionPending}
                         onClick={() =>
                           void runAction(() =>
-                            archiveIssue({ variables: { id: node.id } }),
+                            issueArchive({ variables: { id: node.id } }),
                           )
                         }
                       >
@@ -718,7 +718,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                         disabled={actionPending}
                         onClick={() =>
                           void runAction(() =>
-                            unarchiveIssue({ variables: { id: node.id } }),
+                            issueUnarchive({ variables: { id: node.id } }),
                           )
                         }
                       >
@@ -791,8 +791,8 @@ function IssueEditor({
   const [uploading, setUploading] = useState(false);
   const request = workspaceRequest(workspaceSelector);
   const fields = useCustomFieldForm(workspaceSelector, "ISSUE", !!issue);
-  const [create] = useMutation(createIssueMutation, { context: request });
-  const [update] = useMutation(updateIssueMutation, { context: request });
+  const [issueCreate] = useMutation(issueCreateMutation, { context: request });
+  const [issueUpdate] = useMutation(issueUpdateMutation, { context: request });
   const [cycleId, setCycleId] = useState<string | null>();
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
   const [parentId, setParentId] = useState<string | null>();
@@ -861,11 +861,13 @@ function IssueEditor({
             dueDate: formValue(values, "dueDate") || null,
             priority: priorityFromSelection(formValue(values, "priority")),
           };
-          if (issue) await update({ variables: { id: issue.id, input } });
+          if (issue) await issueUpdate({ variables: { id: issue.id, input } });
           else {
             const customFields = fields.validateAndCollectValues(values);
             if (!customFields) return;
-            await create({ variables: { input: { ...input, customFields } } });
+            await issueCreate({
+              variables: { input: { ...input, customFields } },
+            });
           }
           await onSaved();
         });

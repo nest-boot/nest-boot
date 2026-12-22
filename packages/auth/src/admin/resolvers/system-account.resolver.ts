@@ -13,11 +13,11 @@ import type { GraphQLResolveInfo } from "graphql";
 
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
-import { CreateSystemAccountInput } from "../dtos/create-system-account.input.js";
 import { SystemAccountConnection } from "../dtos/system-account.connection.js";
 import { SystemAccountConnectionArgs } from "../dtos/system-account-connection.args.js";
+import { SystemAccountCreateInput } from "../dtos/system-account-create.input.js";
 import { SystemAccountPermissionOption } from "../dtos/system-account-permission-option.object.js";
-import { UpdateSystemAccountInput } from "../dtos/update-system-account.input.js";
+import { SystemAccountUpdateInput } from "../dtos/system-account-update.input.js";
 import { SystemAccountPermission } from "../enums/system-account-permission.enum.js";
 import { SystemAccountService } from "../services/system-account.service.js";
 
@@ -104,11 +104,11 @@ export class SystemAccountResolver {
     description:
       "Creates a new non-interactive platform system account owned independently of individual users.",
   })
-  createSystemAccount(
+  systemAccountCreate(
     @Args("input", {
       description: "Display name and platform permission ceiling.",
     })
-    input: CreateSystemAccountInput,
+    input: SystemAccountCreateInput,
   ) {
     return this.systemAccountService.createSystemAccount(input);
   }
@@ -123,7 +123,7 @@ export class SystemAccountResolver {
     description:
       "Updates the name, enabled state, or platform permission ceiling of a system account.",
   })
-  updateSystemAccount(
+  systemAccountUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the system account to update.",
@@ -132,7 +132,7 @@ export class SystemAccountResolver {
     @Args("input", {
       description: "Partial changes to apply to the system account.",
     })
-    input: UpdateSystemAccountInput,
+    input: SystemAccountUpdateInput,
   ) {
     return this.systemAccountService.updateSystemAccount(id, input);
   }
@@ -146,7 +146,7 @@ export class SystemAccountResolver {
     description:
       "Permanently deletes a platform system account and invalidates all of its API keys.",
   })
-  deleteSystemAccount(
+  systemAccountDelete(
     @Args("id", {
       type: () => ID,
       description: "ID of the system account to delete.",

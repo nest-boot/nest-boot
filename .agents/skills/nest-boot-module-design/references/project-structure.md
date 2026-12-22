@@ -51,7 +51,7 @@ src/
         ├── connections/
         │   └── issue.connection-definition.ts
         ├── dtos/
-        │   ├── create-issue.input.ts   # *Input (*.input.ts; *.inputs.ts is blocked)
+        │   ├── issue-create.input.ts   # *Input (*.input.ts; *.inputs.ts is blocked)
         │   ├── issue.connection.ts     # *Connection
         │   ├── issue-connection.args.ts# *ConnectionArgs / *Args
         │   ├── issue-count.args.ts     # *Args

@@ -254,14 +254,14 @@ describe("FileModule GraphQL registration", () => {
       );
       const schema = directRef.get(GraphQLSchemaHost).schema;
       expect(
-        schema.getMutationType()?.getFields().createTemporaryFileUploads,
+        schema.getMutationType()?.getFields().temporaryFileUploadCreate,
       ).toBeDefined();
       expect(
-        schema.getMutationType()?.getFields().createUserFile,
+        schema.getMutationType()?.getFields().userFileCreate,
       ).toBeDefined();
       // With workspace scope disabled, workspace file types and mutations are omitted.
       expect(
-        schema.getMutationType()?.getFields().createWorkspaceFile,
+        schema.getMutationType()?.getFields().workspaceFileCreate,
       ).toBeUndefined();
       expect(schema.getType("WorkspaceFile")).toBeUndefined();
       expect(() => directRef.get(WorkspaceFileService)).toThrow();
@@ -271,7 +271,7 @@ describe("FileModule GraphQL registration", () => {
         .post("/graphql")
         .send({
           query:
-            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
+            'mutation { temporaryFileUploadCreate(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
         })
         .expect(200);
       expect(blocked.body.errors?.[0]?.message).toBe("Upload guard blocked");
@@ -333,10 +333,10 @@ describe("FileModule GraphQL registration", () => {
       expect(() => scopedRef.get(WorkspaceFileRepository)).toThrow();
       const schema = scopedRef.get(GraphQLSchemaHost).schema;
       expect(
-        schema.getMutationType()?.getFields().createUserFile,
+        schema.getMutationType()?.getFields().userFileCreate,
       ).toBeDefined();
       expect(
-        schema.getMutationType()?.getFields().createWorkspaceFile,
+        schema.getMutationType()?.getFields().workspaceFileCreate,
       ).toBeUndefined();
       const status = schema.getType("FileStatus");
       assert(isEnumType(status));
@@ -381,13 +381,13 @@ describe("FileModule GraphQL registration", () => {
       await standaloneApp.init();
       const schema = standaloneRef.get(GraphQLSchemaHost).schema;
       expect(
-        schema.getMutationType()?.getFields().createTemporaryFileUploads,
+        schema.getMutationType()?.getFields().temporaryFileUploadCreate,
       ).toBeDefined();
       expect(
-        schema.getMutationType()?.getFields().createUserFile,
+        schema.getMutationType()?.getFields().userFileCreate,
       ).toBeUndefined();
       expect(
-        schema.getMutationType()?.getFields().createWorkspaceFile,
+        schema.getMutationType()?.getFields().workspaceFileCreate,
       ).toBeUndefined();
       expect(schema.getType("FileStatus")).toBeUndefined();
       expect(schema.getType("UserFile")).toBeUndefined();
@@ -446,10 +446,10 @@ describe("FileModule GraphQL registration", () => {
         .post("/graphql")
         .send({
           query: /* GraphQL */ `
-            mutation CreateTemporaryFileUploads(
-              $input: [TemporaryFileUploadInput!]!
+            mutation TemporaryFileUploadCreate(
+              $input: [TemporaryFileUploadCreateInput!]!
             ) {
-              createTemporaryFileUploads(input: $input) {
+              temporaryFileUploadCreate(input: $input) {
                 __typename
                 url
                 resourceUrl
@@ -472,8 +472,8 @@ describe("FileModule GraphQL registration", () => {
         })
         .expect(200);
       expect(allowed.body.errors).toBeUndefined();
-      expect(allowed.body.data?.createTemporaryFileUploads).toHaveLength(1);
-      const [uploadTarget] = allowed.body.data.createTemporaryFileUploads;
+      expect(allowed.body.data?.temporaryFileUploadCreate).toHaveLength(1);
+      const [uploadTarget] = allowed.body.data.temporaryFileUploadCreate;
       expect(uploadTarget.__typename).toBe("TemporaryFileUpload");
       expect(uploadTarget.url).toContain("localhost:9000/test-bucket");
       expect(uploadTarget.resourceUrl).toContain(

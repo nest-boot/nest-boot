@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 
 import type { TemporaryFileUpload } from "../dtos/temporary-file-upload.object.js";
-import type { TemporaryFileUploadInput } from "../inputs/temporary-file-upload.input.js";
+import type { TemporaryFileUploadCreateInput } from "../inputs/temporary-file-upload-create.input.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { MatchedTemporarySource } from "../interfaces/matched-temporary-source.interface.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
@@ -64,7 +64,7 @@ export class FileStorageService {
    * @returns Presigned POST URL, temporary `resourceUrl`, and ordered form fields.
    */
   async createTemporaryFileUploadUrl(
-    file: TemporaryFileUploadInput,
+    file: TemporaryFileUploadCreateInput,
   ): Promise<TemporaryFileUpload> {
     return await this.fileTemporaryUploadService.createTemporaryFileUploadUrl(
       file,

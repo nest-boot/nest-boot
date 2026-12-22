@@ -114,17 +114,17 @@ const GET_WORKSPACES_FROM_USER_WORKSPACES_ROUTE = graphql(`
   }
 `);
 
-const ACCEPT_WORKSPACE_INVITATION_FROM_USER_WORKSPACES_ROUTE = graphql(`
-  mutation acceptWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {
-    acceptWorkspaceInvitation(id: $id) {
+const WORKSPACE_INVITATION_ACCEPT_FROM_USER_WORKSPACES_ROUTE = graphql(`
+  mutation workspaceInvitationAcceptFromUserWorkspacesRoute($id: ID!) {
+    workspaceInvitationAccept(id: $id) {
       id
     }
   }
 `);
 
-const REJECT_WORKSPACE_INVITATION_FROM_USER_WORKSPACES_ROUTE = graphql(`
-  mutation rejectWorkspaceInvitationFromUserWorkspacesRoute($id: ID!) {
-    rejectWorkspaceInvitation(id: $id) {
+const WORKSPACE_INVITATION_REJECT_FROM_USER_WORKSPACES_ROUTE = graphql(`
+  mutation workspaceInvitationRejectFromUserWorkspacesRoute($id: ID!) {
+    workspaceInvitationReject(id: $id) {
       id
     }
   }
@@ -174,18 +174,18 @@ function UserWorkspacesComponent() {
     },
   );
 
-  const [acceptWorkspaceInvitation] = useMutation(
-    ACCEPT_WORKSPACE_INVITATION_FROM_USER_WORKSPACES_ROUTE,
+  const [workspaceInvitationAccept] = useMutation(
+    WORKSPACE_INVITATION_ACCEPT_FROM_USER_WORKSPACES_ROUTE,
   );
-  const [rejectWorkspaceInvitation] = useMutation(
-    REJECT_WORKSPACE_INVITATION_FROM_USER_WORKSPACES_ROUTE,
+  const [workspaceInvitationReject] = useMutation(
+    WORKSPACE_INVITATION_REJECT_FROM_USER_WORKSPACES_ROUTE,
   );
 
   const handleAcceptWorkspaceInvitation = async (invitationId: string) => {
     setAcceptingWorkspaceInvitationId(invitationId);
 
     try {
-      await acceptWorkspaceInvitation({ variables: { id: invitationId } });
+      await workspaceInvitationAccept({ variables: { id: invitationId } });
       await refreshAfterMutation(() => refetch(), { retryInPage: true });
       toast.add({
         type: "success",
@@ -208,7 +208,7 @@ function UserWorkspacesComponent() {
     setRejectingWorkspaceInvitationId(invitationId);
 
     try {
-      await rejectWorkspaceInvitation({ variables: { id: invitationId } });
+      await workspaceInvitationReject({ variables: { id: invitationId } });
       await refreshAfterMutation(() => refetch(), { retryInPage: true });
       toast.add({
         type: "success",

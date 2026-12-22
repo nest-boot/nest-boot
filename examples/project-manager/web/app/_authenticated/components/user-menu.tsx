@@ -26,8 +26,8 @@ import {
 import { graphql } from "@/gql";
 
 const AUTH_SIGN_OUT_FROM_SIDEBAR_USER = graphql(`
-  mutation signOutFromSidebarUser {
-    signOut
+  mutation authSignOutFromSidebarUser {
+    authSignOut
   }
 `);
 
@@ -37,7 +37,7 @@ export function UserMenu() {
   const router = useRouter();
   const navigate = useNavigate();
   const apolloClient = useApolloClient();
-  const [signOut] = useMutation(AUTH_SIGN_OUT_FROM_SIDEBAR_USER);
+  const [authSignOut] = useMutation(AUTH_SIGN_OUT_FROM_SIDEBAR_USER);
   const ability = useAbility();
   const { setOpenMobile } = useSidebar();
 
@@ -112,7 +112,7 @@ export function UserMenu() {
       <SidebarAccountMenuSeparator />
       <SidebarAccountMenuItem
         onClick={async () => {
-          await signOut();
+          await authSignOut();
           await apolloClient.clearStore();
           await navigate({ to: "/auth/login" });
         }}

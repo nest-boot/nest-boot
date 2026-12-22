@@ -12,11 +12,11 @@ import { NotFoundException } from "@nestjs/common";
 import { AuthUser } from "../../core/decorators/auth-user.decorator.js";
 import { User } from "../../core/entities/user.entity.js";
 import { SelectedWorkspace } from "../decorators/selected-workspace.decorator.js";
-import { AcceptWorkspaceInvitationPayload } from "../dtos/accept-workspace-invitation-payload.object.js";
-import { CancelWorkspaceInvitationPayload } from "../dtos/cancel-workspace-invitation-payload.object.js";
-import { CreateWorkspaceInvitationInput } from "../dtos/create-workspace-invitation.input.js";
-import { CreateWorkspaceInvitationPayload } from "../dtos/create-workspace-invitation-payload.object.js";
-import { RejectWorkspaceInvitationPayload } from "../dtos/reject-workspace-invitation-payload.object.js";
+import { WorkspaceInvitationAcceptPayload } from "../dtos/workspace-invitation-accept-payload.object.js";
+import { WorkspaceInvitationCancelPayload } from "../dtos/workspace-invitation-cancel-payload.object.js";
+import { WorkspaceInvitationCreateInput } from "../dtos/workspace-invitation-create.input.js";
+import { WorkspaceInvitationCreatePayload } from "../dtos/workspace-invitation-create-payload.object.js";
+import { WorkspaceInvitationRejectPayload } from "../dtos/workspace-invitation-reject-payload.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceInvitationService } from "../services/workspace-invitation.service.js";
@@ -90,18 +90,18 @@ export class WorkspaceInvitationResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the created invitation.
    */
-  @Mutation(() => CreateWorkspaceInvitationPayload, {
+  @Mutation(() => WorkspaceInvitationCreatePayload, {
     description:
       "Creates and sends a new email invitation to join the selected workspace.",
   })
-  async createWorkspaceInvitation(
+  async workspaceInvitationCreate(
     @SelectedWorkspace() workspace: Workspace,
     @AuthUser() user: User,
     @Args("input", {
       description: "Recipient email, initial roles, and optional expiration.",
     })
-    input: CreateWorkspaceInvitationInput,
-  ): Promise<CreateWorkspaceInvitationPayload> {
+    input: WorkspaceInvitationCreateInput,
+  ): Promise<WorkspaceInvitationCreatePayload> {
     const invitation =
       await this.workspaceInvitationService.createWorkspaceInvitation(
         workspace,
@@ -117,18 +117,18 @@ export class WorkspaceInvitationResolver {
    * @param user - The user whose account is being accessed.
    * @returns Accepted invitation, membership, and workspace identifiers.
    */
-  @Mutation(() => AcceptWorkspaceInvitationPayload, {
+  @Mutation(() => WorkspaceInvitationAcceptPayload, {
     description:
       "Accepts a pending workspace invitation addressed to the current user's email and creates their membership.",
   })
-  async acceptWorkspaceInvitation(
+  async workspaceInvitationAccept(
     @Args("id", {
       type: () => ID,
       description: "ID of the pending workspace invitation to accept.",
     })
     id: string,
     @AuthUser() user: User,
-  ): Promise<AcceptWorkspaceInvitationPayload> {
+  ): Promise<WorkspaceInvitationAcceptPayload> {
     const result =
       await this.workspaceInvitationService.acceptWorkspaceInvitation(user, id);
     if (!result) {
@@ -147,18 +147,18 @@ export class WorkspaceInvitationResolver {
    * @param user - The user whose account is being accessed.
    * @returns Identifier of the rejected invitation.
    */
-  @Mutation(() => RejectWorkspaceInvitationPayload, {
+  @Mutation(() => WorkspaceInvitationRejectPayload, {
     description:
       "Declines a pending workspace invitation addressed to the current user's email.",
   })
-  async rejectWorkspaceInvitation(
+  async workspaceInvitationReject(
     @Args("id", {
       type: () => ID,
       description: "ID of the pending workspace invitation to reject.",
     })
     id: string,
     @AuthUser() user: User,
-  ): Promise<RejectWorkspaceInvitationPayload> {
+  ): Promise<WorkspaceInvitationRejectPayload> {
     const invitation =
       await this.workspaceInvitationService.rejectWorkspaceInvitation(user, id);
     return { id: invitation.id };
@@ -169,17 +169,17 @@ export class WorkspaceInvitationResolver {
    * @param id - Identifier of the record to access.
    * @returns Identifier of the canceled invitation.
    */
-  @Mutation(() => CancelWorkspaceInvitationPayload, {
+  @Mutation(() => WorkspaceInvitationCancelPayload, {
     description:
       "Revokes a pending workspace invitation in the selected workspace before it is accepted.",
   })
-  async cancelWorkspaceInvitation(
+  async workspaceInvitationCancel(
     @Args("id", {
       type: () => ID,
       description: "ID of the pending workspace invitation to cancel.",
     })
     id: string,
-  ): Promise<CancelWorkspaceInvitationPayload> {
+  ): Promise<WorkspaceInvitationCancelPayload> {
     const invitation =
       await this.workspaceInvitationService.cancelWorkspaceInvitation(id);
     return { id: invitation.id };

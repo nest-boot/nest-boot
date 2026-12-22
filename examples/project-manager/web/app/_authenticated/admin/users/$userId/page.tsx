@@ -146,81 +146,81 @@ const GET_USER_FROM_USER_ROUTE = graphql(`
   }
 `);
 
-const UPDATE_USER_FROM_USER_ROUTE = graphql(`
-  mutation updateManagedUserFromUserRoute($id: ID!, $input: UpdateUserInput!) {
-    updateUser(id: $id, input: $input) {
+const USER_UPDATE_FROM_USER_ROUTE = graphql(`
+  mutation userUpdateFromUserRoute($id: ID!, $input: UserUpdateInput!) {
+    userUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const SET_USER_PERMISSIONS_FROM_USER_ROUTE = graphql(`
-  mutation setUserPermissionsFromUserRoute(
+const USER_PERMISSIONS_SET_FROM_USER_ROUTE = graphql(`
+  mutation userPermissionsSetFromUserRoute(
     $id: ID!
-    $input: SetUserPermissionsInput!
+    $input: UserPermissionsSetInput!
   ) {
-    setUserPermissions(id: $id, input: $input) {
+    userPermissionsSet(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const SET_USER_ROLES_FROM_USER_ROUTE = graphql(`
-  mutation setUserRolesFromUserRoute($id: ID!, $input: SetUserRolesInput!) {
-    setUserRoles(id: $id, input: $input) {
+const USER_ROLES_SET_FROM_USER_ROUTE = graphql(`
+  mutation userRolesSetFromUserRoute($id: ID!, $input: UserRolesSetInput!) {
+    userRolesSet(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const BAN_USER_FROM_USER_ROUTE = graphql(`
-  mutation banUserFromUserRoute($id: ID!, $input: BanUserInput) {
-    banUser(id: $id, input: $input) {
+const USER_BAN_FROM_USER_ROUTE = graphql(`
+  mutation userBanFromUserRoute($id: ID!, $input: UserBanInput) {
+    userBan(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const UNBAN_USER_FROM_USER_ROUTE = graphql(`
-  mutation unbanUserFromUserRoute($id: ID!) {
-    unbanUser(id: $id) {
+const USER_UNBAN_FROM_USER_ROUTE = graphql(`
+  mutation userUnbanFromUserRoute($id: ID!) {
+    userUnban(id: $id) {
       id
     }
   }
 `);
 
-const SET_USER_PASSWORD_FROM_USER_ROUTE = graphql(`
-  mutation setUserPasswordFromUserRoute(
+const USER_PASSWORD_SET_FROM_USER_ROUTE = graphql(`
+  mutation userPasswordSetFromUserRoute(
     $id: ID!
-    $input: SetUserPasswordInput!
+    $input: UserPasswordSetInput!
   ) {
-    setUserPassword(id: $id, input: $input)
+    userPasswordSet(id: $id, input: $input)
   }
 `);
 
-const REVOKE_USER_SESSION_FROM_USER_ROUTE = graphql(`
-  mutation revokeUserSessionFromUserRoute($userId: ID!, $id: ID!) {
-    revokeSession(userId: $userId, id: $id)
+const SESSION_REVOKE_FROM_USER_ROUTE = graphql(`
+  mutation sessionRevokeFromUserRoute($userId: ID!, $id: ID!) {
+    sessionRevoke(userId: $userId, id: $id)
   }
 `);
 
-const REVOKE_USER_SESSIONS_FROM_USER_ROUTE = graphql(`
-  mutation revokeUserSessionsFromUserRoute($userId: ID!) {
-    revokeUserSessions(userId: $userId)
+const USER_SESSIONS_REVOKE_FROM_USER_ROUTE = graphql(`
+  mutation userSessionsRevokeFromUserRoute($userId: ID!) {
+    userSessionsRevoke(userId: $userId)
   }
 `);
 
-const DELETE_USER_FROM_USER_ROUTE = graphql(`
-  mutation deleteUserFromUserRoute($id: ID!) {
-    deleteUser(id: $id) {
+const USER_DELETE_FROM_USER_ROUTE = graphql(`
+  mutation userDeleteFromUserRoute($id: ID!) {
+    userDelete(id: $id) {
       id
     }
   }
 `);
 
-const IMPERSONATE_USER_FROM_USER_ROUTE = graphql(`
-  mutation impersonateUserFromUserRoute($id: ID!) {
-    impersonateUser(id: $id) {
+const USER_IMPERSONATION_START_FROM_USER_ROUTE = graphql(`
+  mutation userImpersonationStartFromUserRoute($id: ID!) {
+    userImpersonationStart(id: $id) {
       id
     }
   }
@@ -306,25 +306,25 @@ function AdminUserDetails() {
   const sessions = data?.user?.sessions?.edges.map(({ node }) => node) ?? [];
   const [revokingSessionId, setRevokingSessionId] = useState<string>();
 
-  const [updateUser] = useMutation(UPDATE_USER_FROM_USER_ROUTE);
-  const [setUserPermissions] = useMutation(
-    SET_USER_PERMISSIONS_FROM_USER_ROUTE,
+  const [userUpdate] = useMutation(USER_UPDATE_FROM_USER_ROUTE);
+  const [userPermissionsSet] = useMutation(
+    USER_PERMISSIONS_SET_FROM_USER_ROUTE,
   );
-  const [setUserRoles] = useMutation(SET_USER_ROLES_FROM_USER_ROUTE);
-  const [banUser] = useMutation(BAN_USER_FROM_USER_ROUTE);
-  const [unbanUser, { loading: unbanning }] = useMutation(
-    UNBAN_USER_FROM_USER_ROUTE,
+  const [userRolesSet] = useMutation(USER_ROLES_SET_FROM_USER_ROUTE);
+  const [userBan] = useMutation(USER_BAN_FROM_USER_ROUTE);
+  const [userUnban, { loading: unbanning }] = useMutation(
+    USER_UNBAN_FROM_USER_ROUTE,
   );
-  const [setUserPassword] = useMutation(SET_USER_PASSWORD_FROM_USER_ROUTE);
-  const [revokeSession] = useMutation(REVOKE_USER_SESSION_FROM_USER_ROUTE);
-  const [revokeUserSessions, { loading: revokingSessions }] = useMutation(
-    REVOKE_USER_SESSIONS_FROM_USER_ROUTE,
+  const [userPasswordSet] = useMutation(USER_PASSWORD_SET_FROM_USER_ROUTE);
+  const [sessionRevoke] = useMutation(SESSION_REVOKE_FROM_USER_ROUTE);
+  const [userSessionsRevoke, { loading: revokingSessions }] = useMutation(
+    USER_SESSIONS_REVOKE_FROM_USER_ROUTE,
   );
-  const [deleteUser, { loading: deleting }] = useMutation(
-    DELETE_USER_FROM_USER_ROUTE,
+  const [userDelete, { loading: deleting }] = useMutation(
+    USER_DELETE_FROM_USER_ROUTE,
   );
-  const [impersonateUser, { loading: impersonating }] = useMutation(
-    IMPERSONATE_USER_FROM_USER_ROUTE,
+  const [userImpersonationStart, { loading: impersonating }] = useMutation(
+    USER_IMPERSONATION_START_FROM_USER_ROUTE,
   );
 
   const userSubject = user ? createAbilitySubject("User", user) : undefined;
@@ -422,7 +422,7 @@ function AdminUserDetails() {
       if (!Object.keys(input).length) return;
       const error = await run(
         () =>
-          updateUser({
+          userUpdate({
             variables: {
               id: userId,
               input,
@@ -457,7 +457,7 @@ function AdminUserDetails() {
       if (!canSetRoles || !canGrantRoles(value.roles)) return;
       if (!roleChanges.getChanges(value).roles) return;
       const error = await run(
-        () => setUserRoles({ variables: { id: userId, input: value } }),
+        () => userRolesSet({ variables: { id: userId, input: value } }),
         t("admin:user.roles.success"),
       );
       if (error) formApi.setErrorMap({ onSubmit: { form: error, fields: {} } });
@@ -487,7 +487,7 @@ function AdminUserDetails() {
       if (!canSetPermissions || !canGrantPermissions(value.permissions)) return;
       if (!permissionChanges.getChanges(value).permissions) return;
       const error = await run(
-        () => setUserPermissions({ variables: { id: userId, input: value } }),
+        () => userPermissionsSet({ variables: { id: userId, input: value } }),
         t("admin:user.permissions.success"),
       );
       if (error) formApi.setErrorMap({ onSubmit: { form: error, fields: {} } });
@@ -510,7 +510,7 @@ function AdminUserDetails() {
     onSubmit: async ({ value, formApi }) => {
       if (!canSetPassword) return;
       const error = await run(
-        () => setUserPassword({ variables: { id: userId, input: value } }),
+        () => userPasswordSet({ variables: { id: userId, input: value } }),
         t("admin:user.password.success"),
       );
       if (error) formApi.setErrorMap({ onSubmit: { form: error, fields: {} } });
@@ -532,7 +532,7 @@ function AdminUserDetails() {
       if (!canBan || userId === currentUser.id || user?.banned) return;
       const error = await run(
         () =>
-          banUser({
+          userBan({
             variables: {
               id: userId,
               input: { reason: value.reason || undefined },
@@ -595,7 +595,9 @@ function AdminUserDetails() {
                 loading: impersonating,
                 onAction: async () => {
                   try {
-                    await impersonateUser({ variables: { id: user.id } });
+                    await userImpersonationStart({
+                      variables: { id: user.id },
+                    });
                     window.location.assign("/user");
                   } catch (error) {
                     toast.add({
@@ -627,7 +629,7 @@ function AdminUserDetails() {
                   });
                   if (!confirmed) return;
                   try {
-                    await deleteUser({ variables: { id: userId } });
+                    await userDelete({ variables: { id: userId } });
                     await navigate({ to: "/admin/users", search: backSearch });
                     toast.add({
                       type: "success",
@@ -903,7 +905,7 @@ function AdminUserDetails() {
                         setRevokingSessionId(session.id);
                         await run(
                           () =>
-                            revokeSession({
+                            sessionRevoke({
                               variables: { userId, id: session.id },
                             }),
                           t("admin:user.sessions.revoked"),
@@ -961,7 +963,7 @@ function AdminUserDetails() {
                 loading={revokingSessions}
                 onClick={() =>
                   run(
-                    () => revokeUserSessions({ variables: { userId } }),
+                    () => userSessionsRevoke({ variables: { userId } }),
                     t("admin:user.sessions.revoked_all"),
                   )
                 }
@@ -1098,7 +1100,7 @@ function AdminUserDetails() {
                   disabled={!canBan}
                   onClick={() =>
                     run(
-                      () => unbanUser({ variables: { id: userId } }),
+                      () => userUnban({ variables: { id: userId } }),
                       t("admin:user.ban.unbanned"),
                     )
                   }

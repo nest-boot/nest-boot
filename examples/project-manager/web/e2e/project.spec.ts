@@ -25,7 +25,7 @@ test("uses the selected language for missing projects in the UI and GraphQL", as
   const response = await page.request.post("/graphql", {
     headers: { "x-workspace": workspace.slug, "accept-language": language },
     data: {
-      query: "mutation ($id: ID!) { archiveProject(id: $id) { id } }",
+      query: "mutation ($id: ID!) { projectArchive(id: $id) { id } }",
       variables: { id },
     },
   });
@@ -42,7 +42,7 @@ test("sets planned dates and evaluates overdue using the workspace day", async (
   const headers = { "x-workspace": workspace.slug };
   await graphqlRequest(
     page.request,
-    'mutation ($id: ID!) { updateWorkspace(id: $id, input: { timezone: "Asia/Singapore" }) { id } }',
+    'mutation ($id: ID!) { workspaceUpdate(id: $id, input: { timezone: "Asia/Singapore" }) { id } }',
     { id: workspace.id },
     headers,
   );
@@ -194,9 +194,9 @@ test("issue and project pagination only requests the list", async ({
   for (const name of ["First", "Second"]) {
     await graphqlRequest(
       page.request,
-      `mutation ($project: CreateProjectInput!, $issue: CreateIssueInput!) {
-        createProject(input: $project) { id }
-        createIssue(input: $issue) { id }
+      `mutation ($project: ProjectCreateInput!, $issue: IssueCreateInput!) {
+        projectCreate(input: $project) { id }
+        issueCreate(input: $issue) { id }
       }`,
       {
         project: { name: `${name} project` },
@@ -285,7 +285,7 @@ test("searches projects by full-text across name and description", async ({
   ]) {
     await graphqlRequest(
       page.request,
-      "mutation ($input: CreateProjectInput!) { createProject(input: $input) { id } }",
+      "mutation ($input: ProjectCreateInput!) { projectCreate(input: $input) { id } }",
       { input },
       headers,
     );

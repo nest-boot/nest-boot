@@ -3,7 +3,7 @@ import { Args, ID, Mutation, Resolver } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 
-import { TriageIssueInput } from '../dtos/triage-issue.input.js';
+import { IssueTriageInput } from '../dtos/issue-triage.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueTriageService } from '../services/issue-triage.service.js';
 
@@ -16,7 +16,7 @@ export class IssueTriageResolver {
     description:
       'Review an active issue in the workspace triage inbox. Fails if the issue has already left triage.',
   })
-  async triageIssue(
+  async issueTriage(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -25,7 +25,7 @@ export class IssueTriageResolver {
     )
     id: string,
     @Args('input', { description: 'The triage decision to apply.' })
-    input: TriageIssueInput,
+    input: IssueTriageInput,
   ) {
     return await this.issueTriageService.triage(workspace, id, input);
   }

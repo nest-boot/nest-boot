@@ -15,7 +15,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
-import type { UpdateProjectInput } from '../dtos/update-project.input.js';
+import type { ProjectUpdateInput } from '../dtos/project-update.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectMemberRepository } from '../repositories/project-member.repository.js';
 
@@ -66,7 +66,7 @@ export class ProjectMemberService {
   async apply(
     project: Project,
     changes: Pick<
-      UpdateProjectInput,
+      ProjectUpdateInput,
       'leaderId' | 'memberIdsToAdd' | 'memberIdsToRemove'
     >,
   ) {

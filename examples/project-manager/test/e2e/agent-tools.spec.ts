@@ -229,16 +229,16 @@ describe('Agent tools (e2e)', () => {
       const options = { workspaceId, cookies: owner.cookies };
       const [{ id: statusId }] = await workspaceIssueStatuses(options);
       const project = await gql(
-        'mutation($input: CreateProjectInput!) { createProject(input: $input) { id } }',
+        'mutation($input: ProjectCreateInput!) { projectCreate(input: $input) { id } }',
         {
           ...options,
           variables: { input: { name: title } },
         },
       );
       expectNoGraphQLErrors(project);
-      const projectId = project.body.data.createProject.id as string;
+      const projectId = project.body.data.projectCreate.id as string;
       const issue = await gql(
-        'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+        'mutation($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
         {
           ...options,
           variables: {
@@ -249,7 +249,7 @@ describe('Agent tools (e2e)', () => {
       expectNoGraphQLErrors(issue);
       return {
         projectId,
-        issueId: issue.body.data.createIssue.id as string,
+        issueId: issue.body.data.issueCreate.id as string,
       };
     }
     const home = await seed(workspace.id, 'Workspace release');
@@ -392,11 +392,11 @@ describe('Agent tools (e2e)', () => {
       reader.apiKey,
     );
     const projectLabel = await gql(
-      'mutation { createProjectLabel(input: { name: "Delivery", color: "#5e6ad2" }) { id name color description } }',
+      'mutation { projectLabelCreate(input: { name: "Delivery", color: "#5e6ad2" }) { id name color description } }',
       { cookies: owner.cookies, workspaceId: workspace.id },
     );
     expectNoGraphQLErrors(projectLabel);
-    const delivery = projectLabel.body.data.createProjectLabel;
+    const delivery = projectLabel.body.data.projectLabelCreate;
     const projectLabels = await runTools(
       [
         {
@@ -596,7 +596,7 @@ describe('Agent tools (e2e)', () => {
       }),
     ]);
     const anchor = await gql(
-      'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      'mutation($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
       {
         ...workspaceScope,
         variables: {
@@ -605,7 +605,7 @@ describe('Agent tools (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(anchor);
-    const neighborId = anchor.body.data.createIssue.id as string;
+    const neighborId = anchor.body.data.issueCreate.id as string;
     const manualOrder = await runTools(
       [
         {

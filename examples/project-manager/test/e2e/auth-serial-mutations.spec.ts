@@ -28,7 +28,7 @@ describe('Authentication serial mutations (e2e)', () => {
       [administrator.user.id],
     );
     const impersonated = await gql(
-      'mutation($id: ID!) { impersonateUser(id: $id) { id } }',
+      'mutation($id: ID!) { userImpersonationStart(id: $id) { id } }',
       { cookies: administrator.cookies, variables: { id: user.user.id } },
     );
     expectNoGraphQLErrors(impersonated);
@@ -39,10 +39,10 @@ describe('Authentication serial mutations (e2e)', () => {
     );
     expect(oldSessions).toHaveLength(2);
     const response = await gql(
-      `mutation($input: AuthChangePasswordInput!) {
-        changeCurrentUserPassword(input: $input) { token }
-        stopImpersonating { id }
-        createWorkspace(input: { name: "Rotated identity workspace", slug: "rotated-identity-workspace" }) { id }
+      `mutation($input: CurrentUserPasswordChangeInput!) {
+        currentUserPasswordChange(input: $input) { token }
+        userImpersonationStop { id }
+        workspaceCreate(input: { name: "Rotated identity workspace", slug: "rotated-identity-workspace" }) { id }
       }`,
       {
         cookies: impersonatedCookies,
@@ -63,15 +63,15 @@ describe('Authentication serial mutations (e2e)', () => {
     expect(sessions).toHaveLength(1);
     const [replacement] = sessions;
     expect(oldSessions.map(({ id }) => id)).not.toContain(replacement.id);
-    expect(response.body.data.changeCurrentUserPassword.token).toBe(
+    expect(response.body.data.currentUserPasswordChange.token).toBe(
       replacement.token,
     );
     // The replacement is a normal session, not the revoked impersonation session.
-    expect(response.body.data.stopImpersonating).toBeNull();
+    expect(response.body.data.userImpersonationStop).toBeNull();
     expect(
       await connection.execute(
         'select user_id from workspace_member where workspace_id = ?',
-        [response.body.data.createWorkspace.id],
+        [response.body.data.workspaceCreate.id],
       ),
     ).toEqual([{ user_id: user.user.id }]);
     const current = await gql('query { currentSession { id current } }', {
@@ -111,19 +111,19 @@ describe('Authentication serial mutations (e2e)', () => {
         [user.user.id],
       );
       const operation = {
-        delete: 'deleteCurrentUser { success }',
-        ban: `banUser(id: "${user.user.id}") { id }`,
-        'revoke-one': `revokeCurrentUserSession(id: "${session.id}")`,
-        'revoke-all': 'revokeCurrentUserSessions',
-        'admin-delete': `deleteUser(id: "${user.user.id}") { id }`,
-        'admin-revoke-one': `revokeSession(userId: "${user.user.id}", id: "${session.id}")`,
-        'admin-revoke-all': `revokeUserSessions(userId: "${user.user.id}")`,
+        delete: 'currentUserDelete { success }',
+        ban: `userBan(id: "${user.user.id}") { id }`,
+        'revoke-one': `currentUserSessionRevoke(id: "${session.id}")`,
+        'revoke-all': 'currentUserSessionsRevoke',
+        'admin-delete': `userDelete(id: "${user.user.id}") { id }`,
+        'admin-revoke-one': `sessionRevoke(userId: "${user.user.id}", id: "${session.id}")`,
+        'admin-revoke-all': `userSessionsRevoke(userId: "${user.user.id}")`,
       }[action];
       const email = uniqueEmail('Must not be created');
       const response = await gql(
         `mutation($email: String!) {
         first: ${operation}
-        second: createUser(input: { name: "Denied", email: $email, password: "long-enough-password" }) { id }
+        second: userCreate(input: { name: "Denied", email: $email, password: "long-enough-password" }) { id }
       }`,
         { cookies: user.cookies, variables: { email } },
       );
@@ -171,13 +171,13 @@ describe('Authentication serial mutations (e2e)', () => {
           scope === 'user'
             ? await createUserApiKey(owner, input)
             : await createWorkspaceApiKey(owner, workspace.id, input);
-        const suffix = scope === 'user' ? 'UserApiKey' : 'WorkspaceApiKey';
+        const resource = scope === 'user' ? 'userApiKey' : 'workspaceApiKey';
         const first =
           action === 'revoke'
-            ? `revoke${suffix}(id: $keyId)`
-            : `update${suffix}(id: $keyId, input: { permissions: [${input.permissions[0]}] })`;
+            ? `${resource}Revoke(id: $keyId)`
+            : `${resource}Update(id: $keyId, input: { permissions: [${input.permissions[0]}] })`;
         const response = await gql(
-          `mutation ($keyId: ID!, $id: ID!) { first: ${first} { id } deleteWorkspace(id: $id) { id } }`,
+          `mutation ($keyId: ID!, $id: ID!) { first: ${first} { id } workspaceDelete(id: $id) { id } }`,
           {
             bearerToken: key.apiKey,
             workspaceId: workspace.id,
@@ -185,7 +185,7 @@ describe('Authentication serial mutations (e2e)', () => {
           },
         );
         expectGraphQLError(response);
-        expect(response.body.errors[0].path).toEqual(['deleteWorkspace']);
+        expect(response.body.errors[0].path).toEqual(['workspaceDelete']);
         expect(response.body.errors[0].extensions.code).toBe(
           action === 'permissions' ? 'FORBIDDEN' : 'UNAUTHORIZED',
         );
@@ -243,8 +243,8 @@ describe('Authentication serial mutations (e2e)', () => {
       ).toEqual([{ last_used_at: null }]);
       const response = await gql(
         operation === 'impersonate'
-          ? 'mutation($id: ID!) { impersonateUser(id: $id) { id } }'
-          : 'mutation($input: AuthSignInInput!) { signIn(input: $input) { user { id } } }',
+          ? 'mutation($id: ID!) { userImpersonationStart(id: $id) { id } }'
+          : 'mutation($input: AuthSignInInput!) { authSignIn(input: $input) { user { id } } }',
         {
           bearerToken: key.apiKey,
           workspaceId: memberKey ? workspace.id : undefined,
@@ -257,8 +257,8 @@ describe('Authentication serial mutations (e2e)', () => {
       expectNoGraphQLErrors(response);
       expect(
         operation === 'impersonate'
-          ? response.body.data.impersonateUser.id
-          : response.body.data.signIn.user.id,
+          ? response.body.data.userImpersonationStart.id
+          : response.body.data.authSignIn.user.id,
       ).toBe(target.user.id);
       const [stored] = await connection.execute<
         { last_used_at: Date | null }[]
@@ -294,7 +294,7 @@ describe('Authentication serial mutations (e2e)', () => {
       ),
     ).toEqual([{ last_used_at: null }]);
     const response = await gql(
-      'mutation($id: ID!) { banUser(id: $id) { id } }',
+      'mutation($id: ID!) { userBan(id: $id) { id } }',
       {
         bearerToken: key.apiKey,
         variables: { id: user.user.id },
@@ -327,11 +327,11 @@ describe('Authentication serial mutations (e2e)', () => {
   it('clears authentication after signing out before the next mutation', async () => {
     const owner = await createAuthenticatedUser('Signing out owner');
     const response = await gql(
-      'mutation { signOut createWorkspace(input: { name: "Must not exist", slug: "must-not-exist" }) { id } }',
+      'mutation { authSignOut workspaceCreate(input: { name: "Must not exist", slug: "must-not-exist" }) { id } }',
       { cookies: owner.cookies },
     );
     expectGraphQLError(response);
-    expect(response.body.errors[0].path).toEqual(['createWorkspace']);
+    expect(response.body.errors[0].path).toEqual(['workspaceCreate']);
     expect(response.body.errors[0].extensions.code).toBe('UNAUTHORIZED');
     expect(
       await ctx.migrationOrm.em.execute(
@@ -350,14 +350,14 @@ describe('Authentication serial mutations (e2e)', () => {
   it('uses the refreshed profile in a subsequent workspace creation', async () => {
     const owner = await createAuthenticatedUser('Original profile');
     const response = await gql(
-      'mutation { updateCurrentUser(input: { name: "Updated profile" }) createWorkspace(input: { name: "Updated member profile", slug: "updated-member-profile" }) { id } }',
+      'mutation { currentUserUpdate(input: { name: "Updated profile" }) workspaceCreate(input: { name: "Updated member profile", slug: "updated-member-profile" }) { id } }',
       { cookies: owner.cookies },
     );
     expectNoGraphQLErrors(response);
     expect(
       await ctx.migrationOrm.em.execute(
         'select name from workspace_member where user_id = ? and workspace_id = ?',
-        [owner.user.id, response.body.data.createWorkspace.id],
+        [owner.user.id, response.body.data.workspaceCreate.id],
       ),
     ).toEqual([{ name: 'Updated profile' }]);
   });
@@ -376,14 +376,14 @@ describe('Authentication serial mutations (e2e)', () => {
       workspaceId: workspace.id,
     };
     const response = await gql(
-      'mutation ($id: ID!) { updateWorkspaceMember(id: $id, input: { status: DISABLED, name: "Must not change" }) { id } }',
+      'mutation ($id: ID!) { workspaceMemberUpdate(id: $id, input: { status: DISABLED, name: "Must not change" }) { id } }',
       {
         ...options,
         variables: { id: member.id },
       },
     );
     expectGraphQLError(response);
-    expect(response.body.errors[0].path).toEqual(['updateWorkspaceMember']);
+    expect(response.body.errors[0].path).toEqual(['workspaceMemberUpdate']);
     expect(response.body.errors[0].extensions.code).toBe('FORBIDDEN');
     expect(
       await ctx.migrationOrm.em.execute(
@@ -420,10 +420,10 @@ describe('Authentication serial mutations (e2e)', () => {
       }
       const first =
         field === 'roles'
-          ? 'setWorkspaceMemberRoles(id: $memberId, input: { roles: [MEMBER] })'
-          : 'setWorkspaceMemberPermissions(id: $memberId, input: { permissions: [] })';
+          ? 'workspaceMemberRolesSet(id: $memberId, input: { roles: [MEMBER] })'
+          : 'workspaceMemberPermissionsSet(id: $memberId, input: { permissions: [] })';
       const response = await gql(
-        `mutation ($memberId: ID!, $id: ID!) { first: ${first} { id } deleteWorkspace(id: $id) { id } }`,
+        `mutation ($memberId: ID!, $id: ID!) { first: ${first} { id } workspaceDelete(id: $id) { id } }`,
         {
           cookies: owner.cookies,
           workspaceId: workspace.id,
@@ -431,7 +431,7 @@ describe('Authentication serial mutations (e2e)', () => {
         },
       );
       expectGraphQLError(response);
-      expect(response.body.errors[0].path).toEqual(['deleteWorkspace']);
+      expect(response.body.errors[0].path).toEqual(['workspaceDelete']);
       expect(response.body.errors[0].extensions.code).toBe('FORBIDDEN');
       expect(
         await ctx.migrationOrm.em.execute(
@@ -459,10 +459,10 @@ describe('Authentication serial mutations (e2e)', () => {
       );
       const first =
         field === 'roles'
-          ? 'setUserRoles(id: $id, input: { roles: [USER] })'
-          : 'setUserPermissions(id: $id, input: { permissions: [] })';
+          ? 'userRolesSet(id: $id, input: { roles: [USER] })'
+          : 'userPermissionsSet(id: $id, input: { permissions: [] })';
       const response = await gql(
-        `mutation ($id: ID!) { first: ${first} { id } second: setUserPermissions(id: $id, input: { permissions: [] }) { id } }`,
+        `mutation ($id: ID!) { first: ${first} { id } second: userPermissionsSet(id: $id, input: { permissions: [] }) { id } }`,
         { cookies: user.cookies, variables: { id: user.user.id } },
       );
       expectGraphQLError(response);

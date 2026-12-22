@@ -4,9 +4,9 @@ import { t } from "i18next";
 import { useCallback } from "react";
 import { z } from "zod";
 
-import { REVOKE_USER_API_KEY } from "@/graphql/mutations/revoke-user-api-key";
+import { USER_API_KEY_REVOKE } from "@/graphql/mutations/user-api-key-revoke";
 import { graphql } from "@/gql";
-import { UPDATE_USER_API_KEY } from "@/graphql/mutations/update-user-api-key";
+import { USER_API_KEY_UPDATE } from "@/graphql/mutations/user-api-key-update";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
 import { useCreatedApiKey } from "@/app/_authenticated/contexts/created-api-key-context";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
@@ -122,8 +122,8 @@ function ApiKeyDetailsPage() {
   const { apiKey, permissionOptions } = Route.useRouteContext();
   const ability = useAbility();
   const router = useRouter();
-  const [revoke] = useMutation(REVOKE_USER_API_KEY);
-  const [updateApiKey] = useMutation(UPDATE_USER_API_KEY);
+  const [userApiKeyRevoke] = useMutation(USER_API_KEY_REVOKE);
+  const [userApiKeyUpdate] = useMutation(USER_API_KEY_UPDATE);
   const [loadNeighbors] = useLazyQuery(GET_USER_API_KEY_NEIGHBORS, {
     fetchPolicy: "network-only",
   });
@@ -199,11 +199,11 @@ function ApiKeyDetailsPage() {
         "revokedAt",
       )}
       onRevoke={async () => {
-        await revoke({ variables: { id: apiKey.id } });
+        await userApiKeyRevoke({ variables: { id: apiKey.id } });
         await router.invalidate();
       }}
       onSave={async (_values, changes) => {
-        await updateApiKey({
+        await userApiKeyUpdate({
           variables: {
             id: apiKey.id,
             input: changes,

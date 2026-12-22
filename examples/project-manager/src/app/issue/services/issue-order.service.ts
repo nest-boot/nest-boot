@@ -12,7 +12,7 @@ import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 
-import type { MoveIssueInput } from '../dtos/move-issue.input.js';
+import type { IssueMoveInput } from '../dtos/issue-move.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
@@ -71,7 +71,7 @@ export class IssueOrderService {
   async moveIssue(
     workspace: Workspace | null,
     id: string,
-    input: MoveIssueInput,
+    input: IssueMoveInput,
   ): Promise<Issue> {
     const { id: workspaceId } = requireWorkspace(workspace);
     const { anchorId, before } = this.parseMoveAnchor(
@@ -127,7 +127,7 @@ export class IssueOrderService {
   async moveSubIssue(
     workspace: Workspace | null,
     id: string,
-    input: MoveIssueInput,
+    input: IssueMoveInput,
   ): Promise<Issue> {
     const { id: workspaceId } = requireWorkspace(workspace);
     const { anchorId, before } = this.parseMoveAnchor(
@@ -191,7 +191,7 @@ export class IssueOrderService {
 
   private parseMoveAnchor(
     id: string,
-    input: MoveIssueInput,
+    input: IssueMoveInput,
     errorMessage: string,
   ): { anchorId: string; before: boolean } {
     const anchorId = input.beforeId ?? input.afterId;

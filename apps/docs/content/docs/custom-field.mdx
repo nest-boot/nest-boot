@@ -62,10 +62,7 @@ import { IssueResolver } from "./resolvers/issue.resolver.js";
 import { IssueService } from "./services/issue.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule,
-    CustomFieldModule.forFeature([Issue]),
-  ],
+  imports: [DatabaseModule, CustomFieldModule.forFeature([Issue])],
   providers: [IssueRepository, IssueService, IssueResolver],
   exports: [IssueService],
 })
@@ -109,7 +106,7 @@ export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
 
 Extend `mixinCustomFieldsInput()` on your create DTO and derive your update DTO with `ZodPartialType(..., PartialType)` from [`@nest-boot/validator`](/docs/validator) and [`@nest-boot/graphql`](/docs/graphql):
 
-```typescript title="src/app/issue/dtos/create-issue.input.ts"
+```typescript title="src/app/issue/dtos/issue-create.input.ts"
 import { mixinCustomFieldsInput } from "@nest-boot/custom-field";
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
@@ -118,7 +115,7 @@ import { ZodField } from "@nest-boot/validator";
   description:
     "Payload for creating an issue with optional custom field values.",
 })
-export class CreateIssueInput extends mixinCustomFieldsInput() {
+export class IssueCreateInput extends mixinCustomFieldsInput() {
   @Field(() => String, {
     description: "Concise issue title.",
   })
@@ -127,17 +124,17 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
 }
 ```
 
-```typescript title="src/app/issue/dtos/update-issue.input.ts"
+```typescript title="src/app/issue/dtos/issue-update.input.ts"
 import { InputType, PartialType } from "@nest-boot/graphql";
 import { ZodPartialType } from "@nest-boot/validator";
 
-import { CreateIssueInput } from "./create-issue.input.js";
+import { IssueCreateInput } from "./issue-create.input.js";
 
 @InputType({
   description: "Partial fields and custom field updates for an existing issue.",
 })
-export class UpdateIssueInput extends ZodPartialType(
-  CreateIssueInput,
+export class IssueUpdateInput extends ZodPartialType(
+  IssueCreateInput,
   PartialType,
 ) {}
 ```
@@ -174,7 +171,7 @@ Definition keys must match `/^[a-z][a-z0-9_]{0,63}$/`. Clients write every custo
 `@nest-boot/custom-field` integrates directly with [`@nest-boot/auth`](/docs/auth/authorization) CASL abilities on each registered owner entity class:
 
 - **Reading definitions** (`customFieldDefinition(id)` and `customFieldDefinitions(ownerType: ISSUE, first: 50)`): Requires `authorize("read", Issue)`.
-- **Mutating definitions** (`createCustomFieldDefinition`, `updateCustomFieldDefinition`, `deleteCustomFieldDefinition`): Requires **`getAuthAbility().authorizeUnrestricted("manage", Issue)`**. Any `manage` grant constrained by CASL `fields` or `conditions` is rejected so partial writers cannot alter workspace-wide schema definitions.
+- **Mutating definitions** (`customFieldDefinitionCreate`, `customFieldDefinitionUpdate`, `customFieldDefinitionDelete`): Requires **`getAuthAbility().authorizeUnrestricted("manage", Issue)`**. Any `manage` grant constrained by CASL `fields` or `conditions` is rejected so partial writers cannot alter workspace-wide schema definitions.
 
 ### `readRoles` & `writeRoles` Invariants
 
@@ -200,8 +197,8 @@ import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
 import { CustomFieldService } from "@nest-boot/custom-field";
 import { Injectable } from "@nestjs/common";
 
-import type { CreateIssueInput } from "../dtos/create-issue.input.js";
-import type { UpdateIssueInput } from "../dtos/update-issue.input.js";
+import type { IssueCreateInput } from "../dtos/issue-create.input.js";
+import type { IssueUpdateInput } from "../dtos/issue-update.input.js";
 import { Issue } from "../entities/issue.entity.js";
 import { IssueRepository } from "../repositories/issue.repository.js";
 
@@ -214,7 +211,7 @@ export class IssueService {
   ) {}
 
   @PreAuthorize("create", Issue)
-  async create(workspace: Workspace, input: CreateIssueInput): Promise<Issue> {
+  async create(workspace: Workspace, input: IssueCreateInput): Promise<Issue> {
     return await this.em.transactional(async () => {
       const issue = this.issueRepository.create({
         workspace: workspace.id,
@@ -234,7 +231,7 @@ export class IssueService {
   async update(
     workspace: Workspace,
     id: string,
-    input: UpdateIssueInput,
+    input: IssueUpdateInput,
   ): Promise<Issue> {
     return await this.em.transactional(async () => {
       const issue = await this.issueRepository.findOneOrFail(
@@ -265,8 +262,8 @@ GraphQL objects using `mixinCustomFields` expose two DataLoader-batched fields:
 - `customFields(keys: [String!]!): [CustomField]!`: Resolves up to 128 keys in the exact order requested, reserving `Math.max(1, keys.length) + keys.length * childCost` points. Settlement charges one point per key (minimum one), plus the cost of executed children.
 
 ```graphql
-mutation CreateEnterpriseIssue {
-  createIssue(
+mutation EnterpriseIssueCreate {
+  issueCreate(
     input: {
       title: "Migrate SSO certificates"
       customFields: [
@@ -297,7 +294,7 @@ mutation CreateEnterpriseIssue {
 
 ## Background Cleanup (`CustomFieldRetentionScheduler`)
 
-Calling `deleteCustomFieldDefinition(id)` soft-deletes the definition (`deletedAt = new Date()`), which immediately hides all stored values for that definition from GraphQL reads and frees the `key` to be recreated in the same workspace right away.
+Calling `customFieldDefinitionDelete(id)` soft-deletes the definition (`deletedAt = new Date()`), which immediately hides all stored values for that definition from GraphQL reads and frees the `key` to be recreated in the same workspace right away.
 
 To physically scrub orphaned definition ID keys from owner `custom_fields` JSONB columns and remove soft-deleted `CustomFieldDefinition` rows, run the [`@nest-boot/schedule`](/docs/schedule) worker alongside your application:
 

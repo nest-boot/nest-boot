@@ -25,10 +25,10 @@ import {
 } from "@nestjs/common";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
-import type { CreateCustomFieldDefinitionInput } from "../dtos/create-custom-field-definition.input.js";
 import { CustomFieldDefinitionConnection } from "../dtos/custom-field-definition.connection.js";
 import type { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
-import type { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
+import type { CustomFieldDefinitionCreateInput } from "../dtos/custom-field-definition-create.input.js";
+import type { CustomFieldDefinitionUpdateInput } from "../dtos/custom-field-definition-update.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../interfaces/custom-field-owner.interface.js";
 import { CustomFieldDefinitionRepository } from "../repositories/custom-field-definition.repository.js";
@@ -131,7 +131,7 @@ export class CustomFieldService {
     readRoles,
     writeRoles,
     validations,
-  }: CreateCustomFieldDefinitionInput) {
+  }: CustomFieldDefinitionCreateInput) {
     getAuthAbility().authorizeUnrestricted(
       "manage",
       this.registration(ownerType),
@@ -192,7 +192,7 @@ export class CustomFieldService {
     id,
     validations,
     ...fields
-  }: UpdateCustomFieldDefinitionInput) {
+  }: CustomFieldDefinitionUpdateInput) {
     return await this.em.transactional(
       async () => {
         const d = await this.lockManagedDefinition(id);

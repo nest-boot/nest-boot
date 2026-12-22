@@ -12,13 +12,13 @@ describe("auth input contracts", () => {
 
   const contracts: InputContract[] = [
     {
-      name: "CreateSystemAccountInput",
+      name: "SystemAccountCreateInput",
       values: { name: "Integration", permissions: ["user:read"] },
       required: ["name"],
       nullable: ["permissions"],
     },
     {
-      name: "UpdateSystemAccountInput",
+      name: "SystemAccountUpdateInput",
       values: {
         name: "Integration",
         enabled: false,
@@ -28,7 +28,7 @@ describe("auth input contracts", () => {
       nullable: ["permissions"],
     },
     {
-      name: "CreateSystemApiKeyInput",
+      name: "SystemApiKeyCreateInput",
       values: {
         systemAccountId: "account-1",
         name: "Key",
@@ -40,7 +40,7 @@ describe("auth input contracts", () => {
       nullable: ["systemAccountId", "permissions", "expiresAt"],
     },
     {
-      name: "UpdateSystemApiKeyInput",
+      name: "SystemApiKeyUpdateInput",
       values: {
         name: "Key",
         permissions: ["user:read"],
@@ -50,7 +50,7 @@ describe("auth input contracts", () => {
       nullable: ["permissions", "expiresAt"],
     },
     {
-      name: "AddWorkspaceMemberInput",
+      name: "WorkspaceMemberAddInput",
       values: {
         email: "member@example.com",
         type: "USER",
@@ -62,12 +62,12 @@ describe("auth input contracts", () => {
       nullable: ["email"],
     },
     {
-      name: "AuthChangeEmailInput",
+      name: "CurrentUserEmailChangeInput",
       values: { newEmail: "new@example.com", callbackURL: "/profile" },
       required: ["newEmail"],
     },
     {
-      name: "AuthChangePasswordInput",
+      name: "CurrentUserPasswordChangeInput",
       values: {
         currentPassword: " old ",
         newPassword: " new ",
@@ -76,12 +76,12 @@ describe("auth input contracts", () => {
       required: ["currentPassword", "newPassword"],
     },
     {
-      name: "AuthDeleteUserInput",
+      name: "CurrentUserDeleteInput",
       values: { callbackURL: "/goodbye", password: " secret ", token: "token" },
       required: [],
     },
     {
-      name: "AuthLinkSocialAccountInput",
+      name: "CurrentUserAccountLinkInput",
       values: {
         provider: "custom-provider",
         callbackURL: "/profile",
@@ -92,17 +92,17 @@ describe("auth input contracts", () => {
       required: ["provider"],
     },
     {
-      name: "AuthRequestPasswordResetInput",
+      name: "AuthPasswordResetRequestInput",
       values: { email: "user@example.com", redirectTo: "/reset" },
       required: ["email"],
     },
     {
-      name: "AuthResetPasswordInput",
+      name: "AuthPasswordResetInput",
       values: { newPassword: " pass ", token: "token" },
       required: ["newPassword", "token"],
     },
     {
-      name: "AuthSendVerificationEmailInput",
+      name: "AuthVerificationEmailSendInput",
       values: { email: "user@example.com", callbackURL: "/verified" },
       required: ["email"],
     },
@@ -117,7 +117,7 @@ describe("auth input contracts", () => {
       required: ["email", "password"],
     },
     {
-      name: "AuthSignInSocialInput",
+      name: "AuthSocialSignInInput",
       values: {
         provider: "custom-provider",
         callbackURL: "/app",
@@ -142,7 +142,7 @@ describe("auth input contracts", () => {
       required: ["name", "email", "password"],
     },
     {
-      name: "AuthUpdateUserInput",
+      name: "CurrentUserUpdateInput",
       values: {
         name: "User",
         image: "/avatar.png",
@@ -153,12 +153,12 @@ describe("auth input contracts", () => {
       nullable: ["image"],
     },
     {
-      name: "BanUserInput",
+      name: "UserBanInput",
       values: { reason: "Reason", expiresIn: 1 },
       required: [],
     },
     {
-      name: "CreateUserApiKeyInput",
+      name: "UserApiKeyCreateInput",
       values: {
         name: "Key",
         expiresAt: new Date("2030-01-01T00:00:00Z"),
@@ -169,7 +169,7 @@ describe("auth input contracts", () => {
       nullable: ["expiresAt", "permissions"],
     },
     {
-      name: "CreateWorkspaceApiKeyInput",
+      name: "WorkspaceApiKeyCreateInput",
       values: {
         memberId: "123",
         name: "Key",
@@ -181,7 +181,7 @@ describe("auth input contracts", () => {
       nullable: ["memberId", "expiresAt", "permissions"],
     },
     {
-      name: "CreateWorkspaceInvitationInput",
+      name: "WorkspaceInvitationCreateInput",
       values: {
         email: "user@example.com",
         roles: ["CustomRole"],
@@ -190,7 +190,7 @@ describe("auth input contracts", () => {
       required: ["email", "roles"],
     },
     {
-      name: "CreateUserInput",
+      name: "UserCreateInput",
       values: {
         email: "user@example.com",
         name: "User",
@@ -201,7 +201,7 @@ describe("auth input contracts", () => {
       required: ["email", "name", "password"],
     },
     {
-      name: "CreateWorkspaceInput",
+      name: "WorkspaceCreateInput",
       values: {
         name: "Workspace",
         slug: "workspace",
@@ -211,28 +211,28 @@ describe("auth input contracts", () => {
       required: ["name"],
     },
     {
-      name: "SetWorkspaceMemberPermissionsInput",
+      name: "WorkspaceMemberPermissionsSetInput",
       values: { permissions: [] },
       required: ["permissions"],
     },
     {
-      name: "SetWorkspaceMemberRolesInput",
+      name: "WorkspaceMemberRolesSetInput",
       values: { roles: ["CustomRole"] },
       required: ["roles"],
     },
     {
-      name: "SetUserPasswordInput",
+      name: "UserPasswordSetInput",
       values: { password: "pass" },
       required: ["password"],
     },
     {
-      name: "SetUserPermissionsInput",
+      name: "UserPermissionsSetInput",
       values: { permissions: [] },
       required: ["permissions"],
     },
-    { name: "SetUserRolesInput", values: { roles: [] }, required: ["roles"] },
+    { name: "UserRolesSetInput", values: { roles: [] }, required: ["roles"] },
     {
-      name: "UpdateUserApiKeyInput",
+      name: "UserApiKeyUpdateInput",
       values: {
         name: "Key",
         expiresAt: new Date("2030-01-01T00:00:00Z"),
@@ -242,7 +242,7 @@ describe("auth input contracts", () => {
       nullable: ["expiresAt", "permissions"],
     },
     {
-      name: "UpdateWorkspaceApiKeyInput",
+      name: "WorkspaceApiKeyUpdateInput",
       values: {
         name: "Key",
         expiresAt: new Date("2030-01-01T00:00:00Z"),
@@ -252,7 +252,7 @@ describe("auth input contracts", () => {
       nullable: ["expiresAt", "permissions"],
     },
     {
-      name: "UpdateWorkspaceMemberInput",
+      name: "WorkspaceMemberUpdateInput",
       values: {
         name: "WorkspaceMember",
         email: "member@example.com",
@@ -262,7 +262,7 @@ describe("auth input contracts", () => {
       nullable: ["email"],
     },
     {
-      name: "UpdateUserInput",
+      name: "UserUpdateInput",
       values: {
         email: "user@example.com",
         emailVerified: false,
@@ -273,7 +273,7 @@ describe("auth input contracts", () => {
       nullable: ["image"],
     },
     {
-      name: "UpdateWorkspaceInput",
+      name: "WorkspaceUpdateInput",
       values: {
         name: "Workspace",
         slug: "workspace",
@@ -322,39 +322,39 @@ describe("auth input contracts", () => {
   );
 
   it.each([
-    ["BanUserInput", "expiresIn", { expiresIn: 0 }],
-    ["BanUserInput", "expiresIn", { expiresIn: 1.5 }],
-    ["SetUserPermissionsInput", "permissions", { permissions: "user:read" }],
-    ["CreateUserApiKeyInput", "name", { name: "x".repeat(256) }],
-    ["CreateUserApiKeyInput", "prefix", { name: "Key", prefix: "" }],
+    ["UserBanInput", "expiresIn", { expiresIn: 0 }],
+    ["UserBanInput", "expiresIn", { expiresIn: 1.5 }],
+    ["UserPermissionsSetInput", "permissions", { permissions: "user:read" }],
+    ["UserApiKeyCreateInput", "name", { name: "x".repeat(256) }],
+    ["UserApiKeyCreateInput", "prefix", { name: "Key", prefix: "" }],
     [
-      "CreateUserApiKeyInput",
+      "UserApiKeyCreateInput",
       "expiresAt",
       { name: "Key", expiresAt: "2030-01-01" },
     ],
     [
-      "CreateUserApiKeyInput",
+      "UserApiKeyCreateInput",
       "permissions",
       { name: "Key", permissions: [null] },
     ],
     [
-      "AuthLinkSocialAccountInput",
+      "CurrentUserAccountLinkInput",
       "scopes",
       { provider: "github", scopes: [1] },
     ],
     [
-      "AuthSignInSocialInput",
+      "AuthSocialSignInInput",
       "scopes",
       { provider: "github", scopes: "email" },
     ],
-    ["AddWorkspaceMemberInput", "email", { email: "not-an-email" }],
+    ["WorkspaceMemberAddInput", "email", { email: "not-an-email" }],
     [
-      "CreateWorkspaceInvitationInput",
+      "WorkspaceInvitationCreateInput",
       "roles",
       { email: "member@example.com", roles: [] },
     ],
-    ["UpdateWorkspaceMemberInput", "status", { status: "invalid" }],
-    ["UpdateWorkspaceMemberInput", "name", { name: "" }],
+    ["WorkspaceMemberUpdateInput", "status", { status: "invalid" }],
+    ["WorkspaceMemberUpdateInput", "name", { name: "" }],
   ] as const)("%s rejects invalid %s (%#)", (name, field, values) => {
     const result = toZodSchema(inputs[name]).safeParse(values);
     expect(result.error?.issues).toContainEqual(
@@ -364,14 +364,14 @@ describe("auth input contracts", () => {
 
   const user = { name: "Alice", email: "alice@example.com" };
   for (const [Input, field, values] of [
-    [auth.CreateUserInput, "password", user],
-    [auth.SetUserPasswordInput, "password", {}],
+    [auth.UserCreateInput, "password", user],
+    [auth.UserPasswordSetInput, "password", {}],
     [
-      auth.AuthChangePasswordInput,
+      auth.CurrentUserPasswordChangeInput,
       "newPassword",
       { currentPassword: "current-password" },
     ],
-    [auth.AuthResetPasswordInput, "newPassword", { token: "reset-token" }],
+    [auth.AuthPasswordResetInput, "newPassword", { token: "reset-token" }],
     [auth.AuthSignUpInput, "password", user],
   ] as const) {
     const schema = toZodSchema<object>(Input);
@@ -409,7 +409,7 @@ describe("auth input contracts", () => {
   });
 
   it("validates the lowercase format for workspace slugs", () => {
-    const workspace = toZodSchema(auth.CreateWorkspaceInput);
+    const workspace = toZodSchema(auth.WorkspaceCreateInput);
     for (const identifier of [
       "ab",
       "x".repeat(31),
@@ -456,8 +456,8 @@ describe("auth input contracts", () => {
 
   it("validates API-key prefixes before the Service", () => {
     for (const input of [
-      auth.CreateUserApiKeyInput,
-      auth.CreateWorkspaceApiKeyInput,
+      auth.UserApiKeyCreateInput,
+      auth.WorkspaceApiKeyCreateInput,
     ]) {
       const schema = toZodSchema(input);
       for (const prefix of [

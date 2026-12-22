@@ -24,8 +24,8 @@ import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
-import { CreateCommentInput } from '../dtos/create-comment.input.js';
-import { UpdateCommentInput } from '../dtos/update-comment.input.js';
+import { CommentCreateInput } from '../dtos/comment-create.input.js';
+import { CommentUpdateInput } from '../dtos/comment-update.input.js';
 import { Comment } from '../entities/comment.entity.js';
 import { CommentService } from '../services/comment.service.js';
 
@@ -96,12 +96,12 @@ export class CommentResolver extends mixinAuditResolver() {
   @Mutation(() => Comment, {
     description: 'Creates a new Markdown comment on an active issue.',
   })
-  async createComment(
+  async commentCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', {
       description: 'The target issue UUID and comment Markdown body.',
     })
-    input: CreateCommentInput,
+    input: CommentCreateInput,
   ) {
     return await this.commentService.create(workspace, input);
   }
@@ -111,7 +111,7 @@ export class CommentResolver extends mixinAuditResolver() {
     description:
       'Updates the Markdown body of an existing comment on an active issue. Restricted to the comment’s original author.',
   })
-  async updateComment(
+  async commentUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -122,7 +122,7 @@ export class CommentResolver extends mixinAuditResolver() {
     @Args('input', {
       description: 'The replacement comment content.',
     })
-    input: UpdateCommentInput,
+    input: CommentUpdateInput,
   ) {
     return await this.commentService.update(workspace, id, input);
   }
@@ -132,7 +132,7 @@ export class CommentResolver extends mixinAuditResolver() {
     description:
       'Permanently deletes a comment on an active issue and returns its UUID. Permitted for the comment author or members with workspace update permission.',
   })
-  async deleteComment(
+  async commentDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

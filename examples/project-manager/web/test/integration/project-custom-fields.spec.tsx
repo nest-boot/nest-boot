@@ -7,7 +7,7 @@ import { ProjectForm } from "@/app/_authenticated/workspaces/$workspaceSlug/proj
 import { AbilityProvider } from "@/contexts/ability-context";
 import {
   CreateFormCustomFieldsDocument,
-  CreateProjectDocument,
+  ProjectCreateDocument,
 } from "@/gql/graphql";
 import { createAbility } from "@/lib/ability";
 import enProject from "../../../locales/en/project.json";
@@ -66,7 +66,7 @@ it("retries field discovery, validates paginated writable fields and submits the
   const saved = vi.fn().mockResolvedValue(undefined);
   const create = {
     request: {
-      query: CreateProjectDocument,
+      query: ProjectCreateDocument,
       variables: {
         input: {
           name: "Release",
@@ -79,7 +79,7 @@ it("retries field discovery, validates paginated writable fields and submits the
         },
       },
     },
-    result: { data: { createProject: { id: "created" } } },
+    result: { data: { projectCreate: { id: "created" } } },
   };
   await renderWithRouter(() => (
     <MockedProvider

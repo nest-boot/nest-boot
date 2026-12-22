@@ -118,9 +118,9 @@ const GET_WORKSPACE_MEMBERS_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
   }
 `);
 
-const CANCEL_WORKSPACE_INVITATION_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
-  mutation cancelWorkspaceInvitationFromWorkspaceMembersRoute($id: ID!) {
-    cancelWorkspaceInvitation(id: $id) {
+const WORKSPACE_INVITATION_CANCEL_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
+  mutation workspaceInvitationCancelFromWorkspaceMembersRoute($id: ID!) {
+    workspaceInvitationCancel(id: $id) {
       id
     }
   }
@@ -288,9 +288,9 @@ function WorkspaceMembersComponent() {
   }, [t]);
 
   const [
-    cancelWorkspaceInvitation,
+    workspaceInvitationCancel,
     { loading: cancelWorkspaceInvitationLoading },
-  ] = useMutation(CANCEL_WORKSPACE_INVITATION_FROM_WORKSPACE_MEMBERS_ROUTE);
+  ] = useMutation(WORKSPACE_INVITATION_CANCEL_FROM_WORKSPACE_MEMBERS_ROUTE);
 
   const handleCopyWorkspaceInvitation = async (invitationId: string) => {
     const link = `${window.location.origin}/invite?invitationId=${invitationId}`;
@@ -310,7 +310,7 @@ function WorkspaceMembersComponent() {
     });
     if (!confirmed) return;
 
-    await cancelWorkspaceInvitation({ variables: { id: invitationId } });
+    await workspaceInvitationCancel({ variables: { id: invitationId } });
     await refreshAfterMutation(() => refetch(), { retryInPage: true });
   };
 

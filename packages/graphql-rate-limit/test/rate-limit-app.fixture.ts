@@ -20,13 +20,13 @@ class SkillOwnerInput {
 }
 
 @InputType()
-class CreateSkillInput {
+class SkillCreateInput {
   @Field(() => SkillOwnerInput)
   owner!: SkillOwnerInput;
 }
 
 @InputType()
-class CreateDetailedSkillInput {
+class DetailedSkillCreateInput {
   @Field(() => SkillOwnerInput)
   owner!: SkillOwnerInput;
 
@@ -34,7 +34,7 @@ class CreateDetailedSkillInput {
   name!: string;
 }
 
-export const createSkillResolver = vi.fn(() => "skill-1");
+export const skillCreateResolver = vi.fn(() => "skill-1");
 
 @ObjectType()
 class MutationDetails {
@@ -153,18 +153,18 @@ class TestResolver {
   }
 
   @Mutation(() => ID)
-  createSkill(
-    @Args("input", { type: () => CreateSkillInput }) _input: CreateSkillInput,
+  skillCreate(
+    @Args("input", { type: () => SkillCreateInput }) _input: SkillCreateInput,
   ): string {
-    return createSkillResolver();
+    return skillCreateResolver();
   }
 
   @Mutation(() => ID)
-  createDetailedSkill(
-    @Args("input", { type: () => CreateDetailedSkillInput })
-    _input: CreateDetailedSkillInput,
+  detailedSkillCreate(
+    @Args("input", { type: () => DetailedSkillCreateInput })
+    _input: DetailedSkillCreateInput,
   ): string {
-    return createSkillResolver();
+    return skillCreateResolver();
   }
 }
 

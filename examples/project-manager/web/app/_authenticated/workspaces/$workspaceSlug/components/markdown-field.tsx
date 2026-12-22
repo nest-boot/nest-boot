@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { Button } from "@/components/thread-ui/button";
-import { useCreateFile } from "./use-create-file";
+import { useWorkspaceFileCreate } from "./use-workspace-file-create";
 import { Markdown } from "./markdown";
 
 const imageTypes = [
@@ -32,7 +32,8 @@ export function MarkdownField({
   onUploading: (uploading: boolean) => void;
 }) {
   const { t } = useTranslation("file");
-  const { createFile, pendingFile, dismiss } = useCreateFile();
+  const { workspaceFileCreate, pendingFile, dismiss } =
+    useWorkspaceFileCreate();
   const [value, setValue] = useState(initialValue);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(false);
@@ -45,7 +46,7 @@ export function MarkdownField({
     try {
       if (file && !imageTypes.includes(file.type))
         throw new Error("Unsupported image type");
-      const { url, filename } = await createFile(file);
+      const { url, filename } = await workspaceFileCreate(file);
       const alt = filename.replace(/[[\]\\\r\n]/g, " ");
       const next = `${value}${value ? "\n\n" : ""}![${alt}](<${url}>)`;
       if (next.length > maxLength) throw new Error("Markdown is too long");

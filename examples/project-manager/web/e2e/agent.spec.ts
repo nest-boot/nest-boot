@@ -59,11 +59,11 @@ test("keeps conversations across reloads and separates workspaces", async ({
       return;
     }
 
-    if (operationName === "CreateAgentConversation") {
+    if (operationName === "AgentConversationCreate") {
       const id = uuidv7();
       threads.set(id, { workspace, title: null, messages: [] });
       await route.fulfill({
-        json: { data: { createAgentConversation: { id } } },
+        json: { data: { agentConversationCreate: { id } } },
       });
       return;
     }

@@ -1,6 +1,6 @@
 ---
 name: nest-boot-file
-description: Manage database-backed user and workspace files, staged direct-to-S3 uploads, business attachment tables, JWT-signed download redirects, and Markdown embedded images with @nest-boot/file in Nest Boot v8. Use when configuring FileModule.forRoot / forRootAsync (fileRedirectController, temporaryFileUploadResolver), enabling UserFileModule / WorkspaceFileModule and registering reference entities with FileModule.forFeature, calling createTemporaryFileUploads / createWorkspaceFile / createUserFile, streaming server uploads via uploadWorkspaceFile / importWorkspaceFile, synchronizing attachments with MikroORM, rewriting Markdown image URLs, or running file and schedule cleanup workers.
+description: Manage database-backed user and workspace files, staged direct-to-S3 uploads, business attachment tables, JWT-signed download redirects, and Markdown embedded images with @nest-boot/file in Nest Boot v8. Use when configuring FileModule.forRoot / forRootAsync (fileRedirectController, temporaryFileUploadResolver), enabling UserFileModule / WorkspaceFileModule and registering reference entities with FileModule.forFeature, calling temporaryFileUploadCreate / workspaceFileCreate / userFileCreate, streaming server uploads via uploadWorkspaceFile / importWorkspaceFile, synchronizing attachments with MikroORM, rewriting Markdown image URLs, or running file and schedule cleanup workers.
 ---
 
 # Nest Boot file uploads and references
@@ -15,7 +15,7 @@ Define fields such as `Comment.bodyFiles` on the owning GraphQL type. Use `Works
 
 ## Upload and promote
 
-- Browser uploads start with `createTemporaryFileUploads`. POST the returned fields and file to S3, then pass `resourceUrl` as `originalSource` to `createWorkspaceFile` or `createUserFile`. Poll for `READY` or `FAILED`. Keep SSRF checks enabled for external sources.
+- Browser uploads start with `temporaryFileUploadCreate`. POST the returned fields and file to S3, then pass `resourceUrl` as `originalSource` to `workspaceFileCreate` or `userFileCreate`. Poll for `READY` or `FAILED`. Keep SSRF checks enabled for external sources.
 - For server-side streams or buffers call `workspaceFileService.uploadWorkspaceFile(workspace, { filename, contentType, data })` or the user equivalent.
 - Expire staged objects under `tmp/` after one day, accounting for the storage root path. Run `nb queue start --queue file --queue schedule` for promotion, stalled work and retention.
 

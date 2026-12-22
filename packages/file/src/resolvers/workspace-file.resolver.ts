@@ -18,8 +18,8 @@ import { ParseUUIDPipe } from "@nestjs/common";
 
 import { WorkspaceFile } from "../entities/workspace-file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
-import { CreateWorkspaceFileInput } from "../inputs/create-workspace-file.input.js";
-import { UpdateWorkspaceFileInput } from "../inputs/update-workspace-file.input.js";
+import { WorkspaceFileCreateInput } from "../inputs/workspace-file-create.input.js";
+import { WorkspaceFileUpdateInput } from "../inputs/workspace-file-update.input.js";
 import { WorkspaceFileService } from "../services/workspace-file.service.js";
 
 @Resolver(() => WorkspaceFile)
@@ -51,12 +51,12 @@ export class WorkspaceFileResolver {
     description:
       "Imports a staged source URL into a workspace-owned managed file and schedules background ingestion.",
   })
-  async createWorkspaceFile(
+  async workspaceFileCreate(
     @Args("input", {
       description:
         "The source URL and optional display metadata for the workspace file.",
     })
-    input: CreateWorkspaceFileInput,
+    input: WorkspaceFileCreateInput,
   ) {
     return await this.workspaceFileService.importWorkspaceFile(input, {
       background: true,
@@ -67,7 +67,7 @@ export class WorkspaceFileResolver {
     description:
       "Updates the display filename or alternative text of a workspace-owned file.",
   })
-  async updateWorkspaceFile(
+  async workspaceFileUpdate(
     @Args(
       "id",
       {
@@ -81,7 +81,7 @@ export class WorkspaceFileResolver {
       description:
         "The partial metadata fields to update on the workspace file.",
     })
-    input: UpdateWorkspaceFileInput,
+    input: WorkspaceFileUpdateInput,
   ) {
     return await this.workspaceFileService.updateWorkspaceFile(id, input);
   }
@@ -90,7 +90,7 @@ export class WorkspaceFileResolver {
     description:
       "Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its ID.",
   })
-  async deleteWorkspaceFile(
+  async workspaceFileDelete(
     @Args(
       "id",
       {

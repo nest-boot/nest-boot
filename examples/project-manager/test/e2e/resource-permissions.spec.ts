@@ -21,15 +21,15 @@ describe('Workspace resource permissions (e2e)', () => {
     await addWorkspaceMember(owner, workspace.id, editor.email);
     const scope = { workspaceId: workspace.id, cookies: editor.cookies };
     const project = await ctx.gql(
-      'mutation { createProject(input: { name: "Launch" }) { id status { id } } }',
+      'mutation { projectCreate(input: { name: "Launch" }) { id status { id } } }',
       scope,
     );
     expectNoGraphQLErrors(project);
-    const projectId = project.body.data.createProject.id as string;
+    const projectId = project.body.data.projectCreate.id as string;
     const [status] = await workspaceIssueStatuses(scope);
     const created = await ctx.gql(
-      `mutation ($input: CreateIssueInput!) {
-        createIssue(input: $input) {
+      `mutation ($input: IssueCreateInput!) {
+        issueCreate(input: $input) {
           id status { id } project { id } history(first: 1) { edges { node { title } } }
         }
       }`,
@@ -41,7 +41,7 @@ describe('Workspace resource permissions (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(created);
-    const issue = created.body.data.createIssue;
+    const issue = created.body.data.issueCreate;
     expect(issue.project.id).toBe(projectId);
     expect(issue.history.edges[0].node.title).toBe('Launch notes');
 
@@ -56,7 +56,7 @@ describe('Workspace resource permissions (e2e)', () => {
     };
     expectNoGraphQLErrors(
       await ctx.gql(
-        'mutation ($id: ID!) { updateIssue(id: $id, input: { title: "Edited" }) { id } }',
+        'mutation ($id: ID!) { issueUpdate(id: $id, input: { title: "Edited" }) { id } }',
         restricted,
       ),
     );
@@ -78,7 +78,7 @@ describe('Workspace resource permissions (e2e)', () => {
       expect(result.body.errors?.[0]?.extensions.code, field).toBe('FORBIDDEN');
     }
     const denied = await ctx.gql(
-      'mutation { createProject(input: { name: "Restricted" }) { id } }',
+      'mutation { projectCreate(input: { name: "Restricted" }) { id } }',
       restricted,
     );
     expect(denied.body.errors?.[0]?.extensions.code).toBe('FORBIDDEN');

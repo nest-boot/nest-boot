@@ -26,6 +26,10 @@ an operation file, run `pnpm codegen` in the example directory to refresh
 The `tanstackStart()` plugin connects the client-rendered UI to Nest. Static files take priority, followed by
 Nest routes and then the TanStack Start handler.
 
+Keep client mutation names resource-first. The project form declares
+`mutation ProjectUpdate` with `ProjectUpdateInput` and calls
+`const [projectUpdate] = useMutation(projectUpdateMutation, { context })`.
+
 ## Translations
 
 Nest, the browser and the translation CLI share the language list in [i18n.ts](i18n.ts).
@@ -111,19 +115,19 @@ API keys can request individual permissions. OAuth clients can request the membe
 
 ## Files and Markdown images
 
-Call `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])`
+Call `temporaryFileUploadCreate(input: [{ name, mimeType, fileSize }])`
 with an authenticated session or API key. For each result, POST a multipart form to `url`
 with all the returned `fields`, followed by the file in the `file` field.
 The mutation applies Storage's default MIME type and size limits.
 The upload form and `resourceUrl` expire one day after signing.
-Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` to create a
+Call `workspaceFileCreate(input: { originalSource: resourceUrl, filename })` to create a
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `currentWorkspace { files(first: ...) file(id: ...) }` to browse the workspace file library.
 Select `WorkspaceFile.used` to check for references. List unused files with `filter: { used: false }` or `query: "used:false"`.
 
 The agent tool `list_files({ query: "release", mimeType: "text/plain", used: false })` lists unused plain text files in the current workspace whose filenames contain the word `release`, such as `Project Release notes.txt`. It passes `query` directly to the connection for full-text search. A name like `release.txt` can form a single token. Quote it as `query: '"release.txt"'`. The MIME type must match exactly. Omit `used` to include both linked and unlinked files. Pass `nextCursor` as `after` with the same filters for the next page.
 
-`updateWorkspaceFile` changes the filename or alternative text. `deleteWorkspaceFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
+`workspaceFileUpdate` changes the filename or alternative text. `workspaceFileDelete` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
 Wait for `currentWorkspace { file(id: $id) { status url } }` to return `READY` before using the file.
 
@@ -137,12 +141,12 @@ its references. Setting it to null clears them.
 
 ### Independent attachments
 
-Use `createIssueAttachment(input: { issueId, fileId })` or
-`createProjectAttachment(input: { projectId, fileId })` to attach a workspace file of any supported type.
+Use `issueAttachmentCreate(input: { issueId, fileId })` or
+`projectAttachmentCreate(input: { projectId, fileId })` to attach a workspace file of any supported type.
 The parent must be editable. Repeating the same operation returns the existing attachment.
 Query `attachments(first: 10) { edges { node { id file { id filename url } } } }`
 on an issue or project to retrieve attachments, newest first.
-Pass the attachment ID to `deleteIssueAttachment(id: ...)` or `deleteProjectAttachment(id: ...)`
+Pass the attachment ID to `issueAttachmentDelete(id: ...)` or `projectAttachmentDelete(id: ...)`
 to remove the link. The file stays in the workspace library.
 The same file can be both an attachment and a Markdown image. Editing Markdown only changes image references.
 
@@ -169,7 +173,7 @@ storage prefix, including any configured storage root.
 
 ## Project members
 
-Both `createProject` and `updateProject` accept `leaderId` and `memberIdsToAdd`.
+Both `projectCreate` and `projectUpdate` accept `leaderId` and `memberIdsToAdd`.
 Use `memberIdsToRemove` on update. Each list accepts up to 100 workspace member IDs.
 Only active users in the current workspace can join. Selecting a leader adds
 them to the project. Clear the role with `leaderId: null`. The previous leader
@@ -182,13 +186,13 @@ project permission. Project history records the leader. Membership links are sto
 ## Labels and comments
 
 Use `labels(first: ...)` and the label mutations to manage workspace labels.
-Pass `labelIdsToAdd` to `createIssue` or `createProject`. Both `updateIssue`
-and `updateProject` accept `labelIdsToAdd` and `labelIdsToRemove` in one transaction.
+Pass `labelIdsToAdd` to `issueCreate` or `projectCreate`. Both `issueUpdate`
+and `projectUpdate` accept `labelIdsToAdd` and `labelIdsToRemove` in one transaction.
 Omitted or empty lists preserve existing assignments. Repeated IDs are ignored.
 Conflicting changes or more than 100 resulting labels fail the whole mutation.
 Use `issue.labels` and `issue.comments` to page through each relation.
 
-`createComment`, `updateComment`, and `deleteComment` manage issue comments.
+`commentCreate`, `commentUpdate`, and `commentDelete` manage issue comments.
 Authors can edit their own comments. Members with permission to update the
 workspace can also delete comments. Comments can reference staged images in
 their Markdown body using the same upload flow as issue descriptions.
@@ -196,7 +200,7 @@ their Markdown body using the same upload flow as issue descriptions.
 ## Custom fields
 
 Each workspace can define fields for `ISSUE` and `PROJECT` with
-`createCustomFieldDefinition`. Keys are scoped to the workspace and owner type.
+`customFieldDefinitionCreate`. Keys are scoped to the workspace and owner type.
 List definitions with `customFieldDefinitions(ownerType: ISSUE, first: 50)`. Use the required `ownerType` argument to select the resource type within the current workspace.
 Pass optional conditions on `key`, `name`, `type`, `created_at`, and `updated_at` together in `filter`, for example `filter: { key: "estimate", type: "integer" }`. The standard connection `query` argument also supports text search by key or name.
 Read definitions from `edges.node` and pass `pageInfo.endCursor` as `after` for the next page. The default order is position, then ID.
@@ -286,7 +290,7 @@ The Nest controller uses Mastra's `handleChatStream()` and accepts the
 single-message request format used by `chatRoute()` with memory enabled.
 
 - GraphQL `agentConversations(first: 20, after: ...)` lists the caller's
-  conversations in the current workspace. `createAgentConversation` creates an
+  conversations in the current workspace. `agentConversationCreate` creates an
   empty conversation.
 - `AgentConversation.messages(last: 40)` returns the latest visible messages in
   chronological order. Pass `pageInfo.startCursor` as `before` to load older
@@ -303,7 +307,7 @@ the tools. The example uses Mastra's
 ### Agent skills
 
 Use the `agentSkills` connection or `agentSkill(id: ...)` to read skills, and
-`createAgentSkill`, `updateAgentSkill`, or `deleteAgentSkill` to manage them.
+`agentSkillCreate`, `agentSkillUpdate`, or `agentSkillDelete` to manage them.
 The `x-workspace` value scopes these operations. Each skill has a slug-style
 `name`, a display `title`, a discovery `description`, and Markdown `instructions`.
 
@@ -437,7 +441,7 @@ On creation, `changedFields` lists all tracked properties. On update, it lists o
 
 Open **Cycles** as an owner or admin and choose the first day and duration
 (1–8 weeks). Each workspace can enable one repeating schedule with
-`enableCycles(input: { startDate, durationWeeks })`. Pick today or a day in
+`cyclesEnable(input: { startDate, durationWeeks })`. Pick today or a day in
 the next 365 days, using the workspace time zone. Enabling cycles creates
 the first period and the next three. The schedule is fixed once enabled.
 
@@ -448,7 +452,7 @@ current workspace time zone. Select a period on the **Cycles** page to see
 its assigned issues and completed count.
 
 Choose a current or upcoming cycle when creating or editing an issue.
-In GraphQL, pass `cycleId` to `createIssue` or `updateIssue`, omit it to
+In GraphQL, pass `cycleId` to `issueCreate` or `issueUpdate`, omit it to
 preserve an assignment, or pass `null` to clear it. Read `Issue.cycle` and
 `IssueHistory.cycleId`. Filter `issues` and `issuesCount` by `cycle_id`,
 including `{ cycle_id: { $eq: null } }` for unscheduled issues.
@@ -465,12 +469,12 @@ a history snapshot with a null actor.
 
 ## Archive and trash
 
-`archiveIssue(id)` records `archivedAt`. `deleteIssue(id)` records `trashedAt`
-and allows recovery for 30 days. `unarchiveIssue(id)` restores archived issues
+`issueArchive(id)` records `archivedAt`. `issueDelete(id)` records `trashedAt`
+and allows recovery for 30 days. `issueUnarchive(id)` restores archived issues
 and issues still within the recovery period. Pass `permanentlyDelete: true`
 with workspace update permission to delete an issue immediately.
 
-`deleteProject(id)` allows recovery for 30 days. `unarchiveProject(id)`
+`projectDelete(id)` allows recovery for 30 days. `projectUnarchive(id)`
 restores the project and its associations. Cleanup removes project links from
 issues and preserves the issues.
 
@@ -591,7 +595,7 @@ Issue and Project priorities are nullable integers. Values `0` through `3`
 mean Urgent, High, Medium, and Low. Omit priority on create to leave it
 unset. On update, omit it to keep the current value or pass `null` to clear it.
 Transitioning an issue across `IssueStatus.type` categories automatically maintains `startedAt`, `completedAt`, and `canceledAt` (recording when active work starts, when work finishes or is canceled, preserving earlier start timestamps when transitioning within active/done or from started to canceled, and clearing superseded completion/cancellation or reset timestamps).
-Issues also support a same-workspace `parent` / `children` hierarchy (enforcing cycle rejection and decoupled `subIssuePosition` ordering via `moveSubIssue`) and typed canonical `IssueRelation` links (`BLOCKS`, `RELATED`, and `DUPLICATE`, exposed via `relations` / `inverseRelations`, with `DUPLICATE` automatically moving the source issue to a status of type `IssueStatusType.DUPLICATE`).
+Issues also support a same-workspace `parent` / `children` hierarchy (enforcing cycle rejection and decoupled `subIssuePosition` ordering via `subIssueMove`) and typed canonical `IssueRelation` links (`BLOCKS`, `RELATED`, and `DUPLICATE`, exposed via `relations` / `inverseRelations`, with `DUPLICATE` automatically moving the source issue to a status of type `IssueStatusType.DUPLICATE`).
 
 **Workspace triage**
 
@@ -601,8 +605,8 @@ also enables intake. From the inbox, choose **New issue** to submit a report.
 Integrations with `issue:write` can submit through GraphQL by omitting `statusId`.
 
 ```graphql
-mutation SubmitReport {
-  createIssue(input: { title: "Sign-in fails on mobile" }) {
+mutation ReportSubmit {
+  issueCreate(input: { title: "Sign-in fails on mobile" }) {
     id
     number
   }
@@ -617,7 +621,7 @@ existing behavior.
 Use `issues(first: 20, triage: READY)` and `issuesCount(triage: READY)` for
 pending reviews. Use `SNOOZED` for deferred reports. Both views exclude
 archived and trashed issues. Open an issue to read the description and comment.
-With `issue:write`, use `triageIssue(id: $id, input: $input)` to act on an
+With `issue:write`, use `issueTriage(id: $id, input: $input)` to act on an
 active triage issue.
 
 | Action      | Effect                                                                                  |
@@ -705,7 +709,7 @@ pnpm --filter @nest-boot/example-project-manager test:server:e2e
 
 The example client manages system keys under `/admin/api-keys` and accounts under `/admin/system-accounts`. Administrator sessions can create a key for an existing enabled account or automatically create an account using the key name and selected permissions. Account pages manage permission ceilings and enabled state. Secrets are displayed once and are kept out of browser storage and URLs.
 
-GraphQL key queries and lifecycle mutations use scoped `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` objects, connections, and `Create*ApiKeyResult` payloads. Credential lists are available from `User`, `WorkspaceMember`, and `SystemAccount`, with `workspaceApiKeys` and `systemApiKeys` providing aggregates. Each key exposes its permission-checked owner relation (`user`, `member`, or `systemAccount`) and Exclusive Arc audit relations (`createdBy`, `lastModifiedBy`, `revokedBy`, alongside `lastModifiedAt`) without a generic owner union or raw `createdById` scalar.
+GraphQL key queries and lifecycle mutations use scoped `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` objects, connections, and `*ApiKeyCreateResult` payloads. Credential lists are available from `User`, `WorkspaceMember`, and `SystemAccount`, with `workspaceApiKeys` and `systemApiKeys` providing aggregates. Each key exposes its permission-checked owner relation (`user`, `member`, or `systemAccount`) and Exclusive Arc audit relations (`createdBy`, `lastModifiedBy`, `revokedBy`, alongside `lastModifiedAt`) without a generic owner union or raw `createdById` scalar.
 
 The example enables administration, workspaces and all three API key owners in `src/app/common/constants/auth.constants.ts`. System authentication requires `features.apiKey.system.enabled`. Management APIs also require `features.admin.enabled`. API keys have no single-key delete mutation and use a permanent `revokedAt` timestamp: `revoke*ApiKey` transitions a key into a strictly read-only terminal state (`Revoked` in the client, rejecting any subsequent `update*ApiKey` call), while physical row removal occurs via `ON DELETE CASCADE` when the owning identity is deleted.
 
@@ -717,7 +721,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 
 - [x] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `status_id`, `status_type`, `assignee_id`, `project_id`, `label_id`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `created_by_id`, `created_at`, and `updated_at`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, and `Comment` (plus `#<number>` lookup).
 - [x] **Estimation and status lifecycle timestamps**: Add `estimate` on `Issue` and automatically maintain `startedAt`, `completedAt`, and `canceledAt` when transitioning across `IssueStatus.type` categories.
-- [x] **Sub-issues and issue relations**: Add self-referential `parent` / `children` hierarchy (with cycle detection and decoupled `subIssuePosition` ordering via `moveSubIssue`) and typed issue relations (`BLOCKS`, `RELATED`, and `DUPLICATE` linked to `IssueStatusType.DUPLICATE`, exposed via `relations` / `inverseRelations` and supporting create, in-place update, and delete).
+- [x] **Sub-issues and issue relations**: Add self-referential `parent` / `children` hierarchy (with cycle detection and decoupled `subIssuePosition` ordering via `subIssueMove`) and typed issue relations (`BLOCKS`, `RELATED`, and `DUPLICATE` linked to `IssueStatusType.DUPLICATE`, exposed via `relations` / `inverseRelations` and supporting create, in-place update, and delete).
 
 ### P1: Activity history and collaboration notifications
 

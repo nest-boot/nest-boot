@@ -212,16 +212,18 @@ SDL 和可执行 Schema 共用同一套枚举定义。使用 `GraphQLSchemaFacto
 
 ### 输入校验（`@InputType` + `@ZodField`）
 
+Mutation 先写资源，再写动作。例如，`projectUpdate` 的输入类为 `ProjectUpdateInput`，文件名为 `project-update.input.ts`。如需专用返回类型，使用 `ProjectUpdatePayload`。
+
 将 `@nest-boot/graphql` 的 `@InputType()`、`@Field()` 与 [`@nest-boot/validator`](/docs/validator) 的 `@ZodField`、`ZodPartialType` 搭配使用：
 
-```typescript title="src/app/issue/dtos/create-issue.input.ts"
+```typescript title="src/app/issue/dtos/issue-create.input.ts"
 import { Field, ID, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
 @InputType({
   description: "Payload for creating a new issue.",
 })
-export class CreateIssueInput {
+export class IssueCreateInput {
   @Field(() => String, {
     description: "Concise issue title.",
   })
@@ -264,7 +266,7 @@ import {
 
 import { Project } from "@/app/project/entities/project.entity.js";
 
-import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { IssueCreateInput } from "../dtos/issue-create.input.js";
 import { Issue } from "../entities/issue.entity.js";
 import { IssueService } from "../services/issue.service.js";
 
@@ -289,12 +291,12 @@ export class IssueResolver {
   @Mutation(() => Issue, {
     description: "Creates a new issue.",
   })
-  async createIssue(
+  async issueCreate(
     @Args("input", {
-      type: () => CreateIssueInput,
+      type: () => IssueCreateInput,
       description: "Fields for the new issue.",
     })
-    input: CreateIssueInput,
+    input: IssueCreateInput,
   ): Promise<Issue> {
     return await this.issueService.create(input);
   }
@@ -337,8 +339,8 @@ HTTP 状态码表示服务器能否处理整个请求，`errors[].extensions.cod
 | 失败场景                                           | HTTP 状态码                    | `extensions.code`                    |
 | -------------------------------------------------- | ------------------------------ | ------------------------------------ |
 | 创建上下文或准备参数时，Nest HTTP 异常中止整次操作 | `getStatus()`，例如 401 或 403 | 分别为 `UNAUTHORIZED` 或 `FORBIDDEN` |
-| 执行前的成本检查拒绝无效成本                     | 400                            | `BAD_USER_INPUT`                     |
-| 操作超过成本上限或可用额度                       | 429                            | `TOO_MANY_REQUESTS`                  |
+| 执行前的成本检查拒绝无效成本                       | 400                            | `BAD_USER_INPUT`                     |
+| 操作超过成本上限或可用额度                         | 429                            | `TOO_MANY_REQUESTS`                  |
 | Resolver 或字段守卫拒绝访问                        | 200                            | `UNAUTHORIZED` 或 `FORBIDDEN`        |
 | 字段收到无效游标或搜索条件                         | 200                            | `BAD_USER_INPUT`                     |
 
@@ -406,16 +408,16 @@ GraphQL 在每轮参数准备或成本分析中最多访问 10,000 个字段，�
 
 ### 配置选项表
 
-| 配置项              | 默认值                 | 说明                                                                                                                                                                                                                                                                                       |
-| ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `maxCost`     | `1000`                 | 单次 GraphQL 请求允许的最大预估成本点数。                                                                                                                                                                                                                                                |
-| `maximumAvailable`  | `2000`                 | 每个客户端漏桶的最大积分容量。                                                                                                                                                                                                                                                             |
-| `restoreRate`       | `100`                  | 每个客户端标识每秒自动恢复的积分数。                                                                                                                                                                                                                                                       |
-| `defaultCost` | `0`                    | 标量与枚举叶子字段的默认成本（`__typename` 恒为 `0`）。                                                                                                                                                                                                                                    |
-| `keyPrefix`         | `"graphql-rate-limit"` | 限流状态存储在驱动中的键名前缀。                                                                                                                                                                                                                                                           |
-| `driver`            | 自动探测               | 接收 `GraphQLRateLimitDriver` 实例（`RedisGraphQLRateLimitDriver` 或 `MemoryGraphQLRateLimitDriver`）。省略时：若已导入 [`RedisModule`](/docs/redis) 则自动复用其共享 `Redis` 客户端；若传入了 `connection` 则新建独立 Redis 连接；否则回退至进程内存驱动 `MemoryGraphQLRateLimitDriver`。 |
-| `connection`        | `undefined`            | 可选的 `ioredis` `RedisOptions`，用于创建独立于 `RedisModule` 的专用 Redis 连接。                                                                                                                                                                                                          |
-| `getId`             | `req.ips[0] ?? req.ip` | 从 `GraphQLContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                                 |
+| 配置项             | 默认值                 | 说明                                                                                                                                                                                                                                                                                       |
+| ------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `maxCost`          | `1000`                 | 单次 GraphQL 请求允许的最大预估成本点数。                                                                                                                                                                                                                                                  |
+| `maximumAvailable` | `2000`                 | 每个客户端漏桶的最大积分容量。                                                                                                                                                                                                                                                             |
+| `restoreRate`      | `100`                  | 每个客户端标识每秒自动恢复的积分数。                                                                                                                                                                                                                                                       |
+| `defaultCost`      | `0`                    | 标量与枚举叶子字段的默认成本（`__typename` 恒为 `0`）。                                                                                                                                                                                                                                    |
+| `keyPrefix`        | `"graphql-rate-limit"` | 限流状态存储在驱动中的键名前缀。                                                                                                                                                                                                                                                           |
+| `driver`           | 自动探测               | 接收 `GraphQLRateLimitDriver` 实例（`RedisGraphQLRateLimitDriver` 或 `MemoryGraphQLRateLimitDriver`）。省略时：若已导入 [`RedisModule`](/docs/redis) 则自动复用其共享 `Redis` 客户端；若传入了 `connection` 则新建独立 Redis 连接；否则回退至进程内存驱动 `MemoryGraphQLRateLimitDriver`。 |
+| `connection`       | `undefined`            | 可选的 `ioredis` `RedisOptions`，用于创建独立于 `RedisModule` 的专用 Redis 连接。                                                                                                                                                                                                          |
+| `getId`            | `req.ips[0] ?? req.ip` | 从 `GraphQLContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                                 |
 
 `maxCost` 和 `defaultCost` 必须为非负安全整数，`maximumAvailable` 和 `restoreRate` 必须为正安全整数。配置无效时应用无法启动。
 
@@ -423,13 +425,13 @@ GraphQL 在每轮参数准备或成本分析中最多访问 10,000 个字段，�
 
 ### 字段与列表成本
 
-| 字段 | 自身成本 |
-| --- | --- |
-| 标量与枚举 | `defaultCost`，`__typename` 始终为 0 |
-| 对象、接口或联合类型 | 默认 1 点 |
-| 根 Mutation | 每个根字段固定 10 点，另加显式声明或继承的结果成本 |
-| Connection | 2 点加筛选成本，另按 Edge 类型的成本计算行数 |
-| Count | 10 点加筛选成本 |
+| 字段                 | 自身成本                                           |
+| -------------------- | -------------------------------------------------- |
+| 标量与枚举           | `defaultCost`，`__typename` 始终为 0               |
+| 对象、接口或联合类型 | 默认 1 点                                          |
+| 根 Mutation          | 每个根字段固定 10 点，另加显式声明或继承的结果成本 |
+| Connection           | 2 点加筛选成本，另按 Edge 类型的成本计算行数       |
+| Count                | 10 点加筛选成本                                    |
 
 限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 

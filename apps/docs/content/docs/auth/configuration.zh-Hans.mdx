@@ -51,7 +51,11 @@ const managerPermissions = [
           },
         },
         admin: { enabled: true },
-        apiKey: { user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } },
+        apiKey: {
+          user: { enabled: true },
+          workspace: { enabled: true },
+          system: { enabled: true },
+        },
       },
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -122,16 +126,16 @@ export class AppModule {}
 
 当以下核心选项未显式传入时，`AuthModule` 会自动通过 `ConfigService` 读取标准环境变量：
 
-| 选项             | 类型                                                                                           | 环境变量回退 / 默认值             | 说明                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------- |
-| `primaryKey` | `AuthModuleOptions["primaryKey"]` | UUIDv7 | 所有启用的 Auth 实体共享的主键类型和生成函数。 |
-| `appName`        | `string`                                                                                       | `APP_NAME`                        | 应用显示名称，用于系统邮件及认证元数据。                                          |
-| `baseURL`        | `string`                                                                                       | `AUTH_URL` 或 `APP_URL`           | 公开访问源站地址（或完整基础 URL），用于拼接邮箱验证、密码重置与 OAuth 回调地址。 |
-| `basePath` | `string` | `"/api/auth"` | 认证接口的绝对路径，不受 Nest 全局前缀和排除规则影响。 |
-| `secret`         | `string`                                                                                       | `AUTH_SECRET` 或 `APP_SECRET`     | 高熵主密钥（`>= 32` 个字符），用于签名会话 Cookie 与加密 OAuth 状态/令牌。        |
-| `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                       | 允许发起浏览器端认证请求的可信源列表。                                            |
-| `middleware` | `AuthModuleMiddlewareOptions` | `{}` | 通过 `includeRoutes` 和 `excludeRoutes` 控制身份解析范围。使用绝对路径或 `{ path, method }`。 |
-| `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                       | 同步回调函数，用于向请求级 `AuthAbility` 注册应用自定义的 CASL 规则。             |
+| 选项             | 类型                                                                                 | 环境变量回退 / 默认值         | 说明                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------- |
+| `primaryKey`     | `AuthModuleOptions["primaryKey"]`                                                    | UUIDv7                        | 所有启用的 Auth 实体共享的主键类型和生成函数。                                                |
+| `appName`        | `string`                                                                             | `APP_NAME`                    | 应用显示名称，用于系统邮件及认证元数据。                                                      |
+| `baseURL`        | `string`                                                                             | `AUTH_URL` 或 `APP_URL`       | 公开访问源站地址（或完整基础 URL），用于拼接邮箱验证、密码重置与 OAuth 回调地址。             |
+| `basePath`       | `string`                                                                             | `"/api/auth"`                 | 认证接口的绝对路径，不受 Nest 全局前缀和排除规则影响。                                        |
+| `secret`         | `string`                                                                             | `AUTH_SECRET` 或 `APP_SECRET` | 高熵主密钥（`>= 32` 个字符），用于签名会话 Cookie 与加密 OAuth 状态/令牌。                    |
+| `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)` | `[baseURL]`                   | 允许发起浏览器端认证请求的可信源列表。                                                        |
+| `middleware`     | `AuthModuleMiddlewareOptions`                                                        | `{}`                          | 通过 `includeRoutes` 和 `excludeRoutes` 控制身份解析范围。使用绝对路径或 `{ path, method }`。 |
+| `buildAbility`   | `BuildAbilityCallback`                                                               | `undefined`                   | 同步回调函数，用于向请求级 `AuthAbility` 注册应用自定义的 CASL 规则。                         |
 
 `middleware.includeRoutes` 和 `middleware.excludeRoutes` 只控制 `AuthMiddleware` 的身份解析。排除的路径仍以匿名数据库角色开始请求，也仍受全局 `AuthGuard` 保护。使用 `@Public()` 允许匿名访问。
 
@@ -166,15 +170,15 @@ AuthModule.forRoot({
 
 `AuthModule` 仅根据已开启的功能开关动态注册对应的 MikroORM 实体、GraphQL 类型/枚举/Resolver 与领域服务：
 
-| 功能开关                                                | 默认值   | 自动注册的实体                                        | 解锁的能力                                                                                                                                         |
-| ------------------------------------------------------- | -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `features.user`                                          | 始终开启 | `User`、`Account`、`Session`、`Verification`          | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                              |
-| `features.workspace.enabled`                                    | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation` | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。 |
-| `features.oauthProvider.enabled`                                | `false`  | `jwk`, `oauth_*`                                      | 依赖 `features.workspace.enabled`，启用工作区 OAuth 授权和 CIMD。                                                                                          |
-| `features.admin.enabled`                                        | `false`  | `SystemAccount`                                       | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                  |
-| `features.apiKey.user.enabled`      | `false`  | `UserApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
-| `features.apiKey.workspace.enabled` | `false`  | `WorkspaceApiKey`（要求同时开启 `features.workspace.enabled`）   | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
-| `features.apiKey.system.enabled`    | `false`  | `SystemApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。  |
+| 功能开关                            | 默认值   | 自动注册的实体                                                 | 解锁的能力                                                                                                                                          |
+| ----------------------------------- | -------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `features.user`                     | 始终开启 | `User`、`Account`、`Session`、`Verification`                   | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                               |
+| `features.workspace.enabled`        | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation`          | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。  |
+| `features.oauthProvider.enabled`    | `false`  | `jwk`, `oauth_*`                                               | 依赖 `features.workspace.enabled`，启用工作区 OAuth 授权和 CIMD。                                                                                   |
+| `features.admin.enabled`            | `false`  | `SystemAccount`                                                | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                   |
+| `features.apiKey.user.enabled`      | `false`  | `UserApiKey`                                                   | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                            |
+| `features.apiKey.workspace.enabled` | `false`  | `WorkspaceApiKey`（要求同时开启 `features.workspace.enabled`） | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                             |
+| `features.apiKey.system.enabled`    | `false`  | `SystemApiKey`、`SystemAccount`                                | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。 |
 
 ## 工作区 OAuth 授权（`oauthProvider`）
 
@@ -216,36 +220,36 @@ app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });
 
 设置 `AUTH_EMAIL_ENABLED` 或 `AUTH_EMAIL_REQUIRE_VERIFICATION` 后，环境变量优先于对应的 `enabled` 或 `requireEmailVerification` 选项，只有字符串 `"false"` 会关闭该功能。`AUTH_DISABLE_SIGN_UP=true`、`AUTH_EMAIL_DISABLE_SIGN_UP=true` 或 `disableSignUp: true` 中任一条件成立，都会禁止邮箱注册。
 
-| 选项                            | 类型                                                                                                                        | 默认值                     | 说明                                                               |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------ |
-| `enabled`                       | `boolean`                                                                                                                   | `true`                     | 是否启用邮箱与密码认证（支持 `AUTH_EMAIL_ENABLED`）。 |
-| `disableSignUp`                 | `boolean`                                                                                                                   | `false`                    | 禁止新用户通过 `signUp` 注册，同时保留已有用户 `signIn` 登录。     |
-| `requireEmailVerification`      | `boolean`                                                                                                                   | `true`                     | 要求用户完成邮箱验证后才能通过 `signIn` 建立会话。                 |
-| `minPasswordLength`             | `number`                                                                                                                    | `8`                        | 最小密码长度，由 `passwordPolicy` 公开并在写入时强制校验。         |
-| `maxPasswordLength`             | `number`                                                                                                                    | `128`                      | 最大密码长度，由 `passwordPolicy` 公开并在写入时强制校验。         |
-| `autoSignIn`                    | `boolean`                                                                                                                   | `true`（不强制验证邮箱时） | 允许登录的条件下，`signUp` 成功后自动签发会话令牌与 Cookie。       |
-| `revokeSessionsOnPasswordReset` | `boolean`                                                                                                                   | `false`                    | `resetPassword` 重置密码成功后是否吊销该账号的所有活跃会话。       |
-| `resetPasswordTokenExpiresIn`   | `number`                                                                                                                    | —                          | 密码重置令牌有效期（秒）。                                         |
-| `sendResetPassword`             | `(data: AuthResetPasswordData, req?: Request) => Promise<void>`                                                             | 内置 `Mailer` 发送器       | 自定义密码重置邮件发送回调（参数含 `{ user, url, token }`）。      |
-| `onPasswordReset`               | `(data: { user: AuthUserData }, req?: Request) => Promise<void>`                                                            | `undefined`                | 密码重置成功后的生命周期钩子。                                     |
-| `onExistingUserSignUp`          | `(data: { user: AuthUserData }, req?: Request) => Promise<void>`                                                            | `undefined`                | 已注册邮箱再次调用 `signUp` 时触发的防枚举钩子。                   |
-| `password`                      | `{ hash?: (password: string) => Promise<string>; verify?: (data: { hash: string; password: string }) => Promise<boolean> }` | `HashService`（Argon2id）  | 覆盖默认的 [`@nest-boot/hash`](/docs/hash) Argon2id 密码哈希实现。 |
+| 选项                            | 类型                                                                                                                        | 默认值                     | 说明                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------- |
+| `enabled`                       | `boolean`                                                                                                                   | `true`                     | 是否启用邮箱与密码认证（支持 `AUTH_EMAIL_ENABLED`）。                  |
+| `disableSignUp`                 | `boolean`                                                                                                                   | `false`                    | 禁止新用户通过 `authSignUp` 注册，同时保留已有用户 `authSignIn` 登录。 |
+| `requireEmailVerification`      | `boolean`                                                                                                                   | `true`                     | 要求用户完成邮箱验证后才能通过 `authSignIn` 建立会话。                 |
+| `minPasswordLength`             | `number`                                                                                                                    | `8`                        | 最小密码长度，由 `passwordPolicy` 公开并在写入时强制校验。             |
+| `maxPasswordLength`             | `number`                                                                                                                    | `128`                      | 最大密码长度，由 `passwordPolicy` 公开并在写入时强制校验。             |
+| `autoSignIn`                    | `boolean`                                                                                                                   | `true`（不强制验证邮箱时） | 允许登录的条件下，`authSignUp` 成功后自动签发会话令牌与 Cookie。       |
+| `revokeSessionsOnPasswordReset` | `boolean`                                                                                                                   | `false`                    | `authPasswordReset` 重置密码成功后是否吊销该账号的所有活跃会话。       |
+| `resetPasswordTokenExpiresIn`   | `number`                                                                                                                    | —                          | 密码重置令牌有效期（秒）。                                             |
+| `sendResetPassword`             | `(data: AuthResetPasswordData, req?: Request) => Promise<void>`                                                             | 内置 `Mailer` 发送器       | 自定义密码重置邮件发送回调（参数含 `{ user, url, token }`）。          |
+| `onPasswordReset`               | `(data: { user: AuthUserData }, req?: Request) => Promise<void>`                                                            | `undefined`                | 密码重置成功后的生命周期钩子。                                         |
+| `onExistingUserSignUp`          | `(data: { user: AuthUserData }, req?: Request) => Promise<void>`                                                            | `undefined`                | 已注册邮箱再次调用 `authSignUp` 时触发的防枚举钩子。                   |
+| `password`                      | `{ hash?: (password: string) => Promise<string>; verify?: (data: { hash: string; password: string }) => Promise<boolean> }` | `HashService`（Argon2id）  | 覆盖默认的 [`@nest-boot/hash`](/docs/hash) Argon2id 密码哈希实现。     |
 
 ### `emailVerification`（`AuthModuleEmailVerificationOptions`）
 
 | 选项                                                 | 类型                                                                | 说明                                                                                         |
 | ---------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `sendVerificationEmail`                              | `(data: AuthEmailVerificationData, req?: Request) => Promise<void>` | 自定义邮箱验证发送回调（`{ user, url, token }`），默认使用 `@nest-boot/mailer` 的 `Mailer`。 |
-| `sendOnSignUp`                                       | `boolean`                                                           | `signUp` 注册后自动发送验证邮件。                                                            |
-| `sendOnSignIn`                                       | `boolean`                                                           | 未验证邮箱的用户尝试 `signIn` 时自动重发验证邮件。                                           |
+| `sendOnSignUp`                                       | `boolean`                                                           | `authSignUp` 注册后自动发送验证邮件。                                                        |
+| `sendOnSignIn`                                       | `boolean`                                                           | 未验证邮箱的用户尝试 `authSignIn` 时自动重发验证邮件。                                       |
 | `autoSignInAfterVerification`                        | `boolean`                                                           | 用户访问验证链接完成验证后自动建立登录会话。                                                 |
 | `expiresIn`                                          | `number`                                                            | 邮箱验证令牌有效期（秒）。                                                                   |
 | `beforeEmailVerification` / `afterEmailVerification` | `(user: AuthUserData, req?: Request) => Promise<void>`              | 邮箱验证完成前后的生命周期钩子。                                                             |
 
 ### `user.changeEmail`、`user.deleteUser` 与 `account`
 
-- **`user.changeEmail`**：设置 `{ enabled: true }` 以启用 `changeCurrentUserEmail`。支持可选的 `sendChangeEmailConfirmation(data, req)` 与 `updateEmailWithoutVerification`。
-- **`user.deleteUser`**：设置 `{ enabled: true }` 以启用用户自助注销 `deleteCurrentUser`。支持 `sendDeleteAccountVerification(data, req)`、`beforeDelete(user, req)`、`afterDelete(user, req)` 与 `deleteTokenExpiresIn`。
+- **`user.changeEmail`**：设置 `{ enabled: true }` 以启用 `currentUserEmailChange`。支持可选的 `sendChangeEmailConfirmation(data, req)` 与 `updateEmailWithoutVerification`。
+- **`user.deleteUser`**：设置 `{ enabled: true }` 以启用用户自助注销 `currentUserDelete`。支持 `sendDeleteAccountVerification(data, req)`、`beforeDelete(user, req)`、`afterDelete(user, req)` 与 `deleteTokenExpiresIn`。
 - **`account`**：配置 OAuth 账号持久化与绑定策略（`updateAccountOnSignIn`、`encryptOAuthTokens`、`storeStateStrategy: "cookie" | "database"`、`storeAccountCookie`，以及 `accountLinking: { enabled, disableImplicitLinking, requireLocalEmailVerified, trustedProviders, allowDifferentEmails, allowUnlinkingAll, updateUserInfoOnLink }`）。
 
 ## 社交登录与自定义 OIDC 提供商（`providers`）
@@ -322,25 +326,25 @@ const roles: AuthModuleRoles = {
 
 | 权限标识符                     | GraphQL 枚举值                  | 默认授予的用户角色 | `SystemAccount` 可用 | 说明                                                                                       |
 | ------------------------------ | ------------------------------- | ------------------ | -------------------- | ------------------------------------------------------------------------------------------ |
-| `user:create`                  | `USER__CREATE`                  | `admin`            | 否                   | 管理员创建平台用户账号（`createUser`）。                                                   |
+| `user:create`                  | `USER__CREATE`                  | `admin`            | 否                   | 管理员创建平台用户账号（`userCreate`）。                                                   |
 | `user:read`                    | `USER__READ`                    | `admin`            | **是**               | 读取任意平台 `User` 资料、分页查询 `users` 及解析他人 `WorkspaceMember.user`。             |
-| `user:update`                  | `USER__UPDATE`                  | `admin`            | **是**               | 修改平台用户的个人资料字段（`updateUser`）。                                               |
-| `user:delete`                  | `USER__DELETE`                  | `admin`            | **是**               | 永久删除平台用户账号（`deleteUser`）。                                                     |
-| `user:set-roles`               | `USER__SET_ROLES`               | `admin`            | 否                   | 查询 `userRoles` 并替换用户的平台角色（`setUserRoles`）。                                  |
-| `user:set-permissions`         | `USER__SET_PERMISSIONS`         | `admin`            | 否                   | 查询 `userPermissions` 并替换用户的直接附加权限（`setUserPermissions`）。                  |
-| `user:set-password`            | `USER__SET_PASSWORD`            | `admin`            | 否                   | 管理员直接设置或重置用户密码（`setUserPassword`）。                                        |
-| `user:set-email`               | `USER__SET_EMAIL`               | `admin`            | 否                   | 管理员在 `updateUser` 中修改 `email` 或 `emailVerified`。                                  |
-| `user:ban`                     | `USER__BAN`                     | `admin`            | 否                   | 封禁或解封用户并立即吊销其会话（`banUser`、`unbanUser`）。                                 |
-| `user:impersonate`             | `USER__IMPERSONATE`             | `admin`            | 否                   | 以非管理员用户身份开启模拟会话（`impersonateUser`）。                                      |
+| `user:update`                  | `USER__UPDATE`                  | `admin`            | **是**               | 修改平台用户的个人资料字段（`userUpdate`）。                                               |
+| `user:delete`                  | `USER__DELETE`                  | `admin`            | **是**               | 永久删除平台用户账号（`userDelete`）。                                                     |
+| `user:set-roles`               | `USER__SET_ROLES`               | `admin`            | 否                   | 查询 `userRoles` 并替换用户的平台角色（`userRolesSet`）。                                  |
+| `user:set-permissions`         | `USER__SET_PERMISSIONS`         | `admin`            | 否                   | 查询 `userPermissions` 并替换用户的直接附加权限（`userPermissionsSet`）。                  |
+| `user:set-password`            | `USER__SET_PASSWORD`            | `admin`            | 否                   | 管理员直接设置或重置用户密码（`userPasswordSet`）。                                        |
+| `user:set-email`               | `USER__SET_EMAIL`               | `admin`            | 否                   | 管理员在 `userUpdate` 中修改 `email` 或 `emailVerified`。                                  |
+| `user:ban`                     | `USER__BAN`                     | `admin`            | 否                   | 封禁或解封用户并立即吊销其会话（`userBan`、`userUnban`）。                                 |
+| `user:impersonate`             | `USER__IMPERSONATE`             | `admin`            | 否                   | 以非管理员用户身份开启模拟会话（`userImpersonationStart`）。                               |
 | `user:impersonate-admin`       | `USER__IMPERSONATE_ADMIN`       | `admin`            | 否                   | 模拟另一名管理员用户时，除 `user:impersonate` 外额外要求的权限。                           |
 | `session:read`                 | `SESSION__READ`                 | `admin`            | 否                   | 查看其他用户的活跃 `Session` 会话列表。                                                    |
-| `session:revoke`               | `SESSION__REVOKE`               | `admin`            | 否                   | 管理员强制吊销指定用户会话（`revokeSession`、`revokeUserSessions`）。                      |
+| `session:revoke`               | `SESSION__REVOKE`               | `admin`            | 否                   | 管理员强制吊销指定用户会话（`sessionRevoke`、`userSessionsRevoke`）。                      |
 | `user-api-key:read`            | `USER_API_KEY__READ`            | `admin`            | 否                   | 读取与分页查询当前用户自己的 `UserApiKey`。                                                |
 | `user-api-key:write`           | `USER_API_KEY__WRITE`           | `admin`            | 否                   | 创建、更新与永久吊销当前用户自己的 `UserApiKey`。                                          |
-| `workspace:create`             | `WORKSPACE__CREATE`             | `admin`、`user`    | 否                   | 创建新工作区及检查 slug 占用（`createWorkspace`、`workspaceExists`）。                     |
+| `workspace:create`             | `WORKSPACE__CREATE`             | `admin`、`user`    | 否                   | 创建新工作区及检查 slug 占用（`workspaceCreate`、`workspaceExists`）。                     |
 | `workspace:read-any`           | `WORKSPACE__READ_ANY`           | `admin`            | **是**               | 跨租户读取与统计全平台所有工作区（`workspaces`、`workspacesCount`、`platformWorkspace`）。 |
-| `workspace:update-any`         | `WORKSPACE__UPDATE_ANY`         | `admin`            | **是**               | 管理员跨租户更新任意工作区（`updatePlatformWorkspace`）。                                  |
-| `workspace:delete-any`         | `WORKSPACE__DELETE_ANY`         | `admin`            | **是**               | 管理员跨租户永久删除任意工作区（`deletePlatformWorkspace`）。                              |
+| `workspace:update-any`         | `WORKSPACE__UPDATE_ANY`         | `admin`            | **是**               | 管理员跨租户更新任意工作区（`platformWorkspaceUpdate`）。                                  |
+| `workspace:delete-any`         | `WORKSPACE__DELETE_ANY`         | `admin`            | **是**               | 管理员跨租户永久删除任意工作区（`platformWorkspaceDelete`）。                              |
 | `system-account:read`          | `SYSTEM_ACCOUNT__READ`          | `admin`            | 否                   | 查看 `SystemAccount` 列表/详情及 `systemAccountPermissions`。                              |
 | `system-account:write`         | `SYSTEM_ACCOUNT__WRITE`         | `admin`            | 否                   | 创建、修改、启停与删除 `SystemAccount`。                                                   |
 | `system-account-api-key:read`  | `SYSTEM_ACCOUNT_API_KEY__READ`  | `admin`            | 否                   | 查看 `SystemApiKey` 元数据与 `systemApiKeyPermissions`。                                   |
@@ -353,8 +357,8 @@ const roles: AuthModuleRoles = {
 | 权限标识符                         | GraphQL 枚举值                      | 默认授予的工作区角色       | 说明                                                                                                         |
 | ---------------------------------- | ----------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `workspace:read`                   | `WORKSPACE__READ`                   | `owner`、`admin`、`member` | 读取当前工作区 `Workspace` 信息。                                                                            |
-| `workspace:update`                 | `WORKSPACE__UPDATE`                 | `owner`、`admin`           | 修改当前工作区的 `name` 或 `slug`（`updateWorkspace`）。                                                     |
-| `workspace:delete`                 | `WORKSPACE__DELETE`                 | `owner`                    | 永久删除当前工作区并级联清理租户数据（`deleteWorkspace`）。                                                  |
+| `workspace:update`                 | `WORKSPACE__UPDATE`                 | `owner`、`admin`           | 修改当前工作区的 `name` 或 `slug`（`workspaceUpdate`）。                                                     |
+| `workspace:delete`                 | `WORKSPACE__DELETE`                 | `owner`                    | 永久删除当前工作区并级联清理租户数据（`workspaceDelete`）。                                                  |
 | `workspace-member:read`            | `WORKSPACE_MEMBER__READ`            | `owner`、`admin`、`member` | 读取与统计当前工作区内的 `USER` 成员，以及查看工作区角色/权限目录。                                          |
 | `workspace-member:write`           | `WORKSPACE_MEMBER__WRITE`           | `owner`、`admin`           | 直接添加、修改（`name`、`email`、`status`）或移除 `USER` 成员。                                              |
 | `workspace-member:set-roles`       | `WORKSPACE_MEMBER__SET_ROLES`       | `owner`、`admin`           | 替换 `USER` 成员的角色（同时拥有 `workspace-service-account:write` 时亦可修改 `SERVICE_ACCOUNT` 角色）。     |

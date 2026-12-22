@@ -54,23 +54,23 @@ const commentsQuery = graphql(`
   }
 `);
 
-const createComment = graphql(`
-  mutation PostIssueComment($input: CreateCommentInput!) {
-    createComment(input: $input) {
+const commentCreateMutation = graphql(`
+  mutation CommentCreate($input: CommentCreateInput!) {
+    commentCreate(input: $input) {
       id
     }
   }
 `);
-const updateComment = graphql(`
-  mutation EditIssueComment($id: ID!, $input: UpdateCommentInput!) {
-    updateComment(id: $id, input: $input) {
+const commentUpdateMutation = graphql(`
+  mutation CommentUpdate($id: ID!, $input: CommentUpdateInput!) {
+    commentUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
-const deleteComment = graphql(`
-  mutation RemoveIssueComment($id: ID!) {
-    deleteComment(id: $id)
+const commentDeleteMutation = graphql(`
+  mutation CommentDelete($id: ID!) {
+    commentDelete(id: $id)
   }
 `);
 
@@ -107,9 +107,12 @@ export function IssueComments({
     fetchPolicy: "no-cache",
     skip: !canRead,
   });
-  const [remove, { loading: removing }] = useMutation(deleteComment, {
-    context,
-  });
+  const [commentDelete, { loading: removing }] = useMutation(
+    commentDeleteMutation,
+    {
+      context,
+    },
+  );
   const page = data?.issue.comments;
   const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "medium",
@@ -126,7 +129,7 @@ export function IssueComments({
     if (!confirmed) return;
     setRemoveFailed(false);
     try {
-      await remove({ variables: { id } });
+      await commentDelete({ variables: { id } });
       await refetch();
     } catch {
       setRemoveFailed(true);
@@ -245,8 +248,8 @@ function CommentEditor({
   const context = workspaceRequest(workspace.slug);
   const { pending, failed, submit } = useFormRequest();
   const [uploading, setUploading] = useState(false);
-  const [create] = useMutation(createComment, { context });
-  const [update] = useMutation(updateComment, { context });
+  const [commentCreate] = useMutation(commentCreateMutation, { context });
+  const [commentUpdate] = useMutation(commentUpdateMutation, { context });
   return (
     <form
       onSubmit={(event) => {
@@ -257,8 +260,10 @@ function CommentEditor({
         void submit(event, async (data) => {
           const body = formValue(data, "body");
           if (comment)
-            await update({ variables: { id: comment.id, input: { body } } });
-          else await create({ variables: { input: { issueId, body } } });
+            await commentUpdate({
+              variables: { id: comment.id, input: { body } },
+            });
+          else await commentCreate({ variables: { input: { issueId, body } } });
           await onSaved();
         });
       }}

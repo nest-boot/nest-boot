@@ -14,11 +14,11 @@ import {
 
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
-import type { CreateProjectStatusInput } from '../dtos/create-project-status.input.js';
-import type { MoveProjectStatusInput } from '../dtos/move-project-status.input.js';
 import { ProjectStatusConnection } from '../dtos/project-status.connection.js';
 import type { ProjectStatusConnectionArgs } from '../dtos/project-status-connection.args.js';
-import type { UpdateProjectStatusInput } from '../dtos/update-project-status.input.js';
+import type { ProjectStatusCreateInput } from '../dtos/project-status-create.input.js';
+import type { ProjectStatusMoveInput } from '../dtos/project-status-move.input.js';
+import type { ProjectStatusUpdateInput } from '../dtos/project-status-update.input.js';
 import { ProjectStatus } from '../entities/project-status.entity.js';
 import { ProjectStatusType } from '../enums/project-status-type.enum.js';
 import { ProjectStatusRepository } from '../repositories/project-status.repository.js';
@@ -59,7 +59,7 @@ export class ProjectStatusService {
     );
   }
 
-  async create(workspace: Workspace | null, input: CreateProjectStatusInput) {
+  async create(workspace: Workspace | null, input: ProjectStatusCreateInput) {
     return await this.editStatuses(workspace, (em, statuses, workspaceId) => {
       if (statuses.length >= 50) {
         throw new ConflictException(
@@ -87,7 +87,7 @@ export class ProjectStatusService {
   async update(
     workspace: Workspace | null,
     id: string,
-    input: UpdateProjectStatusInput,
+    input: ProjectStatusUpdateInput,
   ) {
     return await this.editStatuses(workspace, (_em, statuses) => {
       const status = this.requireStatus(statuses, id);
@@ -106,7 +106,7 @@ export class ProjectStatusService {
   async move(
     workspace: Workspace | null,
     id: string,
-    { afterId, beforeId }: MoveProjectStatusInput,
+    { afterId, beforeId }: ProjectStatusMoveInput,
   ) {
     const anchorId = beforeId ?? afterId;
     if (!anchorId || (beforeId != null && afterId != null) || anchorId === id) {

@@ -183,8 +183,8 @@ export async function verifyAuthFeatures(
     assert(mutations);
     expect(!!queries.users).toBe(expected.admin);
     expect(!!queries.systemAccounts).toBe(expected.admin);
-    expect(!!mutations.impersonateUser).toBe(expected.admin);
-    expect(!!mutations.createSystemAccount).toBe(expected.admin);
+    expect(!!mutations.userImpersonationStart).toBe(expected.admin);
+    expect(!!mutations.systemAccountCreate).toBe(expected.admin);
     expect(!!queries.selectedWorkspace).toBe(expected.workspace);
     expect(!!queries.oauthScopes).toBe(
       options.features?.oauthProvider?.enabled === true,
@@ -196,19 +196,19 @@ export async function verifyAuthFeatures(
       expected.owners.includes("WorkspaceMember"),
     );
     expect(!!queries.systemApiKeys).toBe(systemManagement);
-    expect(!!mutations.createUserApiKey).toBe(expected.owners.includes("User"));
-    expect(!!mutations.createWorkspaceApiKey).toBe(
+    expect(!!mutations.userApiKeyCreate).toBe(expected.owners.includes("User"));
+    expect(!!mutations.workspaceApiKeyCreate).toBe(
       expected.owners.includes("WorkspaceMember"),
     );
-    expect(!!mutations.createSystemApiKey).toBe(systemManagement);
-    expect(!!mutations.revokeUserApiKey).toBe(expected.owners.includes("User"));
-    expect(!!mutations.revokeWorkspaceApiKey).toBe(
+    expect(!!mutations.systemApiKeyCreate).toBe(systemManagement);
+    expect(!!mutations.userApiKeyRevoke).toBe(expected.owners.includes("User"));
+    expect(!!mutations.workspaceApiKeyRevoke).toBe(
       expected.owners.includes("WorkspaceMember"),
     );
-    expect(!!mutations.revokeSystemApiKey).toBe(systemManagement);
-    expect(mutations.deleteUserApiKey).toBeUndefined();
-    expect(mutations.deleteWorkspaceApiKey).toBeUndefined();
-    expect(mutations.deleteSystemApiKey).toBeUndefined();
+    expect(!!mutations.systemApiKeyRevoke).toBe(systemManagement);
+    expect(mutations.userApiKeyDelete).toBeUndefined();
+    expect(mutations.workspaceApiKeyDelete).toBeUndefined();
+    expect(mutations.systemApiKeyDelete).toBeUndefined();
     expect(
       !!(schema.getType("User") as GraphQLObjectType).getFields().apiKeys,
     ).toBe(expected.owners.includes("User"));
@@ -290,7 +290,7 @@ export async function verifyAuthFeatures(
       }
     }
     for (const scope of ["User", "Workspace", "System"]) {
-      const input = schema.getType(`Update${scope}ApiKeyInput`) as
+      const input = schema.getType(`${scope}ApiKeyUpdateInput`) as
         | GraphQLInputObjectType
         | undefined;
       if (input) {
@@ -354,7 +354,7 @@ export async function verifyAuthFeatures(
         .fork()
         .findOneOrFail(ApiKey, created.entity.id);
       expect(record.revokedAt).toBeNull();
-      const operation = `revoke${scope}ApiKey`;
+      const operation = `${scope.toLowerCase()}ApiKeyRevoke`;
       const source = `mutation($id: ID!) { ${operation}(id: $id) {id revokedAt} }`;
       const revoked = await graphql(
         source,
@@ -410,22 +410,22 @@ export async function verifyAuthFeatures(
     }
     if (expected.owners.includes("User")) {
       const key = await graphql(
-        'mutation { createUserApiKey(input: { name: "User key" }) { apiKey entity { id user { __typename  id  } } } }',
+        'mutation { userApiKeyCreate(input: { name: "User key" }) { apiKey entity { id user { __typename  id  } } } }',
       );
       expect(key.errors).toBeUndefined();
-      expect(key.data?.createUserApiKey.entity.user).toEqual({
+      expect(key.data?.userApiKeyCreate.entity.user).toEqual({
         __typename: "User",
         id: body.user.id,
       });
-      await verifyRevocation("User", key.data?.createUserApiKey);
+      await verifyRevocation("User", key.data?.userApiKeyCreate);
     }
     if (expected.workspace) {
       const workspace = await graphql(
-        'mutation { createWorkspace(input: {name: "Workspace", slug: "workspace"}) {id} }',
+        'mutation { workspaceCreate(input: {name: "Workspace", slug: "workspace"}) {id} }',
       );
       expect(workspace.errors).toBeUndefined();
-      expect(guardedHandlers.has("createWorkspace")).toBe(true);
-      const workspaceId = workspace.data?.createWorkspace.id;
+      expect(guardedHandlers.has("workspaceCreate")).toBe(true);
+      const workspaceId = workspace.data?.workspaceCreate.id;
       assert(workspaceId);
       const workspaceHeaders = { "x-workspace": workspaceId };
       const workspaceRoles = await graphql(
@@ -439,25 +439,25 @@ export async function verifyAuthFeatures(
         grantable: true,
       });
       const reassigned = await graphql(
-        "mutation($id: ID!) { setWorkspaceMemberRoles(id: $id, input: {roles: [OWNER]}) { id } }",
+        "mutation($id: ID!) { workspaceMemberRolesSet(id: $id, input: {roles: [OWNER]}) { id } }",
         { id: workspaceRoles.data?.currentWorkspaceMember.id },
         workspaceHeaders,
       );
       expect(reassigned.errors).toBeUndefined();
       const invited = await graphql(
-        'mutation { createWorkspaceInvitation(input: {email: "invited-owner@example.test", roles: [OWNER]}) { id } }',
+        'mutation { workspaceInvitationCreate(input: {email: "invited-owner@example.test", roles: [OWNER]}) { id } }',
         {},
         workspaceHeaders,
       );
       expect(invited.errors).toBeUndefined();
       if (expected.owners.includes("WorkspaceMember")) {
         const key = await graphql(
-          'mutation($id: ID!) { createWorkspaceApiKey(input: {memberId: $id, name: "Workspace key"}) { apiKey entity { id member { __typename  id workspaceId  } } } }',
+          'mutation($id: ID!) { workspaceApiKeyCreate(input: {memberId: $id, name: "Workspace key"}) { apiKey entity { id member { __typename  id workspaceId  } } } }',
           { id: workspaceRoles.data?.currentWorkspaceMember.id },
           { "x-workspace": workspaceId },
         );
         expect(key.errors).toBeUndefined();
-        expect(key.data?.createWorkspaceApiKey.entity.member.workspaceId).toBe(
+        expect(key.data?.workspaceApiKeyCreate.entity.member.workspaceId).toBe(
           workspaceId,
         );
         const lists = await graphql(
@@ -467,13 +467,13 @@ export async function verifyAuthFeatures(
         );
         expect(lists.errors).toBeUndefined();
         const expectedKeys = [
-          { node: { id: key.data?.createWorkspaceApiKey.entity.id } },
+          { node: { id: key.data?.workspaceApiKeyCreate.entity.id } },
         ];
         expect(lists.data?.currentWorkspaceMember.apiKeys.edges).toEqual(
           expectedKeys,
         );
         expect(lists.data?.workspaceApiKeys.edges).toEqual(expectedKeys);
-        await verifyRevocation("Workspace", key.data?.createWorkspaceApiKey, {
+        await verifyRevocation("Workspace", key.data?.workspaceApiKeyCreate, {
           "x-workspace": workspaceId,
         });
       }
@@ -489,33 +489,33 @@ export async function verifyAuthFeatures(
         grantable: true,
       });
       const delegated = await graphql(
-        'mutation { createUser(input: {email: "delegated-admin@example.test", name: "Delegated", password: "valid-password", roles: [ADMIN]}) { id } }',
+        'mutation { userCreate(input: {email: "delegated-admin@example.test", name: "Delegated", password: "valid-password", roles: [ADMIN]}) { id } }',
       );
       expect(delegated.errors).toBeUndefined();
       const assigned = await graphql(
-        "mutation($id: ID!) { setUserRoles(id: $id, input: {roles: [ADMIN]}) { id } }",
-        { id: delegated.data?.createUser.id },
+        "mutation($id: ID!) { userRolesSet(id: $id, input: {roles: [ADMIN]}) { id } }",
+        { id: delegated.data?.userCreate.id },
       );
       expect(assigned.errors).toBeUndefined();
       const account = await graphql(
-        'mutation { createSystemAccount(input: {name: "System", permissions: [USER__READ]}) {id} }',
+        'mutation { systemAccountCreate(input: {name: "System", permissions: [USER__READ]}) {id} }',
       );
       expect(account.errors).toBeUndefined();
       if (expected.owners.includes("SystemAccount")) {
         const key = await graphql(
-          'mutation($id: ID!) { createSystemApiKey(input: {systemAccountId: $id,name: "System key", permissions: [USER__READ]}) {apiKey entity {id systemAccount { __typename id }}}}',
-          { id: account.data?.createSystemAccount.id },
+          'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "System key", permissions: [USER__READ]}) {apiKey entity {id systemAccount { __typename id }}}}',
+          { id: account.data?.systemAccountCreate.id },
         );
         expect(key.errors).toBeUndefined();
-        expect(key.data?.createSystemApiKey.entity.systemAccount).toEqual({
+        expect(key.data?.systemApiKeyCreate.entity.systemAccount).toEqual({
           __typename: "SystemAccount",
-          id: account.data?.createSystemAccount.id,
+          id: account.data?.systemAccountCreate.id,
         });
-        await verifyRevocation("System", key.data?.createSystemApiKey);
+        await verifyRevocation("System", key.data?.systemApiKeyCreate);
       }
       const deleted = await graphql(
-        "mutation($id: ID!) { deleteSystemAccount(id: $id) {id} }",
-        { id: account.data?.createSystemAccount.id },
+        "mutation($id: ID!) { systemAccountDelete(id: $id) {id} }",
+        { id: account.data?.systemAccountCreate.id },
       );
       expect(deleted.errors).toBeUndefined();
     }

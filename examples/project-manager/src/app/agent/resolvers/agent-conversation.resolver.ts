@@ -53,7 +53,7 @@ export class AgentConversationResolver {
     description:
       'Starts a new empty AI assistant conversation for the current caller in the active workspace.',
   })
-  async createAgentConversation() {
+  async agentConversationCreate() {
     return await this.agentConversationService.create();
   }
 

@@ -22,7 +22,7 @@ import { ZodField, ZodObject } from "@nest-boot/validator";
       },
     ),
 })
-export class MoveIssueInput {
+export class IssueMoveInput {
   @Field(() => ID, {
     nullable: true,
     description: "ID of the issue to place this issue before.",
@@ -59,21 +59,21 @@ import {
 } from "@nest-boot/validator";
 
 @InputType({ description: "Partial input payload for updating a project." })
-export class UpdateProjectInput extends ZodPartialType(
-  CreateProjectInput,
+export class ProjectUpdateInput extends ZodPartialType(
+  ProjectCreateInput,
   PartialType,
 ) {}
 
 @InputType({ description: "Title and description subset of project input." })
 export class ProjectTitleInput extends ZodPickType(
-  CreateProjectInput,
+  ProjectCreateInput,
   ["name", "description"] as const,
   PickType,
 ) {}
 
 @InputType({ description: "Project duplication payload omitting slug." })
-export class DuplicateProjectInput extends ZodOmitType(
-  CreateProjectInput,
+export class ProjectDuplicateInput extends ZodOmitType(
+  ProjectCreateInput,
   ["slug"] as const,
   OmitType,
 ) {}
@@ -81,7 +81,7 @@ export class DuplicateProjectInput extends ZodOmitType(
 @InputType({
   description: "Combined project title and schedule creation input.",
 })
-export class CreateScopedProjectInput extends ZodIntersectionType(
+export class ScopedProjectCreateInput extends ZodIntersectionType(
   ProjectTitleInput,
   ProjectScheduleInput,
   IntersectionType,
@@ -98,11 +98,11 @@ Avoid duplicating field constraints between GraphQL mutations and AI agent tools
 import { toZodSchema } from "@nest-boot/validator";
 import { z } from "zod";
 
-import { UpdateIssueInput } from "@/app/issue/dtos/update-issue.input.js";
+import { IssueUpdateInput } from "@/app/issue/dtos/issue-update.input.js";
 
 const updateIssueToolInputSchema = z.strictObject({
   id: z.uuid(),
-  input: toZodSchema(UpdateIssueInput).strict(),
+  input: toZodSchema(IssueUpdateInput).strict(),
 });
 ```
 

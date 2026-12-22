@@ -19,12 +19,12 @@ import { SubmitButton } from "@/components/form/submit-button";
 import type { GetWorkspaceMemberFromWorkspaceMemberRouteQuery } from "@/gql/graphql";
 import type { WorkspaceMemberFormProps } from "./workspace-member-form-props";
 
-const SET_WORKSPACE_MEMBER_PERMISSIONS = graphql(`
-  mutation setWorkspaceMemberPermissionsFromWorkspaceMemberRoute(
+const WORKSPACE_MEMBER_PERMISSIONS_SET_FROM_WORKSPACE_MEMBER_ROUTE = graphql(`
+  mutation workspaceMemberPermissionsSetFromWorkspaceMemberRoute(
     $id: ID!
-    $input: SetWorkspaceMemberPermissionsInput!
+    $input: WorkspaceMemberPermissionsSetInput!
   ) {
-    setWorkspaceMemberPermissions(id: $id, input: $input) {
+    workspaceMemberPermissionsSet(id: $id, input: $input) {
       id
     }
   }
@@ -40,7 +40,9 @@ export function WorkspaceMemberPermissionsForm({
 }) {
   const { t } = useTranslation();
   const formId = useId();
-  const [setPermissions] = useMutation(SET_WORKSPACE_MEMBER_PERMISSIONS);
+  const [workspaceMemberPermissionsSet] = useMutation(
+    WORKSPACE_MEMBER_PERMISSIONS_SET_FROM_WORKSPACE_MEMBER_ROUTE,
+  );
   const permissionChanges = useFormChanges(
     { permissions: member.permissions },
     { revision: member.updatedAt, setFields: ["permissions"] },
@@ -67,7 +69,9 @@ export function WorkspaceMemberPermissionsForm({
     onSubmit: async ({ value }) => {
       if (!permissionChanges.getChanges(value).permissions) return;
       const saved = await onSave(async () => {
-        await setPermissions({ variables: { id: member.id, input: value } });
+        await workspaceMemberPermissionsSet({
+          variables: { id: member.id, input: value },
+        });
       }, true);
       if (saved) {
         permissionChanges.accept(value);

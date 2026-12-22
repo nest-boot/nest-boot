@@ -26,9 +26,9 @@ import { useWorkspaceToday } from "../hooks/use-workspace-today";
 import { useIssueStatusName } from "../issues/components/use-issue-status-name";
 import { useCycles } from "./use-cycles";
 
-const enableCycles = graphql(`
-  mutation EnableCycles($input: EnableCyclesInput!) {
-    enableCycles(input: $input) {
+const cyclesEnableMutation = graphql(`
+  mutation CyclesEnable($input: CyclesEnableInput!) {
+    cyclesEnable(input: $input) {
       id
     }
   }
@@ -103,7 +103,7 @@ function CycleSchedule() {
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [selectedId, setSelectedId] = useState<string>();
   const { data, loading, error, refetch } = useCycles(cursors.at(-1));
-  const [enable] = useMutation(enableCycles, {
+  const [cyclesEnable] = useMutation(cyclesEnableMutation, {
     context: workspaceRequest(workspace.slug),
   });
   const { submit, pending, failed } = useFormRequest();
@@ -119,7 +119,7 @@ function CycleSchedule() {
         className="max-w-lg space-y-4 rounded-lg border p-5"
         onSubmit={(event) => {
           void submit(event, async (values) => {
-            await enable({
+            await cyclesEnable({
               variables: {
                 input: {
                   startDate: formValue(values, "startDate"),

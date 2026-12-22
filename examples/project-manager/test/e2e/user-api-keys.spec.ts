@@ -28,8 +28,8 @@ describe('User API keys (e2e)', () => {
     );
     const rejectedEscalatedKey = await gql(
       /* GraphQL */ `
-        mutation CreateUserApiKey($input: CreateUserApiKeyInput!) {
-          createUserApiKey(input: $input) {
+        mutation UserApiKeyCreate($input: UserApiKeyCreateInput!) {
+          userApiKeyCreate(input: $input) {
             apiKey
           }
         }
@@ -148,8 +148,8 @@ describe('User API keys (e2e)', () => {
 
     const rejectedCreate = await gql(
       /* GraphQL */ `
-        mutation CreateUserApiKey($input: CreateUserApiKeyInput!) {
-          createUserApiKey(input: $input) {
+        mutation UserApiKeyCreate($input: UserApiKeyCreateInput!) {
+          userApiKeyCreate(input: $input) {
             apiKey
           }
         }
@@ -168,8 +168,8 @@ describe('User API keys (e2e)', () => {
 
     const rejectedUpdate = await gql(
       /* GraphQL */ `
-        mutation UpdateUserApiKey($id: ID!, $input: UpdateUserApiKeyInput!) {
-          updateUserApiKey(id: $id, input: $input) {
+        mutation UserApiKeyUpdate($id: ID!, $input: UserApiKeyUpdateInput!) {
+          userApiKeyUpdate(id: $id, input: $input) {
             id
           }
         }
@@ -186,8 +186,8 @@ describe('User API keys (e2e)', () => {
 
     const allowedCreate = await gql(
       /* GraphQL */ `
-        mutation CreateUserApiKey($input: CreateUserApiKeyInput!) {
-          createUserApiKey(input: $input) {
+        mutation UserApiKeyCreate($input: UserApiKeyCreateInput!) {
+          userApiKeyCreate(input: $input) {
             entity {
               permissions
             }
@@ -206,7 +206,7 @@ describe('User API keys (e2e)', () => {
     );
 
     expectNoGraphQLErrors(allowedCreate);
-    expect(allowedCreate.body.data.createUserApiKey.entity.permissions).toEqual(
+    expect(allowedCreate.body.data.userApiKeyCreate.entity.permissions).toEqual(
       ['WORKSPACE__UPDATE'],
     );
   });
@@ -239,15 +239,15 @@ describe('User API keys (e2e)', () => {
         scope === 'user'
           ? {
               parent: 'currentUser',
-              create: 'createUserApiKey',
-              update: 'updateUserApiKey',
-              revoke: 'revokeUserApiKey',
+              create: 'userApiKeyCreate',
+              update: 'userApiKeyUpdate',
+              revoke: 'userApiKeyRevoke',
             }
           : {
               parent: 'selectedWorkspace',
-              create: 'createWorkspaceApiKey',
-              update: 'updateWorkspaceApiKey',
-              revoke: 'revokeWorkspaceApiKey',
+              create: 'workspaceApiKeyCreate',
+              update: 'workspaceApiKeyUpdate',
+              revoke: 'workspaceApiKeyRevoke',
             };
       const queries = {
         read: `query($id: ID!) { owner: ${names.parent} { result: apiKey(id: $id) { id permissions revokedAt lastModifiedAt createdBy { id } lastModifiedBy { id } revokedBy { id } } } }`,
@@ -255,8 +255,8 @@ describe('User API keys (e2e)', () => {
           scope === 'user'
             ? `query { owner: currentUser { result: apiKeys(first: 100) { edges { node { id } } } } }`
             : `query { result: workspaceApiKeys(first: 100) { edges { node { id } } } }`,
-        create: `mutation($input: Create${scope === 'user' ? 'User' : 'Workspace'}ApiKeyInput!) { result: ${names.create}(input: $input) { entity { id permissions } } }`,
-        update: `mutation($id: ID!, $input: Update${scope === 'user' ? 'User' : 'Workspace'}ApiKeyInput!) { result: ${names.update}(id: $id, input: $input) { id permissions name } }`,
+        create: `mutation($input: ${scope === 'user' ? 'User' : 'Workspace'}ApiKeyCreateInput!) { result: ${names.create}(input: $input) { entity { id permissions } } }`,
+        update: `mutation($id: ID!, $input: ${scope === 'user' ? 'User' : 'Workspace'}ApiKeyUpdateInput!) { result: ${names.update}(id: $id, input: $input) { id permissions name } }`,
         revoke: `mutation($id: ID!) { result: ${names.revoke}(id: $id) { id revokedAt } }`,
       };
       const memberId = (
@@ -497,9 +497,9 @@ describe('User API keys (e2e)', () => {
       'a😀',
       'a'.repeat(33),
     ]) {
-      for (const mutation of ['createWorkspaceApiKey', 'createUserApiKey']) {
+      for (const mutation of ['workspaceApiKeyCreate', 'userApiKeyCreate']) {
         const response = await gql(
-          `mutation ($input: Create${mutation === 'createUserApiKey' ? 'User' : 'Workspace'}ApiKeyInput!) { ${mutation}(input: $input) { apiKey } }`,
+          `mutation ($input: ${mutation === 'userApiKeyCreate' ? 'User' : 'Workspace'}ApiKeyCreateInput!) { ${mutation}(input: $input) { apiKey } }`,
           {
             cookies: owner.cookies,
             workspaceId: workspace.id,
@@ -563,7 +563,7 @@ describe('User API keys (e2e)', () => {
             };
       const rename = (name: string) =>
         gql(
-          'mutation ($workspaceId: ID!, $input: UpdateWorkspaceInput!) { updateWorkspace(id: $workspaceId, input: $input) { id } }',
+          'mutation ($workspaceId: ID!, $input: WorkspaceUpdateInput!) { workspaceUpdate(id: $workspaceId, input: $input) { id } }',
           {
             ...identity,
             workspaceId: workspace.id,
@@ -572,7 +572,7 @@ describe('User API keys (e2e)', () => {
         );
       const allowed = await rename('Allowed before revocation');
       expectNoGraphQLErrors(allowed);
-      expect(allowed.body.data.updateWorkspace).toEqual({ id: workspace.id });
+      expect(allowed.body.data.workspaceUpdate).toEqual({ id: workspace.id });
       expect(
         await ctx.migrationOrm.em.execute(
           'select name from workspace where id = ?',
@@ -595,7 +595,7 @@ describe('User API keys (e2e)', () => {
       ]);
       expectNoGraphQLErrors(await rename('Allowed after regrant'));
       const disabled = await gql(
-        'mutation ($id: ID!, $input: UpdateWorkspaceMemberInput!) { updateWorkspaceMember(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: WorkspaceMemberUpdateInput!) { workspaceMemberUpdate(id: $id, input: $input) { id } }',
         {
           cookies: owner.cookies,
           workspaceId: workspace.id,

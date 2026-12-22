@@ -2,8 +2,8 @@ import { headers, RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
+import type { AuthSignUpPayload } from "../dtos/auth-sign-up-payload.object.js";
 import type { PasswordPolicy } from "../dtos/password-policy.object.js";
-import type { SignUpPayload } from "../dtos/sign-up-payload.object.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthAccessToken } from "../interfaces/auth-access-token.interface.js";
@@ -76,7 +76,7 @@ export class AuthService {
    * @param options - Configuration for this operation.
    * @returns Created user's identifier and optional session token.
    */
-  async signUpPayload(options: SignUpOptions): Promise<SignUpPayload> {
+  async signUpPayload(options: SignUpOptions): Promise<AuthSignUpPayload> {
     const result = await this.signUp(options);
     if (result.token) {
       await this.resolveResultUser(result.user, result.token);

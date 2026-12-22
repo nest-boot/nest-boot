@@ -66,9 +66,9 @@ const issueRelationsQuery = graphql(`
   }
 `);
 
-const deleteIssueRelationMutation = graphql(`
-  mutation DeleteIssueRelation($id: ID!) {
-    deleteIssueRelation(id: $id)
+const issueRelationDeleteMutation = graphql(`
+  mutation IssueRelationDelete($id: ID!) {
+    issueRelationDelete(id: $id)
   }
 `);
 
@@ -101,8 +101,8 @@ export function IssueRelations({
     context,
     fetchPolicy: "no-cache",
   });
-  const [remove, { loading: removing }] = useMutation(
-    deleteIssueRelationMutation,
+  const [issueRelationDelete, { loading: removing }] = useMutation(
+    issueRelationDeleteMutation,
     { context },
   );
 
@@ -147,7 +147,7 @@ export function IssueRelations({
   async function removeRelation(id: string) {
     setActionFailed(false);
     try {
-      await remove({ variables: { id } });
+      await issueRelationDelete({ variables: { id } });
       if (editing?.id === id) {
         setEditing(undefined);
       }

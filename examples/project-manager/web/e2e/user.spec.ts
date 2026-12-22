@@ -601,14 +601,14 @@ async function createWorkspaceInvitationByApi(
 ) {
   return (
     await graphqlRequest<{
-      createWorkspaceInvitation: { id: string };
+      workspaceInvitationCreate: { id: string };
     }>(
       page.request,
       /* GraphQL */ `
-        mutation CreateWorkspaceInvitationForUserWorkspaceInvitationTest(
-          $input: CreateWorkspaceInvitationInput!
+        mutation WorkspaceInvitationCreateForUserWorkspaceInvitationTest(
+          $input: WorkspaceInvitationCreateInput!
         ) {
-          createWorkspaceInvitation(input: $input) {
+          workspaceInvitationCreate(input: $input) {
             id
           }
         }
@@ -621,5 +621,5 @@ async function createWorkspaceInvitationByApi(
       },
       { "x-workspace": workspaceId },
     )
-  ).createWorkspaceInvitation;
+  ).workspaceInvitationCreate;
 }

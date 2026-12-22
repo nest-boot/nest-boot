@@ -36,9 +36,9 @@ const GET_PASSWORD_POLICY = graphql(`
   }
 `);
 
-const SIGN_IN_MUTATION = graphql(`
-  mutation signInFromLoginForm($input: AuthSignInInput!) {
-    signIn(input: $input) {
+const AUTH_SIGN_IN_FROM_LOGIN_FORM = graphql(`
+  mutation authSignInFromLoginForm($input: AuthSignInInput!) {
+    authSignIn(input: $input) {
       user {
         id
       }
@@ -46,11 +46,11 @@ const SIGN_IN_MUTATION = graphql(`
   }
 `);
 
-const ADD_SERVICE_ACCOUNT = graphql(`
-  mutation addWorkspaceServiceAccountFromWorkspaceMembersRoute(
-    $input: AddWorkspaceMemberInput!
+const WORKSPACE_MEMBER_ADD_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
+  mutation workspaceMemberAddFromWorkspaceMembersRoute(
+    $input: WorkspaceMemberAddInput!
   ) {
-    addWorkspaceMember(input: $input) {
+    workspaceMemberAdd(input: $input) {
       id
     }
   }
@@ -118,7 +118,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
       },
       {
         request: {
-          query: SIGN_IN_MUTATION,
+          query: AUTH_SIGN_IN_FROM_LOGIN_FORM,
           variables: {
             input: {
               email: "retry@example.com",
@@ -136,7 +136,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
       },
       {
         request: {
-          query: SIGN_IN_MUTATION,
+          query: AUTH_SIGN_IN_FROM_LOGIN_FORM,
           variables: {
             input: {
               email: "retry@example.com",
@@ -203,7 +203,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
     const mocks: Array<MockedResponse> = [
       {
         request: {
-          query: ADD_SERVICE_ACCOUNT,
+          query: WORKSPACE_MEMBER_ADD_FROM_WORKSPACE_MEMBERS_ROUTE,
           variables: {
             input: {
               type: "SERVICE_ACCOUNT",
@@ -222,7 +222,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
       },
       {
         request: {
-          query: ADD_SERVICE_ACCOUNT,
+          query: WORKSPACE_MEMBER_ADD_FROM_WORKSPACE_MEMBERS_ROUTE,
           variables: {
             input: {
               type: "SERVICE_ACCOUNT",
@@ -236,7 +236,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
           attempts++;
           return {
             data: {
-              addWorkspaceMember: {
+              workspaceMemberAdd: {
                 __typename: "WorkspaceMember",
                 id: "member-42",
               },

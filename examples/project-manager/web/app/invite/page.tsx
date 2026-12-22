@@ -48,9 +48,9 @@ const GET_WORKSPACE_INVITATION_FROM_INVITE_ROUTE = graphql(`
   }
 `);
 
-const ACCEPT_WORKSPACE_INVITATION_FROM_INVITE_ROUTE = graphql(`
-  mutation acceptWorkspaceInvitationFromInviteRoute($id: ID!) {
-    acceptWorkspaceInvitation(id: $id) {
+const WORKSPACE_INVITATION_ACCEPT_FROM_INVITE_ROUTE = graphql(`
+  mutation workspaceInvitationAcceptFromInviteRoute($id: ID!) {
+    workspaceInvitationAccept(id: $id) {
       id
       memberId
       workspaceId
@@ -92,8 +92,8 @@ function InviteComponent() {
     errorPolicy: "all",
   });
 
-  const [acceptWorkspaceInvitation, { loading: acceptLoading }] = useMutation(
-    ACCEPT_WORKSPACE_INVITATION_FROM_INVITE_ROUTE,
+  const [workspaceInvitationAccept, { loading: acceptLoading }] = useMutation(
+    WORKSPACE_INVITATION_ACCEPT_FROM_INVITE_ROUTE,
   );
   const invitation = inviteData?.workspaceInvitation;
   const invitationUnavailableMessage = useMemo(() => {
@@ -151,12 +151,12 @@ function InviteComponent() {
     }
 
     try {
-      const result = await acceptWorkspaceInvitation({
+      const result = await workspaceInvitationAccept({
         variables: { id: invitationId },
       });
       if (
         invitation?.workspace.slug &&
-        result.data?.acceptWorkspaceInvitation.workspaceId ===
+        result.data?.workspaceInvitationAccept.workspaceId ===
           invitation.workspace.id
       ) {
         localStorage.removeItem(WORKSPACE_INVITATION_ID_KEY);

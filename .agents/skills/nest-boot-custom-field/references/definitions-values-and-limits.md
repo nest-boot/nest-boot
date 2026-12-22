@@ -43,21 +43,21 @@ export class Project extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
 ```
 
 ```ts
-// dtos/create-project.input.ts & update-project.input.ts
+// dtos/project-create.input.ts & project-update.input.ts
 import { mixinCustomFieldsInput } from "@nest-boot/custom-field";
 import { Field, InputType, PartialType } from "@nest-boot/graphql";
 import { ZodField, ZodPartialType } from "@nest-boot/validator";
 
 @InputType({ description: "Input payload for creating a project." })
-export class CreateProjectInput extends mixinCustomFieldsInput() {
+export class ProjectCreateInput extends mixinCustomFieldsInput() {
   @Field(() => String, { description: "Display name of the project." })
   @ZodField((z) => z.string().trim().min(1).max(120))
   name!: string;
 }
 
 @InputType({ description: "Input payload for updating a project." })
-export class UpdateProjectInput extends ZodPartialType(
-  CreateProjectInput,
+export class ProjectUpdateInput extends ZodPartialType(
+  ProjectCreateInput,
   PartialType,
 ) {}
 ```
@@ -102,6 +102,6 @@ Keys must match `/^[a-z][a-z0-9_]{0,63}$/`. Write `value` as a GraphQL `String` 
 
 ## 3. Background Cleanup & Retention Rules
 
-- `deleteCustomFieldDefinition(id)` soft-deletes the definition (`deletedAt`), immediately hiding values and allowing the same `key` to be re-created right away.
+- `customFieldDefinitionDelete(id)` soft-deletes the definition (`deletedAt`), immediately hiding values and allowing the same `key` to be re-created right away.
 - The hourly `CustomFieldRetentionScheduler` (`@Cron("0 * * * *")` on the `schedule` queue) drains up to 100 short `SKIP LOCKED` transactions per run, removing `definition.id` keys from owner `custom_fields` JSONB maps (including soft-deleted/trashed owner rows) in batches of 100 before physically removing the `CustomFieldDefinition` row.
 - Ensure the worker database role has RLS / table permission to update all registered owner rows (including trashed rows). Temporarily removing an owner from `CustomFieldModule.forFeature([Owner])` pauses cleanup for that owner type.

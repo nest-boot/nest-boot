@@ -19,11 +19,11 @@ import { graphql } from "@/gql";
 import { createEmailVerificationCallbackUrl } from "@/lib/auth-redirect";
 import { AuthPageShell } from "../components/auth-page-shell";
 
-const SEND_VERIFICATION_EMAIL_FROM_VERIFY_EMAIL = graphql(`
-  mutation sendVerificationEmailFromVerifyEmail(
-    $input: AuthSendVerificationEmailInput!
+const AUTH_VERIFICATION_EMAIL_SEND_FROM_VERIFY_EMAIL = graphql(`
+  mutation authVerificationEmailSendFromVerifyEmail(
+    $input: AuthVerificationEmailSendInput!
   ) {
-    sendVerificationEmail(input: $input)
+    authVerificationEmailSend(input: $input)
   }
 `);
 
@@ -40,8 +40,8 @@ export const Route = createFileRoute("/auth/verify-email/")({
 function VerifyEmailComponent() {
   const { t } = useTranslation();
   const search = Route.useSearch();
-  const [sendVerificationEmail] = useMutation(
-    SEND_VERIFICATION_EMAIL_FROM_VERIFY_EMAIL,
+  const [authVerificationEmailSend] = useMutation(
+    AUTH_VERIFICATION_EMAIL_SEND_FROM_VERIFY_EMAIL,
   );
   const [error, setError] = useState<string>();
   const [resent, setResent] = useState(false);
@@ -57,7 +57,7 @@ function VerifyEmailComponent() {
     setError(undefined);
     setLoading(true);
     try {
-      const result = await sendVerificationEmail({
+      const result = await authVerificationEmailSend({
         variables: {
           input: {
             callbackURL: createEmailVerificationCallbackUrl(
@@ -69,7 +69,7 @@ function VerifyEmailComponent() {
         },
       });
 
-      if (!result.data?.sendVerificationEmail) {
+      if (!result.data?.authVerificationEmailSend) {
         throw new Error(t("auth:emailVerification.resendFailed"));
       }
       setResent(true);

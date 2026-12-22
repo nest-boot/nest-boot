@@ -74,9 +74,9 @@ describe('Projects and issue statuses (e2e)', () => {
     const [{ id: statusId }] = await workspaceIssueStatuses(scope);
     const create = await gql(
       `mutation ($statusId: ID!) {
-        unset: createProject(input: { name: "Unset" }) { id priority }
-        urgent: createProject(input: { name: "Urgent", priority: 0 }) { id priority }
-        issue: createIssue(input: { title: "Urgent", statusId: $statusId, priority: 0 }) { id priority }
+        unset: projectCreate(input: { name: "Unset" }) { id priority }
+        urgent: projectCreate(input: { name: "Urgent", priority: 0 }) { id priority }
+        issue: issueCreate(input: { title: "Urgent", statusId: $statusId, priority: 0 }) { id priority }
       }`,
       { ...scope, variables: { statusId } },
     );
@@ -100,8 +100,8 @@ describe('Projects and issue statuses (e2e)', () => {
 
     const clear = await gql(
       `mutation ($projectId: ID!, $issueId: ID!) {
-        project: updateProject(id: $projectId, input: { priority: null }) { priority }
-        issue: updateIssue(id: $issueId, input: { priority: null }) { priority }
+        project: projectUpdate(id: $projectId, input: { priority: null }) { priority }
+        issue: issueUpdate(id: $issueId, input: { priority: null }) { priority }
       }`,
       { ...scope, variables: { projectId: urgent.id, issueId: issue.id } },
     );
@@ -111,7 +111,7 @@ describe('Projects and issue statuses (e2e)', () => {
       issue: { priority: null },
     });
     const invalid = await gql(
-      'mutation { createProject(input: { name: "Invalid", priority: 4 }) { id } }',
+      'mutation { projectCreate(input: { name: "Invalid", priority: 4 }) { id } }',
       scope,
     );
     expect(invalid.body.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
@@ -159,18 +159,18 @@ describe('Projects and issue statuses (e2e)', () => {
     };
 
     const project = await gql(
-      `mutation ($input: CreateProjectInput!) { createProject(input: $input) { id ${audit} } }`,
+      `mutation ($input: ProjectCreateInput!) { projectCreate(input: $input) { id ${audit} } }`,
       {
         ...contributorScope,
         variables: { input: { name: 'Audited project' } },
       },
     );
     expectNoGraphQLErrors(project);
-    expect(project.body.data.createProject).toMatchObject(initialAudit);
-    const projectId = project.body.data.createProject.id as string;
+    expect(project.body.data.projectCreate).toMatchObject(initialAudit);
+    const projectId = project.body.data.projectCreate.id as string;
 
     const issue = await gql(
-      `mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id ${audit} } }`,
+      `mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id ${audit} } }`,
       {
         ...contributorScope,
         variables: {
@@ -184,20 +184,20 @@ describe('Projects and issue statuses (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(issue);
-    expect(issue.body.data.createIssue).toMatchObject(initialAudit);
-    const issueId = issue.body.data.createIssue.id as string;
+    expect(issue.body.data.issueCreate).toMatchObject(initialAudit);
+    const issueId = issue.body.data.issueCreate.id as string;
     const edited = await gql(
-      `mutation { updateIssue(id: "${issueId}", input: { title: "Edited issue" }) { ${audit} } }`,
+      `mutation { issueUpdate(id: "${issueId}", input: { title: "Edited issue" }) { ${audit} } }`,
       ownerScope,
     );
     expectNoGraphQLErrors(edited);
-    expect(edited.body.data.updateIssue).toEqual(changedAudit);
+    expect(edited.body.data.issueUpdate).toEqual(changedAudit);
 
     const lifecycle = 'archivedAt archivedBy { id } trashedAt trashedBy { id }';
-    const archive = `mutation { archiveIssue(id: "${issueId}") { ${lifecycle} } }`;
+    const archive = `mutation { issueArchive(id: "${issueId}") { ${lifecycle} } }`;
     const archived = await gql(archive, contributorScope);
     expectNoGraphQLErrors(archived);
-    expect(archived.body.data.archiveIssue).toEqual({
+    expect(archived.body.data.issueArchive).toEqual({
       archivedAt: expect.any(String),
       archivedBy: { id: member.id },
       trashedAt: null,
@@ -205,11 +205,11 @@ describe('Projects and issue statuses (e2e)', () => {
     });
     const repeatedArchive = await gql(archive, ownerScope);
     expectNoGraphQLErrors(repeatedArchive);
-    expect(repeatedArchive.body.data.archiveIssue).toEqual(
-      archived.body.data.archiveIssue,
+    expect(repeatedArchive.body.data.issueArchive).toEqual(
+      archived.body.data.issueArchive,
     );
 
-    const deleteIssue = `mutation { deleteIssue(id: "${issueId}") }`;
+    const deleteIssue = `mutation { issueDelete(id: "${issueId}") }`;
     expectNoGraphQLErrors(await gql(deleteIssue, ownerScope));
     expectNoGraphQLErrors(await gql(deleteIssue, contributorScope));
     const readIssue = `query { issue(id: "${issueId}") { ${audit} ${lifecycle} } }`;
@@ -217,16 +217,16 @@ describe('Projects and issue statuses (e2e)', () => {
     expectNoGraphQLErrors(trashed);
     expect(trashed.body.data.issue).toEqual({
       ...changedAudit,
-      ...archived.body.data.archiveIssue,
+      ...archived.body.data.issueArchive,
       trashedAt: expect.any(String),
       trashedBy: { id: ownerId },
     });
     const restoredIssue = await gql(
-      `mutation { unarchiveIssue(id: "${issueId}") { ${lifecycle} } }`,
+      `mutation { issueUnarchive(id: "${issueId}") { ${lifecycle} } }`,
       ownerScope,
     );
     expectNoGraphQLErrors(restoredIssue);
-    expect(restoredIssue.body.data.unarchiveIssue).toEqual({
+    expect(restoredIssue.body.data.issueUnarchive).toEqual({
       archivedAt: null,
       archivedBy: null,
       trashedAt: null,
@@ -235,7 +235,7 @@ describe('Projects and issue statuses (e2e)', () => {
 
     const deletion = 'trashedAt trashedBy { id }';
     expectNoGraphQLErrors(
-      await gql(`mutation { deleteProject(id: "${projectId}") }`, ownerScope),
+      await gql(`mutation { projectDelete(id: "${projectId}") }`, ownerScope),
     );
     const deleted = await gql(
       `query { project(id: "${projectId}") { ${deletion} } }`,
@@ -247,11 +247,11 @@ describe('Projects and issue statuses (e2e)', () => {
       trashedBy: { id: ownerId },
     });
     const restored = await gql(
-      `mutation { unarchiveProject(id: "${projectId}") { ${audit} ${deletion} } }`,
+      `mutation { projectUnarchive(id: "${projectId}") { ${audit} ${deletion} } }`,
       ownerScope,
     );
     expectNoGraphQLErrors(restored);
-    expect(restored.body.data.unarchiveProject).toEqual({
+    expect(restored.body.data.projectUnarchive).toEqual({
       ...changedAudit,
       trashedAt: null,
       trashedBy: null,
@@ -260,7 +260,7 @@ describe('Projects and issue statuses (e2e)', () => {
     expectNoGraphQLErrors(await gql(archive, contributorScope));
     expectNoGraphQLErrors(await gql(deleteIssue, contributorScope));
     const removed = await gql(
-      `mutation { removeWorkspaceMember(id: "${member.id}") { id } }`,
+      `mutation { workspaceMemberRemove(id: "${member.id}") { id } }`,
       ownerScope,
     );
     expectNoGraphQLErrors(removed);
@@ -332,7 +332,7 @@ describe('Projects and issue statuses (e2e)', () => {
       title: string,
     ) =>
       gql(
-        'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id number title status { id } } }',
+        'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id number title status { id } } }',
         { ...scope, variables: { input: { statusId, title, priority: 0 } } },
       );
     const invalid = await createIssue(
@@ -353,7 +353,7 @@ describe('Projects and issue statuses (e2e)', () => {
     created.forEach(expectNoGraphQLErrors);
     expect(
       created
-        .map((result) => result.body.data.createIssue.number as number)
+        .map((result) => result.body.data.issueCreate.number as number)
         .sort(),
     ).toEqual([1, 2, 3, 4, 5, 6]);
     const foreign = await createIssue(
@@ -362,8 +362,8 @@ describe('Projects and issue statuses (e2e)', () => {
       'Beta issue',
     );
     expectNoGraphQLErrors(foreign);
-    expect(foreign.body.data.createIssue.number).toBe(1);
-    const id = foreign.body.data.createIssue.id as string;
+    expect(foreign.body.data.issueCreate.number).toBe(1);
+    const id = foreign.body.data.issueCreate.id as string;
     await expect(
       ctx.migrationOrm.em.execute(
         'update issue set status_id = ? where id = ?',
@@ -380,7 +380,7 @@ describe('Projects and issue statuses (e2e)', () => {
     });
     const read = 'query ($id: ID!) { issue(id: $id) { title } }';
     const edit =
-      'mutation ($id: ID!) { updateIssue(id: $id, input: { title: "Updated" }) { title } }';
+      'mutation ($id: ID!) { issueUpdate(id: $id, input: { title: "Updated" }) { title } }';
     for (const workspaceId of [alpha.id, alphaSlug]) {
       for (const operation of [read, edit]) {
         const denied = await gql(operation, {
@@ -393,10 +393,10 @@ describe('Projects and issue statuses (e2e)', () => {
     }
     const updated = await gql(edit, { ...betaScope, variables: { id } });
     expectNoGraphQLErrors(updated);
-    expect(updated.body.data.updateIssue.title).toBe('Updated');
+    expect(updated.body.data.issueUpdate.title).toBe('Updated');
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!) { deleteIssue(id: $id, permanentlyDelete: true) }',
+        'mutation ($id: ID!) { issueDelete(id: $id, permanentlyDelete: true) }',
         { ...betaScope, variables: { id } },
       ),
     );
@@ -406,7 +406,7 @@ describe('Projects and issue statuses (e2e)', () => {
       'New beta issue',
     );
     expectNoGraphQLErrors(nextNumber);
-    expect(nextNumber.body.data.createIssue.number).toBe(2);
+    expect(nextNumber.body.data.issueCreate.number).toBe(2);
   });
 
   it('restores a deleted project or purges it after 30 days while preserving issues', async () => {
@@ -416,13 +416,13 @@ describe('Projects and issue statuses (e2e)', () => {
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const [{ id: statusId }] = await workspaceIssueStatuses(scope);
     const project = await gql(
-      'mutation { createProject(input: { name: "Trash project" }) { id } }',
+      'mutation { projectCreate(input: { name: "Trash project" }) { id } }',
       scope,
     );
     expectNoGraphQLErrors(project);
-    const id = project.body.data.createProject.id as string;
+    const id = project.body.data.projectCreate.id as string;
     const issue = await gql(
-      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
       {
         ...scope,
         variables: {
@@ -431,11 +431,11 @@ describe('Projects and issue statuses (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(issue);
-    const issueId = issue.body.data.createIssue.id as string;
+    const issueId = issue.body.data.issueCreate.id as string;
     const options = { ...scope, variables: { id } };
-    const trash = 'mutation ($id: ID!) { deleteProject(id: $id) }';
+    const trash = 'mutation ($id: ID!) { projectDelete(id: $id) }';
     const restore =
-      'mutation ($id: ID!) { unarchiveProject(id: $id) { trashedAt issues(first: 1) { edges { node { id } } } } }';
+      'mutation ($id: ID!) { projectUnarchive(id: $id) { trashedAt issues(first: 1) { edges { node { id } } } } }';
     for (const operation of [trash, restore]) {
       const denied = await gql(operation, {
         ...options,
@@ -462,7 +462,7 @@ describe('Projects and issue statuses (e2e)', () => {
     }
     const restored = await gql(restore, options);
     expectNoGraphQLErrors(restored);
-    expect(restored.body.data.unarchiveProject).toEqual({
+    expect(restored.body.data.projectUnarchive).toEqual({
       trashedAt: null,
       issues: { edges: [{ node: { id: issueId } }] },
     });

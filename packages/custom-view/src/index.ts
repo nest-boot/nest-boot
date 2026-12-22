@@ -1,10 +1,10 @@
 export { CustomViewModule } from "./custom-view.module.js";
-export type { CreateUserCustomViewInput } from "./dtos/create-user-custom-view.input.js";
-export type { CreateWorkspaceCustomViewInput } from "./dtos/create-workspace-custom-view.input.js";
 export { CustomViewDefinition } from "./dtos/custom-view-definition.input.js";
 export { CustomViewOrder } from "./dtos/custom-view-order.input.js";
-export type { UpdateUserCustomViewInput } from "./dtos/update-user-custom-view.input.js";
-export type { UpdateWorkspaceCustomViewInput } from "./dtos/update-workspace-custom-view.input.js";
+export type { UserCustomViewCreateInput } from "./dtos/user-custom-view-create.input.js";
+export type { UserCustomViewUpdateInput } from "./dtos/user-custom-view-update.input.js";
+export type { WorkspaceCustomViewCreateInput } from "./dtos/workspace-custom-view-create.input.js";
+export type { WorkspaceCustomViewUpdateInput } from "./dtos/workspace-custom-view-update.input.js";
 export { UserCustomView } from "./entities/user-custom-view.entity.js";
 export { WorkspaceCustomView } from "./entities/workspace-custom-view.entity.js";
 export { CustomView } from "./interfaces/custom-view.interface.js";

@@ -5,12 +5,12 @@ import type { z } from 'zod';
 
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { CreateLabelInput } from '../dtos/create-label.input.js';
+import { LabelCreateInput } from '../dtos/label-create.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { issueLabelToolResultSchema } from '../schemas/issue-label-tool-result.schema.js';
 import { IssueLabelService } from '../services/issue-label.service.js';
 
-const inputSchema = toZodSchema(CreateLabelInput).strict();
+const inputSchema = toZodSchema(LabelCreateInput).strict();
 
 @MastraAuthorize('create', IssueLabel)
 @Injectable()

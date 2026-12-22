@@ -130,8 +130,8 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
   ): Promise<WorkspaceFixture> {
     const response = await ctx.gql(
       /* GraphQL */ `
-        mutation CreateWorkspace($input: CreateWorkspaceInput!) {
-          createWorkspace(input: $input) {
+        mutation WorkspaceCreate($input: WorkspaceCreateInput!) {
+          workspaceCreate(input: $input) {
             id
           }
         }
@@ -146,10 +146,10 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
 
     expectNoGraphQLErrors(response);
 
-    expect(response.body.data.createWorkspace).toEqual({
+    expect(response.body.data.workspaceCreate).toEqual({
       id: expect.any(String),
     });
-    return { id: response.body.data.createWorkspace.id, name };
+    return { id: response.body.data.workspaceCreate.id, name };
   }
 
   /**
@@ -186,8 +186,8 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
   ) {
     const response = await ctx.gql(
       /* GraphQL */ `
-        mutation AddWorkspaceMember($input: AddWorkspaceMemberInput!) {
-          addWorkspaceMember(input: $input) {
+        mutation WorkspaceMemberAdd($input: WorkspaceMemberAddInput!) {
+          workspaceMemberAdd(input: $input) {
             id
           }
         }
@@ -208,7 +208,7 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
     return await readWorkspaceMember(
       user,
       workspaceId,
-      response.body.data.addWorkspaceMember.id,
+      response.body.data.workspaceMemberAdd.id,
     );
   }
 
@@ -255,11 +255,11 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
   ) {
     const response = await ctx.gql(
       /* GraphQL */ `
-        mutation SetWorkspaceMemberRoles(
+        mutation WorkspaceMemberRolesSet(
           $id: ID!
-          $input: SetWorkspaceMemberRolesInput!
+          $input: WorkspaceMemberRolesSetInput!
         ) {
-          setWorkspaceMemberRoles(id: $id, input: $input) {
+          workspaceMemberRolesSet(id: $id, input: $input) {
             id
           }
         }
@@ -291,11 +291,11 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
   ) {
     const response = await ctx.gql(
       /* GraphQL */ `
-        mutation SetWorkspaceMemberPermissions(
+        mutation WorkspaceMemberPermissionsSet(
           $id: ID!
-          $input: SetWorkspaceMemberPermissionsInput!
+          $input: WorkspaceMemberPermissionsSetInput!
         ) {
-          setWorkspaceMemberPermissions(id: $id, input: $input) {
+          workspaceMemberPermissionsSet(id: $id, input: $input) {
             id
           }
         }
@@ -327,10 +327,10 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
   ) {
     const response = await ctx.gql(
       /* GraphQL */ `
-        mutation CreateWorkspaceInvitation(
-          $input: CreateWorkspaceInvitationInput!
+        mutation WorkspaceInvitationCreate(
+          $input: WorkspaceInvitationCreateInput!
         ) {
-          createWorkspaceInvitation(input: $input) {
+          workspaceInvitationCreate(input: $input) {
             id
           }
         }
@@ -351,7 +351,7 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
       {
         cookies: user.cookies,
         workspaceId,
-        variables: { id: response.body.data.createWorkspaceInvitation.id },
+        variables: { id: response.body.data.workspaceInvitationCreate.id },
       },
     );
     expectNoGraphQLErrors(lookup);
@@ -395,7 +395,7 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
     )[0].id;
     if (input.memberId === null) {
       const account = await ctx.gql(
-        'mutation ($input: AddWorkspaceMemberInput!) { addWorkspaceMember(input: $input) { id } }',
+        'mutation ($input: WorkspaceMemberAddInput!) { workspaceMemberAdd(input: $input) { id } }',
         {
           cookies: user.cookies,
           workspaceId,
@@ -411,12 +411,12 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
         },
       );
       expectNoGraphQLErrors(account);
-      memberId = account.body.data.addWorkspaceMember.id;
+      memberId = account.body.data.workspaceMemberAdd.id;
     }
     const response = await ctx.gql(
       /* GraphQL */ `
-        mutation CreateApiKey($input: CreateWorkspaceApiKeyInput!) {
-          createWorkspaceApiKey(input: $input) {
+        mutation WorkspaceApiKeyCreate($input: WorkspaceApiKeyCreateInput!) {
+          workspaceApiKeyCreate(input: $input) {
             apiKey
             entity {
               id
@@ -442,18 +442,18 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
     );
 
     expectNoGraphQLErrors(response);
-    expect(response.body.data.createWorkspaceApiKey.apiKey).toMatch(
+    expect(response.body.data.workspaceApiKeyCreate.apiKey).toMatch(
       new RegExp(`^${input.prefix ?? 'ws_'}[A-Za-z0-9_-]{64}$`),
     );
-    expect(response.body.data.createWorkspaceApiKey.entity).toMatchObject({
+    expect(response.body.data.workspaceApiKeyCreate.entity).toMatchObject({
       revokedAt: null,
       permissions: input.permissions ?? [],
       prefix: input.prefix ?? 'ws_',
-      start: response.body.data.createWorkspaceApiKey.apiKey.slice(0, 8),
+      start: response.body.data.workspaceApiKeyCreate.apiKey.slice(0, 8),
     });
 
     return {
-      ...response.body.data.createWorkspaceApiKey,
+      ...response.body.data.workspaceApiKeyCreate,
       memberId: input.memberId ?? memberId,
     } as {
       apiKey: string;
@@ -490,8 +490,8 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
   ) {
     const response = await ctx.gql(
       /* GraphQL */ `
-        mutation CreateUserApiKey($input: CreateUserApiKeyInput!) {
-          createUserApiKey(input: $input) {
+        mutation UserApiKeyCreate($input: UserApiKeyCreateInput!) {
+          userApiKeyCreate(input: $input) {
             apiKey
             entity {
               id
@@ -511,10 +511,10 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
     );
 
     expectNoGraphQLErrors(response);
-    expect(response.body.data.createUserApiKey.apiKey).toMatch(
+    expect(response.body.data.userApiKeyCreate.apiKey).toMatch(
       new RegExp(`^${input.prefix ?? 'user_'}[A-Za-z0-9_-]{64}$`),
     );
-    return response.body.data.createUserApiKey as {
+    return response.body.data.userApiKeyCreate as {
       apiKey: string;
       entity: {
         id: string;

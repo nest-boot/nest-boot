@@ -60,14 +60,14 @@ export class AppModule {}
 
 在每个需要保留并校验的 DTO 属性上添加 `@ZodField`，传入 Zod v4 Schema 实例或惰性工厂函数 `(z) => ...`。Zod v4 在 `z` 命名空间顶层直接提供常用格式与数值校验器（如 `z.email()`、`z.uuid()`、`z.url()`、`z.int()`）：
 
-```typescript title="src/app/user/dtos/invite-member.input.ts"
+```typescript title="src/app/user/dtos/member-invite.input.ts"
 import { Field, ID, InputType, Int } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
 @InputType({
   description: "Parameters for inviting a member to a workspace.",
 })
-export class InviteMemberInput {
+export class MemberInviteInput {
   @Field(() => String, {
     description: "Email address of the invited user.",
   })
@@ -137,7 +137,7 @@ HTTP JSON 请求体与 GraphQL Input 对象严格区分“省略字段（`undefi
 - `unknownKeys: "passthrough"`：在解析结果中保留额外键值（所有模式下均会拦截并剥离 `__proto__`，防止原型链污染）。
 - `configure: (schema) => ...`：在组装好的对象 Schema 上链式追加 `.refine(...)` 或 `.superRefine(...)` 跨字段约束。
 
-```typescript title="src/app/issue/dtos/move-issue.input.ts"
+```typescript title="src/app/issue/dtos/issue-move.input.ts"
 import { Field, ID, InputType } from "@nest-boot/graphql";
 import { ZodField, ZodObject } from "@nest-boot/validator";
 
@@ -157,7 +157,7 @@ import { ZodField, ZodObject } from "@nest-boot/validator";
       },
     ),
 })
-export class MoveIssueInput {
+export class IssueMoveInput {
   @Field(() => ID, {
     nullable: true,
     description: "Place the issue immediately before this neighbor issue UUID.",
@@ -185,14 +185,14 @@ export class MoveIssueInput {
 
 当派生类用于 GraphQL `@InputType()` 或 `@ArgsType()` 时，请将从 **`@nest-boot/graphql`** 导入的对应辅助函数（`PartialType`、`PickType`、`OmitType`、`IntersectionType`）作为最后一个参数传入，使 GraphQL Schema 元数据与 Zod 校验规则同步继承（纯 HTTP REST DTO 则无需传最后一个参数）。
 
-```typescript title="src/app/project/dtos/create-project.input.ts"
+```typescript title="src/app/project/dtos/project-create.input.ts"
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
 @InputType({
   description: "Fields required to create a new project.",
 })
-export class CreateProjectInput {
+export class ProjectCreateInput {
   @Field(() => String, {
     description: "Unique URL-friendly project slug.",
   })
@@ -220,17 +220,17 @@ export class CreateProjectInput {
 }
 ```
 
-```typescript title="src/app/project/dtos/update-project.input.ts"
+```typescript title="src/app/project/dtos/project-update.input.ts"
 import { InputType, OmitType, PartialType } from "@nest-boot/graphql";
 import { ZodOmitType, ZodPartialType } from "@nest-boot/validator";
 
-import { CreateProjectInput } from "./create-project.input.js";
+import { ProjectCreateInput } from "./project-create.input.js";
 
 @InputType({
   description: "Partial fields for updating an existing project.",
 })
-export class UpdateProjectInput extends ZodPartialType(
-  ZodOmitType(CreateProjectInput, ["slug"] as const, OmitType),
+export class ProjectUpdateInput extends ZodPartialType(
+  ZodOmitType(ProjectCreateInput, ["slug"] as const, OmitType),
   PartialType,
 ) {}
 ```
@@ -243,7 +243,7 @@ export class UpdateProjectInput extends ZodPartialType(
 
 `ValidatorModule` 的全局管道调用 `schema.safeParseAsync(value)` 并直接返回 Zod 解析后的数据：
 
-- 控制器 `@Body()` / `@Query()` 与 GraphQL `@Args()` 接收到的已校验 DTO 在运行时是**纯 JavaScript 对象**，而非类实例（`input instanceof CreateProjectInput` 的结果为 `false`）。
+- 控制器 `@Body()` / `@Query()` 与 GraphQL `@Args()` 接收到的已校验 DTO 在运行时是**纯 JavaScript 对象**，而非类实例（`input instanceof ProjectCreateInput` 的结果为 `false`）。
 - 在 DTO 类上定义的原型方法或 getter **不会**挂载到运行时对象上。请始终将 DTO 保持为纯粹的数据结构声明。
 
 ### `ZodValidationException` 错误结构
@@ -278,10 +278,10 @@ export class UpdateProjectInput extends ZodPartialType(
 import { toZodSchema } from "@nest-boot/validator";
 import { z } from "zod";
 
-import { UpdateProjectInput } from "../dtos/update-project.input.js";
+import { ProjectUpdateInput } from "../dtos/project-update.input.js";
 
 export const updateProjectToolInputSchema = z.strictObject({
   projectId: z.uuid(),
-  patch: toZodSchema(UpdateProjectInput).strict(),
+  patch: toZodSchema(ProjectUpdateInput).strict(),
 });
 ```

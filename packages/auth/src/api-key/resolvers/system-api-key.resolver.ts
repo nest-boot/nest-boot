@@ -9,12 +9,12 @@ import {
 } from "@nest-boot/graphql";
 import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
-import { CreateSystemApiKeyInput } from "../dtos/create-system-api-key.input.js";
-import { CreateSystemApiKeyResult } from "../dtos/create-system-api-key-result.object.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
 import { SystemApiKeyConnectionArgs } from "../dtos/system-api-key-connection.args.js";
+import { SystemApiKeyCreateInput } from "../dtos/system-api-key-create.input.js";
+import { SystemApiKeyCreateResult } from "../dtos/system-api-key-create-result.object.js";
 import { SystemApiKeyPermissionOption } from "../dtos/system-api-key-permission-option.object.js";
-import { UpdateSystemApiKeyInput } from "../dtos/update-system-api-key.input.js";
+import { SystemApiKeyUpdateInput } from "../dtos/system-api-key-update.input.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKey } from "../entities/system-api-key.entity.js";
@@ -133,16 +133,16 @@ export class SystemApiKeyResolver {
    * @param input - Requested metadata and permission changes.
    * @returns Created credential with its one-time plaintext key.
    */
-  @Mutation(() => CreateSystemApiKeyResult, {
+  @Mutation(() => SystemApiKeyCreateResult, {
     description:
       "Issues a new system-account API key and returns its plaintext token once.",
   })
-  createSystemApiKey(
+  systemApiKeyCreate(
     @Args("input", {
       description:
         "Owning system account (optional), display name, expiration, prefix, and permissions.",
     })
-    input: CreateSystemApiKeyInput,
+    input: SystemApiKeyCreateInput,
   ) {
     return this.systemApiKeyService.createSystemApiKey(input);
   }
@@ -157,7 +157,7 @@ export class SystemApiKeyResolver {
     description:
       "Updates the display name, expiration, or permissions of an active system-account API key.",
   })
-  updateSystemApiKey(
+  systemApiKeyUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the system-account API key to update.",
@@ -166,7 +166,7 @@ export class SystemApiKeyResolver {
     @Args("input", {
       description: "Partial changes to apply to the system API key.",
     })
-    input: UpdateSystemApiKeyInput,
+    input: SystemApiKeyUpdateInput,
   ) {
     return this.systemApiKeyService.updateSystemApiKey(id, input);
   }
@@ -180,7 +180,7 @@ export class SystemApiKeyResolver {
     description:
       "Permanently revokes a system-account API key while retaining its audit metadata.",
   })
-  revokeSystemApiKey(
+  systemApiKeyRevoke(
     @Args("id", {
       type: () => ID,
       description: "ID of the system-account API key to revoke.",

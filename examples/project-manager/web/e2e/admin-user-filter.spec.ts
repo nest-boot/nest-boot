@@ -13,7 +13,7 @@ test("filters administrator users and preserves filters across pagination and re
   for (let index = 0; index < 3; index += 1) {
     await graphqlRequest(
       page.request,
-      "mutation($input: CreateUserInput!) { createUser(input: $input) { id } }",
+      "mutation($input: UserCreateInput!) { userCreate(input: $input) { id } }",
       {
         input: {
           name,
@@ -109,9 +109,9 @@ test("distinguishes a failed user detail query from a missing user", async ({
 }) => {
   const name = uniqueSeed("user-details");
   await signInAsE2eAdministrator(page);
-  const { createUser } = await graphqlRequest<{ createUser: { id: string } }>(
+  const { userCreate } = await graphqlRequest<{ userCreate: { id: string } }>(
     page.request,
-    "mutation($input: CreateUserInput!) { createUser(input: $input) { id } }",
+    "mutation($input: UserCreateInput!) { userCreate(input: $input) { id } }",
     { input: { name, email: `${name}@example.com`, password: testPassword } },
   );
   let fail = true;
@@ -129,7 +129,7 @@ test("distinguishes a failed user detail query from a missing user", async ({
     }
     return route.continue();
   });
-  await page.goto(`/admin/users/${createUser.id}`);
+  await page.goto(`/admin/users/${userCreate.id}`);
   const alert = page
     .getByRole("alert")
     .filter({ hasText: "Could not load the requested data." });

@@ -51,41 +51,41 @@ const statusesQuery = graphql(`
   }
 `);
 
-const createStatusMutation = graphql(`
-  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {
-    createProjectStatus(input: $input) {
+const projectStatusCreateMutation = graphql(`
+  mutation ProjectStatusCreate($input: ProjectStatusCreateInput!) {
+    projectStatusCreate(input: $input) {
       id
     }
   }
 `);
 
-const updateStatusMutation = graphql(`
-  mutation UpdateProjectStatus($id: ID!, $input: UpdateProjectStatusInput!) {
-    updateProjectStatus(id: $id, input: $input) {
+const projectStatusUpdateMutation = graphql(`
+  mutation ProjectStatusUpdate($id: ID!, $input: ProjectStatusUpdateInput!) {
+    projectStatusUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const moveStatusMutation = graphql(`
-  mutation MoveProjectStatus($id: ID!, $input: MoveProjectStatusInput!) {
-    moveProjectStatus(id: $id, input: $input) {
+const projectStatusMoveMutation = graphql(`
+  mutation ProjectStatusMove($id: ID!, $input: ProjectStatusMoveInput!) {
+    projectStatusMove(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const archiveStatusMutation = graphql(`
-  mutation ArchiveProjectStatus($id: ID!) {
-    archiveProjectStatus(id: $id) {
+const projectStatusArchiveMutation = graphql(`
+  mutation ProjectStatusArchive($id: ID!) {
+    projectStatusArchive(id: $id) {
       id
     }
   }
 `);
 
-const restoreStatusMutation = graphql(`
-  mutation RestoreProjectStatus($id: ID!) {
-    unarchiveProjectStatus(id: $id) {
+const projectStatusUnarchiveMutation = graphql(`
+  mutation ProjectStatusUnarchive($id: ID!) {
+    projectStatusUnarchive(id: $id) {
       id
     }
   }
@@ -134,11 +134,21 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
     context,
     fetchPolicy: "no-cache",
   });
-  const [create] = useMutation(createStatusMutation, { context });
-  const [update] = useMutation(updateStatusMutation, { context });
-  const [move] = useMutation(moveStatusMutation, { context });
-  const [archive] = useMutation(archiveStatusMutation, { context });
-  const [restore] = useMutation(restoreStatusMutation, { context });
+  const [projectStatusCreate] = useMutation(projectStatusCreateMutation, {
+    context,
+  });
+  const [projectStatusUpdate] = useMutation(projectStatusUpdateMutation, {
+    context,
+  });
+  const [projectStatusMove] = useMutation(projectStatusMoveMutation, {
+    context,
+  });
+  const [projectStatusArchive] = useMutation(projectStatusArchiveMutation, {
+    context,
+  });
+  const [projectStatusUnarchive] = useMutation(projectStatusUnarchiveMutation, {
+    context,
+  });
   const [editing, setEditing] = useState<string | null>();
   const [category, setCategory] = useState<ProjectStatusType>(
     ProjectStatusType.PLANNED,
@@ -202,9 +212,11 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
                 indefinite: values.has("indefinite"),
               };
               if (edited) {
-                await update({ variables: { id: edited.id, input } });
+                await projectStatusUpdate({
+                  variables: { id: edited.id, input },
+                });
               } else {
-                await create({
+                await projectStatusCreate({
                   variables: { input: { ...input, type: category } },
                 });
               }
@@ -303,7 +315,7 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
                             disabled={disabled}
                             onClick={() =>
                               void runAction(() =>
-                                move({
+                                projectStatusMove({
                                   variables: {
                                     id,
                                     input: { beforeId: previous.id },
@@ -321,7 +333,7 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
                             disabled={disabled}
                             onClick={() =>
                               void runAction(() =>
-                                move({
+                                projectStatusMove({
                                   variables: {
                                     id,
                                     input: { afterId: next.id },
@@ -345,7 +357,7 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
                           disabled={disabled || group.length === 1}
                           onClick={() =>
                             void runAction(
-                              () => archive({ variables: { id } }),
+                              () => projectStatusArchive({ variables: { id } }),
                               "archive",
                             )
                           }
@@ -382,7 +394,9 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
                       disabled={actionPending || editing !== undefined}
                       onClick={() =>
                         void runAction(() =>
-                          restore({ variables: { id: status.id } }),
+                          projectStatusUnarchive({
+                            variables: { id: status.id },
+                          }),
                         )
                       }
                     >

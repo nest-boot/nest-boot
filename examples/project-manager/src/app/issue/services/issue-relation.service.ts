@@ -17,10 +17,10 @@ import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 
-import type { CreateIssueRelationInput } from '../dtos/create-issue-relation.input.js';
 import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
 import type { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.args.js';
-import type { UpdateIssueRelationInput } from '../dtos/update-issue-relation.input.js';
+import type { IssueRelationCreateInput } from '../dtos/issue-relation-create.input.js';
+import type { IssueRelationUpdateInput } from '../dtos/issue-relation-update.input.js';
 import { Issue } from '../entities/issue.entity.js';
 import { IssueRelation } from '../entities/issue-relation.entity.js';
 import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
@@ -80,7 +80,7 @@ export class IssueRelationService {
   @PreAuthorize('update', Issue)
   async createIssueRelation(
     workspace: Workspace | null,
-    input: CreateIssueRelationInput,
+    input: IssueRelationCreateInput,
     options?: { requireTriage: boolean },
   ): Promise<IssueRelation> {
     const current = requireWorkspace(workspace);
@@ -143,7 +143,7 @@ export class IssueRelationService {
   async updateIssueRelation(
     workspace: Workspace | null,
     id: string,
-    input: UpdateIssueRelationInput,
+    input: IssueRelationUpdateInput,
   ): Promise<IssueRelation> {
     const current = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>

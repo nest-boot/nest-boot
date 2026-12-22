@@ -15,7 +15,7 @@ import { Select } from "@/components/thread-ui/select";
 import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { useCreateFile } from "../components/use-create-file";
+import { useWorkspaceFileCreate } from "../components/use-workspace-file-create";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import {
   formValue,
@@ -49,16 +49,16 @@ const filesQuery = graphql(`
     }
   }
 `);
-const updateFile = graphql(`
-  mutation UpdateWorkspaceFile($id: ID!, $input: UpdateWorkspaceFileInput!) {
-    updateWorkspaceFile(id: $id, input: $input) {
+const workspaceFileUpdateMutation = graphql(`
+  mutation WorkspaceFileUpdate($id: ID!, $input: WorkspaceFileUpdateInput!) {
+    workspaceFileUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
-const deleteFile = graphql(`
-  mutation DeleteWorkspaceFile($id: ID!) {
-    deleteWorkspaceFile(id: $id)
+const workspaceFileDeleteMutation = graphql(`
+  mutation WorkspaceFileDelete($id: ID!) {
+    workspaceFileDelete(id: $id)
   }
 `);
 
@@ -109,7 +109,10 @@ function WorkspaceFiles() {
     context,
     fetchPolicy: "no-cache",
   });
-  const [remove, { loading: removing }] = useMutation(deleteFile, { context });
+  const [workspaceFileDelete, { loading: removing }] = useMutation(
+    workspaceFileDeleteMutation,
+    { context },
+  );
   const files = data?.currentWorkspace?.files;
   const sizeFormat = new Intl.NumberFormat(i18n.resolvedLanguage, {
     style: "unit",
@@ -133,7 +136,7 @@ function WorkspaceFiles() {
     if (!confirmed) return;
     setRemoveFailed(false);
     try {
-      await remove({ variables: { id: file.id } });
+      await workspaceFileDelete({ variables: { id: file.id } });
       setEditing(undefined);
       await refresh();
     } catch {
@@ -246,8 +249,10 @@ function FileForm({
   const { t } = useTranslation(["file", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
-  const { createFile, pendingFile } = useCreateFile();
-  const [update] = useMutation(updateFile, { context });
+  const { workspaceFileCreate, pendingFile } = useWorkspaceFileCreate();
+  const [workspaceFileUpdate] = useMutation(workspaceFileUpdateMutation, {
+    context,
+  });
   const { pending, failed, submit } = useFormRequest();
 
   return (
@@ -258,16 +263,16 @@ function FileForm({
           const filename = formValue(data, "filename");
           const alt = formValue(data, "alt") || null;
           if (file) {
-            await update({
+            await workspaceFileUpdate({
               variables: { id: file.id, input: { filename, alt } },
             });
           } else if (pendingFile) {
-            await createFile();
+            await workspaceFileCreate();
           } else {
             const source = data.get("file");
             if (!(source instanceof File) || !source.name)
               throw new Error("No file selected");
-            await createFile(source, alt);
+            await workspaceFileCreate(source, alt);
           }
           await saved();
         })

@@ -40,8 +40,8 @@ for (const kind of ["profile", "workspace"] as const) {
       workspace ? `/workspaces/${workspace.slug}/settings` : "/user/profile",
     );
     const operation = workspace
-      ? "updateWorkspaceFromSettingsRoute"
-      : "updateUserFromUserRoute";
+      ? "workspaceUpdateFromSettingsRoute"
+      : "currentUserUpdateFromUserRoute";
     const formId = workspace ? "workspace-settings-form" : "user-profile-form";
     const draftField = page.getByLabel(workspace ? "Workspace slug" : "Name", {
       exact: true,
@@ -105,14 +105,14 @@ test("changing a workspace slug preserves its externally updated name", async ({
   const headers = { "x-workspace": workspace.id };
   await graphqlRequest(
     page.request,
-    "mutation($id: ID!, $input: UpdateWorkspaceInput!) { updateWorkspace(id: $id, input: $input) { id } }",
+    "mutation($id: ID!, $input: WorkspaceUpdateInput!) { workspaceUpdate(id: $id, input: $input) { id } }",
     { id: workspace.id, input: { name: "Externally renamed workspace" } },
     headers,
   );
   const slug = `changed-${randomUUID().slice(0, 12)}`;
   await page.getByLabel("Workspace slug", { exact: true }).fill(slug);
   expect(
-    await submitInput(page, "updateWorkspaceFromSettingsRoute", () =>
+    await submitInput(page, "workspaceUpdateFromSettingsRoute", () =>
       page.locator("button[form='workspace-settings-form']").click(),
     ),
   ).toEqual({ slug });
@@ -135,9 +135,9 @@ test("administrator name edits preserve concurrent email and verification change
 }) => {
   await signInAsE2eAdministrator(page);
   const seed = uniqueSeed("admin-profile-diff");
-  const created = await graphqlRequest<{ createUser: { id: string } }>(
+  const created = await graphqlRequest<{ userCreate: { id: string } }>(
     page.request,
-    "mutation($input: CreateUserInput!) { createUser(input: $input) { id } }",
+    "mutation($input: UserCreateInput!) { userCreate(input: $input) { id } }",
     {
       input: {
         name: "Original user",
@@ -146,7 +146,7 @@ test("administrator name edits preserve concurrent email and verification change
       },
     },
   );
-  const id = created.createUser.id;
+  const id = created.userCreate.id;
   await page.goto(`/admin/users/${id}`);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "Original user",
@@ -154,12 +154,12 @@ test("administrator name edits preserve concurrent email and verification change
   const email = `${seed}-changed@example.com`;
   await graphqlRequest(
     page.request,
-    "mutation($id: ID!, $input: UpdateUserInput!) { updateUser(id: $id, input: $input) { id } }",
+    "mutation($id: ID!, $input: UserUpdateInput!) { userUpdate(id: $id, input: $input) { id } }",
     { id, input: { email, emailVerified: true } },
   );
   await page.getByLabel("Name", { exact: true }).fill("Edited user");
   expect(
-    await submitInput(page, "updateManagedUserFromUserRoute", () =>
+    await submitInput(page, "userUpdateFromUserRoute", () =>
       page
         .locator("[data-slot='card']")
         .filter({ has: page.getByLabel("Name", { exact: true }) })
@@ -201,7 +201,7 @@ test("member name edits preserve a concurrent contact email change", async ({
   const email = `${uniqueSeed("contact")}@example.com`;
   await graphqlRequest(
     page.request,
-    "mutation($id: ID!, $input: UpdateWorkspaceMemberInput!) { updateWorkspaceMember(id: $id, input: $input) { id } }",
+    "mutation($id: ID!, $input: WorkspaceMemberUpdateInput!) { workspaceMemberUpdate(id: $id, input: $input) { id } }",
     { id, input: { email } },
     headers,
   );
@@ -209,7 +209,7 @@ test("member name edits preserve a concurrent contact email change", async ({
   expect(
     await submitInput(
       page,
-      "updateWorkspaceMemberFromWorkspaceMemberRoute",
+      "workspaceMemberUpdateFromWorkspaceMemberRoute",
       () =>
         page
           .locator("[data-slot='card']")
@@ -239,7 +239,7 @@ test("TanStack validation blocks whitespace-only profile and workspace names", a
   let writes = 0;
   page.on("request", (request) => {
     if (
-      /updateUserFromUserRoute|createWorkspaceFromCreateWorkspaceRoute|updateWorkspaceFromSettingsRoute/.test(
+      /currentUserUpdateFromUserRoute|workspaceCreateFromCreateWorkspaceRoute|workspaceUpdateFromSettingsRoute/.test(
         request.postData() ?? "",
       )
     )

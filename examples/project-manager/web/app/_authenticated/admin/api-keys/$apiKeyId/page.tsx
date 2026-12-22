@@ -7,10 +7,10 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { SystemApiKeyPermission } from "@/gql/graphql";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
 import {
-  REVOKE_SYSTEM_API_KEY,
   SYSTEM_API_KEY_DETAILS,
   SYSTEM_API_KEY_PERMISSIONS,
-  UPDATE_SYSTEM_API_KEY,
+  SYSTEM_API_KEY_REVOKE,
+  SYSTEM_API_KEY_UPDATE,
 } from "@/graphql/system-accounts";
 import { getPermissionOptions } from "@/lib/permissions";
 import { useAbility } from "@/contexts/ability-context";
@@ -65,8 +65,8 @@ function Details() {
     key: [user.id, ...adminApiKeysResourceKey],
     searchSchema: apiKeySearchSchema,
   });
-  const [update] = useMutation(UPDATE_SYSTEM_API_KEY);
-  const [revoke] = useMutation(REVOKE_SYSTEM_API_KEY);
+  const [systemApiKeyUpdate] = useMutation(SYSTEM_API_KEY_UPDATE);
+  const [systemApiKeyRevoke] = useMutation(SYSTEM_API_KEY_REVOKE);
   return (
     <ApiKeyFormPage
       ownerName={
@@ -96,7 +96,7 @@ function Details() {
       permissionOptions={getPermissionOptions(permissionOptions)}
       permissionsHint={t("admin:system_accounts.key_permissions_hint")}
       onSave={async (_values, changes) => {
-        await update({
+        await systemApiKeyUpdate({
           variables: {
             id: apiKey.id,
             input: changes,
@@ -110,7 +110,7 @@ function Details() {
         "revokedAt",
       )}
       onRevoke={async () => {
-        await revoke({ variables: { id: apiKey.id } });
+        await systemApiKeyRevoke({ variables: { id: apiKey.id } });
         await refreshAfterMutation(() => router.invalidate());
       }}
     />

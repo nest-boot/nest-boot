@@ -9,11 +9,11 @@ test("preserves a system-account name draft while toggling its enabled state", a
   page,
 }) => {
   await signInAsE2eAdministrator(page);
-  const { createSystemAccount: account } = await graphqlRequest<{
-    createSystemAccount: { id: string };
+  const { systemAccountCreate: account } = await graphqlRequest<{
+    systemAccountCreate: { id: string };
   }>(
     page.request,
-    'mutation { createSystemAccount(input: {name: "Original account", permissions: [USER__READ]}) { id } }',
+    'mutation { systemAccountCreate(input: {name: "Original account", permissions: [USER__READ]}) { id } }',
   );
   await page.goto(`/admin/system-accounts/${account.id}`);
   const name = page.getByLabel("Name", { exact: true });
@@ -25,8 +25,7 @@ test("preserves a system-account name draft while toggling its enabled state", a
   await expect(name).toHaveValue("Unsaved account draft");
   const saved = page.waitForResponse(
     (response) =>
-      response.request().postData()?.includes("updateManagedSystemAccount") ===
-      true,
+      response.request().postData()?.includes("systemAccountUpdate") === true,
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).request().postDataJSON().variables.input).toEqual({
@@ -72,8 +71,8 @@ test("manages system identities and credentials under admin, with one-time secre
   let accountsCreated = 0;
   await page.route("**/graphql", async (route) => {
     const operation = route.request().postDataJSON().operationName;
-    if (operation === "createManagedSystemAccount") accountsCreated++;
-    if (operation === "createSystemApiKey" && ++attempts === 1) {
+    if (operation === "systemAccountCreate") accountsCreated++;
+    if (operation === "systemApiKeyCreate" && ++attempts === 1) {
       await route.fulfill({
         json: { errors: [{ message: "Temporary creation failure" }] },
       });
@@ -191,11 +190,11 @@ test("manages system identities and credentials under admin, with one-time secre
       ).toHaveCount(0);
     }
     expect((await read()).status()).toBe(401);
-    const { createSystemApiKey: dependent } = await graphqlRequest<{
-      createSystemApiKey: { apiKey: string; entity: { id: string } };
+    const { systemApiKeyCreate: dependent } = await graphqlRequest<{
+      systemApiKeyCreate: { apiKey: string; entity: { id: string } };
     }>(
       page.request,
-      'mutation($id: ID!) { createSystemApiKey(input: {systemAccountId: $id,name: "Cascaded system credential", permissions: [USER__READ]}) { apiKey entity { id } } }',
+      'mutation($id: ID!) { systemApiKeyCreate(input: {systemAccountId: $id,name: "Cascaded system credential", permissions: [USER__READ]}) { apiKey entity { id } } }',
       { id: accountId },
     );
     const activeCredential = await read(dependent.apiKey);
@@ -246,11 +245,11 @@ test("read-only system-account abilities hide writes and reject direct create ro
   page,
 }) => {
   await signInAsE2eAdministrator(page);
-  const { createSystemAccount: account } = await graphqlRequest<{
-    createSystemAccount: { id: string };
+  const { systemAccountCreate: account } = await graphqlRequest<{
+    systemAccountCreate: { id: string };
   }>(
     page.request,
-    'mutation { createSystemAccount(input: {name: "Read-only system account"}) { id } }',
+    'mutation { systemAccountCreate(input: {name: "Read-only system account"}) { id } }',
   );
   try {
     await page.route("**/graphql", async (route) => {
@@ -294,7 +293,7 @@ test("read-only system-account abilities hide writes and reject direct create ro
   } finally {
     await graphqlRequest(
       page.request,
-      "mutation($id: ID!) { deleteSystemAccount(id: $id) { id } }",
+      "mutation($id: ID!) { systemAccountDelete(id: $id) { id } }",
       { id: account.id },
     );
   }
@@ -304,11 +303,11 @@ test("respects permission-field restrictions and sends only edited account field
   page,
 }) => {
   await signInAsE2eAdministrator(page);
-  const { createSystemAccount: account } = await graphqlRequest<{
-    createSystemAccount: { id: string };
+  const { systemAccountCreate: account } = await graphqlRequest<{
+    systemAccountCreate: { id: string };
   }>(
     page.request,
-    'mutation { createSystemAccount(input: {name: "Field restricted", permissions: [USER__READ]}) { id } }',
+    'mutation { systemAccountCreate(input: {name: "Field restricted", permissions: [USER__READ]}) { id } }',
   );
   try {
     await page.route("**/graphql", async (route) => {
@@ -333,7 +332,7 @@ test("respects permission-field restrictions and sends only edited account field
     const request = page.waitForRequest(
       (request) =>
         request.url().endsWith("/graphql") &&
-        request.postData()?.includes("updateManagedSystemAccount") === true,
+        request.postData()?.includes("systemAccountUpdate") === true,
     );
     await page.getByRole("button", { name: "Save", exact: true }).click();
     expect((await request).postDataJSON().variables.input).toEqual({
@@ -345,7 +344,7 @@ test("respects permission-field restrictions and sends only edited account field
   } finally {
     await graphqlRequest(
       page.request,
-      "mutation($id: ID!) { deleteSystemAccount(id: $id) { id } }",
+      "mutation($id: ID!) { systemAccountDelete(id: $id) { id } }",
       { id: account.id },
     );
   }
@@ -387,9 +386,7 @@ test("selects an existing system account and refreshes its key permission ceilin
     page.on("request", (request) => {
       if (
         request.url().endsWith("/graphql") &&
-        request
-          .postData()
-          ?.includes('"operationName":"createManagedSystemAccount"')
+        request.postData()?.includes('"operationName":"systemAccountCreate"')
       )
         createdAccounts++;
     });
@@ -410,7 +407,7 @@ test("selects an existing system account and refreshes its key permission ceilin
   } finally {
     await graphqlRequest(
       page.request,
-      "mutation($id: ID!) { deleteSystemAccount(id: $id) { id } }",
+      "mutation($id: ID!) { systemAccountDelete(id: $id) { id } }",
       { id: accountId },
     );
   }

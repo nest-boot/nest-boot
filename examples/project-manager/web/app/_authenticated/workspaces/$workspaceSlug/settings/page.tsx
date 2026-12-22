@@ -54,28 +54,28 @@ import { Input } from "@/components/thread-ui/input";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 
-const UPDATE_WORKSPACE_FROM_SETTINGS_ROUTE = graphql(`
-  mutation updateWorkspaceFromSettingsRoute(
+const WORKSPACE_UPDATE_FROM_SETTINGS_ROUTE = graphql(`
+  mutation workspaceUpdateFromSettingsRoute(
     $id: ID!
-    $input: UpdateWorkspaceInput!
+    $input: WorkspaceUpdateInput!
   ) {
-    updateWorkspace(id: $id, input: $input) {
+    workspaceUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const DELETE_WORKSPACE_FROM_SETTINGS_ROUTE = graphql(`
-  mutation deleteWorkspaceFromSettingsRoute($id: ID!) {
-    deleteWorkspace(id: $id) {
+const WORKSPACE_DELETE_FROM_SETTINGS_ROUTE = graphql(`
+  mutation workspaceDeleteFromSettingsRoute($id: ID!) {
+    workspaceDelete(id: $id) {
       id
     }
   }
 `);
 
-const LEAVE_WORKSPACE_FROM_SETTINGS_ROUTE = graphql(`
-  mutation leaveWorkspaceFromSettingsRoute {
-    leaveWorkspace {
+const WORKSPACE_LEAVE_FROM_SETTINGS_ROUTE = graphql(`
+  mutation workspaceLeaveFromSettingsRoute {
+    workspaceLeave {
       memberId
     }
   }
@@ -113,12 +113,12 @@ function SettingsComponent() {
   const canUpdateWorkspace = ability.can("update", workspaceSubject);
   const canDeleteWorkspace = ability.can("delete", workspaceSubject);
 
-  const [updateWorkspace] = useMutation(UPDATE_WORKSPACE_FROM_SETTINGS_ROUTE);
-  const [deleteWorkspace, { loading: deleting, client }] = useMutation(
-    DELETE_WORKSPACE_FROM_SETTINGS_ROUTE,
+  const [workspaceUpdate] = useMutation(WORKSPACE_UPDATE_FROM_SETTINGS_ROUTE);
+  const [workspaceDelete, { loading: deleting, client }] = useMutation(
+    WORKSPACE_DELETE_FROM_SETTINGS_ROUTE,
   );
-  const [leaveWorkspace, { loading: leaving }] = useMutation(
-    LEAVE_WORKSPACE_FROM_SETTINGS_ROUTE,
+  const [workspaceLeave, { loading: leaving }] = useMutation(
+    WORKSPACE_LEAVE_FROM_SETTINGS_ROUTE,
   );
   const workspaceChanges = useFormChanges(
     {
@@ -158,7 +158,7 @@ function SettingsComponent() {
       const input = workspaceChanges.getChanges(values);
       if (!Object.keys(input).length) return;
       try {
-        await updateWorkspace({
+        await workspaceUpdate({
           variables: {
             id: workspace.id,
             input,
@@ -192,7 +192,7 @@ function SettingsComponent() {
 
   const handleDelete = async () => {
     try {
-      await deleteWorkspace({ variables: { id: workspace.id } });
+      await workspaceDelete({ variables: { id: workspace.id } });
 
       client.cache.evict({
         id: client.cache.identify({
@@ -226,7 +226,7 @@ function SettingsComponent() {
     if (!confirmed) return;
 
     try {
-      await leaveWorkspace();
+      await workspaceLeave();
       await navigate({ to: "/user/workspaces", search: backSearch });
       toast.add({
         type: "success",

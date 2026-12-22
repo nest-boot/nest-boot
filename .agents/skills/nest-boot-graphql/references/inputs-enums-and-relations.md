@@ -60,7 +60,7 @@ import { Field, ID, InputType, Int, PartialType } from "@nest-boot/graphql";
 import { ZodField, ZodPartialType } from "@nest-boot/validator";
 
 @InputType({ description: "Input payload for creating an issue." })
-export class CreateIssueInput {
+export class IssueCreateInput {
   @Field(() => String, { description: "Short summary of the issue." })
   @ZodField((z) => z.string().trim().min(1).max(240))
   title!: string;
@@ -85,8 +85,8 @@ export class CreateIssueInput {
 }
 
 @InputType({ description: "Input payload for updating an issue." })
-export class UpdateIssueInput extends ZodPartialType(
-  CreateIssueInput,
+export class IssueUpdateInput extends ZodPartialType(
+  IssueCreateInput,
   PartialType,
 ) {}
 ```

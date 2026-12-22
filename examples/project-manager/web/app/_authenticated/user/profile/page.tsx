@@ -39,15 +39,17 @@ import { SubmitButton } from "@/components/form/submit-button";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { useAuthUserContext } from "../../contexts/auth-user-context";
 
-const UPDATE_USER_FROM_USER_ROUTE = graphql(`
-  mutation updateUserFromUserRoute($input: AuthUpdateUserInput!) {
-    updateCurrentUser(input: $input)
+const CURRENT_USER_UPDATE_FROM_USER_ROUTE = graphql(`
+  mutation currentUserUpdateFromUserRoute($input: CurrentUserUpdateInput!) {
+    currentUserUpdate(input: $input)
   }
 `);
 
-const CHANGE_EMAIL_FROM_USER_ROUTE = graphql(`
-  mutation changeEmailFromUserRoute($input: AuthChangeEmailInput!) {
-    changeCurrentUserEmail(input: $input)
+const CURRENT_USER_EMAIL_CHANGE_FROM_USER_ROUTE = graphql(`
+  mutation currentUserEmailChangeFromUserRoute(
+    $input: CurrentUserEmailChangeInput!
+  ) {
+    currentUserEmailChange(input: $input)
   }
 `);
 
@@ -72,8 +74,10 @@ function UserProfile() {
   const { t } = useTranslation();
   const router = useRouter();
   const currentUser = useAuthUserContext();
-  const [updateUser] = useMutation(UPDATE_USER_FROM_USER_ROUTE);
-  const [changeEmail] = useMutation(CHANGE_EMAIL_FROM_USER_ROUTE);
+  const [currentUserUpdate] = useMutation(CURRENT_USER_UPDATE_FROM_USER_ROUTE);
+  const [currentUserEmailChange] = useMutation(
+    CURRENT_USER_EMAIL_CHANGE_FROM_USER_ROUTE,
+  );
   const search = Route.useSearch();
   const emailChangeCompleted = Boolean(
     search.emailChangeCallback &&
@@ -118,7 +122,7 @@ function UserProfile() {
       if (!Object.keys(input).length) return;
 
       try {
-        await updateUser({
+        await currentUserUpdate({
           variables: { input },
         });
         await refreshAfterMutation(() => router.invalidate());
@@ -155,7 +159,7 @@ function UserProfile() {
       const newEmail = value.newEmail.trim().toLowerCase();
 
       try {
-        const result = await changeEmail({
+        const result = await currentUserEmailChange({
           variables: {
             input: {
               callbackURL: `${window.location.origin}/user/profile?${new URLSearchParams(
@@ -169,7 +173,7 @@ function UserProfile() {
           },
         });
 
-        if (!result.data?.changeCurrentUserEmail) {
+        if (!result.data?.currentUserEmailChange) {
           throw new Error(t("user:email.toast.request_failed"));
         }
 

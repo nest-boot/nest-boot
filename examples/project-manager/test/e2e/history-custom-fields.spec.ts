@@ -33,16 +33,16 @@ describe('Custom fields in history (e2e)', () => {
             }
           : { name: 'Project' };
       const created = await execute(
-        `mutation($input: Create${type}Input!) {
-          create${type}(input: $input) { id }
+        `mutation($input: ${type}CreateInput!) {
+          ${field}Create(input: $input) { id }
         }`,
         { input },
       );
-      const id = created[`create${type}`].id as string;
+      const id = created[`${field}Create`].id as string;
       const define = async (key: string) => {
         const data = await execute(
-          `mutation($input: CreateCustomFieldDefinitionInput!) {
-            createCustomFieldDefinition(input: $input) { id }
+          `mutation($input: CustomFieldDefinitionCreateInput!) {
+            customFieldDefinitionCreate(input: $input) { id }
           }`,
           {
             input: {
@@ -53,13 +53,13 @@ describe('Custom fields in history (e2e)', () => {
             },
           },
         );
-        return data.createCustomFieldDefinition.id as string;
+        return data.customFieldDefinitionCreate.id as string;
       };
       const definitionId = await define('estimate');
       for (const value of ['0', '5']) {
         await execute(
-          `mutation($id: ID!, $input: Update${type}Input!) {
-            update${type}(id: $id, input: $input) { id }
+          `mutation($id: ID!, $input: ${type}UpdateInput!) {
+            ${field}Update(id: $id, input: $input) { id }
           }`,
           { id, input: { customFields: [{ definitionId, value }] } },
         );
@@ -84,8 +84,8 @@ describe('Custom fields in history (e2e)', () => {
       };
       const updateDefinition = (changes: Record<string, unknown>) =>
         execute(
-          `mutation($input: UpdateCustomFieldDefinitionInput!) {
-            updateCustomFieldDefinition(input: $input) { id }
+          `mutation($input: CustomFieldDefinitionUpdateInput!) {
+            customFieldDefinitionUpdate(input: $input) { id }
           }`,
           { input: { id: definitionId, ...changes } },
         );
@@ -106,7 +106,7 @@ describe('Custom fields in history (e2e)', () => {
       expect(await read()).toEqual([hidden, hidden, hidden]);
       await updateDefinition({ readRoles: null, writeRoles: null });
       await execute(
-        'mutation($id: ID!) { deleteCustomFieldDefinition(id: $id) }',
+        'mutation($id: ID!) { customFieldDefinitionDelete(id: $id) }',
         { id: definitionId },
       );
       expect(await read()).toEqual([hidden, hidden, hidden]);

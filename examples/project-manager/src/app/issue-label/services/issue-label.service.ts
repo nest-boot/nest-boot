@@ -21,10 +21,10 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { resolveLabelChanges } from '@/app/common/utils/resolve-label-changes.util.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
-import type { CreateLabelInput } from '../dtos/create-label.input.js';
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
 import type { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.args.js';
-import type { UpdateLabelInput } from '../dtos/update-label.input.js';
+import type { LabelCreateInput } from '../dtos/label-create.input.js';
+import type { LabelUpdateInput } from '../dtos/label-update.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
 import { IssueLabelAssignmentRepository } from '../repositories/issue-label-assignment.repository.js';
@@ -80,7 +80,7 @@ export class IssueLabelService {
   }
 
   @PreAuthorize('create', IssueLabel)
-  async create(workspace: Workspace | null, input: CreateLabelInput) {
+  async create(workspace: Workspace | null, input: LabelCreateInput) {
     const current = requireWorkspace(workspace);
     return await this.save((em) => {
       const actor = getAuditActor();
@@ -100,7 +100,7 @@ export class IssueLabelService {
   async update(
     workspace: Workspace | null,
     id: string,
-    input: UpdateLabelInput,
+    input: LabelUpdateInput,
   ): Promise<IssueLabel> {
     const current = requireWorkspace(workspace);
     return await this.save(async () => {

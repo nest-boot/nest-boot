@@ -130,11 +130,11 @@ import { toZodSchema } from "@nest-boot/validator";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
-import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { IssueCreateInput } from "../dtos/issue-create.input.js";
 import { Issue } from "../entities/issue.entity.js";
 import { IssueService } from "../services/issue.service.js";
 
-const createIssueInputSchema = toZodSchema(CreateIssueInput).strict();
+const createIssueInputSchema = toZodSchema(IssueCreateInput).strict();
 const createIssueOutputSchema = z.object({
   id: z.uuid(),
   identifier: z.string(),
@@ -267,7 +267,9 @@ export class IssueTriageWorkflow extends BaseWorkflow({
   }
 
   onStart(info: WorkflowStartCallbackInfo): void {
-    this.workflowLogger.log("Issue triage workflow started", { runId: info.runId });
+    this.workflowLogger.log("Issue triage workflow started", {
+      runId: info.runId,
+    });
   }
 
   onFinish(result: WorkflowFinishCallbackResult): void {
@@ -355,10 +357,7 @@ import {
   Res,
   UseGuards,
 } from "@nestjs/common";
-import {
-  createUIMessageStream,
-  pipeUIMessageStreamToResponse,
-} from "ai";
+import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { Response } from "express";
 
 import { WorkspaceAgent } from "../agents/workspace.agent.js";
@@ -373,7 +372,8 @@ export class AssistantChatController {
 
   @Post()
   streamChat(
-    @Body() body: {
+    @Body()
+    body: {
       message: {
         id: string;
         role: "user";

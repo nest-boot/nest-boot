@@ -36,7 +36,7 @@ ruleTester.run("graphql-field-definite-assignment", rule, {
     `,
     /* typescript */ `
       @InputType()
-      class CreateUserInput {
+      class UserCreateInput {
         @Field()
         name!: string;
       }
@@ -102,7 +102,7 @@ ruleTester.run("graphql-field-definite-assignment", rule, {
       code: /* typescript */ `
         import { InputType as Model, Field as GqlField } from "@nest-boot/graphql";
         @Model()
-        class CreateUserInput {
+        class UserCreateInput {
           @GqlField()
           name: string;
         }
@@ -110,7 +110,7 @@ ruleTester.run("graphql-field-definite-assignment", rule, {
       output: /* typescript */ `
         import { InputType as Model, Field as GqlField } from "@nest-boot/graphql";
         @Model()
-        class CreateUserInput {
+        class UserCreateInput {
           @GqlField()
           name!: string;
         }

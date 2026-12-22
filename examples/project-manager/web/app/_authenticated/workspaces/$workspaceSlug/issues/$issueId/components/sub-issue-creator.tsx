@@ -34,9 +34,9 @@ const workspaceIssueStatusesForSubIssueQuery = graphql(`
   }
 `);
 
-const createSubIssueMutation = graphql(`
-  mutation CreateSubIssue($input: CreateIssueInput!) {
-    createIssue(input: $input) {
+const subIssueCreateMutation = graphql(`
+  mutation SubIssueCreate($input: IssueCreateInput!) {
+    issueCreate(input: $input) {
       id
     }
   }
@@ -57,7 +57,7 @@ export function SubIssueCreator({
   const context = workspaceRequest(workspace.slug);
   const fields = useCustomFieldForm(workspace.slug, "ISSUE", false);
   const { pending, failed, submit } = useFormRequest();
-  const [create] = useMutation(createSubIssueMutation, { context });
+  const [subIssueCreate] = useMutation(subIssueCreateMutation, { context });
   const workspaceIssueStatuses = useQuery(
     workspaceIssueStatusesForSubIssueQuery,
     {
@@ -88,7 +88,7 @@ export function SubIssueCreator({
         void submit(event, async (values) => {
           const customFields = fields.validateAndCollectValues(values);
           if (!customFields) return;
-          await create({
+          await subIssueCreate({
             variables: {
               input: {
                 title: formValue(values, "title"),

@@ -20,7 +20,7 @@ describe("WorkspaceMemberResolver", () => {
       },
     });
     await expect(
-      resolver.addWorkspaceMember(workspace, {
+      resolver.workspaceMemberAdd(workspace, {
         type: WorkspaceMemberType.SERVICE_ACCOUNT,
         name: "Bot",
         email: null,
@@ -46,7 +46,7 @@ describe("WorkspaceMemberResolver", () => {
       },
     });
     await expect(
-      resolver.addWorkspaceMember(workspace, {
+      resolver.workspaceMemberAdd(workspace, {
         type: WorkspaceMemberType.SERVICE_ACCOUNT,
         name: "Bot",
         roles: [],
@@ -69,7 +69,7 @@ describe("WorkspaceMemberResolver", () => {
       },
     ]) {
       await expect(
-        resolver.addWorkspaceMember(workspace, input),
+        resolver.workspaceMemberAdd(workspace, input),
       ).rejects.toThrow();
     }
     expect(
@@ -113,7 +113,7 @@ describe("WorkspaceMemberResolver", () => {
       },
     });
     await expect(
-      resolver.addWorkspaceMember(workspace, { email: "alice@example.com" }),
+      resolver.workspaceMemberAdd(workspace, { email: "alice@example.com" }),
     ).resolves.toEqual({ id: createdWorkspaceMember.id });
     expect(
       workspaceMemberService.addWorkspaceMemberByEmail,
@@ -130,7 +130,7 @@ describe("WorkspaceMemberResolver", () => {
       },
     });
     await expect(
-      resolver.setWorkspaceMemberPermissions("member_2", {
+      resolver.workspaceMemberPermissionsSet("member_2", {
         permissions: [],
       }),
     ).rejects.toBe(denied);
@@ -149,7 +149,7 @@ describe("WorkspaceMemberResolver", () => {
       },
     });
     await expect(
-      resolver.updateWorkspaceMember("member_2", {
+      resolver.workspaceMemberUpdate("member_2", {
         status: WorkspaceMemberStatus.DISABLED,
       }),
     ).resolves.toEqual({ id: updated.id });
@@ -170,7 +170,7 @@ describe("WorkspaceMemberResolver", () => {
       },
     });
     await expect(
-      resolver.updateWorkspaceMember("member_2", input),
+      resolver.workspaceMemberUpdate("member_2", input),
     ).rejects.toBe(denied);
     expect(workspaceMemberService.updateWorkspaceMember).toHaveBeenCalledWith(
       "member_2",
@@ -191,7 +191,7 @@ describe("WorkspaceMemberResolver", () => {
     expect(resolver.workspaceRoles()).toEqual(roles);
     expect(resolver.workspacePermissions()).toEqual(permissions);
     await expect(
-      resolver.setWorkspaceMemberRoles(member.id, {
+      resolver.workspaceMemberRolesSet(member.id, {
         roles: ["admin"],
       }),
     ).resolves.toEqual({ id: member.id });
@@ -208,7 +208,7 @@ describe("WorkspaceMemberResolver", () => {
         removeWorkspaceMember: vi.fn().mockRejectedValue(denied),
       },
     });
-    await expect(resolver.removeWorkspaceMember("member_1")).rejects.toBe(
+    await expect(resolver.workspaceMemberRemove("member_1")).rejects.toBe(
       denied,
     );
     expect(workspaceMemberService.removeWorkspaceMember).toHaveBeenCalledWith(
@@ -225,7 +225,7 @@ describe("WorkspaceMemberResolver", () => {
         removeWorkspaceMember: vi.fn(async () => member),
       },
     });
-    await expect(resolver.removeWorkspaceMember("member_2")).resolves.toEqual({
+    await expect(resolver.workspaceMemberRemove("member_2")).resolves.toEqual({
       id: member.id,
     });
     expect(workspaceMemberService.removeWorkspaceMember).toHaveBeenCalledWith(

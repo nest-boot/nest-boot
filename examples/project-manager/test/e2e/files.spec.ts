@@ -21,7 +21,7 @@ describe('Files (e2e)', () => {
       const scope = { cookies: owner.cookies, workspaceId: workspace.id };
       const [status] = await workspaceIssueStatuses(scope);
       const issue = await gql(
-        'mutation ($status: ID!) { createIssue(input: { title: "Concurrent attachment", statusId: $status, priority: 0 }) { id } }',
+        'mutation ($status: ID!) { issueCreate(input: { title: "Concurrent attachment", statusId: $status, priority: 0 }) { id } }',
         { ...scope, variables: { status: status.id } },
       );
       expectNoGraphQLErrors(issue);
@@ -37,7 +37,7 @@ describe('Files (e2e)', () => {
           uuidv7(),
           fileId,
           workspace.id,
-          issue.body.data.createIssue.id as string,
+          issue.body.data.issueCreate.id as string,
         ],
       };
       const mark = {
@@ -122,11 +122,11 @@ describe('Files (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     const [status] = await workspaceIssueStatuses(scope);
     const upload = await gql(
-      'mutation { createTemporaryFileUploads(input: [{name: "rollback.png", mimeType: "image/png", fileSize: 1}]) { resourceUrl fields { name value } } }',
+      'mutation { temporaryFileUploadCreate(input: [{name: "rollback.png", mimeType: "image/png", fileSize: 1}]) { resourceUrl fields { name value } } }',
       scope,
     );
     expectNoGraphQLErrors(upload);
-    const [staged] = upload.body.data.createTemporaryFileUploads as {
+    const [staged] = upload.body.data.temporaryFileUploadCreate as {
       resourceUrl: string;
       fields: { name: string; value: string }[];
     }[];
@@ -139,7 +139,7 @@ describe('Files (e2e)', () => {
       )?.value ?? '',
     );
     const rejected = await gql(
-      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
       {
         ...scope,
         variables: {
@@ -168,11 +168,11 @@ describe('Files (e2e)', () => {
     const other = await createWorkspace(owner, 'Other imports');
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     const created = await gql(
-      'mutation { createWorkspaceFile(input: { originalSource: "http://127.0.0.1/private.png" }) { id status url } }',
+      'mutation { workspaceFileCreate(input: { originalSource: "http://127.0.0.1/private.png" }) { id status url } }',
       scope,
     );
     expectNoGraphQLErrors(created);
-    const { id } = created.body.data.createWorkspaceFile as { id: string };
+    const { id } = created.body.data.workspaceFileCreate as { id: string };
     const read = (workspaceId: string) =>
       gql(
         'query ($id: ID!) { currentWorkspace { file(id: $id) { status url } } }',
@@ -201,7 +201,7 @@ describe('Files (e2e)', () => {
     );
     expect((await read(other.id)).body.data.currentWorkspace.file).toBeNull();
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { deleteWorkspaceFile(id: $id) }', {
+      await gql('mutation ($id: ID!) { workspaceFileDelete(id: $id) }', {
         ...scope,
         variables: { id },
       }),

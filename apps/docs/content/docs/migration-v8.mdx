@@ -5,6 +5,8 @@ description: "Structured v7 to v8 upgrade checklist covering NestJS 12, native E
 
 Nest Boot v8 targets **NestJS `^12.6.0`**, **Node.js `>= 24.21.0`**, **TypeScript 6**, and **native ESM**. Use this structured checklist to upgrade existing Nest Boot v7 applications cleanly.
 
+GraphQL mutations and their types now use resource-first names such as `workspaceCreate`, `WorkspaceCreateInput` and `WorkspaceCreatePayload`. Update operation documents and type imports, then regenerate clients.
+
 ## 1. Package & Dependency Renames
 
 | v7 Package                                              | v8 Replacement                                                                    | Migration Action                                                                                                                                                                                                                                                                   |
@@ -15,7 +17,7 @@ Nest Boot v8 targets **NestJS `^12.6.0`**, **Node.js `>= 24.21.0`**, **TypeScrip
 | `@nest-boot/row-level-security`                         | [`@nest-boot/database`](/docs/database)                                           | Use native MikroORM 7.2 `@Entity({ policies })`, `DatabaseSession`, and RLS mixins (`mixinTenant`, `mixinWorkspace`)                                                                                                                                                               |
 | `@nest-boot/auth-graphql`                               | [`@nest-boot/auth`](/docs/auth)                                                   | Merged into `@nest-boot/auth`; delete `AuthGraphQLModule` and import all entities, inputs, payloads, and connections from `@nest-boot/auth`                                                                                                                                        |
 | `@nest-boot/bullmq` + `@nestjs/bullmq`                  | [`@nest-boot/queue`](/docs/queue) + [`@nest-boot/job-history`](/docs/job-history) | Use `QueueModule`, `BaseQueue` , `@Processor(JobClass)`, and optional `JobHistoryModule`                                                                                                                                                                                           |
-| `@nest-boot/storage` / `@nest-boot/storage-graphql`     | [`@nest-boot/file`](/docs/file)                                                   | Use `FileModule.forRoot()` with `UserFileModule` / `WorkspaceFileModule` (and `FileModule.forFeature(...)` for reference owners), `createTemporaryFileUploads`, `createWorkspaceFile` / `createUserFile`, and `FileModule.forFeature`                                              |
+| `@nest-boot/storage` / `@nest-boot/storage-graphql`     | [`@nest-boot/file`](/docs/file)                                                   | Use `FileModule.forRoot()` with `UserFileModule` / `WorkspaceFileModule` (and `FileModule.forFeature(...)` for reference owners), `temporaryFileUploadCreate`, `workspaceFileCreate` / `userFileCreate`, and `FileModule.forFeature`                                               |
 | `@nest-boot/eslint-config` + `@nest-boot/eslint-plugin` | [`@nest-boot/eslint`](/docs/tooling)                                              | Import `@nest-boot/eslint/app` or `@nest-boot/eslint/library`; rule namespace is now `nest-boot/<domain>-<rule>`                                                                                                                                                                   |
 | `@nestjs/config`                                        | [`@nest-boot/config`](/docs/config)                                               | Import the static `ConfigModule` and `ConfigService` from `@nest-boot/config`                                                                                                                                                                                                      |
 | `@nestjs/terminus`                                      | [`@nest-boot/health-check`](/docs/health-check)                                   | Built-in `HealthCheckModule` and `HealthIndicatorService`; remove `@nestjs/terminus` unless used directly                                                                                                                                                                          |
@@ -80,9 +82,9 @@ For a new Nest Express build, follow the [Vite guide](/docs/vite). When migratin
   - MikroORM, GraphQL and CASL share `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey`. These subtypes extend `ApiKey` and share the `api_key` table with an explicit, read-only `kind` discriminator.
   - Use the scoped services for key management. Auth no longer exports `ApiKeyRepository` or `BaseApiKey`. For custom ORM registration, replace the pair of `createBaseApiKeySchema(options)` and `ApiKey` with `createApiKeySchema(options)` and register the enabled subtypes.
 - **Mutation payloads**:
-  - `signUp` returns `SignUpPayload { id, token }` (query `currentUser` after sign-in).
-  - Administrative `createUser`, `updateUser`, `setUserRoles`, `setUserPermissions`, `banUser`, and `unbanUser` return `{ id }`.
-  - `acceptWorkspaceInvitation` returns `AcceptWorkspaceInvitationPayload { id, memberId, workspaceId }`.
+  - `authSignUp` returns `AuthSignUpPayload { id, token }` (query `currentUser` after sign-in).
+  - Administrative `userCreate`, `userUpdate`, `userRolesSet`, `userPermissionsSet`, `userBan`, and `userUnban` return `{ id }`.
+  - `workspaceInvitationAccept` returns `WorkspaceInvitationAcceptPayload { id, memberId, workspaceId }`.
 
 ## 6. Typed Queues (`@nest-boot/queue` & `@nest-boot/job-history`)
 

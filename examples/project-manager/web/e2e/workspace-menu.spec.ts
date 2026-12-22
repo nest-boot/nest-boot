@@ -49,7 +49,7 @@ test("refreshes the workspace menu after changes outside its Apollo cache", asyn
 
   await graphqlRequest(
     page.request,
-    "mutation ($id: ID!) { deleteWorkspace(id: $id) { id } }",
+    "mutation ($id: ID!) { workspaceDelete(id: $id) { id } }",
     { id: workspace.id },
     { "x-workspace": workspace.id },
   );

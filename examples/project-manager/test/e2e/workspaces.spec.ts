@@ -104,7 +104,7 @@ describe('Workspaces (e2e)', () => {
     }
 
     const create =
-      'mutation ($input: CreateWorkspaceInput!) { createWorkspace(input: $input) { id } }';
+      'mutation ($input: WorkspaceCreateInput!) { workspaceCreate(input: $input) { id } }';
     for (const input of [{ name: 'Null slug', slug: null }]) {
       const rejected = await gql(create, {
         cookies: owner.cookies,
@@ -132,10 +132,10 @@ describe('Workspaces (e2e)', () => {
   it('generates workspace slugs and allows authorized renames without changing workspace identity', async () => {
     const owner = await createAuthenticatedUser('Generated slug owner');
     const create =
-      'mutation { createWorkspace(input: { name: "Generated slug" }) { id } }';
+      'mutation { workspaceCreate(input: { name: "Generated slug" }) { id } }';
     const created = await gql(create, { cookies: owner.cookies });
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createWorkspace.id;
+    const id = created.body.data.workspaceCreate.id;
     const read = () =>
       gql('query($id: ID!) { workspace(id: $id) { id name slug } }', {
         cookies: owner.cookies,
@@ -150,7 +150,7 @@ describe('Workspaces (e2e)', () => {
     );
     const rename = (slug: string | null, name?: string) =>
       gql(
-        'mutation($id: ID!, $input: UpdateWorkspaceInput!) { updateWorkspace(id: $id, input: $input) { id } }',
+        'mutation($id: ID!, $input: WorkspaceUpdateInput!) { workspaceUpdate(id: $id, input: $input) { id } }',
         {
           cookies: owner.cookies,
           workspaceId: id,
@@ -184,7 +184,7 @@ describe('Workspaces (e2e)', () => {
     expect(old.body.data.selectedWorkspace).toBeNull();
     const stranger = await createAuthenticatedUser('Rename outsider');
     const denied = await gql(
-      'mutation($id: ID!) { updateWorkspace(id: $id, input: { slug: "stolen-slug" }) { id } }',
+      'mutation($id: ID!) { workspaceUpdate(id: $id, input: { slug: "stolen-slug" }) { id } }',
       { cookies: stranger.cookies, workspaceId: id, variables: { id } },
     );
     expectGraphQLError(denied);
@@ -198,7 +198,7 @@ describe('Workspaces (e2e)', () => {
     const workspace = await createWorkspace(owner, 'Deleted workspace');
     const member = await addWorkspaceMember(owner, workspace.id, user.email);
     const response = await gql(
-      'mutation ($id: ID!, $memberId: ID!) { deleteWorkspace(id: $id) { id } removeWorkspaceMember(id: $memberId) { id } }',
+      'mutation ($id: ID!, $memberId: ID!) { workspaceDelete(id: $id) { id } workspaceMemberRemove(id: $memberId) { id } }',
       {
         cookies: owner.cookies,
         workspaceId: workspace.id,
@@ -206,7 +206,7 @@ describe('Workspaces (e2e)', () => {
       },
     );
     expectGraphQLError(response);
-    expect(response.body.errors[0].path).toEqual(['removeWorkspaceMember']);
+    expect(response.body.errors[0].path).toEqual(['workspaceMemberRemove']);
     expect(response.body.errors[0].extensions.code).toBe('FORBIDDEN');
     expect(
       await ctx.migrationOrm.em.execute(
@@ -226,7 +226,7 @@ describe('Workspaces (e2e)', () => {
     const owner = await createAuthenticatedUser('Departing owner');
     const workspace = await createWorkspace(owner, 'Retained workspace');
     const response = await gql(
-      'mutation ($id: ID!) { leaveWorkspace { memberId } deleteWorkspace(id: $id) { id } }',
+      'mutation ($id: ID!) { workspaceLeave { memberId } workspaceDelete(id: $id) { id } }',
       {
         cookies: owner.cookies,
         workspaceId: workspace.id,
@@ -234,7 +234,7 @@ describe('Workspaces (e2e)', () => {
       },
     );
     expectGraphQLError(response);
-    expect(response.body.errors[0].path).toEqual(['deleteWorkspace']);
+    expect(response.body.errors[0].path).toEqual(['workspaceDelete']);
     expect(
       await ctx.migrationOrm.em.execute(
         'select id from workspace_member where workspace_id = ? and user_id = ?',
@@ -444,11 +444,11 @@ describe('Workspaces (e2e)', () => {
 
     const rejectedWorkspaceMemberUpdate = await gql(
       /* GraphQL */ `
-        mutation UpdateWorkspace(
+        mutation WorkspaceUpdate(
           $workspaceId: ID!
-          $input: UpdateWorkspaceInput!
+          $input: WorkspaceUpdateInput!
         ) {
-          updateWorkspace(id: $workspaceId, input: $input) {
+          workspaceUpdate(id: $workspaceId, input: $input) {
             id
           }
         }
@@ -470,11 +470,11 @@ describe('Workspaces (e2e)', () => {
 
     const updatedByAdmin = await gql(
       /* GraphQL */ `
-        mutation UpdateWorkspace(
+        mutation WorkspaceUpdate(
           $workspaceId: ID!
-          $input: UpdateWorkspaceInput!
+          $input: WorkspaceUpdateInput!
         ) {
-          updateWorkspace(id: $workspaceId, input: $input) {
+          workspaceUpdate(id: $workspaceId, input: $input) {
             id
           }
         }
@@ -491,7 +491,7 @@ describe('Workspaces (e2e)', () => {
     );
 
     expectNoGraphQLErrors(updatedByAdmin);
-    expect(updatedByAdmin.body.data.updateWorkspace).toEqual({
+    expect(updatedByAdmin.body.data.workspaceUpdate).toEqual({
       id: workspace.id,
     });
     expect(
@@ -504,7 +504,7 @@ describe('Workspaces (e2e)', () => {
     const rejectedAdminDelete = await gql(
       /* GraphQL */ `
         mutation ($workspaceId: ID!) {
-          deleteWorkspace(id: $workspaceId) {
+          workspaceDelete(id: $workspaceId) {
             id
           }
         }
@@ -520,7 +520,7 @@ describe('Workspaces (e2e)', () => {
     const deleted = await gql(
       /* GraphQL */ `
         mutation ($workspaceId: ID!) {
-          deleteWorkspace(id: $workspaceId) {
+          workspaceDelete(id: $workspaceId) {
             id
             __typename
           }
@@ -533,9 +533,9 @@ describe('Workspaces (e2e)', () => {
     );
 
     expectNoGraphQLErrors(deleted);
-    expect(deleted.body.data.deleteWorkspace).toMatchObject({
+    expect(deleted.body.data.workspaceDelete).toMatchObject({
       id: workspace.id,
-      __typename: 'DeleteWorkspacePayload',
+      __typename: 'WorkspaceDeletePayload',
     });
 
     const deletedLookup = await gql(
@@ -568,8 +568,8 @@ describe('Workspaces (e2e)', () => {
         : null;
       const response = await gql(
         `mutation {
-          createWorkspace(input: { name: "Payload workspace", slug: "payload-${selected ? 'selected' : 'unselected'}" }) { __typename id }
-          ${original ? `updateWorkspace(id: "${original.id}", input: { name: "Original after create" }) { id }` : ''}
+          workspaceCreate(input: { name: "Payload workspace", slug: "payload-${selected ? 'selected' : 'unselected'}" }) { __typename id }
+          ${original ? `workspaceUpdate(id: "${original.id}", input: { name: "Original after create" }) { id }` : ''}
         }`,
         {
           cookies: owner.cookies,
@@ -577,12 +577,12 @@ describe('Workspaces (e2e)', () => {
         },
       );
       expectNoGraphQLErrors(response);
-      expect(response.body.data.createWorkspace).toEqual({
-        __typename: 'CreateWorkspacePayload',
+      expect(response.body.data.workspaceCreate).toEqual({
+        __typename: 'WorkspaceCreatePayload',
         id: expect.any(String),
       });
       if (original) {
-        expect(response.body.data.updateWorkspace).toEqual({
+        expect(response.body.data.workspaceUpdate).toEqual({
           id: original.id,
         });
         expect(
@@ -592,7 +592,7 @@ describe('Workspaces (e2e)', () => {
           ),
         ).toEqual([{ name: 'Original after create' }]);
       }
-      const id = response.body.data.createWorkspace.id as string;
+      const id = response.body.data.workspaceCreate.id as string;
       const lookup = await gql(
         'query { selectedWorkspace { id name members(first: 1) { edges { node { id } } } } }',
         { cookies: owner.cookies, workspaceId: id },
@@ -621,36 +621,36 @@ describe('Workspaces (e2e)', () => {
 
     for (const [operation, inputType, id, field, sql] of [
       [
-        'updateUser',
-        'UpdateUserInput',
+        'userUpdate',
+        'UserUpdateInput',
         user.user.id,
         'email',
         'select email from "user" where id = ?',
       ],
       [
-        'updateWorkspace',
-        'UpdateWorkspaceInput',
+        'workspaceUpdate',
+        'WorkspaceUpdateInput',
         workspace.id,
         'name',
         'select name from workspace where id = ?',
       ],
       [
-        'updateWorkspaceMember',
-        'UpdateWorkspaceMemberInput',
+        'workspaceMemberUpdate',
+        'WorkspaceMemberUpdateInput',
         member.id,
         'status',
         'select status from workspace_member where id = ?',
       ],
       [
-        'updateUser',
-        'UpdateUserInput',
+        'userUpdate',
+        'UserUpdateInput',
         user.user.id,
         'name',
         'select name from "user" where id = ?',
       ],
       [
-        'updateWorkspaceMember',
-        'UpdateWorkspaceMemberInput',
+        'workspaceMemberUpdate',
+        'WorkspaceMemberUpdateInput',
         member.id,
         'name',
         'select name from workspace_member where id = ?',
@@ -694,8 +694,8 @@ describe('Workspaces (e2e)', () => {
     }
 
     for (const query of [
-      'mutation($id: ID!) { banUser(id: $id, input: null) { id } }',
-      'mutation { deleteCurrentUser(input: null) { success } }',
+      'mutation($id: ID!) { userBan(id: $id, input: null) { id } }',
+      'mutation { currentUserDelete(input: null) { success } }',
     ]) {
       const rejected = await gql(query, {
         cookies: owner.cookies,
@@ -717,12 +717,12 @@ describe('Workspaces (e2e)', () => {
         owner.user.id,
       ]),
     ).toEqual([{ id: owner.user.id }]);
-    const banned = await gql('mutation($id: ID!) { banUser(id: $id) { id } }', {
+    const banned = await gql('mutation($id: ID!) { userBan(id: $id) { id } }', {
       cookies: owner.cookies,
       variables: { id: user.user.id },
     });
     expectNoGraphQLErrors(banned);
-    expect(banned.body.data.banUser).toEqual({ id: user.user.id });
+    expect(banned.body.data.userBan).toEqual({ id: user.user.id });
     expect(
       await connection.execute('select banned from "user" where id = ?', [
         user.user.id,

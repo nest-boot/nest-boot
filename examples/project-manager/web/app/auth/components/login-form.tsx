@@ -44,8 +44,8 @@ import { Input } from "@/components/thread-ui/input";
 import type { ComponentProps } from "react";
 
 const AUTH_SIGN_IN_FROM_LOGIN_FORM = graphql(`
-  mutation signInFromLoginForm($input: AuthSignInInput!) {
-    signIn(input: $input) {
+  mutation authSignInFromLoginForm($input: AuthSignInInput!) {
+    authSignIn(input: $input) {
       user {
         id
       }
@@ -54,8 +54,8 @@ const AUTH_SIGN_IN_FROM_LOGIN_FORM = graphql(`
 `);
 
 const AUTH_SIGN_UP_FROM_LOGIN_FORM = graphql(`
-  mutation signUpFromLoginForm($input: AuthSignUpInput!) {
-    signUp(input: $input) {
+  mutation authSignUpFromLoginForm($input: AuthSignUpInput!) {
+    authSignUp(input: $input) {
       id
     }
   }
@@ -70,9 +70,9 @@ const GET_SOCIAL_PROVIDERS_FROM_LOGIN_FORM = graphql(`
   }
 `);
 
-const AUTH_SIGN_IN_SOCIAL_FROM_LOGIN_FORM = graphql(`
-  mutation signInSocialFromLoginForm($input: AuthSignInSocialInput!) {
-    signInSocial(input: $input) {
+const AUTH_SOCIAL_SIGN_IN_FROM_LOGIN_FORM = graphql(`
+  mutation authSocialSignInFromLoginForm($input: AuthSocialSignInInput!) {
+    authSocialSignIn(input: $input) {
       redirect
       url
     }
@@ -96,9 +96,9 @@ export function LoginForm({
   const formId = useId();
   const apolloClient = useApolloClient();
   const navigate = useNavigate();
-  const [signIn] = useMutation(AUTH_SIGN_IN_FROM_LOGIN_FORM);
-  const [signUp] = useMutation(AUTH_SIGN_UP_FROM_LOGIN_FORM);
-  const [signInSocial] = useMutation(AUTH_SIGN_IN_SOCIAL_FROM_LOGIN_FORM);
+  const [authSignIn] = useMutation(AUTH_SIGN_IN_FROM_LOGIN_FORM);
+  const [authSignUp] = useMutation(AUTH_SIGN_UP_FROM_LOGIN_FORM);
+  const [authSocialSignIn] = useMutation(AUTH_SOCIAL_SIGN_IN_FROM_LOGIN_FORM);
   const { data: socialProviderData } = useQuery(
     GET_SOCIAL_PROVIDERS_FROM_LOGIN_FORM,
   );
@@ -127,7 +127,7 @@ export function LoginForm({
       );
       if (redirect) errorCallbackURL.searchParams.set("redirect", redirect);
 
-      const result = await signInSocial({
+      const result = await authSocialSignIn({
         variables: {
           input: {
             callbackURL,
@@ -138,7 +138,7 @@ export function LoginForm({
           },
         },
       });
-      const url = result.data?.signInSocial.url;
+      const url = result.data?.authSocialSignIn.url;
       if (!url) throw new Error(t("auth:form.authFailed"));
 
       window.location.assign(url);
@@ -165,7 +165,7 @@ export function LoginForm({
       try {
         if (mode === "login") {
           const input = createLoginSchema().parse(value);
-          const result = await signIn({
+          const result = await authSignIn({
             variables: {
               input: {
                 email: input.email,
@@ -175,7 +175,7 @@ export function LoginForm({
             },
           });
 
-          if (!result.data?.signIn.user.id) {
+          if (!result.data?.authSignIn.user.id) {
             throw new Error(t("auth:form.authFailed"));
           }
         } else {
@@ -184,7 +184,7 @@ export function LoginForm({
             passwordSchema,
           ).parse(value);
           const postAuthPath = resolvePostAuthUrl(redirect);
-          const result = await signUp({
+          const result = await authSignUp({
             variables: {
               input: {
                 callbackURL: createEmailVerificationCallbackUrl(
@@ -198,7 +198,7 @@ export function LoginForm({
             },
           });
 
-          if (!result.data?.signUp.id) {
+          if (!result.data?.authSignUp.id) {
             throw new Error(t("auth:form.authFailed"));
           }
 

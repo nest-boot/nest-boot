@@ -27,7 +27,7 @@ describe('Issue history (e2e)', () => {
     expectNoGraphQLErrors(identity);
     const [status] = await workspaceIssueStatuses(scope);
     const created = await ctx.gql(
-      'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+      'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
       {
         ...scope,
         variables: {
@@ -36,7 +36,7 @@ describe('Issue history (e2e)', () => {
       },
     );
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createIssue.id as string;
+    const id = created.body.data.issueCreate.id as string;
     const readHistory = () =>
       ctx.migrationOrm.em.execute(
         `select title, actor_id, created_at
@@ -54,7 +54,7 @@ describe('Issue history (e2e)', () => {
     ]);
 
     const changeTitle =
-      'mutation ($id: ID!) { updateIssue(id: $id, input: { title: "Second title" }) { id } }';
+      'mutation ($id: ID!) { issueUpdate(id: $id, input: { title: "Second title" }) { id } }';
     const updated = await ctx.gql(changeTitle, {
       ...scope,
       cookies: editor.cookies,
@@ -160,7 +160,7 @@ describe('Issue history (e2e)', () => {
     expect(denied.body.errors?.[0].path).toEqual(['issue', 'history']);
 
     const trash = await ctx.gql(
-      'mutation ($id: ID!) { deleteIssue(id: $id) }',
+      'mutation ($id: ID!) { issueDelete(id: $id) }',
       { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(trash);
@@ -171,7 +171,7 @@ describe('Issue history (e2e)', () => {
     ).toContain('trashedAt');
     expect(await readHistory()).toHaveLength(3);
     const purge = await ctx.gql(
-      'mutation ($id: ID!) { deleteIssue(id: $id, permanentlyDelete: true) }',
+      'mutation ($id: ID!) { issueDelete(id: $id, permanentlyDelete: true) }',
       { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(purge);

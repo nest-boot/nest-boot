@@ -13,8 +13,8 @@ async function defineField(
 ) {
   await graphqlRequest(
     page.request,
-    `mutation($input: CreateCustomFieldDefinitionInput!) {
-      createCustomFieldDefinition(input: $input) { id }
+    `mutation($input: CustomFieldDefinitionCreateInput!) {
+      customFieldDefinitionCreate(input: $input) { id }
     }`,
     {
       input: {
@@ -41,9 +41,9 @@ test("creates issues and projects with required workspace field values", async (
   await graphqlRequest(
     page.request,
     `mutation {
-    estimates: createCustomFieldDefinition(input: {ownerType: ISSUE, name: "Estimates", key: "estimates", type: INTEGER_LIST, validations: {min: 1, max: 5}}) { id }
-    code: createCustomFieldDefinition(input: {ownerType: ISSUE, name: "Release code", key: "release_code", type: TEXT, validations: {regex: "^R[0-9]+$"}}) { id }
-    createCustomFieldDefinition(input: {ownerType: ISSUE, name: "Read only field", key: "read_only", type: TEXT, writeRoles: []}) { id }
+    estimates: customFieldDefinitionCreate(input: {ownerType: ISSUE, name: "Estimates", key: "estimates", type: INTEGER_LIST, validations: {min: 1, max: 5}}) { id }
+    code: customFieldDefinitionCreate(input: {ownerType: ISSUE, name: "Release code", key: "release_code", type: TEXT, validations: {regex: "^R[0-9]+$"}}) { id }
+    customFieldDefinitionCreate(input: {ownerType: ISSUE, name: "Read only field", key: "read_only", type: TEXT, writeRoles: []}) { id }
   }`,
     {},
     context,

@@ -22,14 +22,14 @@ async function prepareWorkspace(
   const keys: Array<{ id: string; name: string }> = [];
   for (let index = 0; index < 5; index++) {
     const data = await graphqlRequest<{
-      createWorkspaceApiKey: { entity: { id: string; name: string } };
+      workspaceApiKeyCreate: { entity: { id: string; name: string } };
     }>(
       page.request,
-      `mutation ($name: String!, $prefix: String!) { createWorkspaceApiKey(input: { name: $name, prefix: $prefix, permissions: [] }) { entity { id name } } }`,
+      `mutation ($name: String!, $prefix: String!) { workspaceApiKeyCreate(input: { name: $name, prefix: $prefix, permissions: [] }) { entity { id name } } }`,
       { name: `${query} ${index + 1}`, prefix: query.toLowerCase() },
       { "x-workspace": workspace.id },
     );
-    keys.push(data.createWorkspaceApiKey.entity);
+    keys.push(data.workspaceApiKeyCreate.entity);
   }
   const path = `/workspaces/${workspace.slug}/api-keys`;
   const searchQuery = keys.map(({ name }) => JSON.stringify(name)).join(" OR ");

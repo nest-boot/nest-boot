@@ -4,19 +4,19 @@ import {
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
-const enable = `mutation ($input: EnableCyclesInput!) {
-  enableCycles(input: $input) { id number startDate endDate durationWeeks startsAt endsAt }
+const enable = `mutation ($input: CyclesEnableInput!) {
+  cyclesEnable(input: $input) { id number startDate endDate durationWeeks startsAt endsAt }
 }`;
 const list = `query {
   cycles(first: 10, orderBy: { field: NUMBER, direction: ASC }) {
     edges { node { id number startDate endDate closedAt } }
   }
 }`;
-const create = `mutation ($input: CreateIssueInput!) {
-  createIssue(input: $input) { id cycle { id number } }
+const create = `mutation ($input: IssueCreateInput!) {
+  issueCreate(input: $input) { id cycle { id number } }
 }`;
-const update = `mutation ($id: ID!, $input: UpdateIssueInput!) {
-  updateIssue(id: $id, input: $input) { id cycle { id number } }
+const update = `mutation ($id: ID!, $input: IssueUpdateInput!) {
+  issueUpdate(id: $id, input: $input) { id cycle { id number } }
 }`;
 
 describe('Workspace cycles (e2e)', () => {
@@ -50,8 +50,8 @@ describe('Workspace cycles (e2e)', () => {
     expect(invalid.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
     const enabled = await gql(enable, { ...scope, variables });
     expectNoGraphQLErrors(enabled);
-    const cycleId = enabled.body.data.enableCycles.id as string;
-    expect(enabled.body.data.enableCycles).toMatchObject({
+    const cycleId = enabled.body.data.cyclesEnable.id as string;
+    expect(enabled.body.data.cyclesEnable).toMatchObject({
       number: 1,
       durationWeeks: 2,
       startDate,
@@ -59,12 +59,12 @@ describe('Workspace cycles (e2e)', () => {
     expect(
       (await gql(enable, { ...scope, variables })).body.errors,
     ).toBeDefined();
-    expect(enabled.body.data.enableCycles.startsAt).toBe(
+    expect(enabled.body.data.cyclesEnable.startsAt).toBe(
       `${startDate}T00:00:00.000Z`,
     );
     expect(
-      Date.parse(enabled.body.data.enableCycles.endsAt) -
-        Date.parse(enabled.body.data.enableCycles.startsAt),
+      Date.parse(enabled.body.data.cyclesEnable.endsAt) -
+        Date.parse(enabled.body.data.cyclesEnable.startsAt),
     ).toBe(14 * 86400000);
     const cycles = await gql(list, memberScope);
     expectNoGraphQLErrors(cycles);
@@ -87,8 +87,8 @@ describe('Workspace cycles (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createIssue.id;
-    expect(created.body.data.createIssue.cycle.id).toBe(cycleId);
+    const id = created.body.data.issueCreate.id;
+    expect(created.body.data.issueCreate.cycle.id).toBe(cycleId);
     const filter = { cycle_id: { $eq: cycleId } };
     const filtered = await gql(
       `query ($filter: IssueFilter, $query: String) {
@@ -133,7 +133,7 @@ describe('Workspace cycles (e2e)', () => {
         variables: { id, input: { cycleId: next } },
       });
       expectNoGraphQLErrors(result);
-      expect(result.body.data.updateIssue.cycle?.id ?? null).toBe(next);
+      expect(result.body.data.issueUpdate.cycle?.id ?? null).toBe(next);
     }
   });
 
@@ -147,7 +147,7 @@ describe('Workspace cycles (e2e)', () => {
       variables: { input: { startDate, durationWeeks: 1 } },
     });
     expectNoGraphQLErrors(enabled);
-    const cycleId = enabled.body.data.enableCycles.id as string;
+    const cycleId = enabled.body.data.cyclesEnable.id as string;
     const statuses = await workspaceIssueStatuses(scope);
     const ids = new Map<string, string>();
     for (const type of ['STARTED', 'UNSTARTED', 'COMPLETED', 'CANCELED']) {
@@ -157,10 +157,10 @@ describe('Workspace cycles (e2e)', () => {
         variables: { input: { title: type, statusId, cycleId } },
       });
       expectNoGraphQLErrors(created);
-      ids.set(type, created.body.data.createIssue.id);
+      ids.set(type, created.body.data.issueCreate.id);
     }
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { archiveIssue(id: $id) { id } }', {
+      await gql('mutation ($id: ID!) { issueArchive(id: $id) { id } }', {
         ...scope,
         variables: { id: ids.get('UNSTARTED') },
       }),

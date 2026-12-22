@@ -48,7 +48,7 @@ test("validates and retries invitations on their own page with recoverable copy 
       !route
         .request()
         .postData()
-        ?.includes("createWorkspaceInvitationFromInviteWorkspaceMemberRoute")
+        ?.includes("workspaceInvitationCreateFromInviteWorkspaceMemberRoute")
     )
       return route.continue();
     attempts++;

@@ -149,12 +149,12 @@ it("checks the owner instance and workspace when reading field values", async ()
 
 it("exposes field reads and optional value patches on the resource schema", async () => {
   @InputType()
-  class EditIssueInput extends mixinCustomFieldsInput() {}
+  class IssueEditInput extends mixinCustomFieldsInput() {}
   @Resolver(() => Issue)
   class IssueResolver {
     @Mutation(() => Issue)
-    editIssue(
-      @Args("input", { type: () => EditIssueInput }) input: EditIssueInput,
+    issueEdit(
+      @Args("input", { type: () => IssueEditInput }) input: IssueEditInput,
     ) {
       return input;
     }
@@ -186,7 +186,7 @@ it("exposes field reads and optional value patches on the resource schema", asyn
     expect(cost({ keys: [] })).toBe(1);
     expect(cost({ keys: ["size", "priority"] })).toBe(2);
     expect(listSize).toEqual({ slicingArguments: ["keys"] });
-    const input = schema.getType("EditIssueInput");
+    const input = schema.getType("IssueEditInput");
     assert(isInputObjectType(input));
     expect(String(input.getFields().customFields.type)).toBe(
       "[CustomFieldValueInput!]",

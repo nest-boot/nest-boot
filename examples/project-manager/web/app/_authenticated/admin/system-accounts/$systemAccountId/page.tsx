@@ -3,8 +3,8 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { SystemAccountFormPage } from "@/components/system-account-form-page";
 import {
-  DELETE_SYSTEM_ACCOUNT,
-  UPDATE_SYSTEM_ACCOUNT,
+  SYSTEM_ACCOUNT_DELETE,
+  SYSTEM_ACCOUNT_UPDATE,
 } from "@/graphql/system-accounts";
 import { getPermissionOptions } from "@/lib/permissions";
 import { createAbilitySubject } from "@/lib/ability";
@@ -26,8 +26,8 @@ function Details() {
     key: [user.id, "admin", "system-accounts"],
     searchSchema: systemAccountSearchSchema,
   });
-  const [update] = useMutation(UPDATE_SYSTEM_ACCOUNT);
-  const [remove] = useMutation(DELETE_SYSTEM_ACCOUNT);
+  const [systemAccountUpdate] = useMutation(SYSTEM_ACCOUNT_UPDATE);
+  const [systemAccountDelete] = useMutation(SYSTEM_ACCOUNT_DELETE);
   return (
     <SystemAccountFormPage
       key={account.id}
@@ -54,7 +54,7 @@ function Details() {
       canReadKeys={ability.can("read", "SystemApiKey")}
       options={getPermissionOptions(accountPermissionOptions)}
       onSave={async (_values, changes) => {
-        await update({
+        await systemAccountUpdate({
           variables: {
             id: account.id,
             input: changes,
@@ -63,13 +63,13 @@ function Details() {
         await refreshAfterMutation(() => router.invalidate());
       }}
       onToggle={async () => {
-        await update({
+        await systemAccountUpdate({
           variables: { id: account.id, input: { enabled: !account.enabled } },
         });
         await refreshAfterMutation(() => router.invalidate());
       }}
       onDelete={async () => {
-        await remove({ variables: { id: account.id } });
+        await systemAccountDelete({ variables: { id: account.id } });
         await navigate({ to: "/admin/system-accounts", search: backSearch });
       }}
     />

@@ -23,7 +23,7 @@ import { z } from "zod";
 
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
-import type { BaseCreateFileInput } from "../inputs/base-create-file.input.js";
+import type { BaseFileCreateInput } from "../inputs/base-file-create.input.js";
 import type { BaseFileFieldsInput } from "../inputs/base-file-fields.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
@@ -178,7 +178,7 @@ export class FileService {
       createFile: () => TFile;
       subjectType: Type<TFile>;
     },
-    input: BaseCreateFileInput,
+    input: BaseFileCreateInput,
     options?: { background?: false },
   ): Promise<TFile & { storageKey: string }>;
 
@@ -187,7 +187,7 @@ export class FileService {
       createFile: () => TFile;
       subjectType: Type<TFile>;
     },
-    input: BaseCreateFileInput,
+    input: BaseFileCreateInput,
     options: { background?: boolean },
   ): Promise<TFile>;
 
@@ -196,7 +196,7 @@ export class FileService {
       createFile: () => TFile;
       subjectType: Type<TFile>;
     },
-    input: BaseCreateFileInput,
+    input: BaseFileCreateInput,
     options: { background?: boolean } = {},
   ): Promise<TFile> {
     const ability = getAuthAbility();

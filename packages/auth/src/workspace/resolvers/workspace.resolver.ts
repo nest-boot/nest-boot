@@ -20,20 +20,20 @@ import { User } from "../../core/entities/user.entity.js";
 import { AuthWorkspace } from "../decorators/auth-workspace.decorator.js";
 import { AuthWorkspaceMember } from "../decorators/auth-workspace-member.decorator.js";
 import { SelectedWorkspace } from "../decorators/selected-workspace.decorator.js";
-import { CreateWorkspaceInput } from "../dtos/create-workspace.input.js";
-import { CreateWorkspacePayload } from "../dtos/create-workspace-payload.object.js";
-import { DeleteWorkspacePayload } from "../dtos/delete-workspace-payload.object.js";
-import { LeaveWorkspacePayload } from "../dtos/leave-workspace-payload.object.js";
-import { UpdateWorkspaceInput } from "../dtos/update-workspace.input.js";
-import { UpdateWorkspacePayload } from "../dtos/update-workspace-payload.object.js";
 import { WorkspaceConnection } from "../dtos/workspace.connection.js";
 import { WorkspaceConnectionArgs } from "../dtos/workspace-connection.args.js";
 import { WorkspaceCountArgs } from "../dtos/workspace-count.args.js";
+import { WorkspaceCreateInput } from "../dtos/workspace-create.input.js";
+import { WorkspaceCreatePayload } from "../dtos/workspace-create-payload.object.js";
+import { WorkspaceDeletePayload } from "../dtos/workspace-delete-payload.object.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
 import { WorkspaceInvitationConnectionArgs } from "../dtos/workspace-invitation-connection.args.js";
+import { WorkspaceLeavePayload } from "../dtos/workspace-leave-payload.object.js";
 import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import { WorkspaceMemberConnectionArgs } from "../dtos/workspace-member-connection.args.js";
 import { WorkspaceMemberCountArgs } from "../dtos/workspace-member-count.args.js";
+import { WorkspaceUpdateInput } from "../dtos/workspace-update.input.js";
+import { WorkspaceUpdatePayload } from "../dtos/workspace-update-payload.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import type { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -174,23 +174,23 @@ export class WorkspaceResolver {
   /**
    * Updates any workspace only with the platform write permission.
    * @param id - Identifier of the target record.
-   * @param input - Requested metadata and permission changes.
+   * @param input - Workspace fields to update.
    * @returns Persisted workspace after the platform-authorized change.
    */
   @Mutation(() => Workspace, {
     description:
       "Administratively updates any workspace across the platform by ID. Requires platform `workspace:update-any` permission.",
   })
-  updatePlatformWorkspace(
+  platformWorkspaceUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace to update.",
     })
     id: string,
     @Args("input", {
-      description: "Partial workspace name or slug changes.",
+      description: "Workspace fields to update. Omitted fields stay unchanged.",
     })
-    input: UpdateWorkspaceInput,
+    input: WorkspaceUpdateInput,
   ) {
     return this.workspaceService.updatePlatformWorkspace(id, input);
   }
@@ -204,7 +204,7 @@ export class WorkspaceResolver {
     description:
       "Administratively deletes any workspace across the platform by ID. Requires platform `workspace:delete-any` permission.",
   })
-  deletePlatformWorkspace(
+  platformWorkspaceDelete(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace to permanently delete.",
@@ -314,17 +314,17 @@ export class WorkspaceResolver {
    * @param input - Workspace creation input.
    * @returns Created workspace identifier; subsequent requests must explicitly select it.
    */
-  @Mutation(() => CreateWorkspacePayload, {
+  @Mutation(() => WorkspaceCreatePayload, {
     description:
       "Creates a new workspace with the current authenticated user as its initial owner.",
   })
-  async createWorkspace(
+  async workspaceCreate(
     @AuthUser() user: User,
     @Args("input", {
-      description: "Display name and optional URL slug for the new workspace.",
+      description: "Workspace name and optional slug, language and time zone.",
     })
-    input: CreateWorkspaceInput,
-  ): Promise<CreateWorkspacePayload> {
+    input: WorkspaceCreateInput,
+  ): Promise<WorkspaceCreatePayload> {
     const workspace = await this.workspaceService.createWorkspace(user, input);
     return { id: workspace.id };
   }
@@ -335,41 +335,41 @@ export class WorkspaceResolver {
    * @param input - Workspace update input.
    * @returns Updated workspace identifier.
    */
-  @Mutation(() => UpdateWorkspacePayload, {
+  @Mutation(() => WorkspaceUpdatePayload, {
     description:
-      "Updates the display name or URL slug of the selected workspace.",
+      "Updates the name, slug, language or time zone of the selected workspace.",
   })
-  async updateWorkspace(
+  async workspaceUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace to update.",
     })
     id: string,
     @Args("input", {
-      description: "Partial workspace name or slug changes.",
+      description: "Workspace fields to update. Omitted fields stay unchanged.",
     })
-    input: UpdateWorkspaceInput,
-  ): Promise<UpdateWorkspacePayload> {
+    input: WorkspaceUpdateInput,
+  ): Promise<WorkspaceUpdatePayload> {
     const workspace = await this.workspaceService.updateWorkspace(id, input);
     return { id: workspace.id };
   }
 
   /**
-   * Soft-deletes the current workspace.
+   * Permanently deletes the current workspace.
    * @param id - Current workspace identifier.
    * @returns Identifier of the permanently deleted workspace.
    */
-  @Mutation(() => DeleteWorkspacePayload, {
+  @Mutation(() => WorkspaceDeletePayload, {
     description:
       "Permanently deletes the selected workspace and all of its tenant resources.",
   })
-  async deleteWorkspace(
+  async workspaceDelete(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace to delete.",
     })
     id: string,
-  ): Promise<DeleteWorkspacePayload> {
+  ): Promise<WorkspaceDeletePayload> {
     const workspace = await this.workspaceService.deleteWorkspace(id);
     return { id: workspace.id };
   }
@@ -379,13 +379,13 @@ export class WorkspaceResolver {
    * @param member - The workspace membership to inspect or change.
    * @returns Identifier of the removed membership.
    */
-  @Mutation(() => LeaveWorkspacePayload, {
+  @Mutation(() => WorkspaceLeavePayload, {
     description:
       "Removes the current user's membership from the selected workspace.",
   })
-  async leaveWorkspace(
+  async workspaceLeave(
     @AuthWorkspaceMember() member: WorkspaceMember,
-  ): Promise<LeaveWorkspacePayload> {
+  ): Promise<WorkspaceLeavePayload> {
     const removed = await this.workspaceMemberService.leaveWorkspace(member);
     return { memberId: removed.id };
   }

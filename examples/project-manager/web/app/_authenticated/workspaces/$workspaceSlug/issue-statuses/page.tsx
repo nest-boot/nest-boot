@@ -24,7 +24,7 @@ import {
   workspaceRequest,
 } from "../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import type { MoveIssueStatusInput } from "@/gql/graphql";
+import type { IssueStatusMoveInput } from "@/gql/graphql";
 
 const issueStatusesQuery = graphql(`
   query WorkspaceIssueStatusesForSettings {
@@ -45,25 +45,25 @@ const issueStatusesQuery = graphql(`
   }
 `);
 
-const createStatus = graphql(`
-  mutation CreateIssueStatus($input: CreateIssueStatusInput!) {
-    createIssueStatus(input: $input) {
+const issueStatusCreateMutation = graphql(`
+  mutation IssueStatusCreate($input: IssueStatusCreateInput!) {
+    issueStatusCreate(input: $input) {
       id
     }
   }
 `);
 
-const updateStatus = graphql(`
-  mutation UpdateIssueStatus($id: ID!, $input: UpdateIssueStatusInput!) {
-    updateIssueStatus(id: $id, input: $input) {
+const issueStatusUpdateMutation = graphql(`
+  mutation IssueStatusUpdate($id: ID!, $input: IssueStatusUpdateInput!) {
+    issueStatusUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
 
-const moveStatusMutation = graphql(`
-  mutation MoveIssueStatus($id: ID!, $input: MoveIssueStatusInput!) {
-    moveIssueStatus(id: $id, input: $input) {
+const issueStatusMoveMutation = graphql(`
+  mutation IssueStatusMove($id: ID!, $input: IssueStatusMoveInput!) {
+    issueStatusMove(id: $id, input: $input) {
       id
     }
   }
@@ -109,9 +109,13 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
     context,
     fetchPolicy: "no-cache",
   });
-  const [create] = useMutation(createStatus, { context });
-  const [update] = useMutation(updateStatus, { context });
-  const [moveStatus] = useMutation(moveStatusMutation, { context });
+  const [issueStatusCreate] = useMutation(issueStatusCreateMutation, {
+    context,
+  });
+  const [issueStatusUpdate] = useMutation(issueStatusUpdateMutation, {
+    context,
+  });
+  const [issueStatusMove] = useMutation(issueStatusMoveMutation, { context });
   const [editing, setEditing] = useState<string | null>();
   const [category, setCategory] = useState<IssueStatusType>("UNSTARTED");
   const [moving, setMoving] = useState(false);
@@ -134,11 +138,11 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
     data?.selectedWorkspace?.issueStatuses.edges.map(({ node }) => node) ?? [];
   const editedStatus = statuses.find((status) => status.id === editing);
 
-  async function move(id: string, input: MoveIssueStatusInput) {
+  async function move(id: string, input: IssueStatusMoveInput) {
     setMoving(true);
     setReorderFailed(false);
     try {
-      await moveStatus({ variables: { id, input } });
+      await issueStatusMove({ variables: { id, input } });
       await refetch();
     } catch {
       setReorderFailed(true);
@@ -172,11 +176,11 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
                 description: formValue(values, "description").trim() || null,
               };
               if (editedStatus)
-                await update({
+                await issueStatusUpdate({
                   variables: { id: editedStatus.id, input },
                 });
               else
-                await create({
+                await issueStatusCreate({
                   variables: { input: { ...input, type: category } },
                 });
               setEditing(undefined);

@@ -4,10 +4,10 @@ import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 
-import { CreateProjectLabelInput } from '../dtos/create-project-label.input.js';
 import { ProjectLabelConnection } from '../dtos/project-label.connection.js';
 import { ProjectLabelConnectionArgs } from '../dtos/project-label-connection.args.js';
-import { UpdateProjectLabelInput } from '../dtos/update-project-label.input.js';
+import { ProjectLabelCreateInput } from '../dtos/project-label-create.input.js';
+import { ProjectLabelUpdateInput } from '../dtos/project-label-update.input.js';
 import { ProjectLabel } from '../entities/project-label.entity.js';
 import { ProjectLabelService } from '../services/project-label.service.js';
 
@@ -54,10 +54,10 @@ export class ProjectLabelResolver extends mixinAuditResolver() {
   @Mutation(() => ProjectLabel, {
     description: 'Creates a new project label in the current workspace.',
   })
-  async createProjectLabel(
+  async projectLabelCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The label details to create.' })
-    input: CreateProjectLabelInput,
+    input: ProjectLabelCreateInput,
   ) {
     return await this.projectLabelService.create(workspace, input);
   }
@@ -67,7 +67,7 @@ export class ProjectLabelResolver extends mixinAuditResolver() {
     description:
       'Updates an existing project label by UUID. Omitted fields keep their current values.',
   })
-  async updateProjectLabel(
+  async projectLabelUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -81,7 +81,7 @@ export class ProjectLabelResolver extends mixinAuditResolver() {
     @Args('input', {
       description: 'The partial fields to update on the project label.',
     })
-    input: UpdateProjectLabelInput,
+    input: ProjectLabelUpdateInput,
   ) {
     return await this.projectLabelService.update(workspace, id, input);
   }
@@ -91,7 +91,7 @@ export class ProjectLabelResolver extends mixinAuditResolver() {
     description:
       'Permanently deletes a project label from the workspace, removing it from any assigned projects, and returns the deleted label UUID.',
   })
-  async deleteProjectLabel(
+  async projectLabelDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

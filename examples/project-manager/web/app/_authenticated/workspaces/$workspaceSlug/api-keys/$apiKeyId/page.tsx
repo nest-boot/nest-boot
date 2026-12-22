@@ -4,9 +4,9 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { t } from "i18next";
 import { useCallback } from "react";
 
-import { REVOKE_WORKSPACE_API_KEY } from "@/graphql/mutations/revoke-workspace-api-key";
+import { WORKSPACE_API_KEY_REVOKE } from "@/graphql/mutations/workspace-api-key-revoke";
 import { graphql } from "@/gql";
-import { UPDATE_WORKSPACE_API_KEY } from "@/graphql/mutations/update-workspace-api-key";
+import { WORKSPACE_API_KEY_UPDATE } from "@/graphql/mutations/workspace-api-key-update";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
 import { useCreatedApiKey } from "@/app/_authenticated/contexts/created-api-key-context";
 import { ApiKeyFormPage } from "@/components/api-key-form-page";
@@ -147,8 +147,8 @@ function ApiKeyDetailsPage() {
   const { apiKey, permissionOptions } = Route.useRouteContext();
   const ability = useAbility();
   const router = useRouter();
-  const [revoke] = useMutation(REVOKE_WORKSPACE_API_KEY);
-  const [updateApiKey] = useMutation(UPDATE_WORKSPACE_API_KEY);
+  const [workspaceApiKeyRevoke] = useMutation(WORKSPACE_API_KEY_REVOKE);
+  const [workspaceApiKeyUpdate] = useMutation(WORKSPACE_API_KEY_UPDATE);
   const [loadNeighbors] = useLazyQuery(GET_WORKSPACE_API_KEY_NEIGHBORS, {
     fetchPolicy: "no-cache",
   });
@@ -234,11 +234,11 @@ function ApiKeyDetailsPage() {
         "revokedAt",
       )}
       onRevoke={async () => {
-        await revoke({ variables: { id: apiKey.id } });
+        await workspaceApiKeyRevoke({ variables: { id: apiKey.id } });
         await router.invalidate();
       }}
       onSave={async (_values, changes) => {
-        await updateApiKey({
+        await workspaceApiKeyUpdate({
           variables: {
             id: apiKey.id,
             input: changes,

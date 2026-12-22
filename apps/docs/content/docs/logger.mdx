@@ -47,11 +47,7 @@ import { Module } from "@nestjs/common";
 import { OrderModule } from "./order/order.module.js";
 
 @Module({
-  imports: [
-    ConfigModule,
-    LoggerModule.forRoot(),
-    OrderModule,
-  ],
+  imports: [ConfigModule, LoggerModule.forRoot(), OrderModule],
 })
 export class AppModule {}
 ```
@@ -125,7 +121,7 @@ import { EntityManager } from "@mikro-orm/core";
 import { Logger } from "@nest-boot/logger";
 import { Injectable } from "@nestjs/common";
 
-import type { CreateOrderInput } from "../dtos/create-order.input.js";
+import type { OrderCreateInput } from "../dtos/order-create.input.js";
 import type { Order } from "../entities/order.entity.js";
 import { OrderRepository } from "../repositories/order.repository.js";
 
@@ -137,7 +133,7 @@ export class OrderService {
     private readonly logger: Logger,
   ) {}
 
-  async createOrder(input: CreateOrderInput): Promise<Order> {
+  async createOrder(input: OrderCreateInput): Promise<Order> {
     const order = await this.em.transactional(async (em) => {
       const created = this.orderRepository.create({
         customerId: input.customerId,
@@ -204,17 +200,17 @@ export class OrderService {
 
 `LoggerModuleOptions` exposes a focused subset of `pino-http` options while keeping Pino internals encapsulated:
 
-| Option        | Type                            | Default                                                     | Description                                                                                                                                                      |
-| ------------- | ------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `redact` | `string[] \| redactOptions` | Built-in credential paths | Custom paths replace the entire default list. |
-| `depth` | `number` | `5` | Maximum serialization depth for objects and arrays, clamped to 0 through 10. |
-| `autoLogging` | `boolean \| AutoLoggingOptions` | Ignores `x-logging: false` when `NODE_ENV !== "production"` | Controls automatic `pino-http` HTTP request/response access logs.                                                                                                |
-| `genReqId`    | `(req, res) => ReqId`           | `() => RequestContext.id ?? randomUUID()`                   | Correlates `req.id` with the active `RequestContext.id`.                                                                                                         |
-| `enabled`     | `boolean`                       | `true`                                                      | Enables or silences all Pino output (useful in isolated unit tests).                                                                                             |
-| `formatters`  | `Formatters`                    | Pino defaults                                               | Custom Pino level, bindings, or log object formatters.                                                                                                           |
-| `serializers` | `Serializers` | Built-in `req` serializer | Removes the query and fragment from `req.url`. A custom `req` serializer replaces this behavior. |
-| `stream`      | `DestinationStream`             | `process.stdout`                                            | Destination stream for JSON log lines.                                                                                                                           |
-| `timestamp`   | `TimeFn \| boolean`             | `pino.stdTimeFunctions.epochTime`                           | Timestamp generator or `false` to omit `"time"`.                                                                                                                 |
+| Option        | Type                            | Default                                                     | Description                                                                                      |
+| ------------- | ------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `redact`      | `string[] \| redactOptions`     | Built-in credential paths                                   | Custom paths replace the entire default list.                                                    |
+| `depth`       | `number`                        | `5`                                                         | Maximum serialization depth for objects and arrays, clamped to 0 through 10.                     |
+| `autoLogging` | `boolean \| AutoLoggingOptions` | Ignores `x-logging: false` when `NODE_ENV !== "production"` | Controls automatic `pino-http` HTTP request/response access logs.                                |
+| `genReqId`    | `(req, res) => ReqId`           | `() => RequestContext.id ?? randomUUID()`                   | Correlates `req.id` with the active `RequestContext.id`.                                         |
+| `enabled`     | `boolean`                       | `true`                                                      | Enables or silences all Pino output (useful in isolated unit tests).                             |
+| `formatters`  | `Formatters`                    | Pino defaults                                               | Custom Pino level, bindings, or log object formatters.                                           |
+| `serializers` | `Serializers`                   | Built-in `req` serializer                                   | Removes the query and fragment from `req.url`. A custom `req` serializer replaces this behavior. |
+| `stream`      | `DestinationStream`             | `process.stdout`                                            | Destination stream for JSON log lines.                                                           |
+| `timestamp`   | `TimeFn \| boolean`             | `pino.stdTimeFunctions.epochTime`                           | Timestamp generator or `false` to omit `"time"`.                                                 |
 
 The defaults redact authorization headers, cookies, API keys, response `Set-Cookie` headers and common token, password, authorization code and signature fields in `req.query`. To cover custom headers such as `x-webhook-signature` and hide every header and query parameter, use `redact: ["req.headers.*", "res.headers.*", "req.query.*"]`.
 

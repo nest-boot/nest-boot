@@ -101,7 +101,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
     `,
     /* typescript */ `
       @InputType()
-      class CreateUserInput {
+      class UserCreateInput {
         @HideField()
         internalToken?: string;
       }

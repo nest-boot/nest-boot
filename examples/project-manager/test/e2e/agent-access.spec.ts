@@ -14,13 +14,13 @@ describe('Agent access (e2e)', () => {
   it('denies chat and conversation access to workspace and system keys', async () => {
     const owner = await createAuthenticatedUser('Agent access owner');
     const workspace = await createWorkspace(owner, 'Agent access');
-    const create = 'mutation { createAgentConversation { id } }';
+    const create = 'mutation { agentConversationCreate { id } }';
     const conversation = await ctx.gql(create, {
       cookies: owner.cookies,
       workspaceId: workspace.id,
     });
     expectNoGraphQLErrors(conversation);
-    const threadId = conversation.body.data.createAgentConversation
+    const threadId = conversation.body.data.agentConversationCreate
       .id as string;
     const member = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Human member',
@@ -36,7 +36,7 @@ describe('Agent access (e2e)', () => {
       [owner.user.id],
     );
     const system = await ctx.gql(
-      'mutation { createSystemApiKey(input: { name: "System agent", permissions: [WORKSPACE__READ_ANY] }) { apiKey } }',
+      'mutation { systemApiKeyCreate(input: { name: "System agent", permissions: [WORKSPACE__READ_ANY] }) { apiKey } }',
       { cookies: owner.cookies },
     );
     expectNoGraphQLErrors(system);
@@ -44,7 +44,7 @@ describe('Agent access (e2e)', () => {
     for (const bearerToken of [
       member.apiKey,
       service.apiKey,
-      system.body.data.createSystemApiKey.apiKey as string,
+      system.body.data.systemApiKeyCreate.apiKey as string,
     ]) {
       await request(ctx.baseUrl)
         .post('/agent/chat')

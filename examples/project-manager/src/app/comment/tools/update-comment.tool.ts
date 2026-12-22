@@ -6,14 +6,14 @@ import { z } from 'zod';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { UpdateCommentInput } from '../dtos/update-comment.input.js';
+import { CommentUpdateInput } from '../dtos/comment-update.input.js';
 import { Comment } from '../entities/comment.entity.js';
 import { commentToolResultSchema } from '../schemas/comment-tool-result.schema.js';
 import { CommentService } from '../services/comment.service.js';
 
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
-  input: toZodSchema(UpdateCommentInput).strict(),
+  input: toZodSchema(CommentUpdateInput).strict(),
 });
 
 @MastraAuthorize('update', Comment)

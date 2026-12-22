@@ -19,7 +19,7 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import { CycleConnection } from '../dtos/cycle.connection.js';
 import type { CycleConnectionArgs } from '../dtos/cycle-connection.args.js';
-import type { EnableCyclesInput } from '../dtos/enable-cycles.input.js';
+import type { CyclesEnableInput } from '../dtos/cycles-enable.input.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { CycleRepository } from '../repositories/cycle.repository.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
@@ -57,7 +57,7 @@ export class CycleService {
   @PreAuthorize('read', Cycle)
   async enable(
     workspace: Workspace | null,
-    input: EnableCyclesInput,
+    input: CyclesEnableInput,
   ): Promise<Cycle> {
     const current = requireWorkspace(workspace);
     authorize('update', current);
@@ -183,7 +183,7 @@ export class CycleService {
   private createCycle(
     workspace: string,
     number: number,
-    { startDate, durationWeeks }: EnableCyclesInput,
+    { startDate, durationWeeks }: CyclesEnableInput,
   ): Cycle {
     const cycle = this.cycleRepository.create({
       workspace,

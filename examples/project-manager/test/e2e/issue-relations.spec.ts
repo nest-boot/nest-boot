@@ -32,8 +32,8 @@ describe('Typed issue relations (e2e)', () => {
     input: Record<string, unknown>,
   ) => {
     const res = await gql(
-      `mutation ($input: CreateIssueInput!) {
-        createIssue(input: $input) {
+      `mutation ($input: IssueCreateInput!) {
+        issueCreate(input: $input) {
           id
           number
           title
@@ -43,7 +43,7 @@ describe('Typed issue relations (e2e)', () => {
       { ...scope, variables: { input } },
     );
     expectNoGraphQLErrors(res);
-    return res.body.data.createIssue as {
+    return res.body.data.issueCreate as {
       id: string;
       number: number;
       title: string;
@@ -59,11 +59,11 @@ describe('Typed issue relations (e2e)', () => {
     const foreignScope = { cookies: owner.cookies, workspaceId: foreign.id };
 
     const createDupState = await gql(
-      'mutation { createIssueStatus(input: { type: DUPLICATE, name: "Duplicate" }) { id type } }',
+      'mutation { issueStatusCreate(input: { type: DUPLICATE, name: "Duplicate" }) { id type } }',
       scope,
     );
     expectNoGraphQLErrors(createDupState);
-    const dupStatusId = createDupState.body.data.createIssueStatus.id as string;
+    const dupStatusId = createDupState.body.data.issueStatusCreate.id as string;
 
     const statuses = await workspaceIssueStatuses(scope);
     const [foreignStatus] = await workspaceIssueStatuses(foreignScope);
@@ -95,8 +95,8 @@ describe('Typed issue relations (e2e)', () => {
       priority: 1,
     });
 
-    const createRelationMutation = `mutation ($input: CreateIssueRelationInput!) {
-      createIssueRelation(input: $input) {
+    const createRelationMutation = `mutation ($input: IssueRelationCreateInput!) {
+      issueRelationCreate(input: $input) {
         id
         type
         issue { id status { id type } canceledAt }
@@ -104,8 +104,8 @@ describe('Typed issue relations (e2e)', () => {
       }
     }`;
 
-    const updateRelationMutation = `mutation ($id: ID!, $input: UpdateIssueRelationInput!) {
-      updateIssueRelation(id: $id, input: $input) {
+    const updateRelationMutation = `mutation ($id: ID!, $input: IssueRelationUpdateInput!) {
+      issueRelationUpdate(id: $id, input: $input) {
         id
         type
         issue { id status { id type } canceledAt }
@@ -138,8 +138,8 @@ describe('Typed issue relations (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(blocksRes);
-    const abRelationId = blocksRes.body.data.createIssueRelation.id as string;
-    expect(blocksRes.body.data.createIssueRelation).toMatchObject({
+    const abRelationId = blocksRes.body.data.issueRelationCreate.id as string;
+    expect(blocksRes.body.data.issueRelationCreate).toMatchObject({
       type: 'BLOCKS',
       issue: { id: issueA.id },
       relatedIssue: { id: issueB.id },
@@ -158,7 +158,7 @@ describe('Typed issue relations (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(flippedAb);
-    expect(flippedAb.body.data.updateIssueRelation).toMatchObject({
+    expect(flippedAb.body.data.issueRelationUpdate).toMatchObject({
       id: abRelationId,
       type: 'BLOCKS',
       issue: { id: issueB.id },
@@ -215,8 +215,8 @@ describe('Typed issue relations (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(relAdRes);
-    const adRelationId = relAdRes.body.data.createIssueRelation.id as string;
-    expect(relAdRes.body.data.createIssueRelation).toMatchObject({
+    const adRelationId = relAdRes.body.data.issueRelationCreate.id as string;
+    expect(relAdRes.body.data.issueRelationCreate).toMatchObject({
       id: adRelationId,
       type: 'RELATED',
       issue: { id: issueA.id },
@@ -263,7 +263,7 @@ describe('Typed issue relations (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(dupUpdateRes);
-    expect(dupUpdateRes.body.data.updateIssueRelation).toMatchObject({
+    expect(dupUpdateRes.body.data.issueRelationUpdate).toMatchObject({
       id: adRelationId,
       type: 'DUPLICATE',
       issue: {
@@ -369,7 +369,7 @@ describe('Typed issue relations (e2e)', () => {
     // Reopening a duplicate issue into a non-duplicate status clears its DUPLICATE relation
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }',
         {
           ...scope,
           variables: { id: issueD.id, input: { statusId: todoStatus.id } },
@@ -395,16 +395,16 @@ describe('Typed issue relations (e2e)', () => {
 
     // deleteIssueRelation deletes a relation cleanly even after one endpoint is archived
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { archiveIssue(id: $id) { id } }', {
+      await gql('mutation ($id: ID!) { issueArchive(id: $id) { id } }', {
         ...scope,
         variables: { id: issueB.id },
       }),
     );
     const delRel = await gql(
-      'mutation ($id: ID!) { deleteIssueRelation(id: $id) }',
+      'mutation ($id: ID!) { issueRelationDelete(id: $id) }',
       { ...scope, variables: { id: abRelationId } },
     );
     expectNoGraphQLErrors(delRel);
-    expect(delRel.body.data.deleteIssueRelation).toBe(abRelationId);
+    expect(delRel.body.data.issueRelationDelete).toBe(abRelationId);
   });
 });

@@ -22,7 +22,7 @@ test("reorders issues by dragging or using row controls", async ({ page }) => {
   for (const title of ["First task", "Second task", "Third task"]) {
     await graphqlRequest(
       page.request,
-      "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+      "mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }",
       { input: { title, statusId, priority: 0 } },
       headers,
     );

@@ -27,32 +27,32 @@ describe('Workspace custom views (e2e)', () => {
     });
     const scope = { bearerToken: apiKey, workspaceId: workspace.id };
     const created = await gql(
-      'mutation { createWorkspaceCustomView(input: { resourceType: PROJECT, name: "Mine", definition: {} }) { id shared } }',
+      'mutation { workspaceCustomViewCreate(input: { resourceType: PROJECT, name: "Mine", definition: {} }) { id shared } }',
       scope,
     );
     expect(
-      created.body.data?.createWorkspaceCustomView.shared,
+      created.body.data?.workspaceCustomViewCreate.shared,
       created.text,
     ).toBe(false);
-    const id = created.body.data.createWorkspaceCustomView.id;
+    const id = created.body.data.workspaceCustomViewCreate.id;
     const reader = { ...scope, variables: { id } };
     const updated = await gql(
-      'mutation($id: ID!) { updateWorkspaceCustomView(input: { id: $id, name: "Updated" }) { name } }',
+      'mutation($id: ID!) { workspaceCustomViewUpdate(input: { id: $id, name: "Updated" }) { name } }',
       reader,
     );
-    expect(updated.body.data?.updateWorkspaceCustomView.name).toBe('Updated');
+    expect(updated.body.data?.workspaceCustomViewUpdate.name).toBe('Updated');
     const denied = await gql(
-      'mutation($id: ID!) { updateWorkspaceCustomView(input: { id: $id, shared: true }) { shared } }',
+      'mutation($id: ID!) { workspaceCustomViewUpdate(input: { id: $id, shared: true }) { shared } }',
       reader,
     );
     expect(denied.body.errors?.[0]?.extensions.code, denied.text).toBe(
       'FORBIDDEN',
     );
     const deleted = await gql(
-      'mutation($id: ID!) { deleteWorkspaceCustomView(id: $id) }',
+      'mutation($id: ID!) { workspaceCustomViewDelete(id: $id) }',
       reader,
     );
-    expect(deleted.body.data?.deleteWorkspaceCustomView).toBe(id);
+    expect(deleted.body.data?.workspaceCustomViewDelete).toBe(id);
   });
 
   it('applies an Issue view to root lists, counts and project issues, preserving project scope and filter costs', async () => {
@@ -61,7 +61,7 @@ describe('Workspace custom views (e2e)', () => {
     const scope = { workspaceId: home.id, cookies: owner.cookies };
     const save = async (definition: Record<string, unknown>) => {
       const result = await gql(
-        'mutation($input: CreateWorkspaceCustomViewInput!) { createWorkspaceCustomView(input: $input) { id } }',
+        'mutation($input: WorkspaceCustomViewCreateInput!) { workspaceCustomViewCreate(input: $input) { id } }',
         {
           ...scope,
           variables: {
@@ -70,7 +70,7 @@ describe('Workspace custom views (e2e)', () => {
         },
       );
       expectNoGraphQLErrors(result);
-      return result.body.data.createWorkspaceCustomView.id as string;
+      return result.body.data.workspaceCustomViewCreate.id as string;
     };
     const savedFilter = { priority: { $in: [1, 2] } };
     const requestFilter = { priority: { $gt: 0 } };
@@ -99,7 +99,7 @@ describe('Workspace custom views (e2e)', () => {
       direct.body.extensions.cost.actualQueryCost,
     );
     const projects = await gql(
-      'mutation { a: createProject(input: { name: "A" }) { id } b: createProject(input: { name: "B" }) { id } }',
+      'mutation { a: projectCreate(input: { name: "A" }) { id } b: projectCreate(input: { name: "B" }) { id } }',
       scope,
     );
     expectNoGraphQLErrors(projects);
@@ -107,7 +107,7 @@ describe('Workspace custom views (e2e)', () => {
     const [status] = await workspaceIssueStatuses(scope);
     const createIssue = async (project: string, priority: number) => {
       const result = await gql(
-        'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+        'mutation($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
         {
           ...scope,
           variables: {
@@ -121,7 +121,7 @@ describe('Workspace custom views (e2e)', () => {
         },
       );
       expectNoGraphQLErrors(result);
-      return result.body.data.createIssue.id as string;
+      return result.body.data.issueCreate.id as string;
     };
     const match = await createIssue(projectId, 2);
     await createIssue(projectId, 3);
@@ -179,10 +179,10 @@ describe('Workspace custom views (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     const created = await gql(
       `mutation {
-        alpha: createProject(input: { name: "Alpha", priority: 1 }) { id }
-        beta: createProject(input: { name: "Beta", priority: 1 }) { id }
-        other: createProject(input: { name: "Gamma", priority: 2 }) { id }
-        view: createWorkspaceCustomView(input: {
+        alpha: projectCreate(input: { name: "Alpha", priority: 1 }) { id }
+        beta: projectCreate(input: { name: "Beta", priority: 1 }) { id }
+        other: projectCreate(input: { name: "Gamma", priority: 2 }) { id }
+        view: workspaceCustomViewCreate(input: {
           resourceType: PROJECT
           name: "Priority one"
           definition: { filter: { priority: 1 }, orderBy: { field: "NAME", direction: DESC } }
@@ -241,9 +241,9 @@ describe('Workspace custom views (e2e)', () => {
     const standalone = await readyImage('standalone.png', 'image/png');
 
     const setup = await gql(
-      `mutation ($input: CreateIssueInput!) {
-        createIssue(input: $input) { id }
-        createWorkspaceCustomView(input: {
+      `mutation ($input: IssueCreateInput!) {
+        issueCreate(input: $input) { id }
+        workspaceCustomViewCreate(input: {
           resourceType: WORKSPACE_FILE
           name: "PNG files"
           definition: { filter: { mime_type: "image/png" }, orderBy: { field: "FILENAME", direction: ASC } }
@@ -275,8 +275,8 @@ describe('Workspace custom views (e2e)', () => {
       {
         ...scope,
         variables: {
-          issue: setup.body.data.createIssue.id,
-          view: setup.body.data.createWorkspaceCustomView.id,
+          issue: setup.body.data.issueCreate.id,
+          view: setup.body.data.workspaceCustomViewCreate.id,
         },
       },
     );

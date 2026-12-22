@@ -26,8 +26,8 @@ import { IssueService } from '@/app/issue/services/issue.service.js';
 
 import { CommentConnection } from '../dtos/comment.connection.js';
 import type { CommentConnectionArgs } from '../dtos/comment-connection.args.js';
-import type { CreateCommentInput } from '../dtos/create-comment.input.js';
-import type { UpdateCommentInput } from '../dtos/update-comment.input.js';
+import type { CommentCreateInput } from '../dtos/comment-create.input.js';
+import type { CommentUpdateInput } from '../dtos/comment-update.input.js';
 import { Comment } from '../entities/comment.entity.js';
 import { CommentRepository } from '../repositories/comment.repository.js';
 
@@ -71,7 +71,7 @@ export class CommentService {
   }
 
   @PreAuthorize('create', Comment)
-  async create(workspace: Workspace | null, input: CreateCommentInput) {
+  async create(workspace: Workspace | null, input: CommentCreateInput) {
     const current = requireWorkspace(workspace);
     const actor = getAuditActor();
     if (!actor) {
@@ -114,7 +114,7 @@ export class CommentService {
   async update(
     workspace: Workspace | null,
     id: string,
-    input: UpdateCommentInput,
+    input: CommentUpdateInput,
   ): Promise<Comment> {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(

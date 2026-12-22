@@ -6,14 +6,14 @@ import { z } from 'zod';
 
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
-import { CreateIssueStatusInput } from '../dtos/create-issue-status.input.js';
+import { IssueStatusCreateInput } from '../dtos/issue-status-create.input.js';
 import { IssueStatusService } from '../services/issue-status.service.js';
 import {
   issueStatusToolResultSchema,
   toIssueStatusToolResult,
 } from '../utils/to-issue-status-tool-result.util.js';
 
-const inputSchema = toZodSchema(CreateIssueStatusInput).strict();
+const inputSchema = toZodSchema(IssueStatusCreateInput).strict();
 
 @MastraAuthorize('update', Workspace)
 @Injectable()

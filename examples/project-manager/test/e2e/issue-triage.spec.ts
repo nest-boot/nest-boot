@@ -15,11 +15,11 @@ describe('Workspace issue triage (e2e)', () => {
   } = createWorkspaceAuthHelpers(ctx);
 
   const enable =
-    'mutation { createIssueStatus(input: {type: TRIAGE, name: "Incoming"}) { id } }';
+    'mutation { issueStatusCreate(input: {type: TRIAGE, name: "Incoming"}) { id } }';
   const submit =
-    'mutation { createIssue(input: {title: "Inbound report"}) { id number } }';
-  const decide = `mutation ($id: ID!, $input: TriageIssueInput!) {
-    triageIssue(id: $id, input: $input) {
+    'mutation { issueCreate(input: {title: "Inbound report"}) { id number } }';
+  const decide = `mutation ($id: ID!, $input: IssueTriageInput!) {
+    issueTriage(id: $id, input: $input) {
       id status { type } triageSnoozedUntil canceledAt
     }
   }`;
@@ -42,14 +42,14 @@ describe('Workspace issue triage (e2e)', () => {
     const [backlog] = await workspaceIssueStatuses(scope);
     expectNoGraphQLErrors(await gql(enable, scope));
     const explicit = await gql(
-      'mutation ($id: ID!) { createIssue(input: {title: "Explicit", statusId: $id}) { id status { type } } }',
+      'mutation ($id: ID!) { issueCreate(input: {title: "Explicit", statusId: $id}) { id status { type } } }',
       {
         ...scope,
         variables: { id: backlog.id },
       },
     );
     expectNoGraphQLErrors(explicit);
-    expect(explicit.body.data.createIssue.status.type).toBe('BACKLOG');
+    expect(explicit.body.data.issueCreate.status.type).toBe('BACKLOG');
     const writer = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Intake integration',
       permissions: ['ISSUE__WRITE'],
@@ -60,8 +60,8 @@ describe('Workspace issue triage (e2e)', () => {
       bearerToken: writer.apiKey,
     });
     expectNoGraphQLErrors(inbound);
-    const id = inbound.body.data.createIssue.id as string;
-    expect(inbound.body.data.createIssue.number).toBe(2);
+    const id = inbound.body.data.issueCreate.id as string;
+    expect(inbound.body.data.issueCreate.number).toBe(2);
     const inbox = await gql(queues, scope);
     expectNoGraphQLErrors(inbox);
     expect(inbox.body.data.ready.edges).toEqual([{ node: { id } }]);
@@ -83,7 +83,7 @@ describe('Workspace issue triage (e2e)', () => {
 
     const accepted = await gql(decide, { ...scope, variables });
     expectNoGraphQLErrors(accepted);
-    expect(accepted.body.data.triageIssue).toMatchObject({
+    expect(accepted.body.data.issueTriage).toMatchObject({
       status: { type: 'BACKLOG' },
       canceledAt: null,
     });
@@ -98,7 +98,7 @@ describe('Workspace issue triage (e2e)', () => {
         id,
         input: {
           action: 'DUPLICATE',
-          relatedIssueId: explicit.body.data.createIssue.id,
+          relatedIssueId: explicit.body.data.issueCreate.id,
         },
       },
     });
@@ -113,7 +113,7 @@ describe('Workspace issue triage (e2e)', () => {
     expectNoGraphQLErrors(await gql(enable, scope));
     const created = await gql(submit, scope);
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createIssue.id as string;
+    const id = created.body.data.issueCreate.id as string;
     const review = (input: Record<string, unknown>) =>
       gql(decide, { ...scope, variables: { id, input } });
     const until = new Date(Date.now() + 86_400_000).toISOString();
@@ -131,7 +131,7 @@ describe('Workspace issue triage (e2e)', () => {
     const snooze = { action: 'SNOOZE', until };
     const snoozed = await review(snooze);
     expectNoGraphQLErrors(snoozed);
-    expect(snoozed.body.data.triageIssue).toMatchObject({
+    expect(snoozed.body.data.issueTriage).toMatchObject({
       status: { type: 'TRIAGE' },
       triageSnoozedUntil: until,
     });
@@ -153,11 +153,11 @@ describe('Workspace issue triage (e2e)', () => {
       triageSnoozedUntil: until,
     });
     const edited = await gql(
-      'mutation ($id: ID!) { updateIssue(id: $id, input: {title: "Edited"}) { triageSnoozedUntil } }',
+      'mutation ($id: ID!) { issueUpdate(id: $id, input: {title: "Edited"}) { triageSnoozedUntil } }',
       { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(edited);
-    expect(edited.body.data.updateIssue.triageSnoozedUntil).toBe(until);
+    expect(edited.body.data.issueUpdate.triageSnoozedUntil).toBe(until);
     // Move the deadline into the past without changing the server clock.
     await ctx.migrationOrm.em.execute(
       "update issue set triage_snoozed_until = now() - interval '1 second' where id = ?",
@@ -169,7 +169,7 @@ describe('Workspace issue triage (e2e)', () => {
     expectNoGraphQLErrors(await review(snooze));
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!) { createComment(input: {issueId: $id, body: "More detail"}) { id } }',
+        'mutation ($id: ID!) { commentCreate(input: {issueId: $id, body: "More detail"}) { id } }',
         { ...scope, variables: { id } },
       ),
     );
@@ -177,7 +177,7 @@ describe('Workspace issue triage (e2e)', () => {
     expectNoGraphQLErrors(await review(snooze));
     const declined = await review({ action: 'DECLINE' });
     expectNoGraphQLErrors(declined);
-    expect(declined.body.data.triageIssue).toMatchObject({
+    expect(declined.body.data.issueTriage).toMatchObject({
       status: { type: 'CANCELED' },
       canceledAt: expect.any(String),
       triageSnoozedUntil: null,
@@ -193,7 +193,7 @@ describe('Workspace issue triage (e2e)', () => {
     expectNoGraphQLErrors(enabled);
     const created = await gql(submit, scope);
     expectNoGraphQLErrors(created);
-    const id = created.body.data.createIssue.id as string;
+    const id = created.body.data.issueCreate.id as string;
     const until = new Date(Date.now() + 86_400_000).toISOString();
     expectNoGraphQLErrors(
       await gql(decide, {
@@ -203,14 +203,14 @@ describe('Workspace issue triage (e2e)', () => {
     );
     for (const statusId of [
       backlog.id,
-      enabled.body.data.createIssueStatus.id,
+      enabled.body.data.issueStatusCreate.id,
     ]) {
       const updated = await gql(
-        'mutation ($id: ID!, $statusId: ID!) { updateIssue(id: $id, input: {statusId: $statusId}) { triageSnoozedUntil } }',
+        'mutation ($id: ID!, $statusId: ID!) { issueUpdate(id: $id, input: {statusId: $statusId}) { triageSnoozedUntil } }',
         { ...scope, variables: { id, statusId } },
       );
       expectNoGraphQLErrors(updated);
-      expect(updated.body.data.updateIssue.triageSnoozedUntil).toBeNull();
+      expect(updated.body.data.issueUpdate.triageSnoozedUntil).toBeNull();
     }
     const results = await Promise.all(
       ['ACCEPT', 'DECLINE'].map((action) =>
@@ -218,7 +218,7 @@ describe('Workspace issue triage (e2e)', () => {
       ),
     );
     expect(
-      results.filter((result) => result.body.data?.triageIssue),
+      results.filter((result) => result.body.data?.issueTriage),
     ).toHaveLength(1);
     expect(
       results.filter(
@@ -234,8 +234,8 @@ describe('Workspace issue triage (e2e)', () => {
     expectNoGraphQLErrors(await gql(enable, scope));
     const source = await gql(submit, scope);
     const target = await gql(submit, scope);
-    const id = source.body.data.createIssue.id as string;
-    const relatedIssueId = target.body.data.createIssue.id as string;
+    const id = source.body.data.issueCreate.id as string;
+    const relatedIssueId = target.body.data.issueCreate.id as string;
     const markDuplicate = () =>
       gql(decide, {
         ...scope,
@@ -254,7 +254,7 @@ describe('Workspace issue triage (e2e)', () => {
     );
     const marked = await markDuplicate();
     expectNoGraphQLErrors(marked);
-    expect(marked.body.data.triageIssue.status.type).toBe('CANCELED');
+    expect(marked.body.data.issueTriage.status.type).toBe('CANCELED');
     const linked = await gql(
       'query ($id: ID!) { issue(id: $id) { relations(first: 1) { edges { node { type relatedIssue { id } } } } } }',
       { ...scope, variables: { id } },
@@ -265,7 +265,7 @@ describe('Workspace issue triage (e2e)', () => {
       relatedIssue: { id: relatedIssueId },
     });
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { archiveIssue(id: $id) { id } }', {
+      await gql('mutation ($id: ID!) { issueArchive(id: $id) { id } }', {
         ...scope,
         variables: { id: relatedIssueId },
       }),

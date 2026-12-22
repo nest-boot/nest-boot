@@ -8,10 +8,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import type { CreateUserCustomViewInput } from "../dtos/create-user-custom-view.input.js";
-import type { UpdateUserCustomViewInput } from "../dtos/update-user-custom-view.input.js";
 import { UserCustomViewConnection } from "../dtos/user-custom-view.connection.js";
 import type { UserCustomViewConnectionArgs } from "../dtos/user-custom-view-connection.args.js";
+import type { UserCustomViewCreateInput } from "../dtos/user-custom-view-create.input.js";
+import type { UserCustomViewUpdateInput } from "../dtos/user-custom-view-update.input.js";
 import type { UserCustomView } from "../entities/user-custom-view.entity.js";
 import { UserCustomViewRepository } from "../repositories/user-custom-view.repository.js";
 import { CustomViewRegistryService } from "./custom-view-registry.service.js";
@@ -57,7 +57,7 @@ export class UserCustomViewService {
     return view;
   }
 
-  async create(input: CreateUserCustomViewInput) {
+  async create(input: UserCustomViewCreateInput) {
     const fields = this.customViewRegistryService.fields(
       "user",
       input.resourceType,
@@ -91,7 +91,7 @@ export class UserCustomViewService {
     return view;
   }
 
-  async update(input: UpdateUserCustomViewInput) {
+  async update(input: UserCustomViewUpdateInput) {
     return await this.em.transactional(
       async () => {
         const view = await this.lock(input.id);

@@ -22,12 +22,12 @@ import { IssueService } from '@/app/issue/services/issue.service.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 
-import type { CreateIssueAttachmentInput } from '../dtos/create-issue-attachment.input.js';
-import type { CreateProjectAttachmentInput } from '../dtos/create-project-attachment.input.js';
 import { IssueAttachmentConnection } from '../dtos/issue-attachment.connection.js';
 import type { IssueAttachmentConnectionArgs } from '../dtos/issue-attachment-connection.args.js';
+import type { IssueAttachmentCreateInput } from '../dtos/issue-attachment-create.input.js';
 import { ProjectAttachmentConnection } from '../dtos/project-attachment.connection.js';
 import type { ProjectAttachmentConnectionArgs } from '../dtos/project-attachment-connection.args.js';
+import type { ProjectAttachmentCreateInput } from '../dtos/project-attachment-create.input.js';
 import type { Attachment } from '../entities/attachment.entity.js';
 import { IssueAttachmentRepository } from '../repositories/issue-attachment.repository.js';
 import { ProjectAttachmentRepository } from '../repositories/project-attachment.repository.js';
@@ -104,7 +104,7 @@ export class AttachmentService {
   @PreAuthorize('update', Issue)
   async createIssueAttachment(
     workspace: Workspace | null,
-    input: CreateIssueAttachmentInput,
+    input: IssueAttachmentCreateInput,
   ) {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(
@@ -131,7 +131,7 @@ export class AttachmentService {
   @PreAuthorize('update', Project)
   async createProjectAttachment(
     workspace: Workspace | null,
-    input: CreateProjectAttachmentInput,
+    input: ProjectAttachmentCreateInput,
   ) {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(

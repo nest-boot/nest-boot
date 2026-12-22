@@ -79,7 +79,7 @@ test.describe("workspace management", () => {
       headers,
       data: {
         query:
-          "mutation($id: ID!, $input: UpdateWorkspaceMemberInput!) { updateWorkspaceMember(id: $id, input: $input) { id } }",
+          "mutation($id: ID!, $input: WorkspaceMemberUpdateInput!) { workspaceMemberUpdate(id: $id, input: $input) { id } }",
         variables: {
           id: currentWorkspaceMember.id,
           input: { status: "DISABLED", name: "Should not be saved" },
@@ -159,7 +159,7 @@ test.describe("workspace management", () => {
           (response) =>
             response.url().endsWith("/graphql") &&
             response.request().postDataJSON()?.operationName ===
-              "setWorkspaceMemberRolesFromWorkspaceMemberRoute",
+              "workspaceMemberRolesSetFromWorkspaceMemberRoute",
         ),
         saveRoles.click(),
       ]);
@@ -224,7 +224,7 @@ test.describe("workspace management", () => {
           response
             .request()
             .postData()
-            ?.includes("leaveWorkspaceFromSettingsRoute") === true,
+            ?.includes("workspaceLeaveFromSettingsRoute") === true,
       );
       await page
         .getByRole("alertdialog")
@@ -232,8 +232,8 @@ test.describe("workspace management", () => {
         .click();
       const leaveResult = await (await leaveResponse).json();
       expect(leaveResult.errors).toBeUndefined();
-      expect(leaveResult.data.leaveWorkspace).toEqual({
-        __typename: "LeaveWorkspacePayload",
+      expect(leaveResult.data.workspaceLeave).toEqual({
+        __typename: "WorkspaceLeavePayload",
         memberId: expect.any(String),
       });
       await expect(page).toHaveURL(/\/user\/workspaces(?:\?.*)?$/);

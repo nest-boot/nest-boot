@@ -71,9 +71,9 @@ describe('Agent conversations and skills (e2e)', () => {
     const foreignScope = { ...ownerScope, workspaceId: foreign.id };
     const fields =
       'id instructions member { id } createdBy { id } lastModifiedBy { id }';
-    const create = `mutation ($input: CreateAgentSkillInput!) { createAgentSkill(input: $input) { ${fields} } }`;
-    const update = `mutation ($id: ID!, $input: UpdateAgentSkillInput!) { updateAgentSkill(id: $id, input: $input) { ${fields} } }`;
-    const remove = 'mutation ($id: ID!) { deleteAgentSkill(id: $id) }';
+    const create = `mutation ($input: AgentSkillCreateInput!) { agentSkillCreate(input: $input) { ${fields} } }`;
+    const update = `mutation ($id: ID!, $input: AgentSkillUpdateInput!) { agentSkillUpdate(id: $id, input: $input) { ${fields} } }`;
+    const remove = 'mutation ($id: ID!) { agentSkillDelete(id: $id) }';
     const input = {
       name: 'issue-writing',
       title: 'Issue writing',
@@ -85,16 +85,16 @@ describe('Agent conversations and skills (e2e)', () => {
       variables: { input: { ...input, shared: true } },
     });
     expectNoGraphQLErrors(shared);
-    expect(shared.body.data.createAgentSkill.member).toBeNull();
-    const sharedId = shared.body.data.createAgentSkill.id as string;
+    expect(shared.body.data.agentSkillCreate.member).toBeNull();
+    const sharedId = shared.body.data.agentSkillCreate.id as string;
     const personalInput = { ...input, instructions: '# Personal checklist' };
     const personal = await gql(create, {
       ...memberScope,
       variables: { input: personalInput },
     });
     expectNoGraphQLErrors(personal);
-    const personalId = personal.body.data.createAgentSkill.id as string;
-    expect(personal.body.data.createAgentSkill).toEqual({
+    const personalId = personal.body.data.agentSkillCreate.id as string;
+    expect(personal.body.data.agentSkillCreate).toEqual({
       id: personalId,
       member: { id: member.id },
       createdBy: { id: member.id },
@@ -190,7 +190,7 @@ describe('Agent conversations and skills (e2e)', () => {
       variables: { id: personalId, input: { instructions } },
     });
     expectNoGraphQLErrors(changed);
-    expect(changed.body.data.updateAgentSkill).toMatchObject({
+    expect(changed.body.data.agentSkillUpdate).toMatchObject({
       instructions,
       member: { id: member.id },
     });
@@ -204,7 +204,7 @@ describe('Agent conversations and skills (e2e)', () => {
     expectNoGraphQLErrors(added);
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!) { removeWorkspaceMember(id: $id) { id } }',
+        'mutation ($id: ID!) { workspaceMemberRemove(id: $id) { id } }',
         { ...ownerScope, variables: { id: member.id } },
       ),
     );
@@ -229,15 +229,15 @@ describe('Agent conversations and skills (e2e)', () => {
       'x-workspace': workspace.id,
     };
     const ownerScope = { cookies: owner.cookies, workspaceId: workspace.id };
-    const create = `mutation { createAgentConversation { id title } }`;
+    const create = `mutation { agentConversationCreate { id title } }`;
     const [first, second] = await Promise.all([
       gql(create, ownerScope),
       gql(create, ownerScope),
     ]);
     expectNoGraphQLErrors(first);
     expectNoGraphQLErrors(second);
-    const firstId = first.body.data.createAgentConversation.id as string;
-    const secondId = second.body.data.createAgentConversation.id as string;
+    const firstId = first.body.data.agentConversationCreate.id as string;
+    const secondId = second.body.data.agentConversationCreate.id as string;
     expect(firstId).toMatch(uuidV7);
     expect(secondId).toMatch(uuidV7);
     expect(firstId).not.toBe(secondId);

@@ -14,9 +14,9 @@ describe("AdminSessionResolver", () => {
       revokeUserSessions: vi.fn().mockRejectedValue(new NotFoundException()),
     });
     await expect(
-      resolver.revokeSession("missing", "session-1"),
+      resolver.sessionRevoke("missing", "session-1"),
     ).rejects.toBeInstanceOf(NotFoundException);
-    await expect(resolver.revokeUserSessions("missing")).rejects.toBeInstanceOf(
+    await expect(resolver.userSessionsRevoke("missing")).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(sessionService.revokeSession).toHaveBeenCalledWith(
@@ -31,12 +31,12 @@ describe("AdminSessionResolver", () => {
     const { resolver, sessionService } = createResolver({
       revokeUserSessions: vi.fn(async () => 0),
     });
-    await expect(resolver.revokeUserSessions(user.id)).resolves.toBe(true);
+    await expect(resolver.userSessionsRevoke(user.id)).resolves.toBe(true);
     expect(sessionService.revokeUserSessions).toHaveBeenCalledWith(user.id);
     sessionService.revokeUserSessions.mockRejectedValueOnce(
       new ForbiddenException(),
     );
-    await expect(resolver.revokeUserSessions(user.id)).rejects.toBeInstanceOf(
+    await expect(resolver.userSessionsRevoke(user.id)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
@@ -46,7 +46,7 @@ describe("AdminSessionResolver", () => {
       { setSessionCookie: vi.fn() },
       { stopImpersonatingSession: vi.fn(async () => null) },
     );
-    await expect(resolver.stopImpersonating()).resolves.toBeNull();
+    await expect(resolver.userImpersonationStop()).resolves.toBeNull();
     expect(sessionService.setSessionCookie).not.toHaveBeenCalled();
   });
 
@@ -63,7 +63,7 @@ describe("AdminSessionResolver", () => {
       revokeSession: vi.fn(async () => true),
     });
 
-    await expect(resolver.revokeSession(user.id, session.id)).resolves.toBe(
+    await expect(resolver.sessionRevoke(user.id, session.id)).resolves.toBe(
       true,
     );
     expect(sessionService.revokeSession).toHaveBeenCalledWith(
@@ -85,13 +85,15 @@ describe("AdminSessionResolver", () => {
       },
     );
 
-    await expect(resolver.impersonateUser(target.id)).resolves.toBe(target);
+    await expect(resolver.userImpersonationStart(target.id)).resolves.toBe(
+      target,
+    );
     expect(adminUserService.impersonateUserSession).toHaveBeenCalledWith(
       target.id,
     );
     expect(sessionService.setSessionCookie).not.toHaveBeenCalled();
 
-    await expect(resolver.stopImpersonating()).resolves.toBe(administrator);
+    await expect(resolver.userImpersonationStop()).resolves.toBe(administrator);
     expect(adminUserService.stopImpersonatingSession).toHaveBeenCalledWith();
   });
 });

@@ -9,11 +9,11 @@ import { graphql } from "@/gql";
 import { workspaceRequest } from "../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { IssueRelationForm } from "../issues/$issueId/components/issue-relation-form";
-import type { TriageIssueInput } from "@/gql/graphql";
+import type { IssueTriageInput } from "@/gql/graphql";
 
-const decisionMutation = graphql(`
-  mutation TriageIssue($id: ID!, $input: TriageIssueInput!) {
-    triageIssue(id: $id, input: $input) {
+const issueTriageMutation = graphql(`
+  mutation IssueTriage($id: ID!, $input: IssueTriageInput!) {
+    issueTriage(id: $id, input: $input) {
       id
     }
   }
@@ -34,15 +34,15 @@ export function TriageActions({
   const [until, setUntil] = useState("");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [decide] = useMutation(decisionMutation, {
+  const [issueTriage] = useMutation(issueTriageMutation, {
     context: workspaceRequest(workspace.slug),
   });
 
-  async function apply(input: TriageIssueInput) {
+  async function apply(input: IssueTriageInput) {
     setPending(true);
     setFailed(false);
     try {
-      await decide({ variables: { id: issueId, input } });
+      await issueTriage({ variables: { id: issueId, input } });
       setMode(null);
     } catch {
       setFailed(true);
@@ -58,7 +58,7 @@ export function TriageActions({
         issueId={issueId}
         relation={null}
         onDuplicate={async (relatedIssueId) => {
-          await decide({
+          await issueTriage({
             variables: {
               id: issueId,
               input: { action: "DUPLICATE", relatedIssueId },

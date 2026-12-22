@@ -16,15 +16,15 @@ import { filterPermissionValues } from "../../common/utils/filter-permission-val
 import { User } from "../../core/entities/user.entity.js";
 import { AuthWorkspaceMember } from "../decorators/auth-workspace-member.decorator.js";
 import { SelectedWorkspace } from "../decorators/selected-workspace.decorator.js";
-import { AddWorkspaceMemberInput } from "../dtos/add-workspace-member.input.js";
-import { AddWorkspaceMemberPayload } from "../dtos/add-workspace-member-payload.object.js";
-import { RemoveWorkspaceMemberPayload } from "../dtos/remove-workspace-member-payload.object.js";
-import { SetWorkspaceMemberPermissionsInput } from "../dtos/set-workspace-member-permissions.input.js";
-import { SetWorkspaceMemberPermissionsPayload } from "../dtos/set-workspace-member-permissions-payload.object.js";
-import { SetWorkspaceMemberRolesInput } from "../dtos/set-workspace-member-roles.input.js";
-import { SetWorkspaceMemberRolesPayload } from "../dtos/set-workspace-member-roles-payload.object.js";
-import { UpdateWorkspaceMemberInput } from "../dtos/update-workspace-member.input.js";
-import { UpdateWorkspaceMemberPayload } from "../dtos/update-workspace-member-payload.object.js";
+import { WorkspaceMemberAddInput } from "../dtos/workspace-member-add.input.js";
+import { WorkspaceMemberAddPayload } from "../dtos/workspace-member-add-payload.object.js";
+import { WorkspaceMemberPermissionsSetInput } from "../dtos/workspace-member-permissions-set.input.js";
+import { WorkspaceMemberPermissionsSetPayload } from "../dtos/workspace-member-permissions-set-payload.object.js";
+import { WorkspaceMemberRemovePayload } from "../dtos/workspace-member-remove-payload.object.js";
+import { WorkspaceMemberRolesSetInput } from "../dtos/workspace-member-roles-set.input.js";
+import { WorkspaceMemberRolesSetPayload } from "../dtos/workspace-member-roles-set-payload.object.js";
+import { WorkspaceMemberUpdateInput } from "../dtos/workspace-member-update.input.js";
+import { WorkspaceMemberUpdatePayload } from "../dtos/workspace-member-update-payload.object.js";
 import { WorkspacePermissionOption } from "../dtos/workspace-permission-option.object.js";
 import { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
@@ -140,18 +140,18 @@ export class WorkspaceMemberResolver {
    * @param input - Input for adding a member.
    * @returns Newly created member identifier.
    */
-  @Mutation(() => AddWorkspaceMemberPayload, {
+  @Mutation(() => WorkspaceMemberAddPayload, {
     description:
       "Directly adds an existing user (by email) or creates a service-account member in the selected workspace.",
   })
-  async addWorkspaceMember(
+  async workspaceMemberAdd(
     @SelectedWorkspace() workspace: Workspace,
     @Args("input", {
       description:
         "Member type, user email or service-account name, and initial roles or permissions.",
     })
-    input: AddWorkspaceMemberInput,
-  ): Promise<AddWorkspaceMemberPayload> {
+    input: WorkspaceMemberAddInput,
+  ): Promise<WorkspaceMemberAddPayload> {
     if (input.type === WorkspaceMemberType.SERVICE_ACCOUNT) {
       if (!input.name || input.email != null) {
         throw new BadRequestException(
@@ -183,12 +183,12 @@ export class WorkspaceMemberResolver {
    * @param input - WorkspaceMember update input.
    * @returns Updated member identifier.
    */
-  @Mutation(() => UpdateWorkspaceMemberPayload, {
+  @Mutation(() => WorkspaceMemberUpdatePayload, {
     nullable: true,
     description:
       "Updates a workspace member's workspace-scoped display name, contact email, or active status.",
   })
-  async updateWorkspaceMember(
+  async workspaceMemberUpdate(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace member to update.",
@@ -197,8 +197,8 @@ export class WorkspaceMemberResolver {
     @Args("input", {
       description: "Partial workspace member fields to update.",
     })
-    input: UpdateWorkspaceMemberInput,
-  ): Promise<UpdateWorkspaceMemberPayload | null> {
+    input: WorkspaceMemberUpdateInput,
+  ): Promise<WorkspaceMemberUpdatePayload | null> {
     const member = await this.workspaceMemberService.updateWorkspaceMember(
       id,
       input,
@@ -212,11 +212,11 @@ export class WorkspaceMemberResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the member whose roles were replaced.
    */
-  @Mutation(() => SetWorkspaceMemberRolesPayload, {
+  @Mutation(() => WorkspaceMemberRolesSetPayload, {
     description:
       "Replaces the workspace roles assigned to a member in the selected workspace.",
   })
-  async setWorkspaceMemberRoles(
+  async workspaceMemberRolesSet(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace member whose roles will be replaced.",
@@ -225,8 +225,8 @@ export class WorkspaceMemberResolver {
     @Args("input", {
       description: "Complete replacement list of workspace roles.",
     })
-    input: SetWorkspaceMemberRolesInput,
-  ): Promise<SetWorkspaceMemberRolesPayload> {
+    input: WorkspaceMemberRolesSetInput,
+  ): Promise<WorkspaceMemberRolesSetPayload> {
     const member = await this.workspaceMemberService.setWorkspaceMemberRoles(
       id,
       input.roles,
@@ -240,11 +240,11 @@ export class WorkspaceMemberResolver {
    * @param input - Requested field values for the operation.
    * @returns Identifier of the member whose permissions were replaced.
    */
-  @Mutation(() => SetWorkspaceMemberPermissionsPayload, {
+  @Mutation(() => WorkspaceMemberPermissionsSetPayload, {
     description:
       "Replaces the explicit workspace permission overrides stored on a member.",
   })
-  async setWorkspaceMemberPermissions(
+  async workspaceMemberPermissionsSet(
     @Args("id", {
       type: () => ID,
       description:
@@ -254,8 +254,8 @@ export class WorkspaceMemberResolver {
     @Args("input", {
       description: "Complete replacement list of workspace permissions.",
     })
-    input: SetWorkspaceMemberPermissionsInput,
-  ): Promise<SetWorkspaceMemberPermissionsPayload> {
+    input: WorkspaceMemberPermissionsSetInput,
+  ): Promise<WorkspaceMemberPermissionsSetPayload> {
     const member =
       await this.workspaceMemberService.setWorkspaceMemberPermissions(
         id,
@@ -269,17 +269,17 @@ export class WorkspaceMemberResolver {
    * @param id - ID of the workspace member to remove.
    * @returns Identifier of the removed workspace member.
    */
-  @Mutation(() => RemoveWorkspaceMemberPayload, {
+  @Mutation(() => WorkspaceMemberRemovePayload, {
     description:
       "Removes a member or deletes a service account from the selected workspace.",
   })
-  async removeWorkspaceMember(
+  async workspaceMemberRemove(
     @Args("id", {
       type: () => ID,
       description: "ID of the workspace member to remove.",
     })
     id: string,
-  ): Promise<RemoveWorkspaceMemberPayload> {
+  ): Promise<WorkspaceMemberRemovePayload> {
     const member = await this.workspaceMemberService.removeWorkspaceMember(id);
     return { id: member.id };
   }

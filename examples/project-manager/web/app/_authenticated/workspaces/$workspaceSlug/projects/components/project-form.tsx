@@ -28,17 +28,17 @@ import { ProjectPeopleFields } from "./project-people-fields";
 import { useProjectStatusOptions } from "./use-project-status-options";
 import type { PeopleChanges, Person } from "./project-people-fields";
 
-const createProject = graphql(`
-  mutation CreateProject($input: CreateProjectInput!) {
-    createProject(input: $input) {
+const projectCreateMutation = graphql(`
+  mutation ProjectCreate($input: ProjectCreateInput!) {
+    projectCreate(input: $input) {
       id
     }
   }
 `);
 
-const updateProject = graphql(`
-  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {
-    updateProject(id: $id, input: $input) {
+const projectUpdateMutation = graphql(`
+  mutation ProjectUpdate($id: ID!, $input: ProjectUpdateInput!) {
+    projectUpdate(id: $id, input: $input) {
       id
     }
   }
@@ -74,8 +74,8 @@ export function ProjectForm({
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const fields = useCustomFieldForm(workspace.slug, "PROJECT", !!project);
-  const [create] = useMutation(createProject, { context });
-  const [update] = useMutation(updateProject, { context });
+  const [projectCreate] = useMutation(projectCreateMutation, { context });
+  const [projectUpdate] = useMutation(projectUpdateMutation, { context });
   const { pending, failed, submit } = useFormRequest();
 
   return (
@@ -107,17 +107,17 @@ export function ProjectForm({
                 : undefined,
           };
           if (project) {
-            await update({ variables: { id: project.id, input } });
+            await projectUpdate({ variables: { id: project.id, input } });
             await onSaved(project.id);
           } else {
             const customFields = fields.validateAndCollectValues(data);
             if (!customFields) return;
-            const { data: created } = await create({
+            const { data: created } = await projectCreate({
               variables: {
                 input: { ...input, customFields },
               },
             });
-            if (created) await onSaved(created.createProject.id);
+            if (created) await onSaved(created.projectCreate.id);
           }
         })
       }

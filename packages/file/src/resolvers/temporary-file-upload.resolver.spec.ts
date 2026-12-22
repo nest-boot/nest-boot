@@ -26,9 +26,9 @@ describe("TemporaryFileUploadResolver", () => {
         },
       ];
 
-      await expect(resolver.createTemporaryFileUploads(input)).resolves.toEqual(
-        [itemResult],
-      );
+      await expect(resolver.temporaryFileUploadCreate(input)).resolves.toEqual([
+        itemResult,
+      ]);
       expect(createTemporaryFileUploadUrl).toHaveBeenCalledWith(input[0]);
 
       const tooMany = Array.from(
@@ -36,7 +36,7 @@ describe("TemporaryFileUploadResolver", () => {
         () => input[0],
       );
       await expect(
-        resolver.createTemporaryFileUploads(tooMany),
+        resolver.temporaryFileUploadCreate(tooMany),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(createTemporaryFileUploadUrl).toHaveBeenCalledTimes(1);
     } finally {

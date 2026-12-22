@@ -32,13 +32,13 @@ import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspac
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
-import { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
 import { ProjectConnectionArgs } from '../dtos/project-connection.args.js';
 import { ProjectCountArgs } from '../dtos/project-count.args.js';
+import { ProjectCreateInput } from '../dtos/project-create.input.js';
 import { ProjectHistoryConnection } from '../dtos/project-history.connection.js';
 import { ProjectHistoryConnectionArgs } from '../dtos/project-history-connection.args.js';
-import { UpdateProjectInput } from '../dtos/update-project.input.js';
+import { ProjectUpdateInput } from '../dtos/project-update.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 import { ProjectHistoryService } from '../services/project-history.service.js';
@@ -176,10 +176,10 @@ export class ProjectResolver extends mixinTrashResolver(
   @Mutation(() => Project, {
     description: 'Creates a new project in the current workspace.',
   })
-  async createProject(
+  async projectCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The project details to create.' })
-    input: CreateProjectInput,
+    input: ProjectCreateInput,
   ) {
     return await this.projectService.create(workspace, input);
   }
@@ -189,7 +189,7 @@ export class ProjectResolver extends mixinTrashResolver(
     description:
       'Updates an active project by UUID and returns its updated state. Omitted fields keep their current values.',
   })
-  async updateProject(
+  async projectUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -200,7 +200,7 @@ export class ProjectResolver extends mixinTrashResolver(
     @Args('input', {
       description: 'The partial fields to update on the project.',
     })
-    input: UpdateProjectInput,
+    input: ProjectUpdateInput,
   ) {
     return await this.projectService.update(workspace, id, input);
   }
@@ -208,9 +208,9 @@ export class ProjectResolver extends mixinTrashResolver(
   @PreAuthorize('update', Project)
   @Mutation(() => Project, {
     description:
-      'Archives an active project so it is hidden from default project lists while remaining restorable via `unarchiveProject`. Fails if the project is currently in the trash.',
+      'Archives an active project so it is hidden from default project lists while remaining restorable via `projectUnarchive`. Fails if the project is currently in the trash.',
   })
-  async archiveProject(
+  async projectArchive(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -225,9 +225,9 @@ export class ProjectResolver extends mixinTrashResolver(
   @PreAuthorize('delete', Project)
   @Mutation(() => ID, {
     description:
-      'Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `unarchiveProject` during the retention window; once purged, associated issues remain intact with `project` cleared to null.',
+      'Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `projectUnarchive` during the retention window; once purged, associated issues remain intact with `project` cleared to null.',
   })
-  async deleteProject(
+  async projectDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -243,7 +243,7 @@ export class ProjectResolver extends mixinTrashResolver(
     description:
       'Restores an archived project or a trashed project still within the 30-day retention period back to active project lists.',
   })
-  async unarchiveProject(
+  async projectUnarchive(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

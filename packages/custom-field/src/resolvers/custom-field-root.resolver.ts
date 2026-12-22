@@ -9,10 +9,10 @@ import {
   Resolver,
 } from "@nest-boot/graphql";
 
-import { CreateCustomFieldDefinitionInput } from "../dtos/create-custom-field-definition.input.js";
 import { CustomFieldDefinitionConnection } from "../dtos/custom-field-definition.connection.js";
 import { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
-import { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
+import { CustomFieldDefinitionCreateInput } from "../dtos/custom-field-definition-create.input.js";
+import { CustomFieldDefinitionUpdateInput } from "../dtos/custom-field-definition-update.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { CustomFieldService } from "../services/custom-field.service.js";
@@ -82,12 +82,12 @@ export class CustomFieldRootResolver {
     description:
       "Creates a new custom field definition for a domain resource type in the current workspace.",
   })
-  createCustomFieldDefinition(
+  customFieldDefinitionCreate(
     @Args("input", {
-      type: () => CreateCustomFieldDefinitionInput,
+      type: () => CustomFieldDefinitionCreateInput,
       description: "The custom field definition details to create.",
     })
-    input: CreateCustomFieldDefinitionInput,
+    input: CustomFieldDefinitionCreateInput,
   ) {
     return this.customFieldService.createDefinition(input);
   }
@@ -96,12 +96,12 @@ export class CustomFieldRootResolver {
     description:
       "Updates an existing custom field definition in the current workspace.",
   })
-  updateCustomFieldDefinition(
+  customFieldDefinitionUpdate(
     @Args("input", {
       description:
         "The target definition ID and partial metadata or role changes to apply.",
     })
-    input: UpdateCustomFieldDefinitionInput,
+    input: CustomFieldDefinitionUpdateInput,
   ) {
     return this.customFieldService.updateDefinition(input);
   }
@@ -110,7 +110,7 @@ export class CustomFieldRootResolver {
     description:
       "Soft-deletes a custom field definition in the current workspace and returns its ID.",
   })
-  deleteCustomFieldDefinition(
+  customFieldDefinitionDelete(
     @Args("id", {
       type: () => ID,
       description: "The ID of the custom field definition to delete.",

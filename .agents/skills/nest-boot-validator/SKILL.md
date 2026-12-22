@@ -13,8 +13,8 @@ For patch inputs, decide what omission and explicit `null` mean. Use `.optional(
 
 ## Derive and reuse schemas
 
-- Pass the matching GraphQL helper to Zod mapped types, e.g. `ZodPartialType(CreateIssueInput, PartialType)`. The derived class inherits the unknown-key policy. Reapply cross-field `@ZodObject({ configure })` rules explicitly. When only one date changes, check the final interval against stored data in the service.
-- Reuse `toZodSchema(CreateIssueInput).strict()` for tool inputs. Use `getZodSchema` when the class may lack decorators.
+- Pass the matching GraphQL helper to Zod mapped types, e.g. `ZodPartialType(IssueCreateInput, PartialType)`. The derived class inherits the unknown-key policy. Reapply cross-field `@ZodObject({ configure })` rules explicitly. When only one date changes, check the final interval against stored data in the service.
+- Reuse `toZodSchema(IssueCreateInput).strict()` for tool inputs. Use `getZodSchema` when the class may lack decorators.
 - Validation errors expose `validationErrors` with code, field and message. REST defaults to HTTP 400 and GraphQL uses `BAD_USER_INPUT`. Keep rejected values out of custom error messages.
 
 ## References

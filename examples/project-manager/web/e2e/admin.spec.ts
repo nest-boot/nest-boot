@@ -36,7 +36,7 @@ for (const change of [
       if (change === "permissions") {
         await graphqlRequest(
           adminPage.request,
-          "mutation($id: ID!, $input: SetUserPermissionsInput!) { setUserPermissions(id: $id, input: $input) { id } }",
+          "mutation($id: ID!, $input: UserPermissionsSetInput!) { userPermissionsSet(id: $id, input: $input) { id } }",
           {
             id: currentUser.id,
             input: {
@@ -47,7 +47,7 @@ for (const change of [
       } else {
         await graphqlRequest(
           adminPage.request,
-          "mutation($id: ID!, $input: SetUserRolesInput!) { setUserRoles(id: $id, input: $input) { id } }",
+          "mutation($id: ID!, $input: UserRolesSetInput!) { userRolesSet(id: $id, input: $input) { id } }",
           { id: currentUser.id, input: { roles: ["ADMIN"] } },
         );
       }
@@ -251,9 +251,9 @@ test("deletes a user from PageActions and returns to the filtered list", async (
 }) => {
   const seed = uniqueSeed("delete-user-action");
   await signInAsE2eAdministrator(page);
-  const { createUser } = await graphqlRequest<{ createUser: { id: string } }>(
+  const { userCreate } = await graphqlRequest<{ userCreate: { id: string } }>(
     page.request,
-    "mutation($input: CreateUserInput!) { createUser(input: $input) { id } }",
+    "mutation($input: UserCreateInput!) { userCreate(input: $input) { id } }",
     {
       input: {
         name: seed,
@@ -264,14 +264,14 @@ test("deletes a user from PageActions and returns to the filtered list", async (
   );
   await page.goto(`/admin/users?query=${seed}`);
   await page.getByRole("cell").getByText(seed, { exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/admin/users/${createUser.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/users/${userCreate.id}$`));
   await page.setViewportSize({ width: 390, height: 844 });
   await clickPageAction(page, "Delete");
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/admin/users/${createUser.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/users/${userCreate.id}$`));
   await clickPageAction(page, "Delete");
   await page
     .getByRole("alertdialog")
@@ -288,9 +288,9 @@ test("keeps a committed profile save successful when refresh fails and retries o
   page,
 }) => {
   await signInAsE2eAdministrator(page);
-  const { createUser } = await graphqlRequest<{ createUser: { id: string } }>(
+  const { userCreate } = await graphqlRequest<{ userCreate: { id: string } }>(
     page.request,
-    "mutation($input: CreateUserInput!) { createUser(input: $input) { id } }",
+    "mutation($input: UserCreateInput!) { userCreate(input: $input) { id } }",
     {
       input: {
         name: "Refresh test",
@@ -299,13 +299,13 @@ test("keeps a committed profile save successful when refresh fails and retries o
       },
     },
   );
-  await page.goto(`/admin/users/${createUser.id}`);
+  await page.goto(`/admin/users/${userCreate.id}`);
   await page.getByLabel("Name", { exact: true }).fill("Committed profile");
   let mutations = 0;
   let reads = 0;
   await page.route("**/graphql", async (route) => {
     const request = route.request().postDataJSON();
-    if (request.operationName === "updateManagedUserFromUserRoute") mutations++;
+    if (request.operationName === "userUpdateFromUserRoute") mutations++;
     if (request.operationName === "getUserFromUserRoute") {
       reads++;
       if (reads === 1) {

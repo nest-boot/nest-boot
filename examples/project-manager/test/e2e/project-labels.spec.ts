@@ -5,10 +5,10 @@ import {
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
 const createLabel = `mutation ($name: String!) {
-  createProjectLabel(input: { name: $name, color: "#5e6ad2" }) { id name }
+  projectLabelCreate(input: { name: $name, color: "#5e6ad2" }) { id name }
 }`;
 const addLabels = `mutation ($projectId: ID!, $labelIdsToAdd: [ID!]!) {
-  updateProject(id:$projectId,input: { labelIdsToAdd: $labelIdsToAdd }) { labels(first:10){edges {node {id}}} }
+  projectUpdate(id:$projectId,input: { labelIdsToAdd: $labelIdsToAdd }) { labels(first:10){edges {node {id}}} }
 }`;
 
 const listProjects = `query ($filter: ProjectFilter) {
@@ -31,12 +31,12 @@ describe('Project labels (e2e)', () => {
       variables: { name: 'Platform' },
     });
     expectNoGraphQLErrors(labelResult);
-    const labelId = labelResult.body.data.createProjectLabel.id;
+    const labelId = labelResult.body.data.projectLabelCreate.id;
     const seeded = await gql(
       `mutation {
-        issueLabel: createLabel(input: { name: "Platform", color: "#eab308" }) { id }
-        platform: createProject(input: { name: "Platform project" }) { id }
-        other: createProject(input: { name: "Other project" }) { id }
+        issueLabel: labelCreate(input: { name: "Platform", color: "#eab308" }) { id }
+        platform: projectCreate(input: { name: "Platform project" }) { id }
+        other: projectCreate(input: { name: "Other project" }) { id }
       }`,
       scope,
     );
@@ -48,7 +48,7 @@ describe('Project labels (e2e)', () => {
       variables: { projectId: platform.id, labelIdsToAdd: [labelId, labelId] },
     });
     expectNoGraphQLErrors(assigned);
-    expect(assigned.body.data.updateProject.labels.edges).toEqual([
+    expect(assigned.body.data.projectUpdate.labels.edges).toEqual([
       { node: { id: labelId } },
     ]);
     const invalid = await gql(addLabels, {
@@ -82,21 +82,21 @@ describe('Project labels (e2e)', () => {
 
     const updated = await gql(
       `mutation ($id: ID!) {
-        updateProjectLabel(id: $id, input: { name: "Infrastructure", description: "Work on shared systems" }) { name description }
+        projectLabelUpdate(id: $id, input: { name: "Infrastructure", description: "Work on shared systems" }) { name description }
       }`,
       { ...scope, variables: { id: labelId } },
     );
     expectNoGraphQLErrors(updated);
-    expect(updated.body.data.updateProjectLabel).toEqual({
+    expect(updated.body.data.projectLabelUpdate).toEqual({
       name: 'Infrastructure',
       description: 'Work on shared systems',
     });
     const removed = await gql(
-      'mutation ($id: ID!) { deleteProjectLabel(id: $id) }',
+      'mutation ($id: ID!) { projectLabelDelete(id: $id) }',
       { ...scope, variables: { id: labelId } },
     );
     expectNoGraphQLErrors(removed);
-    expect(removed.body.data.deleteProjectLabel).toBe(labelId);
+    expect(removed.body.data.projectLabelDelete).toBe(labelId);
     const afterDelete = await gql(
       `query ($id: ID!) {
         project(id: $id) { labels(first: 10) { edges { node { id } } } }
@@ -119,26 +119,26 @@ describe('Project labels (e2e)', () => {
     for (const name of ['First', 'Second']) {
       const result = await gql(createLabel, { ...scope, variables: { name } });
       expectNoGraphQLErrors(result);
-      ids.push(result.body.data.createProjectLabel.id);
+      ids.push(result.body.data.projectLabelCreate.id);
     }
     const result = await gql(
-      'mutation ($id: ID!){createProject(input:{name:"Both",labelIdsToAdd:[$id]}){id}}',
+      'mutation ($id: ID!){projectCreate(input:{name:"Both",labelIdsToAdd:[$id]}){id}}',
       { ...scope, variables: { id: ids[0] } },
     );
     expectNoGraphQLErrors(result);
-    const projectId = result.body.data.createProject.id;
+    const projectId = result.body.data.projectCreate.id;
     const added = await gql(addLabels, {
       ...scope,
       variables: { projectId, labelIdsToAdd: [ids[1]] },
     });
     expectNoGraphQLErrors(added);
-    expect(added.body.data.updateProject.labels.edges).toHaveLength(2);
+    expect(added.body.data.projectUpdate.labels.edges).toHaveLength(2);
     const removed = await gql(
-      'mutation ($id:ID!, $label:ID!){ updateProject(id:$id,input:{labelIdsToRemove:[$label]}){labels(first:10){edges{node{id}}}}}',
+      'mutation ($id:ID!, $label:ID!){ projectUpdate(id:$id,input:{labelIdsToRemove:[$label]}){labels(first:10){edges{node{id}}}}}',
       { ...scope, variables: { id: projectId, label: ids[0] } },
     );
     expectNoGraphQLErrors(removed);
-    expect(removed.body.data.updateProject.labels.edges).toEqual([
+    expect(removed.body.data.projectUpdate.labels.edges).toEqual([
       { node: { id: ids[1] } },
     ]);
   });
@@ -162,14 +162,14 @@ describe('Project labels (e2e)', () => {
     });
     expectNoGraphQLErrors(home);
     expectNoGraphQLErrors(foreign);
-    const labelId = home.body.data.createProjectLabel.id;
-    const foreignLabelId = foreign.body.data.createProjectLabel.id;
+    const labelId = home.body.data.projectLabelCreate.id;
+    const foreignLabelId = foreign.body.data.projectLabelCreate.id;
     const result = await gql(
-      'mutation { createProject(input: { name: "Archived later" }) { id } }',
+      'mutation { projectCreate(input: { name: "Archived later" }) { id } }',
       scope,
     );
     expectNoGraphQLErrors(result);
-    const projectId = result.body.data.createProject.id;
+    const projectId = result.body.data.projectCreate.id;
     const crossWorkspace = await gql(addLabels, {
       ...scope,
       variables: { projectId, labelIdsToAdd: [foreignLabelId] },
@@ -177,7 +177,7 @@ describe('Project labels (e2e)', () => {
     expect(crossWorkspace.body.errors[0].extensions.code).toBe('BAD_REQUEST');
 
     const archive = await gql(
-      'mutation ($id: ID!) { archiveProject(id: $id) { id } }',
+      'mutation ($id: ID!) { projectArchive(id: $id) { id } }',
       { ...scope, variables: { id: projectId } },
     );
     expectNoGraphQLErrors(archive);

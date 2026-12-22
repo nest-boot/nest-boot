@@ -11,8 +11,8 @@ import { ParseUUIDPipe } from "@nestjs/common";
 
 import { UserFile } from "../entities/user-file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
-import { CreateUserFileInput } from "../inputs/create-user-file.input.js";
-import { UpdateUserFileInput } from "../inputs/update-user-file.input.js";
+import { UserFileCreateInput } from "../inputs/user-file-create.input.js";
+import { UserFileUpdateInput } from "../inputs/user-file-update.input.js";
 import { UserFileService } from "../services/user-file.service.js";
 
 @Resolver(() => UserFile)
@@ -67,11 +67,11 @@ export class UserFileResolver {
     description:
       "Imports a staged source URL into a user-owned managed file and schedules background ingestion.",
   })
-  async createUserFile(
+  async userFileCreate(
     @Args("input", {
       description: "The source URL and optional display metadata for the file.",
     })
-    input: CreateUserFileInput,
+    input: UserFileCreateInput,
   ) {
     return await this.userFileService.importUserFile(input, {
       background: true,
@@ -82,7 +82,7 @@ export class UserFileResolver {
     description:
       "Updates the display filename or alternative text of a user-owned file.",
   })
-  async updateUserFile(
+  async userFileUpdate(
     @Args(
       "id",
       {
@@ -95,7 +95,7 @@ export class UserFileResolver {
     @Args("input", {
       description: "The partial metadata fields to update on the user file.",
     })
-    input: UpdateUserFileInput,
+    input: UserFileUpdateInput,
   ) {
     return await this.userFileService.updateUserFile(id, input);
   }
@@ -104,7 +104,7 @@ export class UserFileResolver {
     description:
       "Marks an unreferenced user-owned file for deletion and background storage cleanup, returning its ID.",
   })
-  async deleteUserFile(
+  async userFileDelete(
     @Args(
       "id",
       {

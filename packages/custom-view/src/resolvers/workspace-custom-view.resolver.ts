@@ -1,9 +1,9 @@
 import { Args, ID, Mutation, Query, Resolver } from "@nest-boot/graphql";
 
-import { CreateWorkspaceCustomViewInput } from "../dtos/create-workspace-custom-view.input.js";
-import { UpdateWorkspaceCustomViewInput } from "../dtos/update-workspace-custom-view.input.js";
 import { WorkspaceCustomViewConnection } from "../dtos/workspace-custom-view.connection.js";
 import { WorkspaceCustomViewConnectionArgs } from "../dtos/workspace-custom-view-connection.args.js";
+import { WorkspaceCustomViewCreateInput } from "../dtos/workspace-custom-view-create.input.js";
+import { WorkspaceCustomViewUpdateInput } from "../dtos/workspace-custom-view-update.input.js";
 import { WorkspaceCustomView } from "../entities/workspace-custom-view.entity.js";
 import { WorkspaceCustomViewResourceType } from "../enums/custom-view-resource-type.enum.js";
 import { WorkspaceCustomViewService } from "../services/workspace-custom-view.service.js";
@@ -41,9 +41,9 @@ export class WorkspaceCustomViewResolver {
   @Mutation(() => WorkspaceCustomView, {
     description: "Save a new workspace view.",
   })
-  createWorkspaceCustomView(
+  workspaceCustomViewCreate(
     @Args("input", { description: "View name, resource and configuration." })
-    input: CreateWorkspaceCustomViewInput,
+    input: WorkspaceCustomViewCreateInput,
   ) {
     return this.workspaceCustomViewService.create(input);
   }
@@ -51,9 +51,9 @@ export class WorkspaceCustomViewResolver {
   @Mutation(() => WorkspaceCustomView, {
     description: "Change an owned workspace view.",
   })
-  updateWorkspaceCustomView(
+  workspaceCustomViewUpdate(
     @Args("input", { description: "View identifier and changes." })
-    input: UpdateWorkspaceCustomViewInput,
+    input: WorkspaceCustomViewUpdateInput,
   ) {
     return this.workspaceCustomViewService.update(input);
   }
@@ -61,7 +61,7 @@ export class WorkspaceCustomViewResolver {
   @Mutation(() => ID, {
     description: "Delete an owned workspace view and return its ID.",
   })
-  deleteWorkspaceCustomView(
+  workspaceCustomViewDelete(
     @Args("id", { type: () => ID, description: "View identifier." }) id: string,
   ) {
     return this.workspaceCustomViewService.delete(id);

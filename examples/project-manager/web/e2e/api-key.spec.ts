@@ -36,8 +36,8 @@ test.describe("API keys", () => {
       const headers = { "x-workspace": workspaceSlug };
       await graphqlRequest(
         page.request,
-        `mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) {
-        setWorkspaceMemberPermissions(id: $id, input: $input) { id }
+        `mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) {
+        workspaceMemberPermissionsSet(id: $id, input: $input) { id }
       }`,
         {
           id: memberId,
@@ -130,8 +130,8 @@ test.describe("API keys", () => {
       const id = await addWorkspaceMemberByApi(page, workspaceSlug, email);
       await graphqlRequest(
         page.request,
-        `mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) {
-        setWorkspaceMemberPermissions(id: $id, input: $input) { id }
+        `mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) {
+        workspaceMemberPermissionsSet(id: $id, input: $input) { id }
       }`,
         {
           id,
@@ -199,17 +199,17 @@ test.describe("API keys", () => {
     });
     const { slug: workspaceSlug } = await createFirstWorkspace(page, seed);
     const headers = { "x-workspace": workspaceSlug };
-    const { addWorkspaceMember } = await graphqlRequest<{
-      addWorkspaceMember: { id: string };
+    const { workspaceMemberAdd } = await graphqlRequest<{
+      workspaceMemberAdd: { id: string };
     }>(
       page.request,
-      `mutation { addWorkspaceMember(input: { type: SERVICE_ACCOUNT, name: "Build automation" }) { id } }`,
+      `mutation { workspaceMemberAdd(input: { type: SERVICE_ACCOUNT, name: "Build automation" }) { id } }`,
       {},
       headers,
     );
     await graphqlRequest(
       page.request,
-      `mutation { addWorkspaceMember(input: { type: SERVICE_ACCOUNT, name: "Deploy automation" }) { id } }`,
+      `mutation { workspaceMemberAdd(input: { type: SERVICE_ACCOUNT, name: "Deploy automation" }) { id } }`,
       {},
       headers,
     );
@@ -219,7 +219,7 @@ test.describe("API keys", () => {
         return;
       const payload = request.postDataJSON() as { operationName?: string };
       const operation = payload?.operationName;
-      if (operation && ["createWorkspaceApiKey"].includes(operation))
+      if (operation && ["workspaceApiKeyCreate"].includes(operation))
         creationOperations.push(operation);
     });
     const readKey = (id: string) =>
@@ -257,12 +257,12 @@ test.describe("API keys", () => {
     await expect(page.getByLabel("Key", { exact: true })).toHaveValue(
       /^ws_[A-Za-z0-9_-]{64}$/,
     );
-    expect(creationOperations).toEqual(["createWorkspaceApiKey"]);
+    expect(creationOperations).toEqual(["workspaceApiKeyCreate"]);
     const existingId = new URL(page.url()).pathname.split("/").at(-1)!;
     expect((await readKey(existingId)).selectedWorkspace.apiKey).toEqual({
       id: existingId,
       permissions: [],
-      member: { __typename: "WorkspaceMember", id: addWorkspaceMember.id },
+      member: { __typename: "WorkspaceMember", id: workspaceMemberAdd.id },
     });
 
     await page.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
@@ -282,8 +282,8 @@ test.describe("API keys", () => {
       /^ws_[A-Za-z0-9_-]{64}$/,
     );
     expect(creationOperations).toEqual([
-      "createWorkspaceApiKey",
-      "createWorkspaceApiKey",
+      "workspaceApiKeyCreate",
+      "workspaceApiKeyCreate",
     ]);
     const automaticId = new URL(page.url()).pathname.split("/").at(-1)!;
     const key = (await readKey(automaticId)).selectedWorkspace.apiKey;
@@ -314,7 +314,7 @@ test.describe("API keys", () => {
       apiKeys: ownerKeys,
       ...member
     } = createdOwner.members.edges[0].node;
-    expect(automaticOwnerId).not.toBe(addWorkspaceMember.id);
+    expect(automaticOwnerId).not.toBe(workspaceMemberAdd.id);
     expect(ownerKeys.edges.map(({ node }) => node.id)).toContain(automaticId);
     expect(member).toEqual({
       name,
@@ -353,9 +353,9 @@ test.describe("API keys", () => {
       yourWorkspaceMembership.apiKeys.edges.map(({ node }) => node.id),
     ).toContain(youId);
     expect(creationOperations).toEqual([
-      "createWorkspaceApiKey",
-      "createWorkspaceApiKey",
-      "createWorkspaceApiKey",
+      "workspaceApiKeyCreate",
+      "workspaceApiKeyCreate",
+      "workspaceApiKeyCreate",
     ]);
   });
 
@@ -428,22 +428,22 @@ test.describe("API keys", () => {
     });
     const { slug: workspaceSlug } = await createFirstWorkspace(page, seed);
     const otherWorkspace = await createWorkspaceByApi(page, `${seed}-other`);
-    const { createWorkspaceApiKey: memberKey } = await graphqlRequest<{
-      createWorkspaceApiKey: { entity: { id: string } };
+    const { workspaceApiKeyCreate: memberKey } = await graphqlRequest<{
+      workspaceApiKeyCreate: { entity: { id: string } };
     }>(
       page.request,
       `mutation {
-      createWorkspaceApiKey(input: { name: "Workspace scoped key", permissions: [] }) { entity { id } }
+      workspaceApiKeyCreate(input: { name: "Workspace scoped key", permissions: [] }) { entity { id } }
     }`,
       {},
       { "x-workspace": workspaceSlug },
     );
-    const { createUserApiKey: userKey } = await graphqlRequest<{
-      createUserApiKey: { entity: { id: string } };
+    const { userApiKeyCreate: userKey } = await graphqlRequest<{
+      userApiKeyCreate: { entity: { id: string } };
     }>(
       page.request,
       `mutation {
-      createUserApiKey(input: { name: "User scoped key", permissions: [] }) { entity { id } }
+      userApiKeyCreate(input: { name: "User scoped key", permissions: [] }) { entity { id } }
     }`,
     );
     await page.goto(
@@ -621,10 +621,7 @@ async function exerciseApiKeyLifecycle(
     if (request.method() !== "POST" || !request.url().endsWith("/graphql"))
       return false;
     const payload = request.postDataJSON() as { operationName?: string };
-    return (
-      payload.operationName?.startsWith("update") === true &&
-      payload.operationName.includes("ApiKey")
-    );
+    return payload.operationName === `${scope.toLowerCase()}ApiKeyUpdate`;
   });
   await page.getByLabel("Name", { exact: true }).press("Enter");
   const payload = (await metadataUpdate).postDataJSON() as {

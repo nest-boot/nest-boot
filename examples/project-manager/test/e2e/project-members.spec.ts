@@ -15,8 +15,8 @@ describe('Project membership (e2e)', () => {
 
   const fields =
     'id leader { id } members(first: 10) { edges { node { id } } }';
-  const create = `mutation ($input: CreateProjectInput!) { createProject(input: $input) { ${fields} } }`;
-  const update = `mutation ($id: ID!, $input: UpdateProjectInput!) { updateProject(id: $id, input: $input) { ${fields} } }`;
+  const create = `mutation ($input: ProjectCreateInput!) { projectCreate(input: $input) { ${fields} } }`;
+  const update = `mutation ($id: ID!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { ${fields} } }`;
 
   it('keeps the leader in the project and only changes the requested memberships', async () => {
     const owner = await createAuthenticatedUser('Project owner');
@@ -43,7 +43,7 @@ describe('Project membership (e2e)', () => {
       },
     });
     expectNoGraphQLErrors(created);
-    const { id, leader, members } = created.body.data.createProject;
+    const { id, leader, members } = created.body.data.projectCreate;
     expect(leader).toEqual({ id: first.id });
     expect(members.edges).toHaveLength(2);
     const change = (input: object) =>
@@ -60,7 +60,7 @@ describe('Project membership (e2e)', () => {
       memberIdsToAdd: [second.id],
     });
     expectNoGraphQLErrors(moved);
-    expect(moved.body.data.updateProject.members.edges).toHaveLength(2);
+    expect(moved.body.data.projectUpdate.members.edges).toHaveLength(2);
     const history = await ctx.gql(
       `query ($id: ID!) {
       project(id: $id) {
@@ -78,12 +78,12 @@ describe('Project membership (e2e)', () => {
     ]);
     const cleared = await change({ leaderId: null });
     expectNoGraphQLErrors(cleared);
-    expect(cleared.body.data.updateProject.leader).toBeNull();
-    expect(cleared.body.data.updateProject.members.edges).toHaveLength(2);
+    expect(cleared.body.data.projectUpdate.leader).toBeNull();
+    expect(cleared.body.data.projectUpdate.members.edges).toHaveLength(2);
     for (let i = 0; i < 2; i++) {
       const removed = await change({ memberIdsToRemove: [second.id] });
       expectNoGraphQLErrors(removed);
-      expect(removed.body.data.updateProject.members.edges).toEqual([
+      expect(removed.body.data.projectUpdate.members.edges).toEqual([
         { node: { id: first.id } },
       ]);
     }
@@ -114,7 +114,7 @@ describe('Project membership (e2e)', () => {
       variables: { input: { name: 'Local' } },
     });
     expectNoGraphQLErrors(created);
-    const { id, members } = created.body.data.createProject;
+    const { id, members } = created.body.data.projectCreate;
     expect(members.edges).toEqual([]);
     const manager = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Project only',
@@ -131,7 +131,7 @@ describe('Project membership (e2e)', () => {
     );
     expect(denied.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
     const write = await ctx.gql(
-      'mutation ($id: ID!) { updateProject(id:$id,input:{leaderId:null}) {id}}',
+      'mutation ($id: ID!) { projectUpdate(id:$id,input:{leaderId:null}) {id}}',
       auth,
     );
     expect(write.body.errors?.[0].extensions.code).toBe('FORBIDDEN');

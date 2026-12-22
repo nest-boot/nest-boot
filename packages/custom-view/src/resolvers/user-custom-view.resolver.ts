@@ -1,9 +1,9 @@
 import { Args, ID, Mutation, Query, Resolver } from "@nest-boot/graphql";
 
-import { CreateUserCustomViewInput } from "../dtos/create-user-custom-view.input.js";
-import { UpdateUserCustomViewInput } from "../dtos/update-user-custom-view.input.js";
 import { UserCustomViewConnection } from "../dtos/user-custom-view.connection.js";
 import { UserCustomViewConnectionArgs } from "../dtos/user-custom-view-connection.args.js";
+import { UserCustomViewCreateInput } from "../dtos/user-custom-view-create.input.js";
+import { UserCustomViewUpdateInput } from "../dtos/user-custom-view-update.input.js";
 import { UserCustomView } from "../entities/user-custom-view.entity.js";
 import { UserCustomViewResourceType } from "../enums/custom-view-resource-type.enum.js";
 import { UserCustomViewService } from "../services/user-custom-view.service.js";
@@ -37,17 +37,17 @@ export class UserCustomViewResolver {
   }
 
   @Mutation(() => UserCustomView, { description: "Save a new user view." })
-  createUserCustomView(
+  userCustomViewCreate(
     @Args("input", { description: "View name, resource and configuration." })
-    input: CreateUserCustomViewInput,
+    input: UserCustomViewCreateInput,
   ) {
     return this.userCustomViewService.create(input);
   }
 
   @Mutation(() => UserCustomView, { description: "Change an owned user view." })
-  updateUserCustomView(
+  userCustomViewUpdate(
     @Args("input", { description: "View identifier and changes." })
-    input: UpdateUserCustomViewInput,
+    input: UserCustomViewUpdateInput,
   ) {
     return this.userCustomViewService.update(input);
   }
@@ -55,7 +55,7 @@ export class UserCustomViewResolver {
   @Mutation(() => ID, {
     description: "Delete an owned user view and return its ID.",
   })
-  deleteUserCustomView(
+  userCustomViewDelete(
     @Args("id", { type: () => ID, description: "View identifier." }) id: string,
   ) {
     return this.userCustomViewService.delete(id);

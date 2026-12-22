@@ -92,8 +92,8 @@ test("workspace overviews switch workspaces and respect read permissions", async
     const memberId = await addWorkspaceMemberByApi(page, first.id, email);
     await graphqlRequest(
       page.request,
-      `mutation ($id: ID!, $input: SetWorkspaceMemberPermissionsInput!) {
-      setWorkspaceMemberPermissions(id: $id, input: $input) { id }
+      `mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) {
+      workspaceMemberPermissionsSet(id: $id, input: $input) { id }
     }`,
       { id: memberId, input: { permissions: [] } },
       { "x-workspace": first.id },

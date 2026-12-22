@@ -63,8 +63,8 @@ describe("library source layout", () => {
     ["src/domain/types/row-id.type.ts", "export type RowId = string"],
     ["src/domain/interfaces/record.interface.ts", "export interface Record {}"],
     [
-      "src/domain/dtos/create-row.input.ts",
-      'import { InputType as Input } from "@nest-boot/graphql"; @Input() export class CreateRowInput {}',
+      "src/domain/dtos/row-create.input.ts",
+      'import { InputType as Input } from "@nest-boot/graphql"; @Input() export class RowCreateInput {}',
     ],
     [
       "src/domain/utils/create-input.util.ts",

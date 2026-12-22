@@ -16,9 +16,9 @@ import {
 } from "@/lib/permissions";
 import { isAccessDenied } from "@/lib/auth-errors";
 
-const CREATE_USER_API_KEY = graphql(`
-  mutation createUserApiKey($input: CreateUserApiKeyInput!) {
-    createUserApiKey(input: $input) {
+const USER_API_KEY_CREATE = graphql(`
+  mutation userApiKeyCreate($input: UserApiKeyCreateInput!) {
+    userApiKeyCreate(input: $input) {
       apiKey
       entity {
         id
@@ -75,7 +75,7 @@ function CreateApiKeyPage() {
     searchSchema: apiKeySearchSchema,
   });
   const { permissionOptions } = Route.useRouteContext();
-  const [createApiKey] = useMutation(CREATE_USER_API_KEY, {
+  const [userApiKeyCreate] = useMutation(USER_API_KEY_CREATE, {
     fetchPolicy: "no-cache",
   });
   return (
@@ -87,8 +87,8 @@ function CreateApiKeyPage() {
       permissionOptions={getPermissionOptions(permissionOptions)}
       defaultPermissions={getDefaultApiKeyPermissions(permissionOptions)}
       onSave={async (input) => {
-        const result = await createApiKey({ variables: { input } });
-        const created = result.data?.createUserApiKey;
+        const result = await userApiKeyCreate({ variables: { input } });
+        const created = result.data?.userApiKeyCreate;
         if (!created) throw new Error(t("api-key:form.save_failed"));
         setCreatedKey({
           pathname: `/user/api-keys/${created.entity.id}`,
