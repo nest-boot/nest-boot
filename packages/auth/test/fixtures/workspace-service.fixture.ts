@@ -65,15 +65,10 @@ export function createTestWorkspaceInvitation(): WorkspaceInvitation {
 }
 
 /**
- * Returns workspace and member services with their persistence and authorization mocks.
- * @param workspace - Workspace role and permission configuration for the fixture.
- * @returns Workspace and member services with their persistence and authorization mocks.
+ * Creates a standalone mocked EntityManager for pure unit tests.
+ * @returns Mocked EntityManager double.
  */
-export function createWorkspaceServices(
-  workspace: NonNullable<AuthModuleOptions["workspace"]> &
-    Partial<NonNullable<AuthModuleOptions["features"]>["workspace"]> &
-    Pick<AuthModuleOptions, "buildAbility"> = {},
-) {
+export function createWorkspaceMockManager(): Mocked<EntityManager> {
   const em = {
     clear: vi.fn(),
     setSessionContext: vi.fn(),
@@ -116,6 +111,20 @@ export function createWorkspaceServices(
   em.nativeUpdate.mockResolvedValue(1);
   em.nativeDelete.mockResolvedValue(1);
   em.transactional.mockImplementation(async (callback) => await callback(em));
+  return em;
+}
+
+/**
+ * Returns workspace and member services with their persistence and authorization mocks for synchronous unit tests.
+ * @param workspace - Workspace role and permission configuration for the fixture.
+ * @returns Workspace and member services with their persistence and authorization mocks.
+ */
+export function createWorkspaceServices(
+  workspace: NonNullable<AuthModuleOptions["workspace"]> &
+    Partial<NonNullable<AuthModuleOptions["features"]>["workspace"]> &
+    Pick<AuthModuleOptions, "buildAbility"> = {},
+) {
+  const em = createWorkspaceMockManager();
   const { sendWorkspaceInvitationEmail, buildAbility, ...catalog } = workspace;
   const options: AuthModuleOptions = {
     features: { workspace: { enabled: true, ...catalog } },

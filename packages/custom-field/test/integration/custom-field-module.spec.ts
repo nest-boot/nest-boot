@@ -11,7 +11,7 @@ import {
   Resolver,
 } from "@nest-boot/graphql";
 import { RequestContext } from "@nest-boot/request-context";
-import { Module } from "@nestjs/common";
+import { type INestApplication, Module } from "@nestjs/common";
 import { isInputObjectType, isObjectType } from "graphql";
 
 import { CustomFieldModule } from "../../src/custom-field.module.js";
@@ -172,8 +172,9 @@ it("exposes field reads and optional value patches on the resource schema", asyn
       graphiql: false,
     }),
   ]);
-  const app = module.createNestApplication();
+  let app: INestApplication | undefined;
   try {
+    app = module.createNestApplication();
     await app.init();
     const schema = app.get(GraphQLSchemaHost).schema;
     const issue = schema.getType("Issue");
@@ -199,6 +200,6 @@ it("exposes field reads and optional value patches on the resource schema", asyn
     assert(isInputObjectType(change));
     expect(String(change.getFields().value.type)).toBe("String");
   } finally {
-    await app.close();
+    await (app ?? module).close();
   }
 });

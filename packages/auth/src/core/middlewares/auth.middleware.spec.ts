@@ -1,11 +1,10 @@
 import { EntityManager } from "@mikro-orm/core";
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import { BadRequestException } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import { NextFunction, Request } from "express";
 import type { Mock } from "vitest";
 
-import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { testRepositoryProviders } from "../../../test/fixtures/repositories.fixture.js";
@@ -27,6 +26,18 @@ import { AuthContextService } from "../services/auth-context.service.js";
 import { SessionService } from "../services/session.service.js";
 import { AuthMiddleware } from "./auth.middleware.js";
 
+const modules: TestingModule[] = [];
+
+afterEach(async () => {
+  try {
+    while (modules.length > 0) {
+      await modules.pop()?.close();
+    }
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
 /**
  * Returns test middleware and its mocked dependencies.
  * @param getCurrentAuthenticatedSession - Mock for resolving the authenticated session.
@@ -39,7 +50,7 @@ async function createMiddleware(
   getCurrentAuthenticatedSession: Mock,
   findOne: Mock,
   validate = vi.fn(),
-  options: Partial<AuthModuleOptions> = {
+  options: AuthModuleOptions = {
     features: { workspace: { enabled: true } },
   },
 ) {
@@ -63,10 +74,7 @@ async function createMiddleware(
       AuthContextService,
       {
         provide: MODULE_OPTIONS_TOKEN,
-        useValue: withAuthTestFeatures({
-          ...options,
-          features: { workspace: { enabled: true }, ...options.features },
-        }),
+        useValue: withAuthTestFeatures(options),
       },
       {
         provide: SessionService,
@@ -82,6 +90,7 @@ async function createMiddleware(
       },
     ],
   }).compile();
+  modules.push(moduleRef);
   return {
     em,
     middleware: moduleRef.get(AuthMiddleware),
@@ -105,10 +114,6 @@ async function runInRequestContext<T>(
 }
 
 describe("AuthMiddleware", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("validates selectors only when enabled and preserves header precedence", async () => {
     const findOne = vi.fn();
     const { middleware } = await createMiddleware(
@@ -783,27 +788,16 @@ describe("optional workspace behavior", () => {
     "ignores workspace selectors and membership lookup for disabled %s authentication",
     async (kind) => {
       const user = persistedEntity(new User());
-      const sessionService = {
-        getCurrentAuthenticatedSession: vi
+      const { middleware, em } = await createMiddleware(
+        vi
           .fn()
           .mockResolvedValue(kind === "session" ? { user, session: {} } : null),
-      };
-      const apiKeys = {
-        validate: vi.fn().mockResolvedValue({
+        vi.fn(),
+        vi.fn().mockResolvedValue({
           user,
           apiKey: persistedEntity(new UserApiKey()),
         }),
-      };
-      const em = {
-        findOne: vi.fn(),
-        clear: vi.fn(),
-        setSessionContext: vi.fn(),
-      };
-      const middleware = new AuthMiddleware(
-        withAuthTestFeatures({}),
-        sessionService as unknown as SessionService,
-        apiKeys as unknown as ApiKeyAuthenticationService,
-        createTestAuthContext(em, withAuthTestFeatures({})),
+        {},
       );
       const request = {
         headers: {

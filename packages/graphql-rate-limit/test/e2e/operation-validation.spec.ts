@@ -6,8 +6,8 @@ import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { createApp, createSkillResolver } from "../rate-limit-app.fixture.js";
 
 describe("Yoga validation with rate limiting", () => {
-  let baselineApp: INestApplication;
-  let rateLimitedApp: INestApplication;
+  let baselineApp: INestApplication | undefined;
+  let rateLimitedApp: INestApplication | undefined;
   const driver = new MemoryGraphQLRateLimitDriver();
   const createSkillMutation = /* GraphQL */ `
     mutation CreateSkill($input: CreateSkillInput!) {
@@ -22,16 +22,22 @@ describe("Yoga validation with rate limiting", () => {
 
   beforeAll(async () => {
     baselineApp = await createApp();
-    rateLimitedApp = await createApp(
-      GraphQLRateLimitModule.forRoot({
-        driver,
-        maxCost: 10,
-        defaultCost: 10,
-        maximumAvailable: 10,
-        restoreRate: 1,
-        getId: () => "client",
-      }),
-    );
+    try {
+      rateLimitedApp = await createApp(
+        GraphQLRateLimitModule.forRoot({
+          driver,
+          maxCost: 10,
+          defaultCost: 10,
+          maximumAvailable: 10,
+          restoreRate: 1,
+          getId: () => "client",
+        }),
+      );
+    } catch (error) {
+      await baselineApp.close();
+      baselineApp = undefined;
+      throw error;
+    }
   });
   afterAll(async () => {
     await Promise.all([baselineApp?.close(), rateLimitedApp?.close()]);
@@ -64,6 +70,8 @@ describe("Yoga validation with rate limiting", () => {
     { query: "query First { hello }", operationName: "Missing" },
   ])("preserves Yoga errors and skips charging for %j", async (payload) => {
     const adjust = vi.spyOn(driver, "adjust");
+    assert(baselineApp);
+    assert(rateLimitedApp);
     const baselineHttp = request(baselineApp.getHttpServer());
     const rateLimitedHttp = request(rateLimitedApp.getHttpServer());
     const [baseline, rateLimited] = await Promise.all([
@@ -80,6 +88,7 @@ describe("Yoga validation with rate limiting", () => {
   });
 
   it("reports every missing field and leaves the full budget for a valid query", async () => {
+    assert(rateLimitedApp);
     const rateLimitedHttp = request(rateLimitedApp.getHttpServer());
     const multiErrorResponse = await rateLimitedHttp
       .post("/graphql")

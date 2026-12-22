@@ -189,12 +189,13 @@ export async function createApp(
     imports,
     providers: [TestResolver],
   }).compile();
-  const app = moduleRef.createNestApplication();
+  let app: INestApplication | undefined;
   try {
+    app = moduleRef.createNestApplication();
     await app.init();
     return app;
   } catch (error) {
-    await app.close();
+    await (app ?? moduleRef).close();
     throw error;
   }
 }

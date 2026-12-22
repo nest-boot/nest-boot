@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { EntityManager } from "@mikro-orm/pglite";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
+import type { TestingModule } from "@nestjs/testing";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
@@ -22,12 +23,7 @@ import { UserService } from "../../src/core/services/user.service.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../../src/workspace/services/workspace.service.js";
-import {
-  createTestApiKeyService,
-  createTestAuthContext,
-} from "../fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 import {
   createSystemAccountTestHarness,
   SYSTEM_ACCOUNT_TEST_OPTIONS as options,
@@ -40,8 +36,9 @@ describe("independent system accounts with real persistence and authentication",
   beforeAll(async () => {
     harness = await createSystemAccountTestHarness();
   });
+
   afterAll(async () => {
-    await harness?.orm.close();
+    await harness?.close();
   });
 
   it("stores all three owner kinds in one table and rejects duplicate credentials across kinds", async () => {
@@ -106,7 +103,7 @@ describe("independent system accounts with real persistence and authentication",
       withKey,
     } = harness;
     const issued = await issue();
-    await withKey(issued.apiKey, async (em) => {
+    await withKey(issued.apiKey, async (em, activeModule) => {
       expect(RequestContext.get(User)).toBeUndefined();
       expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
       expect(RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id).toBe(
@@ -117,13 +114,7 @@ describe("independent system accounts with real persistence and authentication",
         "app.auth.workspace_member.id": "",
         "app.auth.workspace.id": otherWorkspace.id,
       });
-      const service = new WorkspaceService(
-        testRepositories(em).workspace,
-        testRepositories(em).workspaceMember,
-        em,
-        options,
-        createTestAuthContext(em, options),
-      );
+      const service = activeModule.get(WorkspaceService);
       const page = await service.getPlatformWorkspaceConnection({ first: 100 });
       expect(page.edges.map(({ node }) => node.id)).toEqual(
         expect.arrayContaining([workspace.id, otherWorkspace.id]),
@@ -131,11 +122,9 @@ describe("independent system accounts with real persistence and authentication",
       expect(
         await service.getPlatformWorkspace(otherWorkspace.id),
       ).toMatchObject({ id: otherWorkspace.id });
-      const users = await new UserService(
-        testRepositories(em).user,
-        em,
-        withAuthTestFeatures(options),
-      ).getUserConnection({ first: 100 });
+      const users = await activeModule
+        .get(UserService)
+        .getUserConnection({ first: 100 });
       expect(users.edges.map(({ node }) => node.id)).toEqual(
         expect.arrayContaining([administrator.id, ordinary.id]),
       );
@@ -155,24 +144,9 @@ describe("independent system accounts with real persistence and authentication",
     "denies %s credentials access to system-account and key management",
     async (kind) => {
       const { ordinary, asAdministrator, issue, withKey } = harness;
-      const attempt = async (em: EntityManager) => {
-        const accounts = new SystemAccountService(
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(options),
-        );
-        const keys = new SystemApiKeyService(
-          testRepositories(em).systemApiKey,
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(options),
-          createTestApiKeyService(em, withAuthTestFeatures(options)),
-          new SystemAccountService(
-            testRepositories(em).systemAccount,
-            em,
-            withAuthTestFeatures(options),
-          ),
-        );
+      const attempt = async (activeModule: TestingModule) => {
+        const accounts = activeModule.get(SystemAccountService);
+        const keys = activeModule.get(SystemApiKeyService);
         await expect(
           accounts.createSystemAccount({
             name: "Escalation",
@@ -191,11 +165,13 @@ describe("independent system accounts with real persistence and authentication",
         ).rejects.toThrow(/administrator session/i);
       };
       if (kind === "ordinary") {
-        await asAdministrator(async (_accounts, _keys, em) => {
-          await attempt(em);
+        await asAdministrator(async (_accounts, _keys, _em, activeModule) => {
+          await attempt(activeModule);
         }, ordinary);
       } else {
-        await withKey((await issue()).apiKey, attempt);
+        await withKey((await issue()).apiKey, (_em, activeModule) =>
+          attempt(activeModule),
+        );
       }
     },
   );
@@ -209,18 +185,12 @@ describe("independent system accounts with real persistence and authentication",
         name: "No grants",
       }),
     );
-    await withKey(created.apiKey, async (em) => {
+    await withKey(created.apiKey, async (_em, activeModule) => {
       expect(
         resolveRequestPermissions(withAuthTestFeatures(options)).user,
       ).toEqual([]);
       await expect(
-        new WorkspaceService(
-          testRepositories(em).workspace,
-          testRepositories(em).workspaceMember,
-          em,
-          options,
-          createTestAuthContext(em, options),
-        ).getPlatformWorkspaceConnection({
+        activeModule.get(WorkspaceService).getPlatformWorkspaceConnection({
           first: 1,
         }),
       ).rejects.toThrow(/not allowed/i);
@@ -290,14 +260,8 @@ describe("independent system accounts with real persistence and authentication",
       name: "Tenant key",
     });
     await admin.persist(memberKey).flush();
-    await withKey(apiKey, async (em) => {
-      const service = new WorkspaceService(
-        testRepositories(em).workspace,
-        testRepositories(em).workspaceMember,
-        em,
-        options,
-        createTestAuthContext(em, options),
-      );
+    await withKey(apiKey, async (_em, activeModule) => {
+      const service = activeModule.get(WorkspaceService);
       expect(
         (
           await service.updatePlatformWorkspace(tenant.id, {
@@ -372,46 +336,29 @@ describe("independent system accounts with real persistence and authentication",
     const operator = Object.assign(new User(), administrator, {
       roles: ["operator"],
     });
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const accounts = new SystemAccountService(
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-      );
-      await expect(
-        accounts.createSystemAccount({
-          name: "Excessive",
-          permissions: ["workspace:read-any"],
-        }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-      const account = await accounts.createSystemAccount({
-        name: "Limited issuer",
-        permissions: ["user:read"],
-      });
-      const keys = new SystemApiKeyService(
-        testRepositories(em).systemApiKey,
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(configuration),
-        ),
-      );
-      await expect(
-        keys.createSystemApiKey({
-          systemAccountId: account.id,
-          name: "Excessive",
-          permissions: ["workspace:read-any"],
-        }),
-      ).rejects.toThrow(/exceed issuer permissions/i);
-    }, operator);
+    await asAdministrator(
+      async (accounts, keys) => {
+        await expect(
+          accounts.createSystemAccount({
+            name: "Excessive",
+            permissions: ["workspace:read-any"],
+          }),
+        ).rejects.toThrow(/exceed issuer permissions/i);
+        const account = await accounts.createSystemAccount({
+          name: "Limited issuer",
+          permissions: ["user:read"],
+        });
+        await expect(
+          keys.createSystemApiKey({
+            systemAccountId: account.id,
+            name: "Excessive",
+            permissions: ["workspace:read-any"],
+          }),
+        ).rejects.toThrow(/exceed issuer permissions/i);
+      },
+      operator,
+      configuration,
+    );
   });
 
   it("honors conditional account and proposed-key restrictions before persisting changes", async () => {
@@ -424,44 +371,27 @@ describe("independent system accounts with real persistence and authentication",
         cannot("write", SystemApiKey, { name: "Blocked" });
       },
     };
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const accounts = new SystemAccountService(
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-      );
-      const keys = new SystemApiKeyService(
-        testRepositories(em).systemApiKey,
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(configuration),
-        ),
-      );
-      await expect(
-        accounts.createSystemAccount({ name: "Blocked" }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        accounts.updateSystemAccount(issued.account.id, { name: "Blocked" }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        keys.createSystemApiKey({
-          systemAccountId: issued.account.id,
-          name: "Blocked",
-        }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, { name: "Blocked" }),
-      ).rejects.toThrow(/not allowed/i);
-    });
+    await asAdministrator(
+      async (accounts, keys) => {
+        await expect(
+          accounts.createSystemAccount({ name: "Blocked" }),
+        ).rejects.toThrow(/not allowed/i);
+        await expect(
+          accounts.updateSystemAccount(issued.account.id, { name: "Blocked" }),
+        ).rejects.toThrow(/not allowed/i);
+        await expect(
+          keys.createSystemApiKey({
+            systemAccountId: issued.account.id,
+            name: "Blocked",
+          }),
+        ).rejects.toThrow(/not allowed/i);
+        await expect(
+          keys.updateSystemApiKey(issued.entity.id, { name: "Blocked" }),
+        ).rejects.toThrow(/not allowed/i);
+      },
+      undefined,
+      configuration,
+    );
     expect(
       (await orm.em.fork().findOneOrFail(SystemAccount, issued.account.id))
         .name,
@@ -481,48 +411,31 @@ describe("independent system accounts with real persistence and authentication",
         cannot("write", SystemApiKey, { name: "Blocked" });
       },
     };
-    await asAdministrator(async () => {
-      // Exercise runAuthQuery's unscoped fast path and a subsequent unrelated flush.
-      const em = orm.em.fork({ useContext: false });
-      RequestContext.set(EntityManager, em);
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      const accounts = new SystemAccountService(
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-      );
-      const keys = new SystemApiKeyService(
-        testRepositories(em).systemApiKey,
-        testRepositories(em).systemAccount,
-        em,
-        withAuthTestFeatures(configuration),
-        createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(
-          testRepositories(em).systemAccount,
-          em,
-          withAuthTestFeatures(configuration),
-        ),
-      );
-      await expect(
-        accounts.createSystemAccount({ name: "Blocked" }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        accounts.updateSystemAccount(issued.account.id, { name: "Blocked" }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        keys.createSystemApiKey({
-          systemAccountId: issued.account.id,
-          name: "Blocked",
-        }),
-      ).rejects.toThrow(/not allowed/i);
-      await expect(
-        keys.updateSystemApiKey(issued.entity.id, { name: "Blocked" }),
-      ).rejects.toThrow(/not allowed/i);
-      await em.flush();
-    });
+    await asAdministrator(
+      async (accounts, keys, _scopedEm, activeModule) => {
+        // Exercise runAuthQuery's unscoped fast path and a subsequent unrelated flush.
+        const em = activeModule.get(MikroORM).em.fork({ useContext: false });
+        RequestContext.set(EntityManager, em);
+        await expect(
+          accounts.createSystemAccount({ name: "Blocked" }),
+        ).rejects.toThrow(/not allowed/i);
+        await expect(
+          accounts.updateSystemAccount(issued.account.id, { name: "Blocked" }),
+        ).rejects.toThrow(/not allowed/i);
+        await expect(
+          keys.createSystemApiKey({
+            systemAccountId: issued.account.id,
+            name: "Blocked",
+          }),
+        ).rejects.toThrow(/not allowed/i);
+        await expect(
+          keys.updateSystemApiKey(issued.entity.id, { name: "Blocked" }),
+        ).rejects.toThrow(/not allowed/i);
+        await em.flush();
+      },
+      undefined,
+      configuration,
+    );
     const em = orm.em.fork();
     expect(await em.count(SystemAccount, { name: "Blocked" })).toBe(0);
     expect(await em.count(ApiKey, { name: "Blocked" })).toBe(0);
@@ -544,30 +457,15 @@ describe("independent system accounts with real persistence and authentication",
       key: hashApiKey(plaintext),
     });
     await em.persist(key).flush();
-    await withKey(plaintext, async (scoped) => {
+    await withKey(plaintext, async (_scoped, activeModule) => {
       expect(RequestContext.get(User)?.id).toBe(administrator.id);
       await expect(
-        new SystemAccountService(
-          testRepositories(scoped).systemAccount,
-          scoped,
-          withAuthTestFeatures(options),
-        ).createSystemAccount({
+        activeModule.get(SystemAccountService).createSystemAccount({
           name: "Denied",
         }),
       ).rejects.toThrow(/session/i);
       await expect(
-        new SystemApiKeyService(
-          testRepositories(scoped).systemApiKey,
-          testRepositories(scoped).systemAccount,
-          scoped,
-          withAuthTestFeatures(options),
-          createTestApiKeyService(scoped, withAuthTestFeatures(options)),
-          new SystemAccountService(
-            testRepositories(scoped).systemAccount,
-            scoped,
-            withAuthTestFeatures(options),
-          ),
-        ).createSystemApiKey({
+        activeModule.get(SystemApiKeyService).createSystemApiKey({
           systemAccountId: "00000000-0000-4000-8000-000000000001",
           name: "Denied",
         }),
@@ -576,21 +474,26 @@ describe("independent system accounts with real persistence and authentication",
   });
 
   it("rejects disabled administration and missing human sessions despite administrator context", async () => {
-    await harness.asAdministrator(async (accounts, _keys, em) => {
-      await expect(
-        new SystemApiKeyService(
-          testRepositories(em).systemApiKey,
-          testRepositories(em).systemAccount,
-          em,
-          { features: { apiKey: { system: { enabled: true } } } },
-          createTestApiKeyService(em, {
-            features: { apiKey: { system: { enabled: true } } },
-          }),
-          new SystemAccountService(testRepositories(em).systemAccount, em, {
-            features: { apiKey: { system: { enabled: true } } },
-          }),
-        ).getSystemApiKeyPermissions(),
-      ).rejects.toThrow("Administration is disabled");
+    await harness.asAdministrator(async (accounts) => {
+      await harness.withModule(
+        { features: { apiKey: { system: { enabled: true } } } },
+        async (disabledModule) => {
+          await expect(
+            disabledModule
+              .get(SystemApiKeyService)
+              .getSystemApiKeyPermissions(),
+          ).rejects.toThrow("Administration is disabled");
+        },
+        {
+          rawFeatures: true,
+          customize: (builder) =>
+            builder
+              .overrideProvider(SystemAccountService)
+              .useClass(SystemAccountService)
+              .overrideProvider(SystemApiKeyService)
+              .useClass(SystemApiKeyService),
+        },
+      );
       RequestContext.delete(Session);
       await expect(
         accounts.createSystemAccount({ name: "No session" }),
@@ -606,21 +509,17 @@ describe("independent system accounts with real persistence and authentication",
         cannot("update-any", Workspace, { name: "Blocked" });
       },
     };
-    await asAdministrator(async (_accounts, _keys, em) => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures(configuration),
-      ).refresh();
-      await expect(
-        new WorkspaceService(
-          testRepositories(em).workspace,
-          testRepositories(em).workspaceMember,
-          em,
-          configuration,
-          createTestAuthContext(em, configuration),
-        ).updatePlatformWorkspace(otherWorkspace.id, { name: "Blocked" }),
-      ).rejects.toThrow(/not allowed/i);
-    });
+    await asAdministrator(
+      async (_accounts, _keys, _em, activeModule) => {
+        await expect(
+          activeModule
+            .get(WorkspaceService)
+            .updatePlatformWorkspace(otherWorkspace.id, { name: "Blocked" }),
+        ).rejects.toThrow(/not allowed/i);
+      },
+      undefined,
+      configuration,
+    );
     expect(
       (await orm.em.fork().findOneOrFail(Workspace, otherWorkspace.id)).name,
     ).toBe("Second tenant");

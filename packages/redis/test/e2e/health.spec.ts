@@ -12,10 +12,14 @@ import { RedisModule } from "../../src/index.js";
 import { RedisHealthIndicator } from "../../src/redis.health-indicator.js";
 
 describe("Redis health HTTP integration", () => {
-  let app: INestApplication;
+  let app: INestApplication | undefined;
 
   afterEach(async () => {
-    await app?.close();
+    try {
+      await app?.close();
+    } finally {
+      app = undefined;
+    }
   });
 
   /**
@@ -40,12 +44,28 @@ describe("Redis health HTTP integration", () => {
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
       .compile();
-    app = module.createNestApplication();
-    const client = app.get(Redis);
-    await client.ping();
-    const ping = vi.spyOn(client, "ping");
-    await app.listen(0, "127.0.0.1");
-    return { client, ping };
+    let createdApp: INestApplication | undefined;
+    try {
+      createdApp = module.createNestApplication();
+      const client = createdApp.get(Redis);
+      await client.ping();
+      const ping = vi.spyOn(client, "ping");
+      await createdApp.listen(0, "127.0.0.1");
+      app = createdApp;
+      return { client, ping };
+    } catch (error) {
+      await (createdApp ?? module).close();
+      throw error;
+    }
+  }
+
+  /**
+   * Returns the active test Nest application instance.
+   * @returns Active Nest application.
+   */
+  function currentApp(): INestApplication {
+    assert(app);
+    return app;
   }
 
   /**
@@ -53,7 +73,7 @@ describe("Redis health HTTP integration", () => {
    * @returns HTTP status and body returned by the health endpoint.
    */
   async function health() {
-    const response = await fetch(`${await app.getUrl()}/health`);
+    const response = await fetch(`${await currentApp().getUrl()}/health`);
     const body: unknown = await response.json();
     return { status: response.status, body };
   }
@@ -64,11 +84,12 @@ describe("Redis health HTTP integration", () => {
       const { ping } = await createApp(enabled);
       expect(ping).not.toHaveBeenCalled();
       if (enabled) {
-        expect(app.get(RedisHealthIndicator, { strict: false })).toBeInstanceOf(
-          RedisHealthIndicator,
-        );
         expect(
-          app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
+          currentApp().get(RedisHealthIndicator, { strict: false }),
+        ).toBeInstanceOf(RedisHealthIndicator);
+        expect(
+          currentApp().get(HealthCheckRegistry, { strict: false })
+            .healthIndicators,
         ).toHaveLength(1);
         expect(await health()).toMatchObject({
           status: 200,
@@ -76,7 +97,9 @@ describe("Redis health HTTP integration", () => {
         });
         expect(ping).toHaveBeenCalledOnce();
       } else {
-        expect(app.get(RedisHealthIndicator, { strict: false })).toBeNull();
+        expect(
+          currentApp().get(RedisHealthIndicator, { strict: false }),
+        ).toBeNull();
         expect((await health()).status).toBe(404);
         expect(ping).not.toHaveBeenCalled();
       }
@@ -89,10 +112,17 @@ describe("Redis health HTTP integration", () => {
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
       .compile();
-    app = module.createNestApplication();
-    const client = app.get(Redis);
-    await client.ping();
-    await app.listen(0, "127.0.0.1");
+    let createdApp: INestApplication | undefined;
+    try {
+      createdApp = module.createNestApplication();
+      const client = createdApp.get(Redis);
+      await client.ping();
+      await createdApp.listen(0, "127.0.0.1");
+      app = createdApp;
+    } catch (error) {
+      await (createdApp ?? module).close();
+      throw error;
+    }
 
     expect((await health()).status).toBe(404);
   });
@@ -119,7 +149,8 @@ describe("Redis health HTTP integration", () => {
     async (registration) => {
       await createApp(true, registration);
       expect(
-        app.get(HealthCheckRegistry, { strict: false }).healthIndicators,
+        currentApp().get(HealthCheckRegistry, { strict: false })
+          .healthIndicators,
       ).toHaveLength(1);
       expect((await health()).status).toBe(200);
     },
@@ -127,7 +158,7 @@ describe("Redis health HTTP integration", () => {
 
   it("bounds stalled Redis probes, shares their command, and reports recovery", async () => {
     const { client, ping } = await createApp();
-    const indicator = app.get(RedisHealthIndicator, { strict: false });
+    const indicator = currentApp().get(RedisHealthIndicator, { strict: false });
     // Stall only this connection so other suites can share the Redis server.
     client.stream.pause();
     try {

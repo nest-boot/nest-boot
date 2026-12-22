@@ -286,9 +286,17 @@ describe("GraphQLRateLimitModule - e2e", () => {
         GraphQLRateLimitModule.forRoot({}),
       ],
     }).compile();
-    const app = module.createNestApplication({ logger: false });
-    apps.push(app);
-    await app.init();
+    let app: INestApplication;
+    try {
+      app = module.createNestApplication({ logger: false });
+      apps.push(app);
+      await app.init();
+    } catch (error) {
+      if (!apps.length) {
+        await module.close();
+      }
+      throw error;
+    }
 
     const http = request(app.getHttpServer());
     for (const [query, cost] of [

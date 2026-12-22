@@ -147,15 +147,15 @@ export async function verifyAuthFeatures(
         Promise.resolve(hash === "hashed:" + value),
     })
     .compile();
-  expect(module.get(ApplicationAuthGuard)).toBeInstanceOf(AuthGuard);
-  const consumer = module.get(ApiKeyConsumer);
-  expect(consumer.userApiKeyService).toBe(module.get(UserApiKeyService));
-  expect(consumer.workspaceApiKeyService).toBe(
-    module.get(WorkspaceApiKeyService),
-  );
-  expect(consumer.systemApiKeyService).toBe(module.get(SystemApiKeyService));
   const app = module.createNestApplication();
   try {
+    expect(module.get(ApplicationAuthGuard)).toBeInstanceOf(AuthGuard);
+    const consumer = module.get(ApiKeyConsumer);
+    expect(consumer.userApiKeyService).toBe(module.get(UserApiKeyService));
+    expect(consumer.workspaceApiKeyService).toBe(
+      module.get(WorkspaceApiKeyService),
+    );
+    expect(consumer.systemApiKeyService).toBe(module.get(SystemApiKeyService));
     await app.init();
     const orm = app.get<PgliteORM>(MikroORM);
     await orm.em.execute("create role authenticated nologin noinherit");

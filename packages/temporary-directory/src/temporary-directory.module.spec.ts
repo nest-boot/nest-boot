@@ -24,7 +24,7 @@ describe("TemporaryDirectoryModule", () => {
   });
 
   afterAll(async () => {
-    await moduleRef.close();
+    await moduleRef?.close();
   });
 
   it("exports TemporaryDirectoryService and removes the system temp root with nested files after completion", async () => {
@@ -136,10 +136,11 @@ describe("TemporaryDirectoryModule configuration", () => {
     const optedIn = await Test.createTestingModule({
       imports: [TemporaryDirectoryModule],
     }).compile();
-    const other = await Test.createTestingModule({
-      imports: [RequestContextModule],
-    }).compile();
+    let other: TestingModule | undefined;
     try {
+      other = await Test.createTestingModule({
+        imports: [RequestContextModule],
+      }).compile();
       await RequestContext.run(
         async () => {
           await expect(
@@ -149,8 +150,11 @@ describe("TemporaryDirectoryModule configuration", () => {
         { type: "test", moduleRef: other.get(ModuleRef) },
       );
     } finally {
-      await other.close();
-      await optedIn.close();
+      try {
+        await other?.close();
+      } finally {
+        await optedIn.close();
+      }
     }
   });
 
@@ -168,10 +172,11 @@ describe("TemporaryDirectoryModule configuration", () => {
       const app = await Test.createTestingModule({
         imports: [root, TemporaryDirectoryModule],
       }).compile();
-      const otherApp = await Test.createTestingModule({
-        imports: [TemporaryDirectoryModule],
-      }).compile();
+      let otherApp: TestingModule | undefined;
       try {
+        otherApp = await Test.createTestingModule({
+          imports: [TemporaryDirectoryModule],
+        }).compile();
         const service = app.get(TemporaryDirectoryService);
         await RequestContext.run(
           async () => {
@@ -192,8 +197,11 @@ describe("TemporaryDirectoryModule configuration", () => {
           { type: "worker", moduleRef: app.get(ModuleRef) },
         );
       } finally {
-        await otherApp.close();
-        await app.close();
+        try {
+          await otherApp?.close();
+        } finally {
+          await app.close();
+        }
       }
     },
   );

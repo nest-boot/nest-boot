@@ -9,11 +9,11 @@ describe("Database logs through Nest", () => {
   const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const query = "select ?::text as value";
   const params = ["O'Neil"];
-  let app: TestingModule;
+  let app: TestingModule | undefined;
   let orm: MikroORM<PgliteDriver>;
 
   beforeAll(async () => {
-    app = await Test.createTestingModule({
+    const compiled = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
           driver: PgliteDriver,
@@ -23,9 +23,15 @@ describe("Database logs through Nest", () => {
         }),
       ],
     }).compile();
-    await app.init();
-    app.useLogger(logger);
-    orm = app.get(MikroORM<PgliteDriver>);
+    try {
+      await compiled.init();
+      compiled.useLogger(logger);
+      orm = compiled.get(MikroORM<PgliteDriver>);
+      app = compiled;
+    } catch (error) {
+      await compiled.close();
+      throw error;
+    }
   });
 
   beforeEach(() => {
@@ -35,7 +41,7 @@ describe("Database logs through Nest", () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
   });
 
   it("keeps slow query parameters and timing when ordinary logging is off", async () => {

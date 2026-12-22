@@ -29,6 +29,7 @@ import {
 } from "@nest-boot/graphql-connection";
 import {
   type ExecutionContext,
+  type INestApplication,
   type Provider,
   UseGuards,
 } from "@nestjs/common";
@@ -187,4 +188,30 @@ export async function compile(
       { provide: APP_GUARD, useClass: ViewGuard },
     ],
   }).compile();
+}
+
+/**
+ * Compiles and initializes a Nest application for custom view integration suites.
+ * @param workspaces - Enable workspace authentication and register the issue list.
+ * @param onQuery - Optional observer for SQL issued by the integration database.
+ * @param providers - Extra resolvers for the current suite.
+ * @param primaryKey - Optional Auth key strategy.
+ * @returns Initialized Nest application.
+ */
+export async function createCustomViewApp(
+  workspaces: boolean,
+  onQuery?: (sql: string, params: readonly unknown[]) => string,
+  providers: Provider[] = [],
+  primaryKey?: AuthModuleOptions["primaryKey"],
+): Promise<INestApplication> {
+  const moduleRef = await compile(workspaces, onQuery, providers, primaryKey);
+  let app: INestApplication | undefined;
+  try {
+    app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+    return app;
+  } catch (error) {
+    await (app ?? moduleRef).close();
+    throw error;
+  }
 }

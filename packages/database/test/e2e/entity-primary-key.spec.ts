@@ -40,8 +40,8 @@ it("keeps generated bigint IDs as strings across construction, persistence and l
       }),
     ],
   }).compile();
-  const orm = app.get<PgliteORM>(MikroORM);
   try {
+    const orm = app.get<PgliteORM>(MikroORM);
     await orm.schema.create();
     const em = orm.em.fork();
     const repo = new EntityRepository(em, Issue);

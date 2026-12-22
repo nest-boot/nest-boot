@@ -405,10 +405,9 @@ describe("PreAuthorize", () => {
     }).compile();
 
     const app = moduleRef.createNestApplication();
-    app.useLogger(false);
-    await app.listen(0);
-
     try {
+      app.useLogger(false);
+      await app.listen(0);
       const url = await app.getUrl();
 
       // Without auth context, both HTTP routes fail closed with 403.

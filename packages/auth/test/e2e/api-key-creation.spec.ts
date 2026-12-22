@@ -1,57 +1,42 @@
-import { EntityManager } from "@mikro-orm/core";
-import { MikroORM } from "@mikro-orm/pglite";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
+import type { TestingModule } from "@nestjs/testing";
 
-import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
 import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
 import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
-import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { AuthContextService } from "../../src/core/services/auth-context.service.js";
-import { entities, workspaceEntities } from "../../src/index.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
+import {
+  type AuthRlsFixture,
+  createAuthRlsFixture,
+} from "../fixtures/auth-rls.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import { createTestWorkspaceMemberService } from "../fixtures/management-services.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 const baseOptions = withAuthTestFeatures({
   features: { workspace: { enabled: true } },
 });
 
 describe("atomic API key and service-account creation", () => {
-  let orm: MikroORM;
+  let fixture: AuthRlsFixture;
   let user: User;
   let workspace: Workspace;
   let member: WorkspaceMember;
+
   beforeAll(async () => {
-    orm = await MikroORM.init({
-      dbName: "memory://",
-      metadataCache: { enabled: false },
-      entities: [...entities, ...workspaceEntities],
-      context: () =>
-        RequestContext.isActive()
-          ? RequestContext.get(EntityManager)
-          : undefined,
+    fixture = await createAuthRlsFixture({
+      authOptions: baseOptions,
+      seedBoundaryWorkspace: false,
     });
-    for (const role of ["authenticated", "anonymous"]) {
-      await orm.em.execute(`create role ${role} nologin noinherit`);
-    }
-    await orm.em.execute("grant authenticated, anonymous to current_user");
-    await orm.em.execute(
-      "grant usage on schema public to authenticated, anonymous",
-    );
-    await orm.em.execute(
-      "alter default privileges in schema public grant all on tables to authenticated, anonymous",
-    );
-    await orm.schema.create();
-    const em = orm.em.fork();
+    const em = fixture.orm.em.fork();
     user = em.create(User, {
       name: "Administrator",
       email: "atomic@example.test",
@@ -71,14 +56,51 @@ describe("atomic API key and service-account creation", () => {
     });
     await em.persist([user, workspace, member]).flush();
   });
+
   afterAll(async () => {
-    await orm?.close(true);
+    await fixture?.close();
   });
+
+  /**
+   * Executes DI-resolved domain services within an authenticated request context.
+   * @param activeModule - Compiled Nest testing module supplying the services.
+   * @param run - Creation or rollback operation to verify.
+   * @returns Result of the domain operation.
+   */
+  async function executeInModule<T>(
+    activeModule: TestingModule,
+    run: (services: {
+      system: SystemApiKeyService;
+      workspace: WorkspaceApiKeyService;
+      em: EntityManager;
+    }) => Promise<T>,
+  ): Promise<T> {
+    const activeOrm = activeModule.get(MikroORM);
+    return await RequestContext.run(
+      async () => {
+        const em = activeOrm.em.fork();
+        RequestContext.set(EntityManager, em);
+        const context = activeModule.get(AuthContextService);
+        context.initialize({
+          user,
+          selectedWorkspace: workspace,
+          member,
+          session: Object.assign(new Session(), { user }),
+        });
+        return await run({
+          system: activeModule.get(SystemApiKeyService),
+          workspace: activeModule.get(WorkspaceApiKeyService),
+          em,
+        });
+      },
+      { type: "test", moduleRef: activeModule.get(ModuleRef) },
+    );
+  }
 
   /**
    * Executes real domain services with one authenticated request manager.
    * @param run - Creation or rollback operation to verify.
-   * @param options - Permission and feature configuration for the request.
+   * @param options - Optional permission and feature configuration for the request.
    * @returns Result of the domain operation.
    */
   async function inRequest<T>(
@@ -87,65 +109,22 @@ describe("atomic API key and service-account creation", () => {
       workspace: WorkspaceApiKeyService;
       em: EntityManager;
     }) => Promise<T>,
-    options: AuthModuleOptions = baseOptions,
+    options?: AuthModuleOptions,
   ) {
-    return await RequestContext.run(
-      async () => {
-        const em = orm.em.fork();
-        RequestContext.set(EntityManager, em);
-        const context = new AuthContextService(
-          testRepositories(orm.em).workspace,
-          testRepositories(orm.em).session,
-          testRepositories(orm.em).user,
-          testRepositories(orm.em).workspaceMember,
-          orm.em,
-          options,
-        );
-        context.initialize({
-          user,
-          selectedWorkspace: workspace,
-          member,
-          session: Object.assign(new Session(), { user }),
-        });
-        const persistence = new ApiKeyService(
-          testRepositories(orm.em).apiKey,
-
-          orm.em,
-          context,
-        );
-        return await run({
-          system: new SystemApiKeyService(
-            testRepositories(orm.em).systemApiKey,
-            testRepositories(orm.em).systemAccount,
-            orm.em,
-            options,
-            persistence,
-            new SystemAccountService(
-              testRepositories(orm.em).systemAccount,
-              orm.em,
-              options,
-            ),
-          ),
-          workspace: new WorkspaceApiKeyService(
-            testRepositories(orm.em).workspaceApiKey,
-            testRepositories(orm.em).workspaceMember,
-            orm.em,
-            options,
-            persistence,
-            createTestWorkspaceMemberService(orm.em, options, context),
-          ),
-          em,
-        });
-      },
-      { type: "test" },
-    );
+    if (options) {
+      return await fixture.withModule(options, (childModule) =>
+        executeInModule(childModule, run),
+      );
+    }
+    return await executeInModule(fixture.module, run);
   }
+
   /**
    * Reads committed records outside request-role restrictions.
    * @returns Isolated base-role entity manager.
    */
   function reader() {
-    return orm.em.fork({ session: {} });
+    return fixture.orm.em.fork({ session: {} });
   }
 
   it("creates a system account and key from one input", async () => {

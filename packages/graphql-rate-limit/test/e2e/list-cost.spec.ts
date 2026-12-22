@@ -8,6 +8,7 @@ import {
   Resolver,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
+import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import * as fc from "fast-check";
 import request from "supertest";
@@ -49,9 +50,10 @@ class PageResolver {
   }
 }
 
+let app: INestApplication | undefined;
 let http: ReturnType<typeof request>;
 beforeAll(async () => {
-  const module = await Test.createTestingModule({
+  const moduleRef = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({
         autoSchemaFile: true,
@@ -69,10 +71,19 @@ beforeAll(async () => {
     ],
     providers: [PageResolver],
   }).compile();
-  const app = module.createNestApplication({ logger: false });
-  await app.init();
-  http = request(app.getHttpServer());
-  return () => app.close();
+  try {
+    app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+    http = request(app.getHttpServer());
+  } catch (error) {
+    await (app ?? moduleRef).close();
+    app = undefined;
+    throw error;
+  }
+});
+
+afterAll(async () => {
+  await app?.close();
 });
 
 it("charges renamed rows once even when omitted or selected under multiple aliases", async () => {

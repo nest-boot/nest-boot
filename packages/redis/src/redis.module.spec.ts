@@ -48,23 +48,33 @@ describe("RedisModule", () => {
     const moduleRef = await Test.createTestingModule({
       imports: [RedisModule],
     }).compile();
-    await moduleRef.init();
+    let closed = false;
+    try {
+      await moduleRef.init();
 
-    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
-    expect(mockRedis).toHaveBeenCalledWith(
-      expect.objectContaining({
-        db: 2,
-        host: "redis.local",
-        port: 6380,
-      }),
-    );
-    expect(moduleRef.get(RedisHealthIndicator)).toBeInstanceOf(
-      RedisHealthIndicator,
-    );
-    expect(moduleRef.get(HealthCheckRegistry).healthIndicators).toHaveLength(1);
+      expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
+      expect(mockRedis).toHaveBeenCalledWith(
+        expect.objectContaining({
+          db: 2,
+          host: "redis.local",
+          port: 6380,
+        }),
+      );
+      expect(moduleRef.get(RedisHealthIndicator)).toBeInstanceOf(
+        RedisHealthIndicator,
+      );
+      expect(moduleRef.get(HealthCheckRegistry).healthIndicators).toHaveLength(
+        1,
+      );
 
-    await moduleRef.close();
-    expect(mockRedisInstance.quit).toHaveBeenCalledTimes(1);
+      await moduleRef.close();
+      closed = true;
+      expect(mockRedisInstance.quit).toHaveBeenCalledTimes(1);
+    } finally {
+      if (!closed) {
+        await moduleRef.close();
+      }
+    }
   });
 
   it("merges synchronous forRoot options, strips healthCheck, and disables health indicator when healthCheck is false", async () => {
@@ -78,20 +88,24 @@ describe("RedisModule", () => {
         }),
       ],
     }).compile();
-    await moduleRef.init();
+    try {
+      await moduleRef.init();
 
-    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
-    expect(mockRedis).toHaveBeenCalledWith({
-      db: 1,
-      host: "redis.local",
-      password: "",
-      port: 6379,
-      username: "",
-    });
-    expect(moduleRef.get(RedisHealthIndicator)).toBeNull();
-    expect(moduleRef.get(HealthCheckRegistry).healthIndicators).toHaveLength(0);
-
-    await moduleRef.close();
+      expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
+      expect(mockRedis).toHaveBeenCalledWith({
+        db: 1,
+        host: "redis.local",
+        password: "",
+        port: 6379,
+        username: "",
+      });
+      expect(moduleRef.get(RedisHealthIndicator)).toBeNull();
+      expect(moduleRef.get(HealthCheckRegistry).healthIndicators).toHaveLength(
+        0,
+      );
+    } finally {
+      await moduleRef.close();
+    }
   });
 
   it("resolves REDIS_URL through ConfigService instead of process.env directly", async () => {
@@ -104,16 +118,18 @@ describe("RedisModule", () => {
       .useValue(createConfigStub({ REDIS_URL: "redis://config.redis:6382/3" }))
       .compile();
 
-    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
-    expect(mockRedis).toHaveBeenCalledWith(
-      expect.objectContaining({
-        db: 3,
-        host: "config.redis",
-        port: 6382,
-      }),
-    );
-
-    await moduleRef.close();
+    try {
+      expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
+      expect(mockRedis).toHaveBeenCalledWith(
+        expect.objectContaining({
+          db: 3,
+          host: "config.redis",
+          port: 6382,
+        }),
+      );
+    } finally {
+      await moduleRef.close();
+    }
   });
 
   it("supports asynchronous forRootAsync registration", async () => {
@@ -130,12 +146,14 @@ describe("RedisModule", () => {
       ],
     }).compile();
 
-    expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
-    expect(mockRedis).toHaveBeenCalledWith({
-      host: "async.redis",
-      port: 6381,
-    });
-
-    await moduleRef.close();
+    try {
+      expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
+      expect(mockRedis).toHaveBeenCalledWith({
+        host: "async.redis",
+        port: 6381,
+      });
+    } finally {
+      await moduleRef.close();
+    }
   });
 });
