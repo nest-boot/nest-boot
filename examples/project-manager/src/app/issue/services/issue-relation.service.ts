@@ -112,6 +112,14 @@ export class IssueRelationService {
             targetIssue,
             canonicalType,
           );
+          if (
+            options?.requireTriage &&
+            subjectIssue.status.getEntity().type === IssueStatusType.TRIAGE
+          ) {
+            throw new ConflictException(
+              'No active destination status for this decision',
+            );
+          }
 
           const actor = getAuditActor();
           const relation = this.issueRelationRepository.create({
