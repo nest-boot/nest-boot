@@ -130,7 +130,7 @@ export class CommentResolver extends mixinAuditResolver() {
   @PreAuthorize('delete', Comment)
   @Mutation(() => ID, {
     description:
-      'Permanently deletes a comment on an active issue and returns its UUID. Authors need `comment:write`. Deleting another member’s comment requires workspace update permission.',
+      'Permanently deletes a comment on an active issue and returns its UUID. Authors need `comment:write`. Deleting another member’s comment requires `comment:manage`.',
   })
   async commentDelete(
     @AuthWorkspace() workspace: Workspace | null,

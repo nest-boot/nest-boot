@@ -31,7 +31,7 @@ export class IssueStatusResolver {
   @PreAuthorize('write', IssueStatus)
   @Mutation(() => IssueStatus, {
     description:
-      'Creates a new issue status in the current workspace. Requires workspace update permission.',
+      'Creates a new issue status in the current workspace. Requires `issue-status:write`.',
   })
   async issueStatusCreate(
     @AuthWorkspace() workspace: Workspace | null,
@@ -44,7 +44,7 @@ export class IssueStatusResolver {
   @PreAuthorize('write', IssueStatus)
   @Mutation(() => IssueStatus, {
     description:
-      'Updates an issue status’s name, color, or description. Requires workspace update permission.',
+      'Updates an issue status’s name, color, or description. Requires `issue-status:write`.',
   })
   async issueStatusUpdate(
     @AuthWorkspace() workspace: Workspace | null,
@@ -68,7 +68,7 @@ export class IssueStatusResolver {
   @PreAuthorize('write', IssueStatus)
   @Mutation(() => IssueStatus, {
     description:
-      'Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission.',
+      'Reorders an issue status relative to another issue status in the same `type` category. Requires `issue-status:write`.',
   })
   async issueStatusMove(
     @AuthWorkspace() workspace: Workspace | null,

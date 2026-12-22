@@ -1,4 +1,4 @@
-export const writableResources = [
+const memberWritableResources = [
   'issue',
   'issue-label',
   'project',
@@ -8,8 +8,21 @@ export const writableResources = [
   'workspace-file',
 ] as const;
 
+const settingsResources = ['issue-status', 'project-status', 'cycle'] as const;
+
+export const writableResources = [
+  ...memberWritableResources,
+  ...settingsResources,
+] as const;
+export const managedResources = [
+  'issue',
+  'project',
+  'comment',
+  'agent-skill',
+] as const;
+
 export const readableResources = [
-  ...writableResources,
+  ...memberWritableResources,
   'issue-history',
   'issue-status',
   'cycle',
@@ -19,13 +32,13 @@ export const readableResources = [
 
 const memberPermissions = [
   ...readableResources.map((resource) => `${resource}:read` as const),
-  ...writableResources.map((resource) => `${resource}:write` as const),
+  ...memberWritableResources.map((resource) => `${resource}:write` as const),
 ] as const;
 
 export const projectManagementPermissions = [
   ...memberPermissions,
-  'issue:manage',
-  'project:manage',
+  ...settingsResources.map((resource) => `${resource}:write` as const),
+  ...managedResources.map((resource) => `${resource}:manage` as const),
 ] as const;
 
 /** Static authorization catalog shared by the schema and Auth services. */

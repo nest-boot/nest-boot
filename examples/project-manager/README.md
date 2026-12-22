@@ -104,16 +104,18 @@ For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-sl
 
 ## Workspace resource permissions
 
-`currentUser.workspaces` lists the signed-in user's active memberships. Top-level `workspaces` requires `admin.workspace:read`. Only workspace member grants authorize business operations.
+`currentUser.workspaces` lists the signed-in user's active memberships. Top-level `workspaces` requires `admin.workspace:read`. Use `workspace:update` for the selected workspace’s metadata and `admin.workspace:update` for platform edits. Neither grant authorizes business operations.
 
-Workspace roles grant the following application permissions automatically. Members can work with all resources below. Admins and owners also get `issue:manage` and `project:manage` to manage custom field definitions. Editing issue and project status definitions requires `workspace:update`, granted to admins and owners by the built-in workspace roles. Selecting an existing status is part of editing the issue or project.
+| Resource                                         | Member      | Workspace admin and owner |
+| ------------------------------------------------ | ----------- | ------------------------- |
+| `issue`, `project`, `comment`, `agent-skill`     | read, write | read, write, manage       |
+| `issue-label`, `project-label`, `workspace-file` | read, write | read, write               |
+| `issue-status`, `project-status`, `cycle`        | read        | read, write               |
+| `issue-history`, `project-history`               | read        | read                      |
 
-| Resources                                                                                      | Member, admin, and owner permissions |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `issue`, `project`, `issue-label`, `project-label`, `comment`, `agent-skill`, `workspace-file` | `:read` and `:write`                 |
-| `cycle`, `issue-history`, `project-history`, `issue-status`, `project-status`                  | `:read`                              |
+Each business `:write` grant includes `:read` for that resource. A key with only `issue-status:write` can list and edit issue statuses and enable triage. Editing projects, changing project statuses and enabling cycles require separate grants. Use `:manage` for additional operations on the same resource, including custom field definitions, permanent issue deletion, comment moderation and shared skills.
 
-API keys can request individual permissions. OAuth clients can request the member permissions. Each `:write` permission includes `:read` for the same resource. History, statuses, and related resources have separate permissions. To query `Issue.project`, for example, request both `issue:read` and `project:read`. Replace legacy combined scopes on existing credentials and renew OAuth consent before use.
+API keys can request individual grants within the issuer’s ceiling. OAuth clients can request the member permissions. To query `Issue.project`, request both `issue:read` and `project:read`.
 
 ## Files and Markdown images
 
@@ -195,8 +197,7 @@ Conflicting changes or more than 100 resulting labels fail the whole mutation.
 Use `issue.labels` and `issue.comments` to page through each relation.
 
 `commentCreate`, `commentUpdate`, and `commentDelete` manage issue comments.
-Authors can edit their own comments. Members with permission to update the
-workspace can also delete comments. Comments can reference staged images in
+Authors with `comment:write` can edit or delete their own comments. Deleting another member’s comment requires `comment:manage`. Comments can reference staged images in
 their Markdown body using the same upload flow as issue descriptions.
 
 ## Custom fields
@@ -320,8 +321,7 @@ Deleting a member cascades to their skills.
 
 Skills are personal by default. Pass `shared: true` on creation to share the
 skill with the workspace. Pass `shared` on update to change the skill's scope.
-Managing shared skills requires project management write access and permission
-to update the workspace. The assistant loads visible skills for each chat
+Use `agent-skill:write` for personal skills and `agent-skill:manage` to share skills or edit shared ones. The assistant loads visible skills for each chat
 request and prefers a personal skill when names overlap.
 
 `AgentSkill`, `Issue`, and `Project` expose nullable `createdBy` and `lastModifiedBy`
@@ -460,7 +460,7 @@ preserve an assignment, or pass `null` to clear it. Read `Issue.cycle` and
 including `{ cycle_id: { $eq: null } }` for unscheduled issues.
 Members have `cycle:read` by default. API keys need it to read cycles,
 filter by cycle or change assignments, in addition to the applicable issue
-permissions. Enabling cycles also requires `workspace:update`.
+permissions. Enabling cycles requires `cycle:write`, which includes `cycle:read`.
 
 Run the [schedule worker](#archive-and-trash) alongside the server.
 Every hour it closes expired cycles, schedules replacements and moves open,
@@ -639,7 +639,7 @@ The server checks `triageSnoozedUntil` at query time. The inbox refreshes every
 clears the snooze early. Issue history records the deadline and status changes.
 
 Each workspace starts with one project status in each of the five lifecycle categories.
-Workspace admins manage the statuses from **Project statuses**. `Workspace.projectStatuses`
+Members with `project-status:write` manage statuses from **Project statuses**. `Workspace.projectStatuses`
 lists the available choices. `Project.status` is required, and omitting `statusId` when
 creating a project selects the first active backlog status. Project lists and counts support
 `status_id` and `status_type` filters. Archiving a status requires moving its active projects

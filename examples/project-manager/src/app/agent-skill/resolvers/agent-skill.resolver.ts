@@ -89,7 +89,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
   @PreAuthorize('update', AgentSkill)
   @Mutation(() => AgentSkill, {
     description:
-      'Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires workspace update permission.',
+      'Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires `agent-skill:manage`.',
   })
   async agentSkillUpdate(
     @AuthWorkspace() workspace: Workspace | null,
@@ -110,7 +110,7 @@ export class AgentSkillResolver extends mixinAuditResolver() {
   @PreAuthorize('delete', AgentSkill)
   @Mutation(() => ID, {
     description:
-      'Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires workspace update permission.',
+      'Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires `agent-skill:manage`.',
   })
   async agentSkillDelete(
     @AuthWorkspace() workspace: Workspace | null,

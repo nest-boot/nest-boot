@@ -12,7 +12,7 @@ export type AgentSkillCreateInput = {
   instructions: string;
   /** Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope. */
   name: string;
-  /** Whether to share the skill across the entire workspace (`true`, requires workspace update permission) instead of keeping it personal to the current member (`false`, default). */
+  /** Whether to share the skill across the entire workspace (`true`, requires `agent-skill:manage`) instead of keeping it personal to the current member (`false`, default). */
   shared?: boolean;
   /** Human-readable display title of the skill, trimmed and between 1 and 240 characters. */
   title: string;
@@ -26,7 +26,7 @@ export type AgentSkillUpdateInput = {
   instructions?: string | null | undefined;
   /** Kebab-case identifier slug matching `^[a-z0-9]+(?:-[a-z0-9]+)*$`, unique within its personal or workspace-shared scope. */
   name?: string | null | undefined;
-  /** Updated visibility scope: `true` converts the skill to workspace-shared (requires workspace update permission), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope. */
+  /** Updated visibility scope: `true` converts the skill to workspace-shared (requires `agent-skill:manage`), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope. */
   shared?: boolean | null | undefined;
   /** Human-readable display title of the skill, trimmed and between 1 and 240 characters. */
   title?: string | null | undefined;
@@ -593,16 +593,22 @@ export const Permission = {
   ADMIN__WORKSPACE__READ: 'ADMIN__WORKSPACE__READ',
   /** Allows updating any workspace across the platform. */
   ADMIN__WORKSPACE__UPDATE: 'ADMIN__WORKSPACE__UPDATE',
+  /** Grants the `agent-skill:manage` permission. */
+  AGENT_SKILL__MANAGE: 'AGENT_SKILL__MANAGE',
   /** Grants the `agent-skill:read` permission. */
   AGENT_SKILL__READ: 'AGENT_SKILL__READ',
   /** Grants the `agent-skill:write` permission. */
   AGENT_SKILL__WRITE: 'AGENT_SKILL__WRITE',
+  /** Grants the `comment:manage` permission. */
+  COMMENT__MANAGE: 'COMMENT__MANAGE',
   /** Grants the `comment:read` permission. */
   COMMENT__READ: 'COMMENT__READ',
   /** Grants the `comment:write` permission. */
   COMMENT__WRITE: 'COMMENT__WRITE',
   /** Grants the `cycle:read` permission. */
   CYCLE__READ: 'CYCLE__READ',
+  /** Grants the `cycle:write` permission. */
+  CYCLE__WRITE: 'CYCLE__WRITE',
   /** Grants the `issue-history:read` permission. */
   ISSUE_HISTORY__READ: 'ISSUE_HISTORY__READ',
   /** Grants the `issue-label:read` permission. */
@@ -611,6 +617,8 @@ export const Permission = {
   ISSUE_LABEL__WRITE: 'ISSUE_LABEL__WRITE',
   /** Grants the `issue-status:read` permission. */
   ISSUE_STATUS__READ: 'ISSUE_STATUS__READ',
+  /** Grants the `issue-status:write` permission. */
+  ISSUE_STATUS__WRITE: 'ISSUE_STATUS__WRITE',
   /** Grants the `issue:manage` permission. */
   ISSUE__MANAGE: 'ISSUE__MANAGE',
   /** Grants the `issue:read` permission. */
@@ -625,6 +633,8 @@ export const Permission = {
   PROJECT_LABEL__WRITE: 'PROJECT_LABEL__WRITE',
   /** Grants the `project-status:read` permission. */
   PROJECT_STATUS__READ: 'PROJECT_STATUS__READ',
+  /** Grants the `project-status:write` permission. */
+  PROJECT_STATUS__WRITE: 'PROJECT_STATUS__WRITE',
   /** Grants the `project:manage` permission. */
   PROJECT__MANAGE: 'PROJECT__MANAGE',
   /** Grants the `project:read` permission. */

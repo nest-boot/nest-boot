@@ -64,7 +64,7 @@ export class CycleResolver {
   @PreAuthorize('write', Cycle)
   @Mutation(() => Cycle, {
     description:
-      'Starts recurring cycles in the current workspace and returns cycle one. Requires workspace update and cycle read permissions.',
+      'Starts recurring cycles in the current workspace and returns cycle one. Requires `cycle:write`.',
   })
   async cyclesEnable(
     @AuthWorkspace() workspace: Workspace | null,

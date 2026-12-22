@@ -26,6 +26,8 @@ Configure `buildAbility` in [`AuthModule.forRootAsync`](/docs/auth/configuration
 
 Both `workspace:update` and `admin.workspace:update` map to CASL `update`. The first rule matches the current workspace ID. The second permits cross-workspace access. A type-level `can("update", Workspace)` cannot distinguish them. Check the effective platform grant before crossing scopes, then authorize the target instance and fields. In `buildAbility`, use `workspacePermissions` for tenant business rules. A platform grant to edit workspace metadata does not establish membership.
 
+The project manager example grants access by resource. Each business `:write` grant includes `:read` for the same resource in CASL. A key with only `cycle:write` can view and enable cycles. Editing issue and project statuses requires `issue-status:write` and `project-status:write` respectively. Workspace admins and owners receive all three write grants by default. Members can read these three resources.
+
 ```ts title="src/app/common/utils/build-app-ability.util.ts"
 import type { BuildAbilityContext } from "@nest-boot/auth";
 
