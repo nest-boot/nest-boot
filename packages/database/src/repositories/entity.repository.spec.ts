@@ -234,8 +234,8 @@ describe("EntityRepository", () => {
     );
   });
 
-  it("shares exact string IDs across load and loadBy, deduplicating only exact matches", async () => {
-    const { em, mocks } = createEntityManager(["id"]);
+  it("shares exact string IDs across load and loadBy without mapped metadata", async () => {
+    const { em, mocks } = createEntityManager();
     const upper = createEntity("AbC");
     const lower = createEntity("abc");
     const decimal = createEntity("9007199254740993");

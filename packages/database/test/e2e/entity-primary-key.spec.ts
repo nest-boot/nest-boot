@@ -59,21 +59,28 @@ it("keeps generated bigint IDs as strings across construction, persistence and l
     const loaded = await repo.loadOrFail(issue.id);
     expect(loaded.id).toBe(issue.id);
     expect(loaded.project.id).toBe(project.id);
-    for (const [entity, id] of [
-      [Issue, issue.id],
-      [Other, other.id],
-    ] as const) {
-      const lookup = new EntityRepository<BaseEntity>(em, entity);
-      const results = await Promise.allSettled([
-        lookup.load(id),
-        lookup.load("invalid"),
-      ]);
-      expect(results.map((result) => result.status)).toEqual([
-        "rejected",
-        "rejected",
-      ]);
-      await expect(lookup.load(id)).resolves.toMatchObject({ id });
-    }
+    const bigint = await Promise.allSettled([
+      repo.load(issue.id),
+      repo.load("invalid"),
+    ]);
+    expect(bigint.map((result) => result.status)).toEqual([
+      "rejected",
+      "rejected",
+    ]);
+    await expect(repo.load(issue.id)).resolves.toMatchObject({ id: issue.id });
+
+    // Nonstandard UUIDs run separately, so this invalid cast cannot reject the valid lookup.
+    const uuids = new EntityRepository(em, Other);
+    const [valid, invalid] = await Promise.allSettled([
+      uuids.load(other.id),
+      uuids.load("invalid"),
+    ]);
+    expect(valid).toMatchObject({
+      status: "fulfilled",
+      value: { id: other.id },
+    });
+    expect(invalid.status).toBe("rejected");
+    await expect(uuids.load(other.id)).resolves.toMatchObject({ id: other.id });
     expect(issue.createdAt).toBeInstanceOf(Date);
     expect(issue.updatedAt).toBeInstanceOf(Date);
     expect(orm.getMetadata(Issue).properties.id.columnTypes).toEqual([

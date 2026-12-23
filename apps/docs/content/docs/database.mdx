@@ -171,7 +171,7 @@ Use `orderRepository.create(data)` to get an ID immediately. MikroORM runs `onCr
 
 Among built-in modules, only [Auth](/docs/auth/configuration) accepts a `primaryKey` option.
 
-The application passes IDs through as strings. Use the exact representation returned by the database. The database still rejects values incompatible with the column. Changing existing key types requires an explicit migration of data, foreign keys and other references.
+Use string IDs in the format returned by the database. On UUID columns, the built-in loaders accept standard hyphenated UUIDs in either case. The database still rejects values incompatible with the column. Changing existing key types requires an explicit migration of data, foreign keys and other references.
 
 ### Property & Relation Conventions
 
@@ -279,7 +279,7 @@ Inside `em.transactional(...)`, call the injected repository directly.
 
 `EntityRepository<T>` extends MikroORM's `SqlEntityRepository<T>` with:
 
-- `load(idOrEntity)` / `loadOrFail(idOrEntity)`: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. By default, MikroORM reuses managed instances for those rows. For missing rows or non-string IDs, `load` returns `null` and `loadOrFail` throws `NotFoundException` by default. DataLoader matches string IDs exactly, including case. Pass the representation returned by the database (for example, lowercase UUIDs). String IDs are passed unchanged to the database in a single `$in` query. A string the column cannot accept can cause the entire batch to fail and abort an active transaction.
+- `load(idOrEntity)` / `loadOrFail(idOrEntity)`: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. By default, MikroORM reuses managed instances for those rows. For missing rows or non-string IDs, `load` returns `null` and `loadOrFail` throws `NotFoundException` by default. On UUID columns, `load` and `loadBy` batch standard UUIDs regardless of case. They query other spellings individually so PostgreSQL can match them. Invalid input can still abort an active transaction. Other string keys match exactly.
 - `findOneOrFail(where, options?)`: Queries a single row and throws NestJS `NotFoundException` when absent.
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`: Iterates rows in bounded-memory keyset chunks (`WHERE id > lastId ORDER BY id ASC`).
 - `loadBy("status", status)` / `loadByOrFail("status", status)` return the visible row with the lowest `id` for a scalar field value. On a miss, `loadBy` returns `null` and `loadByOrFail` throws `NotFoundException` by default. TypeScript infers the non-null value type from the field, including dates, and excludes relations, collections and methods. `loadBy("id", id)` shares a batch with `load(id)`.

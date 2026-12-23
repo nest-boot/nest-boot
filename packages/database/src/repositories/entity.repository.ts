@@ -5,6 +5,7 @@ import {
   type EntityKey,
   type EntityManager,
   type EntityMetadata,
+  type EntityProperty,
   type FilterQuery,
   type FindOneOrFailOptions,
   type FindOptions,
@@ -28,6 +29,8 @@ import type { LoadableScalar } from "../types/loadable-scalar.type.js";
 import type { RepositoryBatch } from "../types/repository-batch.type.js";
 import { createRepositoryLoader } from "../utils/create-repository-loader.util.js";
 import { getManagedRepository } from "../utils/get-managed-repository.util.js";
+import { isUuidProperty } from "../utils/is-uuid-property.util.js";
+import { normalizeUuid } from "../utils/normalize-uuid.util.js";
 import { resolveFailHandler } from "../utils/resolve-fail-handler.util.js";
 
 type LoadOptions<Entity extends BaseEntity> = Pick<
@@ -101,6 +104,9 @@ export class EntityRepository<
   #createPropertyLoader(property: string, options: LoadOptions<Entity>) {
     return this.createLoader<LoadableScalar, Loaded<Entity> | null>(
       async (em, values, schema) => {
+        const prop = em.getMetadata().find(this.entityName)?.properties?.[
+          property as EntityKey<Entity>
+        ];
         const unique = new Map(
           values.map((value) => [lookupKey(value), value]),
         );
@@ -120,11 +126,8 @@ export class EntityRepository<
           if (removed.has(row)) {
             continue;
           }
-          const key =
-            property === "id"
-              ? row.id
-              : lookupKey(Reflect.get(row, property) as LoadableScalar);
-          entities.set(key, row);
+          const value = Reflect.get(row, property) as LoadableScalar;
+          entities.set(lookupKey(normalizeUuid(value, prop) ?? value), row);
         }
         return values.map((value) => entities.get(lookupKey(value)) ?? null);
       },
@@ -207,7 +210,7 @@ export class EntityRepository<
 
   /**
    * Loads an entity by string ID or entity instance using the same batch as `loadBy("id", id)`.
-   * IDs must match the database representation exactly. The database can reject the entire batch if a value cannot be cast.
+   * Standard UUIDs share a case-insensitive key. Other UUID spellings are queried individually.
    * @param idOrEntity - String ID or entity instance.
    * @param options - Read detached entities or refresh managed ones. Only matching options share a batch.
    * @returns The entity or null for missing or non-string IDs.
@@ -254,14 +257,14 @@ export class EntityRepository<
         `load requires a BaseEntity with a single "id" primary key on ${this.getEntityName()}.`,
       );
     }
-    const fields: Record<string, { kind: ReferenceKind }> | undefined =
-      meta?.properties;
+    const fields: Record<string, EntityProperty> | undefined = meta?.properties;
+    const prop = fields?.[property];
     const key: unknown = value;
     if (property === "id") {
       if (typeof key !== "string") {
         return null;
       }
-    } else if (fields?.[property]?.kind !== ReferenceKind.SCALAR) {
+    } else if (prop?.kind !== ReferenceKind.SCALAR) {
       throw new TypeError(
         `loadBy requires a mapped scalar property "${property}" on ${this.getEntityName()}.`,
       );
@@ -291,6 +294,16 @@ export class EntityRepository<
       em.config.get("disableIdentityMap") ??
       false;
     const refresh = options?.refresh ?? false;
+    const uuid = normalizeUuid(key, prop);
+    if (uuid === undefined && isUuidProperty(prop)) {
+      // PostgreSQL can match alternate spellings that cannot key a batch result.
+      const [row] = await this.#findBy(em, property, [key], em.schema, {
+        disableIdentityMap,
+        refresh,
+      });
+      return row && !em.getUnitOfWork().getRemoveStack().has(row) ? row : null;
+    }
+
     const batchKey = [property, disableIdentityMap, refresh].join(":");
     let load = this.#propertyLoaders.get(batchKey);
     if (!load) {
@@ -300,7 +313,7 @@ export class EntityRepository<
       });
       this.#propertyLoaders.set(batchKey, load);
     }
-    return await load(key);
+    return await load(uuid ?? key);
   }
 
   /**

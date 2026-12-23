@@ -34,6 +34,8 @@ export { mixinPosition } from "./utils/mixin-position.util.js";
 export { mixinSharedColumnSchemaGenerator } from "./utils/mixin-shared-column-schema-generator.util.js";
 export { mixinSoftDelete } from "./utils/mixin-soft-delete.util.js";
 export { mixinTenant } from "./utils/mixin-tenant.util.js";
+export { normalizeUuid } from "./utils/normalize-uuid.util.js";
+export { normalizeWhere } from "./utils/normalize-where.util.js";
 export { nullOnInvalidId } from "./utils/null-on-invalid-id.util.js";
 export { onFullTextCreate } from "./utils/on-full-text-create.util.js";
 export { onFullTextUpdate } from "./utils/on-full-text-update.util.js";

@@ -16,6 +16,9 @@ import { Test } from "@nestjs/testing";
 @Unique({ properties: ["groupName", "code"] })
 @Unique({ properties: ["groupName"], where: { code: "G-1" } })
 class AccountItem extends BaseEntity {
+  @Property({ type: t.uuid, nullable: true })
+  externalId?: string;
+
   @Property({ type: t.text, unique: true })
   email!: string;
 
@@ -88,6 +91,8 @@ describe("EntityRepository.loadBy integration", () => {
         }),
       ),
       em.create(AccountItem, {
+        id: "01945abc-def0-7000-8000-000000000001",
+        externalId: "01945abc-def0-7000-8000-000000000002",
         email: "alice@example.com",
         code: "C-1",
         secretToken: "S-1",
@@ -103,6 +108,39 @@ describe("EntityRepository.loadBy integration", () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it("matches standard UUIDs on primary and scalar fields and preserves text case", async () => {
+    const repo = new AccountItemRepository(orm.em.fork(), AccountItem);
+    const id = "01945abc-def0-7000-8000-000000000001";
+    const externalId = "01945abc-def0-7000-8000-000000000002";
+    const [byId, byExternal, byText] = await Promise.all([
+      repo.load(id.toUpperCase()),
+      repo.loadBy("externalId", externalId.toUpperCase()),
+      repo.loadBy("email", "ALICE@example.com"),
+    ]);
+    expect(byId?.id).toBe(id);
+    expect(byExternal?.id).toBe(id);
+    expect(byText).toBeNull();
+  });
+
+  it("lets the database match alternative UUID spellings alongside batched lookups", async () => {
+    const repo = new AccountItemRepository(orm.em.fork(), AccountItem);
+    const id = "01945abc-def0-7000-8000-000000000001";
+    const externalId = "01945abc-def0-7000-8000-000000000002";
+    selects.length = 0;
+    const rows = await Promise.all([
+      repo.load(id.toUpperCase()),
+      repo.loadBy("id", id),
+      repo.loadOrFail(id.replaceAll("-", "")),
+      repo.loadByOrFail("externalId", `{${externalId.toUpperCase()}}`),
+    ]);
+    expect(rows.map((row) => row?.id)).toEqual([id, id, id, id]);
+    expect(selects).toHaveLength(3);
+    expect(selects.some((sql) => /order by .*"id" asc/i.test(sql))).toBe(true);
+    expect(
+      await repo.load("{ffffffff-ffff-ffff-ffff-ffffffffffff}"),
+    ).toBeNull();
   });
 
   it.each([
