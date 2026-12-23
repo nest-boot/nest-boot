@@ -1,4 +1,4 @@
-import { type ObjectQuery, ref } from "@mikro-orm/core";
+import { type FilterQuery, ref } from "@mikro-orm/core";
 import {
   PostAuthorize,
   PreAuthorize,
@@ -50,7 +50,7 @@ export class WorkspaceFileService {
   @PreAuthorize("read", WorkspaceFile)
   async listWorkspaceFiles(
     args: WorkspaceFileConnectionArgs,
-    where: ObjectQuery<WorkspaceFile> = {},
+    where: FilterQuery<WorkspaceFile> = {},
     options: FileListOptions & { workspace?: Workspace } = {},
   ): Promise<ConnectionResult<WorkspaceFile>> {
     const { workspace, ...listOptions } = options;

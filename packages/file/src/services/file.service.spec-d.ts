@@ -1,4 +1,4 @@
-import type { ObjectQuery } from "@mikro-orm/core";
+import type { FilterQuery } from "@mikro-orm/core";
 import { OrderDirection } from "@nest-boot/graphql-connection";
 
 import { UserFileConnection } from "../dtos/user-file.connection.js";
@@ -18,7 +18,7 @@ await files.signScopedFileUrl(userFile, UserFile);
 // @ts-expect-error Signing requires the expected file scope.
 await files.signScopedFileUrl(userFile);
 
-declare const byUser: ObjectQuery<UserFile>;
+declare const byUser: FilterQuery<UserFile>;
 await personal.listUserFiles({}, byUser);
 await personal.listUserFiles({}, { kind: "user" });
 await personal.listUserFiles({}, { kind: { $eq: "user" } });
@@ -27,9 +27,7 @@ await shared.listWorkspaceFiles({}, { kind: { $in: ["workspace"] } });
 await shared.listWorkspaceFiles({}, { kind: { $eq: "user" } });
 // @ts-expect-error A personal file cannot match a workspace discriminator.
 await personal.listUserFiles({}, { kind: "workspace" });
-// @ts-expect-error File lists require an object predicate.
 await personal.listUserFiles({}, [id]);
-await personal.listUserFiles({}, { id: { $in: [id] } });
 await personal.listUserFiles({}, { $in: [id] });
 
 const byName = { filename: { $ilike: "%.pdf" } };

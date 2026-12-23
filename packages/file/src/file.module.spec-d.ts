@@ -1,4 +1,4 @@
-import type { ObjectQuery, Ref } from "@mikro-orm/core";
+import type { FilterQuery, Ref } from "@mikro-orm/core";
 import { BaseEntity, mixinPosition } from "@nest-boot/database";
 import { expectTypeOf } from "vitest";
 
@@ -27,10 +27,10 @@ expectTypeOf<PublicServices>().toEqualTypeOf<
 >();
 
 expectTypeOf<UserFileConnectionArgs["filter"]>().toEqualTypeOf<
-  ObjectQuery<UserFile> | null | undefined
+  FilterQuery<UserFile> | null | undefined
 >();
 expectTypeOf<WorkspaceFileConnectionArgs["filter"]>().toEqualTypeOf<
-  ObjectQuery<WorkspaceFile> | null | undefined
+  FilterQuery<WorkspaceFile> | null | undefined
 >();
 
 class Cover extends mixinWorkspaceFile(BaseEntity) {}
