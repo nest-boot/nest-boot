@@ -2,7 +2,6 @@ import { type Opt, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
-  Filter,
   Index,
   Property,
   Unique,
@@ -20,7 +19,6 @@ import type { CustomFieldValidations } from "../types/custom-field-validations.t
     "A workspace-scoped schema definition for a dynamic custom field attached to a domain resource type.",
 })
 @Entity()
-@Filter({ name: "activeDefinition", cond: { deletedAt: null }, default: true })
 @Unique({
   properties: ["workspace", "ownerType", "key"],
   where: { deletedAt: null },

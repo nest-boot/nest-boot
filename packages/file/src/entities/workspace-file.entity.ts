@@ -1,19 +1,13 @@
 import type { Ref } from "@mikro-orm/core";
-import { Entity, Filter, Index, ManyToOne } from "@mikro-orm/decorators/legacy";
+import { Entity, Index, ManyToOne } from "@mikro-orm/decorators/legacy";
 import { mixinWorkspace, WorkspaceMember } from "@nest-boot/auth";
 import { HideField, ObjectType } from "@nest-boot/graphql";
 
-import { FileStatus } from "../enums/file-status.enum.js";
 import { File } from "./file.entity.js";
 
 const kind = "workspace";
 
 /** Workspace-owned file stored in the shared file table. */
-@Filter({
-  name: "activeFile",
-  cond: { status: FileStatus.READY, workspace: { $ne: null } },
-  default: true,
-})
 @Index({ properties: ["workspace", "createdAt"] })
 @Entity({ discriminatorValue: kind })
 @ObjectType({

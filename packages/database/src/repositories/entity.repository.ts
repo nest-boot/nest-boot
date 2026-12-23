@@ -165,6 +165,7 @@ export class EntityRepository<
     const where = { [property]: { $in: values } };
     const options = {
       ...loadOptions,
+      filters: false,
       ...(schema !== undefined ? { schema } : {}),
       ...(property !== "id" ? { populate: [property as never] } : {}),
     };
@@ -192,7 +193,6 @@ export class EntityRepository<
       .where(where)
       .orderBy({ [property]: QueryOrder.ASC, id: QueryOrder.ASC })
       .limit(values.length);
-    await ids.applyFilters();
     return await em.find(
       this.entityName,
       { id: { $in: ids } } as FilterQuery<Entity>,
@@ -210,6 +210,7 @@ export class EntityRepository<
 
   /**
    * Loads an entity by string ID or entity instance using the same batch as `loadBy("id", id)`.
+   * Built-in loaders disable MikroORM filters and retain database row policies.
    * Standard UUIDs share a case-insensitive key. Other UUID spellings are queried individually.
    * @param idOrEntity - String ID or entity instance.
    * @param options - Read detached entities or refresh managed ones. Only matching options share a batch.
@@ -238,7 +239,7 @@ export class EntityRepository<
   }
 
   /**
-   * Batches scalar lookups, taking the lowest visible ID for each value.
+   * Batches scalar lookups without MikroORM filters, taking the lowest ID visible under RLS.
    * @template Key - Entity property name.
    * @param property - Mapped scalar field.
    * @param value - Non-null value of the selected field.

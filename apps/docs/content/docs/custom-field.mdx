@@ -294,7 +294,7 @@ mutation EnterpriseIssueCreate {
 
 ## Background Cleanup (`CustomFieldRetentionScheduler`)
 
-Calling `customFieldDefinitionDelete(id)` soft-deletes the definition (`deletedAt = new Date()`), which immediately hides all stored values for that definition from GraphQL reads and frees the `key` to be recreated in the same workspace right away.
+Calling `customFieldDefinitionDelete(id)` soft-deletes the definition (`deletedAt = new Date()`), which immediately hides all stored values for that definition from GraphQL reads and frees the `key` to be recreated in the same workspace right away. Include `deletedAt: null` when querying active definitions directly.
 
 To physically scrub orphaned definition ID keys from owner `custom_fields` JSONB columns and remove soft-deleted `CustomFieldDefinition` rows, run the [`@nest-boot/schedule`](/docs/schedule) worker alongside your application:
 

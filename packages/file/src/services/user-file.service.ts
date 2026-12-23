@@ -1,4 +1,4 @@
-import { type FilterQuery, ref } from "@mikro-orm/core";
+import { type ObjectQuery, ref } from "@mikro-orm/core";
 import { PostAuthorize, PreAuthorize, User } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import type { ConnectionResult } from "@nest-boot/graphql-connection";
@@ -45,7 +45,7 @@ export class UserFileService {
   @PreAuthorize("read", UserFile)
   async listUserFiles(
     args: UserFileConnectionArgs,
-    where: FilterQuery<UserFile> = {},
+    where: ObjectQuery<UserFile> = {},
     options: FileListOptions & { user?: User } = {},
   ): Promise<ConnectionResult<UserFile>> {
     const { user, ...listOptions } = options;

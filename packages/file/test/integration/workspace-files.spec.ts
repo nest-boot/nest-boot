@@ -128,7 +128,7 @@ it("checks conditional create permissions against the inspected file before rese
         ).rejects.toThrow("not allowed");
         expect(queue.enqueue).not.toHaveBeenCalled();
         expect(copy).not.toHaveBeenCalled();
-        expect(await em.count(File, {}, { filters: false })).toBe(0);
+        expect(await em.count(File)).toBe(0);
         RequestContext.set(
           AuthAbility,
           new AuthAbility([
@@ -146,13 +146,12 @@ it("checks conditional create permissions against the inspected file before rese
           id: inlineId,
           key: inlineKey,
         });
-        await expect(service.importWorkspaceFile(input)).resolves.toMatchObject(
-          {
-            status: FileStatus.READY,
-            storageKey: inlineKey,
-            workspace: { id: workspace.id },
-          },
-        );
+        const ready = await service.importWorkspaceFile(input);
+        expect(ready).toMatchObject({
+          status: FileStatus.READY,
+          storageKey: inlineKey,
+          workspace: { id: workspace.id },
+        });
         expect(copy).toHaveBeenCalledOnce();
         expect(queue.enqueue).not.toHaveBeenCalled();
         copy.mockClear();
@@ -162,6 +161,18 @@ it("checks conditional create permissions against the inspected file before rese
         expect(file.status).toBe(FileStatus.PENDING);
         expect(copy).not.toHaveBeenCalled();
         expect(queue.enqueue).toHaveBeenCalledWith(file.id);
+        RequestContext.set(
+          AuthAbility,
+          new AuthAbility([{ action: "manage", subject: WorkspaceFile }]),
+        );
+        const page = await service.listWorkspaceFiles({ first: 5 });
+        expect(page.edges.map(({ node }) => node.id)).toEqual([ready.id]);
+        expect((await service.getWorkspaceFile(file.id))?.status).toBe(
+          FileStatus.PENDING,
+        );
+        await expect(
+          service.updateWorkspaceFile(file.id, { alt: "pending" }),
+        ).rejects.toMatchObject({ status: 404 });
         await RequestContext.run(
           () => {
             RequestContext.set(EntityManager, jobEm);
@@ -408,7 +419,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           { type: "queue", parent: null, moduleRef },
         );
         expect(remove).toHaveBeenCalledWith(file.storageKey);
-        expect(await em.count(File, {}, { filters: false })).toBe(0);
+        expect(await em.count(File)).toBe(0);
       },
       { type: "test", moduleRef },
     );
@@ -459,8 +470,7 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
           WorkspaceFile,
         );
         expect(file.status).toBe(FileStatus.PENDING);
-        const read = (id: string) =>
-          em.fork().findOneOrFail(File, id, { filters: false });
+        const read = (id: string) => em.fork().findOneOrFail(File, id);
         expect((await read(file.id)).originalSource).toBe(url);
         const copy = vi.fn(() => Promise.resolve());
         const upload = {
@@ -537,7 +547,6 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
               File,
               { id: deleting.id },
               { status: FileStatus.DELETING, originalSource: null },
-              { filters: false },
             );
           return upload;
         });
@@ -561,7 +570,6 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
               {
                 status: FileStatus.PROCESSING,
               },
-              { filters: false },
             );
             return "failed";
           },

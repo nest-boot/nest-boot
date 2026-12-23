@@ -103,16 +103,21 @@ describe("Repository database session boundaries", () => {
     expect(find).toHaveBeenCalledTimes(3);
   });
 
-  it("honors active ORM filters when an entity is already managed without an RLS session", async () => {
+  it("ignores ORM filters only for built-in loaders and still enforces RLS", async () => {
     const em = orm.em.fork();
-    const repo = new EntityRepository(em, TestEntity);
-    await em.findOneOrFail(TestEntity, id);
+    const repo = new TestEntityRepository(em, TestEntity);
+    const entity = await em.findOneOrFail(TestEntity, id);
     em.addFilter({
       name: "visibility",
       cond: { label: "hidden" },
       entity: TestEntity,
       default: true,
     });
+    await expect(repo.find({ id })).resolves.toEqual([]);
+    await expect(repo.loadLabel(id)).resolves.toBeNull();
+    await expect(repo.load(id)).resolves.toBe(entity);
+    await expect(repo.loadBy("label", "visible")).resolves.toBe(entity);
+    em.setSessionContext(session("hidden"));
     await expect(repo.load(id)).resolves.toBeNull();
     await expect(repo.loadBy("label", "visible")).resolves.toBeNull();
   });

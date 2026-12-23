@@ -10,7 +10,7 @@ export class FileRepository extends EntityRepository<File> {
     async (em, ids, schema) => {
       const rows = await em.find(
         File,
-        { id: { $in: [...new Set(ids)] } },
+        { id: { $in: [...new Set(ids)] }, status: FileStatus.READY },
         { fields: ["id", "used"], disableIdentityMap: true, schema },
       );
       const used = new Set(rows.filter((row) => row.used).map((row) => row.id));
@@ -26,16 +26,10 @@ export class FileRepository extends EntityRepository<File> {
    */
   async startImport(id: string, importable: FilterQuery<File>) {
     const where: FilterQuery<File> = { $and: [{ id }, importable] };
-    const condition = await this.em.applyFilters(
-      File,
-      where,
-      { activeFile: false },
-      "update",
-    );
     const row = await this.createQueryBuilder()
       // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Return the source from the same conditional state change.
       .update({ status: FileStatus.PROCESSING })
-      .where((condition ?? where) as FilterObject<File>)
+      .where(where as FilterObject<File>)
       .returning(["originalSource", "createdAt"])
       .execute<
         { originalSource: string | null; createdAt: Date | string } | undefined
@@ -64,7 +58,6 @@ export class FileRepository extends EntityRepository<File> {
     return this.nativeUpdate(
       { $and: [{ ...observed, id }, importable] },
       { status: FileStatus.FAILED, originalSource: null },
-      { filters: { activeFile: false } },
     );
   }
 

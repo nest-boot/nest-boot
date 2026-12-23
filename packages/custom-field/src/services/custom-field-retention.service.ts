@@ -33,7 +33,6 @@ export class CustomFieldRetentionService {
       const [definition] = await this.customFieldDefinitionRepository.find(
         { ownerType: { $in: ownerTypes }, deletedAt: { $ne: null } },
         {
-          filters: { activeDefinition: false },
           fields: ["id", "workspace", "ownerType"],
           orderBy: { id: "asc" },
           lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,

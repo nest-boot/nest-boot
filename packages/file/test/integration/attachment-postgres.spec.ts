@@ -363,7 +363,7 @@ postgresTest.each(["publication", "queued import"] as const)(
       const reader = orm.em.fork();
       const owner = await reader.findOneOrFail(Workspace, workspace.id);
       expect(owner.name).toBe("File publication");
-      const reserved = await reader.findOneOrFail(File, id, { filters: false });
+      const reserved = await reader.findOneOrFail(File, id);
       expect(reserved).toBeInstanceOf(WorkspaceFile);
       expect(reserved).toMatchObject({
         status: FileStatus.PENDING,

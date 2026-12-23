@@ -23,7 +23,7 @@ Authorize the owner instance in the service. Inside the owner's `em.transactiona
 
 For text and text lists, choose either predefined options or a regular expression. Send values as GraphQL strings. Encode lists, money and JSON as JSON text. Read typed values through `customField(key)` or `customFields(keys)` and `jsonValue`. A hidden field can resolve to `null`.
 
-Deleting a definition frees its key immediately. Values are stored by definition ID. Run `nb queue start --queue schedule` to remove old values before final deletion.
+Deleting a definition frees its key immediately. Query active definitions with `deletedAt: null`. Values are stored by definition ID. Run `nb queue start --queue schedule` to remove old values before final deletion.
 
 ## References
 

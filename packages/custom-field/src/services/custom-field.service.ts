@@ -86,13 +86,14 @@ export class CustomFieldService {
           direction: OrderDirection.ASC,
         },
       },
-      { where: { workspace: this.workspace.id, ownerType } },
+      { where: { workspace: this.workspace.id, ownerType, deletedAt: null } },
     );
   }
   private findDefinition(id: string, lock: boolean) {
     return this.customFieldDefinitionRepository.findOne(
       {
         workspace: this.workspace.id,
+        deletedAt: null,
         id,
       },
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
@@ -290,7 +291,7 @@ export class CustomFieldService {
         : undefined) ?? [];
     const workspace = owner.workspace.id;
     const defs = await this.customFieldDefinitionRepository.find(
-      { workspace, ownerType },
+      { workspace, ownerType, deletedAt: null },
       { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
     );
     const byKey = new Map(defs.map((d) => [d.key, d]));

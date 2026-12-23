@@ -1,18 +1,12 @@
-import { Entity, Filter, Index } from "@mikro-orm/decorators/legacy";
+import { Entity, Index } from "@mikro-orm/decorators/legacy";
 import { mixinUser } from "@nest-boot/auth";
 import { HideField, ObjectType } from "@nest-boot/graphql";
 
-import { FileStatus } from "../enums/file-status.enum.js";
 import { File } from "./file.entity.js";
 
 const kind = "user";
 
 /** User-owned file stored in the shared file table. */
-@Filter({
-  name: "activeFile",
-  cond: { status: FileStatus.READY, user: { $ne: null } },
-  default: true,
-})
 @Index({ properties: ["user", "createdAt"] })
 @Entity({ discriminatorValue: kind })
 @ObjectType({

@@ -122,6 +122,6 @@ Select `used` on the file and use `filter: { used: false }` or `query: "used:fal
 
 ## 3. Deletion & Worker Lifecycle
 
-- `workspaceFileDelete` / `userFileDelete` marks the row `FileStatus.DELETING` (immediately hidden from file lists and attachment connections by the default `activeFile` filter) and returns its ID.
+- `workspaceFileDelete` / `userFileDelete` marks the row `FileStatus.DELETING` (immediately hidden from file lists and attachment connections by their explicit `READY` condition) and returns its ID.
 - Deleting a `User` or `Workspace` sets `file.user_id` or `file.workspace_id` to `NULL` (`ON DELETE SET NULL`).
 - Run `pnpm exec nb queue start --queue file --queue schedule` alongside the API so `ImportFileProcessor` imports queued files and `FileRetentionScheduler` deletes `DELETING`, orphaned, and >24h abandoned objects from S3 before removing their database rows.
