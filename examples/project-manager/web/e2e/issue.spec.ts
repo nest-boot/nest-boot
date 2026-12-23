@@ -169,11 +169,11 @@ test("searches, filters across dimensions, and sorts issues", async ({
     { input: { name: "Core Platform" } },
     headers,
   );
-  const { labelCreate } = await graphqlRequest<{
-    labelCreate: { id: string };
+  const { issueLabelCreate } = await graphqlRequest<{
+    issueLabelCreate: { id: string };
   }>(
     page.request,
-    "mutation ($input: LabelCreateInput!) { labelCreate(input: $input) { id } }",
+    "mutation ($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { id } }",
     { input: { name: "Backend", color: "#2563eb" } },
     headers,
   );
@@ -211,7 +211,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
   await graphqlRequest(
     page.request,
     "mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }",
-    { id: alpha.id, input: { labelIdsToAdd: [labelCreate.id] } },
+    { id: alpha.id, input: { labelIdsToAdd: [issueLabelCreate.id] } },
     headers,
   );
 

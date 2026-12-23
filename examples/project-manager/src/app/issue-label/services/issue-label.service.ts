@@ -20,8 +20,8 @@ import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
 import type { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.args.js';
-import type { LabelCreateInput } from '../dtos/label-create.input.js';
-import type { LabelUpdateInput } from '../dtos/label-update.input.js';
+import type { IssueLabelCreateInput } from '../dtos/issue-label-create.input.js';
+import type { IssueLabelUpdateInput } from '../dtos/issue-label-update.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
 import { IssueLabelAssignmentRepository } from '../repositories/issue-label-assignment.repository.js';
@@ -75,7 +75,7 @@ export class IssueLabelService {
   }
 
   @PreAuthorize('create', IssueLabel)
-  async create(workspace: Workspace | null, input: LabelCreateInput) {
+  async create(workspace: Workspace | null, input: IssueLabelCreateInput) {
     const current = requireWorkspace(workspace);
     return await this.save((em) => {
       const actor = getAuditActor();
@@ -95,7 +95,7 @@ export class IssueLabelService {
   async update(
     workspace: Workspace | null,
     id: string,
-    input: LabelUpdateInput,
+    input: IssueLabelUpdateInput,
   ): Promise<IssueLabel> {
     const current = requireWorkspace(workspace);
     return await this.save(async () => {

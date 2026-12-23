@@ -214,6 +214,8 @@ The printed SDL and executable schema use the same definitions. For standalone b
 
 Name mutations with the resource first and the action second. For `projectUpdate`, define `ProjectUpdateInput` in `project-update.input.ts`. Use `ProjectUpdatePayload` for a dedicated payload.
 
+Use the full resource name at the root. The project manager exposes `issueLabel`, `issueLabels` and `issueLabelCreate(input: IssueLabelCreateInput!)` alongside their `projectLabel` counterparts. Read assignments through `Issue.labels` and `Project.labels`. On update, omitting `labelIdsToAdd` or `labelIdsToRemove` or passing `[]` skips that operation.
+
 Combine `@InputType()` and `@Field()` from `@nest-boot/graphql` with `@ZodField` and `ZodPartialType` from [`@nest-boot/validator`](/docs/validator):
 
 ```typescript title="src/app/issue/dtos/issue-create.input.ts"

@@ -107,9 +107,11 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     {},
     { "x-workspace": workspace.slug },
   );
-  const { labelCreate } = await graphqlRequest<{ labelCreate: { id: string } }>(
+  const { issueLabelCreate } = await graphqlRequest<{
+    issueLabelCreate: { id: string };
+  }>(
     page.request,
-    'mutation { labelCreate(input: { name: "Release", color: "#2563eb" }) { id } }',
+    'mutation { issueLabelCreate(input: { name: "Release", color: "#2563eb" }) { id } }',
     {},
     { "x-workspace": workspace.slug },
   );
@@ -118,7 +120,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     "mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }",
     {
       id: issues.edges[0].node.id,
-      input: { labelIdsToAdd: [labelCreate.id] },
+      input: { labelIdsToAdd: [issueLabelCreate.id] },
     },
     { "x-workspace": workspace.slug },
   );

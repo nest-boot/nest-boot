@@ -6,8 +6,8 @@ import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util
 
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
 import { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.args.js';
-import { LabelCreateInput } from '../dtos/label-create.input.js';
-import { LabelUpdateInput } from '../dtos/label-update.input.js';
+import { IssueLabelCreateInput } from '../dtos/issue-label-create.input.js';
+import { IssueLabelUpdateInput } from '../dtos/issue-label-update.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelService } from '../services/issue-label.service.js';
 
@@ -22,7 +22,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     description:
       'Lists issue labels in the current workspace, ordered by `name` ascending by default.',
   })
-  async labels(
+  async issueLabels(
     @AuthWorkspace() workspace: Workspace | null,
     @Args() args: IssueLabelConnectionArgs,
   ) {
@@ -35,7 +35,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     description:
       'Finds an issue label in the current workspace by UUID, or returns null if it does not exist.',
   })
-  async label(
+  async issueLabel(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -51,10 +51,10 @@ export class IssueLabelResolver extends mixinAuditResolver() {
   @Mutation(() => IssueLabel, {
     description: 'Creates a new issue label in the current workspace.',
   })
-  async labelCreate(
+  async issueLabelCreate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args('input', { description: 'The label details to create.' })
-    input: LabelCreateInput,
+    input: IssueLabelCreateInput,
   ) {
     return await this.issueLabelService.create(workspace, input);
   }
@@ -64,7 +64,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     description:
       'Updates an existing issue label by UUID. Omitted fields keep their current values.',
   })
-  async labelUpdate(
+  async issueLabelUpdate(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',
@@ -75,7 +75,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     @Args('input', {
       description: 'The partial fields to update on the issue label.',
     })
-    input: LabelUpdateInput,
+    input: IssueLabelUpdateInput,
   ) {
     return await this.issueLabelService.update(workspace, id, input);
   }
@@ -85,7 +85,7 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     description:
       'Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID.',
   })
-  async labelDelete(
+  async issueLabelDelete(
     @AuthWorkspace() workspace: Workspace | null,
     @Args(
       'id',

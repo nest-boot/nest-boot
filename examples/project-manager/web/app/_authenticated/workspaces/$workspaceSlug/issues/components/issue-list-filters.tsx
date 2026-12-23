@@ -58,9 +58,9 @@ const projectsQuery = graphql(`
   }
 `);
 
-const labelsQuery = graphql(`
+const issueLabelsQuery = graphql(`
   query IssueFilterLabels($after: String) {
-    labels(first: 30, after: $after) {
+    issueLabels(first: 30, after: $after) {
       edges {
         node {
           id
@@ -115,7 +115,7 @@ export function IssueListFilters({
     fetchPolicy: "no-cache",
     skip: !canReadProjects,
   });
-  const labelsQueryResult = useQuery(labelsQuery, {
+  const issueLabelsQueryResult = useQuery(issueLabelsQuery, {
     context: request,
     fetchPolicy: "no-cache",
     skip: !canReadLabels,
@@ -129,7 +129,7 @@ export function IssueListFilters({
   const nextProjectsCursor = projectsPage?.pageInfo.hasNextPage
     ? projectsPage.pageInfo.endCursor
     : null;
-  const labelsPage = labelsQueryResult.data?.labels;
+  const labelsPage = issueLabelsQueryResult.data?.issueLabels;
   const nextLabelsCursor = labelsPage?.pageInfo.hasNextPage
     ? labelsPage.pageInfo.endCursor
     : null;
@@ -184,12 +184,15 @@ export function IssueListFilters({
   async function loadMoreLabels(after: string) {
     setLabelsLoadFailed(false);
     try {
-      await labelsQueryResult.fetchMore({
+      await issueLabelsQueryResult.fetchMore({
         variables: { after },
         updateQuery: (previous, { fetchMoreResult }) => ({
-          labels: {
-            ...fetchMoreResult.labels,
-            edges: [...previous.labels.edges, ...fetchMoreResult.labels.edges],
+          issueLabels: {
+            ...fetchMoreResult.issueLabels,
+            edges: [
+              ...previous.issueLabels.edges,
+              ...fetchMoreResult.issueLabels.edges,
+            ],
           },
         }),
       });
@@ -366,7 +369,7 @@ export function IssueListFilters({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={labelsQueryResult.loading}
+                disabled={issueLabelsQueryResult.loading}
                 onClick={() => void loadMoreLabels(nextLabelsCursor)}
               >
                 {t("load_more_labels")}
@@ -386,7 +389,7 @@ export function IssueListFilters({
       {(projectsLoadFailed || projectsQueryResult.error) && (
         <p role="alert">{t("projects_load_failed")}</p>
       )}
-      {(labelsLoadFailed || labelsQueryResult.error) && (
+      {(labelsLoadFailed || issueLabelsQueryResult.error) && (
         <p role="alert">{t("labels_load_failed")}</p>
       )}
     </div>

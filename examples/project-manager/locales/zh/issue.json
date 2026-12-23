@@ -148,5 +148,9 @@
     "duplicate": "标记为重复",
     "snooze": "稍后处理",
     "unsnooze": "恢复分诊"
+  },
+  "label_settings": {
+    "title": "议题标签",
+    "delete_description": "使用此标签的议题也会移除该标签。"
   }
 }

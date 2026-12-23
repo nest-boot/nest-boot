@@ -3,14 +3,16 @@ import { expect, test } from "@playwright/test";
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { createWorkspaceByApi } from "./utils/workspace";
 
-test("manages labels, comments, and skills in the selected workspace", async ({
+test("manages issue labels, comments, and skills in the selected workspace", async ({
   page,
 }) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Project content");
   const other = await createWorkspaceByApi(page, "Other project content");
 
-  await page.goto(`/workspaces/${workspace.slug}/labels`);
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("link", { name: "Issue labels", exact: true }).click();
+  await expect(page).toHaveURL(`/workspaces/${workspace.slug}/issue-labels`);
   await page.getByRole("button", { name: "New label" }).click();
   await page.getByLabel("Label name").fill("Release");
   await page.getByRole("button", { name: "Save", exact: true }).click();

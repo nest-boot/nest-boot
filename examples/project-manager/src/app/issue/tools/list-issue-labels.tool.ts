@@ -17,9 +17,9 @@ const inputSchema = toolPaginationSchema.extend({
 
 @MastraAuthorize('read', IssueLabel)
 @Injectable()
-export class ListLabelsTool extends BaseTool({
+export class ListIssueLabelsTool extends BaseTool({
   description:
-    'List a page of labels in the current workspace. Filter by issue ID to see labels already assigned to that issue.',
+    'List a page of issue labels in the current workspace. Filter by issue ID to see labels already assigned to that issue.',
   inputSchema,
   outputSchema: z.object({
     labels: z.array(issueLabelToolResultSchema),

@@ -23,9 +23,9 @@ const assignedLabelsQuery = graphql(`
   }
 `);
 
-const labelChoicesQuery = graphql(`
+const issueLabelChoicesQuery = graphql(`
   query IssueLabelChoices($after: String) {
-    labels(first: 20, after: $after) {
+    labels: issueLabels(first: 20, after: $after) {
       edges {
         node {
           id
@@ -56,7 +56,7 @@ export function IssueLabels({
   issueId: string;
   editable: boolean;
 }) {
-  const { t } = useTranslation("label");
+  const { t } = useTranslation("issue");
   const { slug } = useSelectedWorkspaceContext();
   const context = workspaceRequest(slug);
   const { data, loading, error, refetch } = useQuery(assignedLabelsQuery, {
@@ -69,8 +69,8 @@ export function IssueLabels({
   });
   return (
     <AssignedLabels
-      title={t("title")}
-      choices={labelChoicesQuery}
+      title={t("label_settings.title")}
+      choices={issueLabelChoicesQuery}
       labels={data?.issue.labels.edges.map(({ node }) => node)}
       editable={editable}
       loading={loading}

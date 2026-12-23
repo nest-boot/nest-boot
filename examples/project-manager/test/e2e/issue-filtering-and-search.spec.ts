@@ -380,11 +380,11 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     expectNoGraphQLErrors(rollout100xRes);
     const rollout100xId = rollout100xRes.body.data.issueCreate.id as string;
     const label = await gql(
-      'mutation { labelCreate(input: { name: "Release", color: "#2563eb" }) { id } }',
+      'mutation { issueLabelCreate(input: { name: "Release", color: "#2563eb" }) { id } }',
       scope,
     );
     expectNoGraphQLErrors(label);
-    const labelId = label.body.data.labelCreate.id as string;
+    const labelId = label.body.data.issueLabelCreate.id as string;
     expectNoGraphQLErrors(
       await gql(
         'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { id } }',

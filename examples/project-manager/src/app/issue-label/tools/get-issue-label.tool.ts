@@ -13,8 +13,8 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 
 @MastraAuthorize('read', IssueLabel)
 @Injectable()
-export class GetLabelTool extends BaseTool({
-  description: 'Get a label by ID in the current workspace.',
+export class GetIssueLabelTool extends BaseTool({
+  description: 'Get an issue label by ID in the current workspace.',
   inputSchema,
   outputSchema: issueLabelToolResultSchema.nullable(),
 }) {

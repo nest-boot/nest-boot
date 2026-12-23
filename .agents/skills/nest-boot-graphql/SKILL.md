@@ -11,6 +11,7 @@ description: Design, expose, query, and review GraphQL schemas, resolvers, curso
 - Register the original resolver class. Keep type callbacks pure because registration and schema construction both evaluate them. Inject workspace policy into a fixed guard for request-time checks.
 - Name mutations resource first. Pair `projectUpdate` with `ProjectUpdateInput` in `project-update.input.ts` and use `ProjectUpdatePayload` for a dedicated payload.
 - Pair GraphQL inputs with `@ZodField`. For updates use `ZodPartialType(ProjectCreateInput, PartialType)` so validation and schema metadata agree.
+- Use the full resource name at the GraphQL root (`issueLabel`, `issueLabels`, `issueLabelCreate`). Keep scoped fields short (`Issue.labels`, `Project.labels`, `Issue.comments`, `Project.comments`).
 - For existing related records, use `leaderId` for a single reference and `memberIdsToAdd` on create and update. Add `memberIdsToRemove` on update. Apply both lists atomically, ignore duplicates and reject overlap. Omitted or empty lists leave links unchanged. Keep operations with independent permissions or lifecycles separate.
 - Resolve to-one relations with `ref.load({ dataloader: true })`. Nested field resolvers run without guards, interceptors or filters by default. Enable the needed `fieldResolverEnhancers` and keep shared authorization in services.
 
