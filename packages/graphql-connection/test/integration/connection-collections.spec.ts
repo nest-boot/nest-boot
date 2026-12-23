@@ -232,6 +232,28 @@ describe("native many-to-many connections", () => {
       expect(parents[0].labels.isInitialized()).toBe(false);
     });
   });
+
+  it("skips the label lookup when no parent has a matching label", async () => {
+    await run(async (parents) => {
+      const args = { first: 1, filter: { name: "missing" } };
+      const pages = await Promise.all(
+        parents.map((parent) => read(parent, args)),
+      );
+      expect(sql).toHaveLength(1);
+      expect(pages).toEqual(
+        parents.map(() => ({
+          edges: [],
+          pageInfo: {
+            startCursor: null,
+            endCursor: null,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        })),
+      );
+    });
+  });
+
   it("groups counts for custom join columns with zeroes and repeated parents", async () => {
     await run(async (parents) => {
       const count = (p: Issue) =>
