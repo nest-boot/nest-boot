@@ -68,17 +68,29 @@
     "name": "Edit Project Statuses",
     "description": "View, create, edit, reorder, archive, and restore project statuses"
   },
-  "comment__read": {
-    "name": "View Comments",
+  "issue_comment__read": {
+    "name": "View Issue Comments",
     "description": "View issue comments"
   },
-  "comment__write": {
-    "name": "Edit Comments",
-    "description": "View comments and create, edit, or delete your own comments"
+  "issue_comment__write": {
+    "name": "Edit Issue Comments",
+    "description": "View issue comments and create, edit, or delete your own issue comments"
   },
-  "comment__manage": {
-    "name": "Manage Comments",
-    "description": "Manage your own comments and delete other members’ comments"
+  "issue_comment__manage": {
+    "name": "Manage Issue Comments",
+    "description": "Manage your own issue comments and delete other members’ issue comments"
+  },
+  "project_comment__read": {
+    "name": "View Project Comments",
+    "description": "View project comments"
+  },
+  "project_comment__write": {
+    "name": "Edit Project Comments",
+    "description": "View project comments and create, edit, or delete your own project comments"
+  },
+  "project_comment__manage": {
+    "name": "Manage Project Comments",
+    "description": "Manage your own project comments and delete other members’ project comments"
   },
   "agent_skill__read": {
     "name": "View Agent Skills",

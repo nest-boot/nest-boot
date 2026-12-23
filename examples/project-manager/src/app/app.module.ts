@@ -23,11 +23,6 @@ import { Module } from '@nestjs/common';
 import { AgentModule } from '@/app/agent/agent.module.js';
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
 import { AttachmentModule } from '@/app/attachment/attachment.module.js';
-import { CommentModule } from '@/app/comment/comment.module.js';
-import { CreateCommentTool } from '@/app/comment/tools/create-comment.tool.js';
-import { GetCommentTool } from '@/app/comment/tools/get-comment.tool.js';
-import { ListCommentsTool } from '@/app/comment/tools/list-comments.tool.js';
-import { UpdateCommentTool } from '@/app/comment/tools/update-comment.tool.js';
 import { authFeatures } from '@/app/common/constants/auth.constants.js';
 import { createAuthOptions } from '@/app/common/utils/create-auth-options.util.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
@@ -46,6 +41,11 @@ import { MoveSubIssueTool } from '@/app/issue/tools/move-sub-issue.tool.js';
 import { UnarchiveIssueTool } from '@/app/issue/tools/unarchive-issue.tool.js';
 import { UpdateIssueTool } from '@/app/issue/tools/update-issue.tool.js';
 import { UpdateIssueRelationTool } from '@/app/issue/tools/update-issue-relation.tool.js';
+import { IssueCommentModule } from '@/app/issue-comment/issue-comment.module.js';
+import { CreateIssueCommentTool } from '@/app/issue-comment/tools/create-issue-comment.tool.js';
+import { GetIssueCommentTool } from '@/app/issue-comment/tools/get-issue-comment.tool.js';
+import { ListIssueCommentsTool } from '@/app/issue-comment/tools/list-issue-comments.tool.js';
+import { UpdateIssueCommentTool } from '@/app/issue-comment/tools/update-issue-comment.tool.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { CreateIssueLabelTool } from '@/app/issue-label/tools/create-issue-label.tool.js';
 import { GetIssueLabelTool } from '@/app/issue-label/tools/get-issue-label.tool.js';
@@ -64,6 +64,11 @@ import { ListProjectLabelsTool } from '@/app/project/tools/list-project-labels.t
 import { ListProjectsTool } from '@/app/project/tools/list-projects.tool.js';
 import { UnarchiveProjectTool } from '@/app/project/tools/unarchive-project.tool.js';
 import { UpdateProjectTool } from '@/app/project/tools/update-project.tool.js';
+import { ProjectCommentModule } from '@/app/project-comment/project-comment.module.js';
+import { CreateProjectCommentTool } from '@/app/project-comment/tools/create-project-comment.tool.js';
+import { GetProjectCommentTool } from '@/app/project-comment/tools/get-project-comment.tool.js';
+import { ListProjectCommentsTool } from '@/app/project-comment/tools/list-project-comments.tool.js';
+import { UpdateProjectCommentTool } from '@/app/project-comment/tools/update-project-comment.tool.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 import { ListProjectStatusesTool } from '@/app/project-status/tools/list-project-statuses.tool.js';
 import { CreateFileTool } from '@/app/workspace-file-tools/tools/create-file.tool.js';
@@ -117,7 +122,8 @@ import { languages } from '../../i18n.js';
     MastraModule.forRoot(),
     MastraMcpModule.forRootAsync({
       imports: [
-        CommentModule,
+        IssueCommentModule,
+        ProjectCommentModule,
         IssueModule,
         IssueLabelModule,
         IssueStatusModule,
@@ -126,10 +132,14 @@ import { languages } from '../../i18n.js';
         WorkspaceFileToolsModule,
       ],
       inject: [
-        CreateCommentTool,
-        GetCommentTool,
-        ListCommentsTool,
-        UpdateCommentTool,
+        CreateIssueCommentTool,
+        CreateProjectCommentTool,
+        GetIssueCommentTool,
+        GetProjectCommentTool,
+        ListIssueCommentsTool,
+        ListProjectCommentsTool,
+        UpdateIssueCommentTool,
+        UpdateProjectCommentTool,
         ArchiveIssueTool,
         CountIssuesTool,
         CreateIssueTool,
@@ -181,7 +191,8 @@ import { languages } from '../../i18n.js';
     ProjectModule,
     IssueModule,
     IssueLabelModule,
-    CommentModule,
+    IssueCommentModule,
+    ProjectCommentModule,
     AttachmentModule,
     AgentSkillModule,
     AgentModule,

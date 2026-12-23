@@ -316,14 +316,14 @@ describe('File Markdown (e2e)', () => {
       ),
     ).toEqual([]);
     const comment = await gql(
-      'mutation ($input: CommentCreateInput!) { commentCreate(input: $input) { id } }',
+      'mutation ($input: IssueCommentCreateInput!) { issueCommentCreate(input: $input) { id } }',
       { ...scope, variables: { input: { issueId, body: managedDescription } } },
     );
     expectNoGraphQLErrors(comment);
-    const commentId = comment.body.data.commentCreate.id as string;
+    const commentId = comment.body.data.issueCommentCreate.id as string;
     expect(
       await ctx.migrationOrm.em.execute(
-        `select 'comment' as owner_type, comment_id as owner_id from comment_body_files where file_id = ?
+        `select 'comment' as owner_type, comment_id as owner_id from issue_comment_body_files where file_id = ?
         union all select 'issue', issue_id from issue_description_files where file_id = ? order by owner_type`,
         [fileId, fileId],
       ),
@@ -358,7 +358,7 @@ describe('File Markdown (e2e)', () => {
             pageInfo { hasNextPage endCursor }
           }
         }
-        comment(id: $commentId) {
+        issueComment(id: $commentId) {
           bodyFiles(first: 1) { edges { node { id } } }
         }
       }
@@ -372,7 +372,7 @@ describe('File Markdown (e2e)', () => {
     const issueDescriptionFiles = firstPage.body.data.issue.descriptionFiles;
     expect(issueDescriptionFiles.edges).toHaveLength(1);
     expect(issueDescriptionFiles.pageInfo.hasNextPage).toBe(true);
-    expect(firstPage.body.data.comment.bodyFiles.edges).toEqual([
+    expect(firstPage.body.data.issueComment.bodyFiles.edges).toEqual([
       { node: { id: fileId } },
     ]);
 
@@ -408,12 +408,12 @@ describe('File Markdown (e2e)', () => {
     );
 
     const read = await gql(
-      'query ($issueId: ID!, $commentId: ID!) { issue(id: $issueId) { description } comment(id: $commentId) { body } }',
+      'query ($issueId: ID!, $commentId: ID!) { issue(id: $issueId) { description } issueComment(id: $commentId) { body } }',
       { ...scope, variables: { issueId, commentId } },
     );
     expectNoGraphQLErrors(read);
     const signedDescription = read.body.data.issue.description as string;
-    const signedBody = read.body.data.comment.body as string;
+    const signedBody = read.body.data.issueComment.body as string;
     for (const content of [signedDescription, signedBody]) {
       expect(content).toContain(`(${downloadPath}?token=`);
     }
@@ -538,11 +538,11 @@ describe('File Markdown (e2e)', () => {
     });
     expect(foreignOwnerFiles.body.data).toBeNull();
     const foreignCommentBodyFiles = await gql(
-      'query ($id: ID!) { comment(id: $id) { bodyFiles(first: 1) { edges { node { id } } } } }',
+      'query ($id: ID!) { issueComment(id: $id) { bodyFiles(first: 1) { edges { node { id } } } } }',
       { ...otherScope, variables: { id: commentId } },
     );
     expectNoGraphQLErrors(foreignCommentBodyFiles);
-    expect(foreignCommentBodyFiles.body.data.comment).toBeNull();
+    expect(foreignCommentBodyFiles.body.data.issueComment).toBeNull();
     const foreignFile = await gql(fileQuery, {
       ...otherScope,
       variables: { id: fileId },
@@ -590,7 +590,7 @@ describe('File Markdown (e2e)', () => {
     }
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($input: CommentCreateInput!) { commentCreate(input: $input) { id } }',
+        'mutation ($input: IssueCommentCreateInput!) { issueCommentCreate(input: $input) { id } }',
         {
           ...otherScope,
           variables: { input: { issueId: otherIssueId, body: otherDownload } },
@@ -610,7 +610,7 @@ describe('File Markdown (e2e)', () => {
       expect(
         await ctx.migrationOrm.em.execute(
           `select count(*)::integer as reference_count from (
-             select file_id from issue_description_files union all select file_id from comment_body_files
+             select file_id from issue_description_files union all select file_id from issue_comment_body_files
            ) refs where file_id = ? group by file_id`,
           [otherFileId],
         ),
@@ -644,9 +644,9 @@ describe('File Markdown (e2e)', () => {
       expectNoGraphQLErrors(copied);
       expect(copied.body.data.issueCreate.description).toBe(placeholder);
     }
-    const updateDrafts = `mutation ($issueId: ID!, $commentId: ID!, $issue: IssueUpdateInput!, $comment: CommentUpdateInput!) {
+    const updateDrafts = `mutation ($issueId: ID!, $commentId: ID!, $issue: IssueUpdateInput!, $comment: IssueCommentUpdateInput!) {
         issueUpdate(id: $issueId, input: $issue) { id }
-        commentUpdate(id: $commentId, input: $comment) { id }
+        issueCommentUpdate(id: $commentId, input: $comment) { id }
       }`;
     const saved = await gql(updateDrafts, {
       ...scope,
@@ -666,7 +666,7 @@ describe('File Markdown (e2e)', () => {
     ).toEqual([{ description }]);
     expect(
       await ctx.migrationOrm.em.execute(
-        'select body from comment where id = ?',
+        'select body from issue_comment where id = ?',
         [commentId],
       ),
     ).toEqual([{ body: description }]);
@@ -677,13 +677,13 @@ describe('File Markdown (e2e)', () => {
       }),
     );
     const missingImage = await gql(
-      'query ($issueId: ID!, $commentId: ID!) { issue(id: $issueId) { description descriptionFiles(first: 1) { edges { node { id } } } } comment(id: $commentId) { body bodyFiles(first: 1) { edges { node { id } } } } }',
+      'query ($issueId: ID!, $commentId: ID!) { issue(id: $issueId) { description descriptionFiles(first: 1) { edges { node { id } } } } issueComment(id: $commentId) { body bodyFiles(first: 1) { edges { node { id } } } } }',
       { ...scope, variables: ownerIds },
     );
     expectNoGraphQLErrors(missingImage);
     expect(missingImage.body.data).toEqual({
       issue: { description: placeholder, descriptionFiles: { edges: [] } },
-      comment: { body: placeholder, bodyFiles: { edges: [] } },
+      issueComment: { body: placeholder, bodyFiles: { edges: [] } },
     });
     const missingFile = await gql(fileQuery, {
       ...scope,
@@ -697,7 +697,7 @@ describe('File Markdown (e2e)', () => {
       .expect(302);
     const remainingReferences = () =>
       ctx.migrationOrm.em.execute(
-        'select id from issue_description_files where file_id = ? union all select id from comment_body_files where file_id = ?',
+        'select id from issue_description_files where file_id = ? union all select id from issue_comment_body_files where file_id = ?',
         [fileId, fileId],
       );
     expect(await remainingReferences()).toHaveLength(2);
@@ -715,7 +715,7 @@ describe('File Markdown (e2e)', () => {
     expectNoGraphQLErrors(savedDrafts);
     expect(
       await ctx.migrationOrm.em.execute(
-        'select i.description, c.body from issue i join comment c on c.issue_id = i.id where i.id = ? and c.id = ?',
+        'select i.description, c.body from issue i join issue_comment c on c.issue_id = i.id where i.id = ? and c.id = ?',
         [issueId, commentId],
       ),
     ).toEqual([

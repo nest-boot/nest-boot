@@ -27,7 +27,7 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Define `CommentBodyFile extends mixinWorkspaceFile(BaseEntity)`. Declare `@WorkspaceManyToOne(() => Comment, { deleteRule: "cascade" }) comment!: Ref<Comment>` and a unique constraint on `["comment", "workspace", "file"]`. Register the class with `FileModule.forFeature([CommentBodyFile])` to enable `WorkspaceFileService`.
+Define `IssueCommentBodyFile extends mixinWorkspaceFile(BaseEntity)`. Declare `@WorkspaceManyToOne(() => IssueComment, { deleteRule: "cascade" }) comment!: Ref<IssueComment>` and a unique constraint on `["comment", "workspace", "file"]`. Register the class with `FileModule.forFeature([IssueCommentBodyFile])` to enable `WorkspaceFileService`.
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";
@@ -36,28 +36,32 @@ import { Module } from "@nestjs/common";
 
 import { FileMarkdownModule } from "@/app/file-markdown/file-markdown.module.js";
 
-import { CommentBodyFile } from "./entities/comment-body-file.entity.js";
-import { CommentRepository } from "./repositories/comment.repository.js";
-import { CommentResolver } from "./resolvers/comment.resolver.js";
-import { CommentService } from "./services/comment.service.js";
+import { IssueCommentBodyFile } from "./entities/issue-comment-body-file.entity.js";
+import { IssueCommentRepository } from "./repositories/issue-comment.repository.js";
+import { IssueCommentResolver } from "./resolvers/issue-comment.resolver.js";
+import { IssueCommentService } from "./services/issue-comment.service.js";
 
 @Module({
   imports: [
     DatabaseModule,
-    FileModule.forFeature([CommentBodyFile]),
+    FileModule.forFeature([IssueCommentBodyFile]),
     FileMarkdownModule,
   ],
-  providers: [CommentRepository, CommentService, CommentResolver],
-  exports: [CommentService],
+  providers: [
+    IssueCommentRepository,
+    IssueCommentService,
+    IssueCommentResolver,
+  ],
+  exports: [IssueCommentService],
 })
-export class CommentModule {}
+export class IssueCommentModule {}
 ```
 
-Define `Comment.bodyFiles(first: 20)` in `CommentResolver` with `@ResolveField(() => WorkspaceFileConnection)` and `@Args() args: WorkspaceFileConnectionArgs`. The project manager’s `FileMarkdownService.listFiles` authorizes the comment and restricts `listWorkspaceFiles` to its linked file IDs. Use `UserFileConnectionArgs` for the equivalent user-owned field.
+Define `IssueComment.bodyFiles(first: 20)` in `IssueCommentResolver` with `@ResolveField(() => WorkspaceFileConnection)` and `@Args() args: WorkspaceFileConnectionArgs`. The project manager’s `FileMarkdownService.listFiles` authorizes the comment and restricts `listWorkspaceFiles` to its linked file IDs. Use `UserFileConnectionArgs` for the equivalent user-owned field.
 
 ## 2. Markdown Image Persistence & Dynamic Signing Pattern
 
-When embedding uploaded workspace images in Markdown (`Issue.description`, `Project.description`, `Comment.body`, `Document.content`):
+When embedding uploaded workspace images in Markdown (`Issue.description`, `Project.description`, `IssueComment.body`, `Document.content`):
 
 1. **Client upload**:
    - Call `temporaryFileUploadCreate(input: [{ name, mimeType, fileSize }])`.

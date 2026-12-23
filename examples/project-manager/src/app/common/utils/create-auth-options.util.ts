@@ -5,14 +5,15 @@ import { Mailer } from '@nest-boot/mailer';
 import { RequestContext } from '@nest-boot/request-context';
 
 import { AgentSkill } from '@/app/agent-skill/entities/agent-skill.entity.js';
-import { Comment } from '@/app/comment/entities/comment.entity.js';
 import { Cycle } from '@/app/issue/entities/cycle.entity.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueHistory } from '@/app/issue/entities/issue-history.entity.js';
+import { IssueComment } from '@/app/issue-comment/entities/issue-comment.entity.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectHistory } from '@/app/project/entities/project-history.entity.js';
+import { ProjectComment } from '@/app/project-comment/entities/project-comment.entity.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
@@ -33,7 +34,8 @@ const subjects = {
   'project-history': ProjectHistory,
   'project-label': ProjectLabel,
   'project-status': ProjectStatus,
-  comment: Comment,
+  'issue-comment': IssueComment,
+  'project-comment': ProjectComment,
   'agent-skill': AgentSkill,
   'workspace-file': WorkspaceFile,
 } as const;

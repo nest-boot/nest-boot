@@ -21,7 +21,7 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 ## Configuration & Environment Variables
 
 - Configure `FileModule.forRoot()` or `FileModule.forRootAsync()` once in `AppModule`. Feature modules can import `FileModule` to inject `FileService`.
-- Register reference entities with `FileModule.forFeature([CommentBodyFile])`. This enables the corresponding scope and service. Service-only consumers can import `UserFileModule` or `WorkspaceFileModule` directly.
+- Register reference entities with `FileModule.forFeature([IssueCommentBodyFile])`. This enables the corresponding scope and service. Service-only consumers can import `UserFileModule` or `WorkspaceFileModule` directly.
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -31,7 +31,7 @@ import { GraphQLModule } from "@nest-boot/graphql";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
-import { CommentModule } from "@/app/comment/comment.module.js";
+import { IssueCommentModule } from "@/app/issue-comment/issue-comment.module.js";
 
 @Module({
   imports: [
@@ -47,7 +47,7 @@ import { CommentModule } from "@/app/comment/comment.module.js";
         },
       },
     }),
-    CommentModule,
+    IssueCommentModule,
   ],
 })
 export class AppModule {}
@@ -110,29 +110,33 @@ export function registerFileAbilities({
 
 For example, register file references for workspace comments.
 
-```typescript title="src/app/comment/comment.module.ts"
+```typescript title="src/app/issue-comment/issue-comment.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
 import { FileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
-import { CommentBodyFile } from "./entities/comment-body-file.entity.js";
-import { CommentRepository } from "./repositories/comment.repository.js";
-import { CommentResolver } from "./resolvers/comment.resolver.js";
-import { CommentService } from "./services/comment.service.js";
+import { IssueCommentBodyFile } from "./entities/issue-comment-body-file.entity.js";
+import { IssueCommentRepository } from "./repositories/issue-comment.repository.js";
+import { IssueCommentResolver } from "./resolvers/issue-comment.resolver.js";
+import { IssueCommentService } from "./services/issue-comment.service.js";
 
 @Module({
   imports: [
     DatabaseModule,
     FileModule,
-    FileModule.forFeature([CommentBodyFile]),
+    FileModule.forFeature([IssueCommentBodyFile]),
   ],
-  providers: [CommentRepository, CommentService, CommentResolver],
-  exports: [CommentService],
+  providers: [
+    IssueCommentRepository,
+    IssueCommentService,
+    IssueCommentResolver,
+  ],
+  exports: [IssueCommentService],
 })
-export class CommentModule {}
+export class IssueCommentModule {}
 ```
 
-Registering `CommentBodyFile` includes it in file usage queries. The business module defines `CommentBodyFile.comment` and the GraphQL field for reading attachments.
+Registering `IssueCommentBodyFile` includes it in file usage queries. The business module defines `IssueCommentBodyFile.comment` and the GraphQL field for reading attachments.
 
 ## Upload & Ingestion Flows
 
@@ -251,7 +255,7 @@ Detaching a file or deleting its business record removes the corresponding links
 
 ### Querying `files`, `used` & Deleting Files
 
-- Define each file field in the resolver for its owning type. The project manager exposes `Issue.descriptionFiles`, `Project.descriptionFiles` and `Comment.bodyFiles`. The domain service authorizes the parent and limits the query to its linked file IDs.
+- Define each file field in the resolver for its owning type. The project manager exposes `Issue.descriptionFiles`, `Project.descriptionFiles`, `IssueComment.bodyFiles` and `ProjectComment.bodyFiles`. The domain service authorizes the parent and limits the query to its linked file IDs.
 - Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` to paginate, filter and sort files in both library and linked file fields.
 - Use `query: "release used:false"` to find unused files with the word `release` in their names, such as `Project Release notes.txt`. Full-text search uses the standard tokenizer. A name like `release.txt` can form a single token. Quote terms containing punctuation, for example `query: "\"release.txt\""`.
 - Select `used: Boolean!` on a file to check whether it has any visible links. Use `files(first: 30, filter: { used: false })` or `files(first: 30, query: "used:false")` to find unused files. Both forms return an empty page on fields restricted to linked files. Use `true` to find files in use.
@@ -268,7 +272,7 @@ Project Manager serves `/files/` through Nest on the same port as [TanStack Star
 /files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
 ```
 
-Never store expiring `?token=...` query parameters inside database Markdown columns (`Issue.description`, `Project.description`, `Comment.body`). Instead, strip tokens on write and re-sign dynamically on read:
+Never store expiring `?token=...` query parameters inside database Markdown columns (`Issue.description`, `Project.description`, `IssueComment.body`). Instead, strip tokens on write and re-sign dynamically on read:
 
 1. **On write (inside `em.transactional`)**:
    - Reject unpromoted staging URLs where `await this.fileService.isTemporaryFile(imageUrl)` is `true`.
@@ -278,28 +282,28 @@ Never store expiring `?token=...` query parameters inside database Markdown colu
    - In `@ResolveField`, check the workspace and read permissions. The example’s `FileMarkdownService.sign` looks up files in batches by storage key and signs their URLs.
    - When the browser loads `<img src="/files/files/...?token=..." />`, `FileRedirectController` (`GET /files/*key`, `@Public()`) responds with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, verifies the 24-hour JWT against `APP_SECRET` / `APP_URL`, and issues a `302 Found` redirect to a matching-TTL presigned S3 `GetObject` URL (forcing `Content-Disposition: attachment` automatically for non-previewable MIME types such as HTML or SVG).
 
-```typescript title="src/app/comment/resolvers/comment.resolver.ts"
+```typescript title="src/app/issue-comment/resolvers/issue-comment.resolver.ts"
 import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
 import { WorkspaceFile } from "@nest-boot/file";
 import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 
 import { FileMarkdownService } from "@/app/file-markdown/services/file-markdown.service.js";
 
-import { Comment } from "../entities/comment.entity.js";
+import { IssueComment } from "../entities/issue-comment.entity.js";
 
-@Resolver(() => Comment)
-export class CommentResolver {
+@Resolver(() => IssueComment)
+export class IssueCommentResolver {
   constructor(private readonly fileMarkdownService: FileMarkdownService) {}
 
   @ResolveField(() => String, {
     description: "Comment Markdown with signed image URLs.",
   })
   async body(
-    @Parent() comment: Comment,
+    @Parent() comment: IssueComment,
     @AuthWorkspace() workspace: Workspace | null,
   ): Promise<string> {
     return workspace?.id === comment.workspace.id &&
-      can("read", Comment) &&
+      can("read", IssueComment) &&
       can("read", WorkspaceFile)
       ? await this.fileMarkdownService.sign(comment.body)
       : comment.body;

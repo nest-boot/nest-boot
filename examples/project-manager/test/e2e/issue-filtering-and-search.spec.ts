@@ -554,8 +554,8 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       expect(denied.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
     }
 
-    const commentCreated = await gql(
-      'mutation ($input: CommentCreateInput!) { commentCreate(input: $input) { id } }',
+    const issueCommentCreated = await gql(
+      'mutation ($input: IssueCommentCreateInput!) { issueCommentCreate(input: $input) { id } }',
       {
         ...scope,
         variables: {
@@ -566,8 +566,9 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
         },
       },
     );
-    expectNoGraphQLErrors(commentCreated);
-    const commentId = commentCreated.body.data.commentCreate.id as string;
+    expectNoGraphQLErrors(issueCommentCreated);
+    const commentId = issueCommentCreated.body.data.issueCommentCreate
+      .id as string;
     const commentSearch = await gql(
       'query ($id: ID!, $q: String!) { issue(id: $id) { comments(first: 10, query: $q) { edges { node { id } } } } }',
       { ...scope, variables: { id: secondIssueId, q: 'telemetry' } },
@@ -578,7 +579,7 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     ]);
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!, $input: CommentUpdateInput!) { commentUpdate(id: $id, input: $input) { id } }',
+        'mutation ($id: ID!, $input: IssueCommentUpdateInput!) { issueCommentUpdate(id: $id, input: $input) { id } }',
         {
           ...scope,
           variables: {

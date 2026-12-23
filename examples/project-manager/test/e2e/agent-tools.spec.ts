@@ -259,7 +259,8 @@ describe('Agent tools (e2e)', () => {
       'ISSUE_LABEL__READ',
       'PROJECT__READ',
       'PROJECT_LABEL__READ',
-      'COMMENT__READ',
+      'ISSUE_COMMENT__READ',
+      'PROJECT_COMMENT__READ',
       'WORKSPACE_FILE__READ',
       'ISSUE_STATUS__READ',
       'PROJECT_STATUS__READ',
@@ -277,7 +278,8 @@ describe('Agent tools (e2e)', () => {
         'ISSUE_LABEL__WRITE',
         'PROJECT__WRITE',
         'PROJECT_LABEL__WRITE',
-        'COMMENT__WRITE',
+        'ISSUE_COMMENT__WRITE',
+        'PROJECT_COMMENT__WRITE',
         'WORKSPACE_FILE__WRITE',
       ],
     });
@@ -435,10 +437,10 @@ describe('Agent tools (e2e)', () => {
     const discussion = 'Verify the deployment checklist';
     const createDiscussion = await runTools([
       {
-        name: 'create_comment',
+        name: 'create_issue_comment',
         arguments: { issueId: home.issueId, body: discussion },
       },
-      { name: 'list_comments', arguments: { issueId: home.issueId } },
+      { name: 'list_issue_comments', arguments: { issueId: home.issueId } },
       {
         name: 'create_issue_label',
         arguments: { name: 'Deployment', color: '#245988' },
@@ -446,9 +448,21 @@ describe('Agent tools (e2e)', () => {
       { name: 'list_files', arguments: {} },
     ]);
     expect(createDiscussion.outputs).toEqual([
-      { id: expect.any(String), body: discussion },
       {
-        comments: [{ id: expect.any(String), body: discussion }],
+        id: expect.any(String),
+        body: discussion,
+        hasChildren: false,
+        parent: null,
+      },
+      {
+        comments: [
+          {
+            id: expect.any(String),
+            body: discussion,
+            hasChildren: false,
+            parent: null,
+          },
+        ],
         nextCursor: null,
       },
       expect.objectContaining({ id: expect.any(String), name: 'Deployment' }),
@@ -480,9 +494,9 @@ describe('Agent tools (e2e)', () => {
     }
     const readContent = await runTools(
       [
-        { name: 'list_comments', arguments: { issueId: home.issueId } },
+        { name: 'list_issue_comments', arguments: { issueId: home.issueId } },
         {
-          name: 'list_comments',
+          name: 'list_issue_comments',
           arguments: { issueId: home.issueId, query: 'deployment' },
         },
         { name: 'get_issue_label', arguments: { id: labelId } },
@@ -495,13 +509,13 @@ describe('Agent tools (e2e)', () => {
     );
     expect(readContent.available).toEqual(
       expect.arrayContaining([
-        'list_comments',
+        'list_issue_comments',
         'get_issue_label',
         'list_files',
       ]),
     );
     for (const name of [
-      'create_comment',
+      'create_issue_comment',
       'create_issue_label',
       'update_issue',
       'create_file',

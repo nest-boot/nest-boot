@@ -3,7 +3,8 @@ const memberWritableResources = [
   'issue-label',
   'project',
   'project-label',
-  'comment',
+  'issue-comment',
+  'project-comment',
   'agent-skill',
   'workspace-file',
 ] as const;
@@ -17,7 +18,8 @@ export const writableResources = [
 export const managedResources = [
   'issue',
   'project',
-  'comment',
+  'issue-comment',
+  'project-comment',
   'agent-skill',
 ] as const;
 

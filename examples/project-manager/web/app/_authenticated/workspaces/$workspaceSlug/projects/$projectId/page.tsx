@@ -12,6 +12,7 @@ import {
 } from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import { Comments } from "../../components/comments";
 import { ProjectForm } from "../components/project-form";
 import { ProjectLabels } from "../components/project-labels";
 import { ProjectStatusLabel } from "../components/project-status-label";
@@ -315,6 +316,14 @@ function ProjectDetails({
                 setCursors={setCursors}
                 pageInfo={project.issues.pageInfo}
               />
+              {ability.can("read", "ProjectComment") && (
+                <Comments
+                  subject="ProjectComment"
+                  ownerId={project.id}
+                  key={project.id}
+                  writable={!project.archivedAt && !project.trashedAt}
+                />
+              )}
             </>
           )}
         </PageLayoutSection>

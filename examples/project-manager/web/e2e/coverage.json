@@ -2,6 +2,13 @@
   "version": 1,
   "items": [
     {
+      "domain": "Comments",
+      "scenario": "Issue and project comment threads",
+      "status": "covered",
+      "specs": ["comment-threads.spec.ts", "workspace-content.spec.ts"],
+      "notes": "Checks three-level nesting, replies to expanded threads, reloading, editing and deletion."
+    },
+    {
       "domain": "Routing",
       "scenario": "Nest endpoints and web routes share one origin",
       "status": "covered",

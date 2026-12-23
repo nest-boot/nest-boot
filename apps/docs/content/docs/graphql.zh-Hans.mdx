@@ -216,6 +216,8 @@ Mutation 先写资源，再写动作。例如，`projectUpdate` 的输入类为 
 
 根字段使用完整资源名。项目管理示例提供 `issueLabel`、`issueLabels` 和 `issueLabelCreate(input: IssueLabelCreateInput!)`，项目标签使用对应的 `projectLabel` 系列接口。已分配的标签通过 `Issue.labels` 和 `Project.labels` 查询。更新时，`labelIdsToAdd` 或 `labelIdsToRemove` 省略或传 `[]` 表示跳过对应操作。
 
+项目管理示例使用 `issueCommentCreate` 和 `projectCommentCreate`。回复时将目标评论 ID 传给 `parentId`。通过 `Issue.comments` 或 `Project.comments` 查询根评论，再通过 `children` 分页查询回复。回复第三级评论时，新回复与目标共用 `parent`。
+
 将 `@nest-boot/graphql` 的 `@InputType()`、`@Field()` 与 [`@nest-boot/validator`](/docs/validator) 的 `@ZodField`、`ZodPartialType` 搭配使用：
 
 ```typescript title="src/app/issue/dtos/issue-create.input.ts"

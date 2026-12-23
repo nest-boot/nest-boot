@@ -14,8 +14,9 @@ import {
 import { Test, type TestingModule } from '@nestjs/testing';
 import { get } from 'lodash-es';
 
-import { CommentBodyFileRepository } from '../repositories/comment-body-file.repository.js';
+import { IssueCommentBodyFileRepository } from '../repositories/issue-comment-body-file.repository.js';
 import { IssueDescriptionFileRepository } from '../repositories/issue-description-file.repository.js';
+import { ProjectCommentBodyFileRepository } from '../repositories/project-comment-body-file.repository.js';
 import { ProjectDescriptionFileRepository } from '../repositories/project-description-file.repository.js';
 import { FileMarkdownService } from './file-markdown.service.js';
 
@@ -50,7 +51,8 @@ beforeAll(async () => {
       WorkspaceFileModule,
     ],
     providers: [
-      { provide: CommentBodyFileRepository, useValue: {} },
+      { provide: IssueCommentBodyFileRepository, useValue: {} },
+      { provide: ProjectCommentBodyFileRepository, useValue: {} },
       { provide: IssueDescriptionFileRepository, useValue: {} },
       { provide: ProjectDescriptionFileRepository, useValue: {} },
       FileMarkdownService,

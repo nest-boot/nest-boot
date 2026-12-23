@@ -68,17 +68,29 @@
     "name": "编辑项目状态",
     "description": "查看、创建、编辑、排序、归档和恢复项目状态"
   },
-  "comment__read": {
-    "name": "查看评论",
+  "issue_comment__read": {
+    "name": "查看议题评论",
     "description": "查看议题评论"
   },
-  "comment__write": {
-    "name": "编辑评论",
-    "description": "查看评论，创建、编辑和删除自己的评论"
+  "issue_comment__write": {
+    "name": "编辑议题评论",
+    "description": "查看议题评论，创建、编辑和删除自己的议题评论"
   },
-  "comment__manage": {
-    "name": "管理评论",
-    "description": "管理自己的评论并删除其他成员的评论"
+  "issue_comment__manage": {
+    "name": "管理议题评论",
+    "description": "管理自己的议题评论并删除其他成员的议题评论"
+  },
+  "project_comment__read": {
+    "name": "查看项目评论",
+    "description": "查看项目评论"
+  },
+  "project_comment__write": {
+    "name": "编辑项目评论",
+    "description": "查看项目评论，创建、编辑和删除自己的项目评论"
+  },
+  "project_comment__manage": {
+    "name": "管理项目评论",
+    "description": "管理自己的项目评论并删除其他成员的项目评论"
   },
   "agent_skill__read": {
     "name": "查看 Agent 技能",
