@@ -264,6 +264,8 @@ export class IssueResolver {
 
 只有 `string`、`number` 和 `boolean` 字段支持 `array: true`。`date` 和 `datetime` 字段保持标量类型，可用 `$in`、`$nin` 或 `$between` 比较多个值。
 
+在 `replacement` 回调中，先判断 `operator` 再遍历 `value`。`$in` 和 `$nin` 的列表可以包含 `null`，`$contains` 和 `$overlap` 的列表元素必须非空。
+
 查询成本包含回调返回的原生 SQL 条件。它们与普通字段按同一规则计费，列表按元素数量计费。
 
 在 schema transformer 中，可以调用 `@nest-boot/graphql-connection` 的 `intersectConnectionFilters(filterType, criteria, args.filter)` 给请求追加筛选条件。`filterType` 取自可执行 schema 的过滤参数，`criteria` 使用对外公开的字段名。连接先将两组条件取交集，再转换字段名并校验整个条件的复杂度限制。

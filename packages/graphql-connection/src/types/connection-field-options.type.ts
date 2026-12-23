@@ -2,8 +2,8 @@ import type { ObjectQuery } from "@mikro-orm/core";
 import type { FieldType } from "mikro-orm-filter-query-schema";
 
 import type { BaseFieldOptions } from "../interfaces/base-field-options.interface.js";
-import type { ConnectionReplacementArgs } from "../interfaces/connection-replacement-args.interface.js";
 import type { SortableFieldOptions } from "../interfaces/sortable-field-options.interface.js";
+import type { ConnectionReplacementArgs } from "./connection-replacement-args.type.js";
 
 /**
  * Runtime field configuration stored after a field has been added.

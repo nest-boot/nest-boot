@@ -73,11 +73,23 @@ it("passes SQL intervals to callbacks without resolving the database clock", () 
   const value = search("when:>=-7d")?.startsAt as { $gte: unknown };
   expect(isRaw(value.$gte)).toBe(true);
   expect(filter({ $gte: "-7d" })).toStrictEqual({ startsAt: value });
-  expect(filter({ $in: ["-1d", "2028-01-01T00:00:00Z"] })).toHaveProperty(
-    "startsAt.$in.0",
-    expect.objectContaining({ sql: expect.stringContaining("now()") }),
-  );
 });
+
+it.each(["$in", "$nin"] as const)(
+  "keeps null members alongside relative timestamps in %s callbacks",
+  (operator) => {
+    const instant = "2028-01-01T00:00:00Z";
+    expect(filter({ [operator]: ["-1d", null, instant] })).toEqual({
+      startsAt: {
+        [operator]: [
+          expect.objectContaining({ sql: expect.stringContaining("now()") }),
+          null,
+          instant,
+        ],
+      },
+    });
+  },
+);
 
 it.each([
   [">=", "2147483647y"],

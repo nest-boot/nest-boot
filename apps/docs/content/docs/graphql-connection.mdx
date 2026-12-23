@@ -264,6 +264,8 @@ Every field registered on `ConnectionBuilder` is filterable by default (`filtera
 
 Only `string`, `number` and `boolean` fields support `array: true`. For scalar `date` and `datetime` fields, use `$in`, `$nin` or `$between` to compare multiple values.
 
+In a `replacement` callback, check `operator` before mapping `value`. Lists for `$in` and `$nin` may contain `null`. Lists for `$contains` and `$overlap` contain only non-null elements.
+
 Raw SQL predicates returned by filter callbacks contribute to query cost like named fields. Lists are priced by item count.
 
 A schema transformer can add public filter criteria to a field’s existing argument with `intersectConnectionFilters(filterType, criteria, args.filter)` from `@nest-boot/graphql-connection`. Pass the filter argument type from the executable schema. The helper combines the public inputs before applying field replacements and validating the full predicate against the connection’s limits.
