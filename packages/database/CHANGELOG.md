@@ -1,3 +1,15 @@
+## 8.13.0
+
+### Minor Changes
+
+- b5fd542: Add `normalizeWhere` to combine scalar equalities, fold same-field equality alternatives into `$in`, intersect lists and tighten numeric ranges in MikroORM queries. Use `normalizeUuid` to match standard UUIDs case-insensitively in filters and repository loaders. Repository loaders query other UUID spellings individually so PostgreSQL can match them.
+
+### Patch Changes
+
+- b203c96: Remove the default `activeFile` and `activeDefinition` filters. Direct file queries must specify the owner and `status: FileStatus.READY` for library results. Query active custom field definitions with `deletedAt: null`. Scoped services apply these conditions.
+  
+  Disable MikroORM filters for built-in repository `load`, `loadBy` and their `OrFail` variants. Database row policies still apply. Use explicit `where` conditions for business restrictions.
+
 ## 8.12.0
 
 ### Minor Changes
