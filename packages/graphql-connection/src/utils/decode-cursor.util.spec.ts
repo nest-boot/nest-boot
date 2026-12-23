@@ -252,3 +252,93 @@ it("preserves exact string keys and enforces scalar type and nullability contrac
     ),
   );
 });
+
+describe("PostgreSQL cursor boundaries", () => {
+  const invalid = expect.objectContaining({
+    extensions: { code: "BAD_USER_INPUT" },
+  });
+
+  it("accepts UUIDs regardless of case, but checks version and variant bits", async () => {
+    const options = { idColumnType: "uuid" };
+    await fc.assert(
+      fc.property(fc.uuid({ version: 7 }), (uuid) => {
+        const id = uuid.toUpperCase();
+        expect(decodeCursor(encodeCursor({ id }), options)).toEqual({ id });
+        for (const index of [14, 19]) {
+          const bad = id.slice(0, index) + "0" + id.slice(index + 1);
+          expect(() =>
+            decodeCursor(encodeCursor({ id: bad }), options),
+          ).toThrow(invalid);
+        }
+      }),
+    );
+  });
+
+  it.each(["bigint", "int8", "bigserial", "serial8"])(
+    "validates %s IDs as signed 64-bit decimals without losing precision",
+    async (idColumnType) => {
+      const options = { idColumnType, field: "title", type: "string" } as const;
+      const decode = (id: string) =>
+        decodeCursor(encodeCursor({ id, value: null }), options);
+      const min = -(2n ** 63n);
+      const max = -min - 1n;
+      for (const id of [min, 0n, max].map(String)) {
+        expect(decode(id)).toEqual({ id, value: null });
+      }
+      for (const id of [
+        "",
+        " ",
+        "-",
+        "1e2",
+        "1.2",
+        "0xff",
+        "12x",
+        "x12",
+        "+1",
+        "0".repeat(20),
+        String(min - 1n),
+        String(max + 1n),
+      ]) {
+        expect(() => decode(id)).toThrow(invalid);
+      }
+      await fc.assert(
+        fc.property(fc.bigInt({ min: min * 2n, max: max * 2n }), (value) => {
+          const id = String(value);
+          if (value >= min && value <= max) {
+            expect(decode(id).id).toBe(id);
+          } else {
+            expect(() => decode(id)).toThrow(invalid);
+          }
+        }),
+      );
+    },
+  );
+
+  it("checks the calendar year and both offset limits without shifting timestamps", async () => {
+    const id = fixtureId(1);
+    const decode = (type: "date" | "datetime", value: string | null) =>
+      decodeCursor(encodeCursor({ id, value }), { field: "time", type });
+    for (const type of ["date", "datetime"] as const) {
+      const suffix = type === "date" ? "" : "T00:00:00Z";
+      expect(() => decode(type, "0000-02-29" + suffix)).toThrow(invalid);
+      expect(decode(type, null).value).toBeNull();
+      for (const day of ["0001-01-01", "9999-12-31"]) {
+        expect(decode(type, day + suffix).value).toBe(day + suffix);
+      }
+    }
+    await fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 23 }),
+        fc.constantFrom("+", "-"),
+        (hour, sign) => {
+          const value = `2028-02-29T00:00:00${sign}${String(hour).padStart(2, "0")}:59`;
+          if (hour < 16) {
+            expect(decode("datetime", value).value).toBe(value);
+          } else {
+            expect(() => decode("datetime", value)).toThrow(invalid);
+          }
+        },
+      ),
+    );
+  });
+});

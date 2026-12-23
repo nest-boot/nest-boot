@@ -19,6 +19,7 @@ import type {
   FieldOptions,
 } from "./interfaces/index.js";
 import type { ConnectionClass } from "./types/index.js";
+import { encodeCursor } from "./utils/encode-cursor.util.js";
 import { createFilter } from "./utils/index.js";
 
 class PropertyBook extends BaseEntity {
@@ -183,6 +184,34 @@ const connection =
 describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
   beforeEach(() => {
     registerMetadata();
+  });
+
+  it("checks cursor IDs against the mapped primary key type", async () => {
+    await fc.assert(
+      fc.property(
+        fc.uuid({ version: 4 }),
+        fc.bigInt({ min: 0n, max: 2n ** 63n - 1n }),
+        (uuid, n) => {
+          for (const [column, wrongId] of [
+            ["uuid", String(n)],
+            ["bigint", uuid],
+          ]) {
+            const em = {
+              getMetadata: () => ({
+                properties: { id: { columnTypes: [column] } },
+              }),
+            } as unknown as SqlEntityManager;
+            expect(
+              () =>
+                new ConnectionQueryBuilder(em, connection, {
+                  first: 1,
+                  after: encodeCursor({ id: wrongId }),
+                }),
+            ).toThrow("Invalid pagination cursor");
+          }
+        },
+      ),
+    );
   });
 
   it("matches an independent SQL three-valued-logic pagination oracle across arbitrary field shapes, ties, nulls, and directions", async () => {

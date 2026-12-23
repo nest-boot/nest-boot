@@ -173,12 +173,14 @@ export class ConnectionQueryBuilder<Entity extends BaseEntity> {
     const field = this.orderFields[0];
     const sortField =
       field === "id" ? undefined : this.resolveSortField(entity, field);
-    const cursor = decodeCursor(encoded, sortField);
+    const idProperty = entity.properties["id" as EntityKey<Entity>];
+    const cursor = decodeCursor(encoded, {
+      ...sortField,
+      idColumnType: idProperty.columnTypes?.[0],
+    });
     const ascending = this.queryOrder === QueryOrder.ASC;
     const operator = ascending ? "$gt" : "$lt";
-    const id =
-      normalizeUuid(cursor.id, entity.properties["id" as EntityKey<Entity>]) ??
-      cursor.id;
+    const id = normalizeUuid(cursor.id, idProperty) ?? cursor.id;
     const idBoundary = { id: { [operator]: id } };
     if (!sortField) {
       return idBoundary;
