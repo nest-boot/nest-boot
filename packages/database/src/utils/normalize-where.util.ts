@@ -170,7 +170,7 @@ function predicate(condition: Condition) {
 }
 
 /**
- * Folds scalar conjunctions without traversing relations or logical alternatives.
+ * Folds scalar conjunctions and same-field equality alternatives.
  * @template Entity - Entity being filtered.
  * @param where - Combined MikroORM predicate.
  * @param metadata - Discovered metadata for the target entity.
@@ -184,6 +184,56 @@ export function normalizeWhere<Entity extends object>(
   const rest: unknown[] = [];
 
   /**
+   * @param key - Mapped scalar field.
+   * @param next - Validated comparison to combine with prior conditions.
+   */
+  function add(key: string, next: Condition): void {
+    const group = fields.get(key);
+    if (!group) {
+      fields.set(key, [next]);
+    } else if (!mergeCondition(group[group.length - 1], next)) {
+      group.push(next);
+    }
+  }
+
+  /**
+   * @param branches - Alternatives in a standalone $or.
+   * @returns Whether the whole group is a supported membership test.
+   */
+  function foldAlternatives(branches: unknown[]): boolean {
+    let field: string | symbol | undefined;
+    const values: unknown[] = [];
+    for (const branch of branches) {
+      if (!Utils.isPlainObject<Record<PropertyKey, unknown>>(branch)) {
+        return false;
+      }
+      const keys = Reflect.ownKeys(branch);
+      field ??= keys[0];
+      if (keys.length !== 1 || keys[0] !== field) {
+        return false;
+      }
+      const value = branch[keys[0]];
+      values.push(
+        Utils.isPlainObject(value) &&
+          Reflect.ownKeys(value).length === 1 &&
+          Object.hasOwn(value, "$eq")
+          ? value.$eq
+          : value,
+      );
+    }
+    if (typeof field !== "string") {
+      return false;
+    }
+    const prop = metadata.properties[field as EntityKey<Entity>];
+    const next = prop && readCondition({ $in: values }, prop);
+    if (!(next instanceof Set)) {
+      return false;
+    }
+    add(field, next);
+    return true;
+  }
+
+  /**
    * @param clause - A direct conjunct of the input.
    */
   function visit(clause: unknown): void {
@@ -193,14 +243,14 @@ export function normalizeWhere<Entity extends object>(
     }
     const keys = Reflect.ownKeys(clause);
     const children = clause[keys[0]];
-    if (
-      keys.length === 1 &&
-      keys[0] === "$and" &&
-      Array.isArray(children) &&
-      children.length
-    ) {
-      children.forEach(visit);
-      return;
+    if (keys.length === 1 && Array.isArray(children)) {
+      if (keys[0] === "$and" && children.length) {
+        children.forEach(visit);
+        return;
+      }
+      if (keys[0] === "$or" && foldAlternatives(children)) {
+        return;
+      }
     }
     // Keep logical groups, raw SQL and unmapped expressions intact.
     if (keys.some((key) => !metadata.properties[key as EntityKey<Entity>])) {
@@ -216,12 +266,7 @@ export function normalizeWhere<Entity extends object>(
         rest.push({ [key]: clause[key] });
         continue;
       }
-      const group = fields.get(key);
-      if (!group) {
-        fields.set(key, [next]);
-      } else if (!mergeCondition(group[group.length - 1], next)) {
-        group.push(next);
-      }
+      add(key, next);
     }
   }
 

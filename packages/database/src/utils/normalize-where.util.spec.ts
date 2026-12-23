@@ -30,6 +30,7 @@ const uuid = {
 const metadata = {
   properties: {
     rank: numeric,
+    undefined: numeric, // An empty $or must not resolve a missing key to "undefined".
     untyped: { kind: ReferenceKind.SCALAR, runtimeType: "string" },
     visible: { ...numeric, runtimeType: "boolean", columnTypes: ["boolean"] },
     title: { ...numeric, runtimeType: "string", columnTypes: ["varchar(255)"] },
@@ -70,7 +71,18 @@ it("flattens conjunctions and combines scalar equalities without changing inputs
 
 it("keeps opaque expressions intact alongside scalar restrictions", () => {
   const opaque = [
-    { $or: [{ visible: true }, { visible: false }] },
+    { $or: [{ title: "a" }, { text: "b" }] },
+    { $or: [] },
+    { $or: true },
+    { $or: [{ rank: 1 }], visible: false },
+    { $or: [{ rank: 1 }, null] },
+    { $or: [{ rank: 1 }, { rank: null }] },
+    { $not: [{ rank: 1 }] },
+    { $or: [{ unknown: 1 }] },
+    { $or: [{ relation: 1 }] },
+    { $or: [{ uuid: "abc" }] },
+    { $or: [{ collated: "abc" }] },
+    { $or: [{ [raw("rank")]: 1 }] },
     { $not: { rank: 0 } },
     { $and: [], visible: true },
     { $and: [] },
@@ -114,7 +126,67 @@ it("keeps opaque expressions intact alongside scalar restrictions", () => {
   }
 });
 
-it("does not traverse alternatives, mixed logical objects or class instances", () => {
+it("folds same-field equalities using the existing membership rules", () => {
+  const id = "019abcde-1234-7000-8000-123456789abc";
+  expect(
+    normalize({
+      $and: [
+        { $or: [{ visible: true }, { visible: { $eq: false } }] },
+        { $or: [{ title: "" }, { title: "a" }, { title: "A" }] },
+        { $or: [{ id: id.toUpperCase() }, { id: { $eq: id } }] },
+      ],
+    }),
+  ).toStrictEqual({
+    visible: { $in: [false, true] },
+    title: { $in: ["", "A", "a"] },
+    id: { $in: [id] },
+  });
+});
+
+it("folds alternatives independently of order and duplicates", async () => {
+  const rank = fc.integer({ min: -5, max: 5 });
+  const domain = Array.from({ length: 11 }, (_, i) => i - 5);
+  await fc.assert(
+    fc.property(fc.array(rank, { minLength: 1, maxLength: 12 }), (values) => {
+      const branches = values.map((v, i) => ({ rank: i % 2 ? { $eq: v } : v }));
+      const original = structuredClone(branches);
+      const expected = domain.filter((v) => values.includes(v));
+      const result = normalize({ $or: branches });
+      return (
+        isDeepStrictEqual(result, { rank: { $in: expected } }) &&
+        isDeepStrictEqual(branches, original) &&
+        isDeepStrictEqual(normalize({ $or: branches.toReversed() }), result) &&
+        isDeepStrictEqual(normalize(result), result)
+      );
+    }),
+    { seed: 7357, numRuns: 150 },
+  );
+});
+
+it("preserves the entire alternative when any branch is unsupported", () => {
+  class Value {
+    rank = 2;
+  }
+  for (const branch of [
+    {},
+    new Value(),
+    { rank: 2, visible: true },
+    { rank: 2, [Symbol()]: 3 },
+    { rank: { $eq: 2, $gt: 3 } },
+    { rank: { $in: [2] } },
+    { rank: { $gt: 2 } },
+    { rank: { $eq: null } },
+    { rank: "2" },
+    { rank: 2.5 },
+    { rank: raw("random()") },
+    { $or: [{ rank: 2 }] },
+  ]) {
+    const where = { $or: [{ rank: 1 }, branch] };
+    expect(normalize(where)).toBe(where);
+  }
+});
+
+it("does not traverse mixed logical objects or class instances", () => {
   class Value {
     rank = 3;
   }
