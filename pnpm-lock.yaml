@@ -1804,8 +1804,8 @@ importers:
         specifier: ^4.18.1
         version: 4.18.1
       mikro-orm-filter-query-schema:
-        specifier: ^2.1.3
-        version: 2.1.3
+        specifier: ^2.1.4
+        version: 2.1.4
       search-syntax:
         specifier: ^5.3.0
         version: 5.3.0
@@ -11474,8 +11474,8 @@ packages:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
 
-  mikro-orm-filter-query-schema@2.1.3:
-    resolution: {integrity: sha512-YoOWCNUh+69d18KpiqBSkaVWQZvhRow3KJ6704LxyG40q/oLGipLU3NCEUjF6yR7HWRffyxkAm9iRFf0dwBLIg==}
+  mikro-orm-filter-query-schema@2.1.4:
+    resolution: {integrity: sha512-DXn/0JNIwshNYg29JUnVT7PBxFW3Rd5OqK8Efwd0zLUbVurm1a4Ku/MaLAQM907W4tQvKacmlZVDkpcba1HvLg==}
 
   mime-db@1.33.0:
     resolution: {integrity: sha512-BHJ/EKruNIqJf/QahvxwQZXKygOQ256myeN/Ew+THcAa5q+PjyTTMMeNQC4DZw5AwfvelsUrA6B67NKMqXDbzQ==}
@@ -22898,7 +22898,7 @@ snapshots:
       braces: 3.0.3
       picomatch: 2.3.2
 
-  mikro-orm-filter-query-schema@2.1.3:
+  mikro-orm-filter-query-schema@2.1.4:
     dependencies:
       zod: 4.6.7
 

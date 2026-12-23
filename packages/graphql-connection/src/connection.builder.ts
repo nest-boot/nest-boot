@@ -130,6 +130,7 @@ export class ConnectionBuilder<
    * @template FieldName - The `snake_case` connection field name
    * @template Sortable - Whether the field is publicly sortable
    * @template Target - The target property for sorting
+   * @template IsArray - Whether the field supports array operators
    * @param options - The field configuration options
    * @returns The builder instance for method chaining
    * @example
@@ -157,13 +158,18 @@ export class ConnectionBuilder<
     FieldName extends string = never,
     Sortable extends boolean | undefined = undefined,
     const Target extends string = FieldName,
+    IsArray extends boolean = false,
   >(
-    options: FieldOptions<Entity, Type, Field, FieldName, Target> & {
+    options: FieldOptions<Entity, Type, Field, FieldName, Target, IsArray> & {
       field: FieldName;
       sortable?: Sortable;
     },
   ) {
-    this.fieldOptionsMap.set(options.field, options);
+    // The registry stores callbacks for different field types in one map.
+    this.fieldOptionsMap.set(
+      options.field,
+      options as ConnectionFieldOptions<Entity>,
+    );
     return this as ConnectionBuilder<
       Entity,
       RegisterOrder<Orders, FieldName, Target, Sortable>

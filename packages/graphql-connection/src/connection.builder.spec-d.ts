@@ -1,3 +1,4 @@
+import type { RawQueryFragment } from "@mikro-orm/core";
 import { BaseEntity } from "@nest-boot/database";
 import { expectTypeOf } from "vitest";
 
@@ -304,8 +305,13 @@ it("infers SQL operands only for temporal callbacks", () => {
       replacement: ({ operator, value }) => {
         expectTypeOf(value).not.toBeAny();
         expectTypeOf(value).toEqualTypeOf<
-          ConnectionReplacementArgs<"datetime">["value"]
+          ConnectionReplacementArgs<"datetime", false>["value"]
         >();
+        if (operator === "$in" || operator === "$nin") {
+          expectTypeOf(value).toEqualTypeOf<
+            (string | Date | RawQueryFragment | null)[]
+          >();
+        }
         return { startedAt: { [operator]: value } };
       },
     })
@@ -313,7 +319,25 @@ it("infers SQL operands only for temporal callbacks", () => {
       field: "text",
       type: "string",
       replacement: ({ operator, value }) => {
-        expectTypeOf(value).toEqualTypeOf<string | string[] | null>();
+        if (Array.isArray(value)) {
+          value.map((item) => {
+            // @ts-expect-error Membership lists can include null.
+            return item.trim();
+          });
+        }
+        return { title: { [operator]: value } };
+      },
+    })
+    .addField({
+      field: "tags",
+      type: "string",
+      array: true,
+      replacement: ({ operator, value }) => {
+        if (operator === "$in" || operator === "$nin") {
+          expectTypeOf(value).toEqualTypeOf<(string | null)[]>();
+        } else if (operator === "$contains" || operator === "$overlap") {
+          expectTypeOf(value).toEqualTypeOf<string[]>();
+        }
         return { title: { [operator]: value } };
       },
     });
