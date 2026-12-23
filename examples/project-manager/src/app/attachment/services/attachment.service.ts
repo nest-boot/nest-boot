@@ -51,6 +51,9 @@ export class AttachmentService {
       dataloader: true,
       refresh: true,
     });
+    if (file.status !== FileStatus.READY) {
+      throw new NotFoundException('File not found');
+    }
     authorize('read', file);
     return file;
   }

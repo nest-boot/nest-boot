@@ -19,8 +19,6 @@ import { FileRepository } from "../repositories/file.repository.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
 import { FileStorageService } from "./file-storage.service.js";
 
-const filters = { activeFile: false };
-
 /** Publishes staged files, recovers queued imports and purges discarded objects. */
 @Injectable()
 export class FileLifecycleService {
@@ -67,7 +65,7 @@ export class FileLifecycleService {
       async () => {
         const pending = await this.fileRepository.findOneOrFail(
           { id: file.id, status: FileStatus.PENDING },
-          { filters, lockMode: LockMode.PESSIMISTIC_WRITE },
+          { lockMode: LockMode.PESSIMISTIC_WRITE },
         );
         return await this.publish(pending, upload);
       },
@@ -133,7 +131,6 @@ export class FileLifecycleService {
       const reserved = await this.em.transactional(
         async () => {
           const record = await this.fileRepository.findOne(where, {
-            filters,
             lockMode: LockMode.PESSIMISTIC_WRITE,
           });
           if (!record) {
@@ -159,7 +156,6 @@ export class FileLifecycleService {
       await this.em.transactional(
         async () => {
           const record = await this.fileRepository.findOne(where, {
-            filters,
             lockMode: LockMode.PESSIMISTIC_WRITE,
           });
           if (!record) {
@@ -191,7 +187,6 @@ export class FileLifecycleService {
       { $and: [importable, { updatedAt: { $lt: cutoff } }] },
       {
         fields: ["id", "updatedAt", "status"],
-        filters,
         limit: 100,
         disableIdentityMap: true,
       },
@@ -222,7 +217,7 @@ export class FileLifecycleService {
     const failures: unknown[] = [];
     await this.fileRepository.chunkById(
       where,
-      { fields: ["id"], filters, limit: 100, disableIdentityMap: true },
+      { fields: ["id"], limit: 100, disableIdentityMap: true },
       async (files) => {
         for (const { id } of files) {
           try {
@@ -243,7 +238,7 @@ export class FileLifecycleService {
       async () => {
         const file = await this.fileRepository.findOne(
           { $and: [{ id }, where] },
-          { filters, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE },
+          { lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE },
         );
         if (!file) {
           return;

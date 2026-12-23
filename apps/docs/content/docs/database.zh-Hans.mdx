@@ -289,7 +289,9 @@ MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中
 
 其他字段（包括仅受联合唯一索引或部分唯一索引约束的字段）查询单值时使用 `ORDER BY id ASC LIMIT 1`，查询多个不同值时通过 PostgreSQL `DISTINCT ON` 在一条 SQL 中分别选出最小的可见 `id`。对于频繁按非唯一字段查询的大表，可根据执行计划考虑建立联合索引，例如 `(status, id)`。需要组合条件时请使用 `findOne({ workspace, slug })`。
 
-`load`、`loadBy` 及其 `OrFail` 版本支持两个可选参数。只有查询字段和两个选项的有效值都相同时，调用才会合并。全局配置和单次调用中的 `disableIdentityMap` 遵循相同的合批规则。
+内置的 `load`、`loadBy` 及其 `OrFail` 版本固定使用 `filters: false`，数据库 RLS 仍然生效。需要额外业务条件时，使用带显式 `where` 的 `findOne` 或 `find`。
+
+这些方法支持两个可选参数。只有查询字段和两个选项的有效值都相同时，调用才会合并。全局配置和单次调用中的 `disableIdentityMap` 遵循相同的合批规则。
 
 - `repository.load(id, { disableIdentityMap: true })` 返回独立实体，保留当前管理器中尚未保存的修改。
 - `repository.loadBy("email", email, { refresh: true })` 用数据库记录刷新受管实体，可能覆盖本地修改。两项同时开启时，刷新只影响独立读取中的实体。

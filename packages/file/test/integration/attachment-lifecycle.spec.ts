@@ -146,13 +146,12 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
     );
     remove.mockRejectedValueOnce(new Error("S3 unavailable"));
     await expect(purge()).rejects.toThrow(/clean up/);
-    expect(
-      (await em.fork().findOneOrFail(File, shared.id, { filters: false }))
-        .status,
-    ).toBe(FileStatus.DELETING);
+    expect((await em.fork().findOneOrFail(File, shared.id)).status).toBe(
+      FileStatus.DELETING,
+    );
     await purge();
     expect(remove.mock.calls).toEqual([["shared"], ["shared"]]);
-    expect(await em.count(File, {}, { filters: false })).toBe(2);
+    expect(await em.count(File)).toBe(2);
 
     em.clear();
     // The deletion scan must advance past a full batch while the result set shrinks.
@@ -165,7 +164,7 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
     expect(remove.mock.calls.map(([key]) => key).sort()).toEqual(
       batch.map((file) => file.storageKey).sort(),
     );
-    expect(await em.fork().count(File, {}, { filters: false })).toBe(2);
+    expect(await em.fork().count(File)).toBe(2);
   } finally {
     await app.close();
   }
@@ -236,13 +235,9 @@ it("keeps all ready files across mixed ORM writes, detachments and owner deletio
               0,
             ),
           );
-          expect(
-            await em.count(
-              File,
-              { workspace: workspace.id },
-              { filters: false },
-            ),
-          ).toBe(files.length);
+          expect(await em.count(File, { workspace: workspace.id })).toBe(
+            files.length,
+          );
         },
       ),
       { numRuns: 15 },

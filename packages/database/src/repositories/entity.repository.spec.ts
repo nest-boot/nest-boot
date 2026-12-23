@@ -228,7 +228,12 @@ describe("EntityRepository", () => {
         expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
           TestEntity,
           { id: { $in: unique } },
-          { limit: unique.length, disableIdentityMap: false, refresh: false },
+          {
+            limit: unique.length,
+            disableIdentityMap: false,
+            refresh: false,
+            filters: false,
+          },
         );
       }),
     );
@@ -256,7 +261,7 @@ describe("EntityRepository", () => {
     expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
       { id: { $in: [upper.id, lower.id, decimal.id, empty.id] } },
-      { limit: 4, disableIdentityMap: false, refresh: false },
+      { limit: 4, disableIdentityMap: false, refresh: false, filters: false },
     );
   });
 
@@ -347,7 +352,7 @@ describe("EntityRepository", () => {
     expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
       { id: { $in: [ID_1, ID_2] } },
-      { limit: 2, disableIdentityMap: true, refresh: false },
+      { limit: 2, disableIdentityMap: true, refresh: false, filters: false },
     );
   });
 
@@ -464,7 +469,7 @@ describe("EntityRepository", () => {
     expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
       { id: { $in: [ID_1, ID_2] } },
-      { limit: 2, disableIdentityMap: false, refresh: false },
+      { limit: 2, disableIdentityMap: false, refresh: false, filters: false },
     );
   });
 

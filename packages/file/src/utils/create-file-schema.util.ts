@@ -12,7 +12,7 @@ import { FileStatus } from "../enums/file-status.enum.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
 
 /**
- * Clones File metadata with the shared table constraints, cleanup index, filter and RLS policy for the enabled file scopes.
+ * Clones File metadata with the shared table constraints, cleanup index and RLS policy for the enabled file scopes.
  * @param options - Enabled file ownership scopes.
  * @param options.user - Whether user-owned files are enabled.
  * @param options.workspace - Whether workspace-owned files are enabled.
@@ -35,7 +35,6 @@ export function createFileSchema({
   const cloned = Utils.copy(definition, false);
   cloned.policies = [...definition.policies];
   cloned.indexes = [...definition.indexes];
-  cloned.filters = { ...definition.filters };
   cloned.checks = [...definition.checks];
   cloned.triggers = [...definition.triggers];
 
@@ -86,11 +85,6 @@ export function createFileSchema({
     ...(workspace ? { workspace: null } : {}),
   };
 
-  schema.meta.filters.activeFile = {
-    name: "activeFile",
-    cond: { status: FileStatus.READY, $not: orphanedCondition },
-    default: true,
-  };
   schema.addIndex({
     properties: ["id"],
     where: {

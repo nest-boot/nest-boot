@@ -438,13 +438,7 @@ it("hides a deleted definition immediately and purges its values in batches", as
       expect(await service.deleteDefinition(removed.id)).toBe(removed.id);
       expect(await service.getDefinition(removed.id)).toBeNull();
       expect(await service.read(issue, [removed.key])).toEqual([null]);
-      expect(
-        await em.count(
-          CustomFieldDefinition,
-          { id: removed.id },
-          { filters: false },
-        ),
-      ).toBe(1);
+      expect(await em.count(CustomFieldDefinition, { id: removed.id })).toBe(1);
       expect(
         (await service.listDefinitions("Issue", { first: 10 })).edges.map(
           ({ node }) => node.id,
@@ -475,13 +469,7 @@ it("hides a deleted definition immediately and purges its values in batches", as
       });
       owners.clear();
       await scheduler.purgeDeletedFieldValues();
-      expect(
-        await em.count(
-          CustomFieldDefinition,
-          { id: removed.id },
-          { filters: false },
-        ),
-      ).toBe(1);
+      expect(await em.count(CustomFieldDefinition, { id: removed.id })).toBe(1);
       owners.set("Issue", Issue);
       em.clear();
       await scheduler.purgeDeletedFieldValues();
@@ -507,20 +495,12 @@ it("hides a deleted definition immediately and purges its values in batches", as
       for (const row of rows) {
         expect(row.customFields).toEqual({ [kept.id]: 2 });
       }
-      expect(
-        await clean.count(
-          CustomFieldDefinition,
-          { id: removed.id },
-          { filters: false },
-        ),
-      ).toBe(0);
-      expect(
-        await clean.count(
-          CustomFieldDefinition,
-          { id: pending.id },
-          { filters: false },
-        ),
-      ).toBe(1);
+      expect(await clean.count(CustomFieldDefinition, { id: removed.id })).toBe(
+        0,
+      );
+      expect(await clean.count(CustomFieldDefinition, { id: pending.id })).toBe(
+        1,
+      );
     },
   );
 });
@@ -565,13 +545,9 @@ it("only updates the selected workspace when owners share a local ID", async () 
       workspace: otherWorkspace.id,
     });
     expect(other.updatedAt).toEqual(updatedAt);
-    expect(
-      await clean.count(
-        CustomFieldDefinition,
-        { id: deletion.id },
-        { filters: false },
-      ),
-    ).toBe(0);
+    expect(await clean.count(CustomFieldDefinition, { id: deletion.id })).toBe(
+      0,
+    );
   });
 });
 

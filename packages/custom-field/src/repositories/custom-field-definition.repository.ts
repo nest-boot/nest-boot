@@ -28,6 +28,7 @@ export class CustomFieldDefinitionRepository extends EntityRepository<CustomFiel
           const rows = await this.find({
             workspace,
             ownerType,
+            deletedAt: null,
             key: { $in: [...new Set(keys)] },
           });
           const byKey = new Map(rows.map((d) => [d.key, d]));

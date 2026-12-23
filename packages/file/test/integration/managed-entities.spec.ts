@@ -209,13 +209,13 @@ it("registers user and workspace files, cascades references, and purges only orp
 
     // Deleting User sets user_id = NULL on userFile and cascades its links, then retention reaps S3 + DB row.
     await em.nativeDelete(User, { id: user.id });
-    const orphan = await em
-      .fork()
-      .findOneOrFail(File, userFile.id, { filters: false });
+    const orphan = await em.fork().findOneOrFail(File, userFile.id);
     expect(orphan).toBeInstanceOf(UserFile);
     expect(orphan.user).toBeNull();
-    expect(await em.count(File, { id: userFile.id })).toBe(0);
-    expect(await em.count(UserFile, { id: userFile.id })).toBe(0);
+    expect(await em.count(File, { id: userFile.id, user: { $ne: null } })).toBe(
+      0,
+    );
+    expect(await em.count(UserFile, { id: userFile.id })).toBe(1);
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("avatar");
     expect(await em.count(File, { id: workspaceFile.id })).toBe(1);
@@ -228,7 +228,7 @@ it("registers user and workspace files, cascades references, and purges only orp
     );
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("photo");
-    expect(await em.count(File, {}, { filters: false })).toBe(0);
+    expect(await em.count(File)).toBe(0);
   } finally {
     await app.close();
   }
@@ -776,12 +776,10 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
             options: { contentType: "text/plain" },
           }),
         ).rejects.toThrow("S3 copy failed");
-        expect(await em.count(File)).toBe(0);
-        const pending = await em.findOneOrFail(
-          File,
-          { storageKey: destination },
-          { filters: false },
-        );
+        expect(await em.count(File, { status: FileStatus.READY })).toBe(0);
+        const pending = await em.findOneOrFail(File, {
+          storageKey: destination,
+        });
         expect(pending.status).toBe(FileStatus.PENDING);
       },
       { type: "queue", moduleRef: app.get(ModuleRef) },

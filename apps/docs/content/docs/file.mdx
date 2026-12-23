@@ -255,6 +255,7 @@ Detaching a file or deleting its business record removes the corresponding links
 
 ### Querying `files`, `used` & Deleting Files
 
+- File lists return only owned `READY` files. For direct entity reads, specify the owner and `status: FileStatus.READY`. Use a single file lookup by ID to poll import status.
 - Define each file field in the resolver for its owning type. The project manager exposes `Issue.descriptionFiles`, `Project.descriptionFiles`, `IssueComment.bodyFiles` and `ProjectComment.bodyFiles`. The domain service authorizes the parent and limits the query to its linked file IDs.
 - Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` to paginate, filter and sort files in both library and linked file fields.
 - Use `query: "release used:false"` to find unused files with the word `release` in their names, such as `Project Release notes.txt`. Full-text search uses the standard tokenizer. A name like `release.txt` can form a single token. Quote terms containing punctuation, for example `query: "\"release.txt\""`.

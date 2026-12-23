@@ -336,7 +336,13 @@ describe("EntityRepository request context integration", () => {
     expect(findSpy).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
       { id: { $in: [first.id, second.id, MISSING_UUID] } },
-      { limit: 3, schema: "public", disableIdentityMap: false, refresh: false },
+      {
+        limit: 3,
+        schema: "public",
+        disableIdentityMap: false,
+        refresh: false,
+        filters: false,
+      },
     );
   });
 });

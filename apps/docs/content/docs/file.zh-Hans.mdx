@@ -255,6 +255,7 @@ export const postFiles = FileModule.forFeature([PostCover, PostImage]);
 
 ### 查询 `files`、`used` 与删除文件
 
+- 文件列表只返回有归属的 `READY` 文件。直接查询实体时，请显式限定归属和 `status: FileStatus.READY`。按 ID 查询可用于轮询导入状态。
 - 在所属类型的解析器中定义文件字段。项目管理示例提供 `Issue.descriptionFiles`、`Project.descriptionFiles`、`IssueComment.bodyFiles` 和 `ProjectComment.bodyFiles`。业务服务校验父记录的访问权限，并将查询限定在该记录关联的文件 ID 范围内。
 - 文件库和关联文件字段统一使用 `WorkspaceFileConnectionArgs` 或 `UserFileConnectionArgs` 进行分页、筛选和排序。
 - 使用 `query: "release used:false"` 查找文件名中包含单词 `release` 的未使用文件，例如 `Project Release notes.txt`。全文搜索使用默认分词器，`release.txt` 可能被视为一个完整的词。搜索含标点的词时要加引号，例如 `query: "\"release.txt\""`。

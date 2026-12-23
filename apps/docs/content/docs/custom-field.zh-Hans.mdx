@@ -294,7 +294,7 @@ mutation EnterpriseIssueCreate {
 
 ## 后台残留清理（`CustomFieldRetentionScheduler`）
 
-调用 `customFieldDefinitionDelete(id)` 会对字段定义执行软删除（设置 `deletedAt`），立即在所有 GraphQL 读取中隐藏该字段的值，并立即释放该 `key` 供同一工作区重新创建同名字段。
+调用 `customFieldDefinitionDelete(id)` 会对字段定义执行软删除（设置 `deletedAt`），立即在所有 GraphQL 读取中隐藏该字段的值，并立即释放该 `key` 供同一工作区重新创建同名字段。直接查询有效定义时，请显式添加 `deletedAt: null`。
 
 若要从业务表的 `custom_fields` JSONB 列中异步剥离已删除的定义 ID 并最终物理删除 `CustomFieldDefinition` 记录，请在生产环境启动 [`@nest-boot/schedule`](/docs/schedule) 队列消费者：
 

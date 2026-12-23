@@ -193,10 +193,15 @@ describe("EntityRepository.loadBy integration", () => {
       cond: { code: { $ne: "G-1" } },
       default: true,
     });
-    const filtered = await Promise.all(
+    expect((await repo.loadByOrFail("groupName", "odd")).code).toBe("G-1");
+    expect((await repo.loadByOrFail("code", "G-1")).code).toBe("G-1");
+    selects.length = 0;
+    const batch = await Promise.all(
       ["even", "odd"].map((group) => repo.loadByOrFail("groupName", group)),
     );
-    expect(filtered.map((row) => row.code)).toEqual(["G-2", "G-3"]);
+    expect(batch.map((row) => row.code)).toEqual(["G-2", "G-1"]);
+    expect(selects).toHaveLength(1);
+    expect(selects[0]).toMatch(/distinct on/i);
   });
 
   it("batches matching load options and separates refresh and detached reads", async () => {

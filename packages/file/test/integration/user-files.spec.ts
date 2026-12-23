@@ -393,12 +393,8 @@ it("isolates user files from other users and from workspace files even when both
           { type: "queue", parent: null, moduleRef },
         );
         expect(remove).toHaveBeenCalledWith("files/avatar.png");
-        expect(
-          await em.count(File, { id: bobFile.id }, { filters: false }),
-        ).toBe(1);
-        expect(
-          await em.count(File, { id: workspaceFile.id }, { filters: false }),
-        ).toBe(1);
+        expect(await em.count(File, { id: bobFile.id })).toBe(1);
+        expect(await em.count(File, { id: workspaceFile.id })).toBe(1);
       },
       { type: "test", moduleRef },
     );

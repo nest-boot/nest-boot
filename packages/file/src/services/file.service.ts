@@ -104,7 +104,9 @@ export class FileService {
       },
       {
         lockMode,
-        where: { $and: [config.scopeWhere, where] } as FilterQuery<TFile>,
+        where: {
+          $and: [config.scopeWhere, { status: FileStatus.READY }, where],
+        } as FilterQuery<TFile>,
       },
     );
     for (const { node } of page.edges) {
@@ -123,7 +125,6 @@ export class FileService {
     };
     const repository = config.repository ?? this.fileRepository;
     const file = await repository.findOne(where, {
-      filters: { activeFile: false },
       refresh: true,
     });
     return file instanceof config.subjectType ? file : null;
@@ -144,13 +145,14 @@ export class FileService {
     const file = await this.fileRepository.load(this.fileId(fileIdOrEntity), {
       disableIdentityMap: true,
     });
-    if (!(file instanceof subjectType)) {
+    if (
+      !(file instanceof subjectType) ||
+      file.status !== FileStatus.READY ||
+      !file.storageKey
+    ) {
       return null;
     }
     authorize("read", file);
-    if (file.status !== FileStatus.READY || !file.storageKey) {
-      return null;
-    }
     const apiKey = RequestContext.isActive()
       ? RequestContext.get(ApiKey)
       : undefined;
@@ -244,7 +246,7 @@ export class FileService {
     input: BaseFileFieldsInput,
   ): Promise<TFile> {
     const em = this.requireAuthenticatedManager();
-    const where = this.fileWhere(fileIdOrEntity);
+    const where = { id: this.fileId(fileIdOrEntity), status: FileStatus.READY };
     return await em.transactional(
       async () => {
         const file = await this.lockFileForWrite(config, where, "update");
@@ -322,7 +324,6 @@ export class FileService {
     const file = await repository.findOne(
       { $and: [fileWhere, config.scopeWhere] },
       {
-        filters: { activeFile: action === "update" },
         lockMode: LockMode.PESSIMISTIC_WRITE,
       },
     );

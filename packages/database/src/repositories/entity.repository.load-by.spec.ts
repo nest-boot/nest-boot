@@ -163,6 +163,7 @@ describe("EntityRepository.loadBy", () => {
       { email: { $in: ["alice@example.com"] } },
       {
         populate: ["email"],
+        filters: false,
         orderBy: { id: "ASC" },
         limit: 1,
         disableIdentityMap: false,
@@ -175,6 +176,7 @@ describe("EntityRepository.loadBy", () => {
       { email: { $in: ["bob@example.com"] } },
       {
         populate: ["email"],
+        filters: false,
         orderBy: { id: "ASC" },
         limit: 1,
         disableIdentityMap: false,
