@@ -1,10 +1,10 @@
-import { Collection, type EntityName, type Ref, t } from '@mikro-orm/core';
+import { Collection, type Ref, t } from '@mikro-orm/core';
 import {
   Check,
   Entity,
   Index,
+  ManyToMany,
   ManyToOne,
-  OneToMany,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
@@ -30,7 +30,7 @@ import {
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
-import type { IssueLabelAssignment } from '@/app/issue-label/entities/issue-label-assignment.entity.js';
+import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 
@@ -195,10 +195,13 @@ export class Issue extends mixinCustomFields(
   @Property({ type: t.text, collation: 'C', nullable: true })
   subIssuePosition: string | null = null;
 
-  @OneToMany(
-    () => 'IssueLabelAssignment' as unknown as EntityName<IssueLabelAssignment>,
-    (assignment) => assignment.issue,
-    { hidden: true },
-  )
-  labelAssignments = new Collection<IssueLabelAssignment>(this);
+  @ManyToMany({
+    entity: () => IssueLabel,
+    pivotTable: 'issue_label_assignment',
+    index: true,
+    joinColumn: 'issue_id',
+    inverseJoinColumn: 'label_id',
+    hidden: true,
+  })
+  labels = new Collection<IssueLabel>(this);
 }

@@ -3,7 +3,7 @@ import { GraphQLError } from 'graphql';
 import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
 
 /**
- * Translates `label_id` comparisons into MikroORM `$some`/`$none` filters over `labelAssignments`.
+ * Translates `label_id` comparisons into MikroORM `$some`/`$none` filters over `labels`.
  * @param args - Parsed comparison operator and operand value for `label_id`.
  * @param args.field - The public label filter field name.
  * @param args.operator - The comparison operator from the connection.
@@ -37,15 +37,15 @@ export function createLabelAssignmentFilter({
   if (operator === '$eq') {
     const id = assertUuidValue(value);
     return id === null
-      ? { labelAssignments: { $none: {} } }
-      : { labelAssignments: { $some: { label: { id } } } };
+      ? { labels: { $none: {} } }
+      : { labels: { $some: { id } } };
   }
 
   if (operator === '$ne') {
     const id = assertUuidValue(value);
     return id === null
-      ? { labelAssignments: { $some: {} } }
-      : { labelAssignments: { $none: { label: { id } } } };
+      ? { labels: { $some: {} } }
+      : { labels: { $none: { id } } };
   }
 
   if (operator === '$in' || operator === '$nin') {
@@ -69,34 +69,34 @@ export function createLabelAssignmentFilter({
     if (operator === '$in') {
       if (!hasNull) {
         return {
-          labelAssignments: { $some: { label: { id: { $in: uniqueIds } } } },
+          labels: { $some: { id: { $in: uniqueIds } } },
         };
       }
       if (uniqueIds.length === 0) {
-        return { labelAssignments: { $none: {} } };
+        return { labels: { $none: {} } };
       }
       return {
         $or: [
           {
-            labelAssignments: { $some: { label: { id: { $in: uniqueIds } } } },
+            labels: { $some: { id: { $in: uniqueIds } } },
           },
-          { labelAssignments: { $none: {} } },
+          { labels: { $none: {} } },
         ],
       };
     }
 
     if (!hasNull) {
       return {
-        labelAssignments: { $none: { label: { id: { $in: uniqueIds } } } },
+        labels: { $none: { id: { $in: uniqueIds } } },
       };
     }
     if (uniqueIds.length === 0) {
-      return { labelAssignments: { $some: {} } };
+      return { labels: { $some: {} } };
     }
     return {
       $and: [
-        { labelAssignments: { $some: {} } },
-        { labelAssignments: { $none: { label: { id: { $in: uniqueIds } } } } },
+        { labels: { $some: {} } },
+        { labels: { $none: { id: { $in: uniqueIds } } } },
       ],
     };
   }

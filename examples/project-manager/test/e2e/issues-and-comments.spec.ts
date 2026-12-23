@@ -1,5 +1,3 @@
-import { v7 as uuidv7 } from 'uuid';
-
 import {
   createPostgresE2eContext,
   expectGraphQLError,
@@ -84,18 +82,14 @@ describe('Issues and comments (e2e)', () => {
         .code,
     ).toBe('BAD_REQUEST');
 
-    const scoped = ctx.migrationOrm.em.fork({
-      session: {
-        role: 'authenticated',
-        variables: { 'app.auth.workspace.id': alpha.id },
-      },
-    });
-    await expect(
-      scoped.execute(
-        'insert into issue_label_assignment (id, issue_id, label_id, workspace_id) values (?, ?, ?, ?)',
-        [uuidv7(), issueId, foreignId, alpha.id],
-      ),
-    ).rejects.toThrow(/issue_label_assignment_workspace_label_foreign/i);
+    const afterRejectedChange = await gql(
+      'query ($id: ID!) { issue(id:$id) { labels(first: 5) { edges { node { id } } } } }',
+      { ...alphaScope, variables: { id: issueId } },
+    );
+    expectNoGraphQLErrors(afterRejectedChange);
+    expect(afterRejectedChange.body.data.issue.labels.edges).toEqual([
+      { node: { id: localId } },
+    ]);
 
     const update = await gql(
       'mutation ($id: ID!, $input: IssueLabelUpdateInput!) { issueLabelUpdate(id: $id, input: $input) { color } }',

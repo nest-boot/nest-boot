@@ -4,7 +4,7 @@ import { hasLabelAssignmentFilter } from './has-label-assignment-filter.util.js'
 describe('hasLabelAssignmentFilter', () => {
   const labelId = '01900000-0000-7000-8000-000000000001';
 
-  it('detects labelAssignments or label_id filters at any nesting depth', () => {
+  it('detects labels or label_id filters at any nesting depth', () => {
     const labelFilter = createLabelAssignmentFilter({
       field: 'label_id',
       operator: '$eq',

@@ -2,13 +2,13 @@ import { BadRequestException } from '@nestjs/common';
 
 /**
  * Computes the changes while the parent row is locked for editing.
- * @param links - Existing label assignments.
+ * @param labels - Existing label assignments.
  * @param toAdd - Requested label IDs to add.
  * @param toRemove - Requested label IDs to remove.
- * @returns Missing IDs to load and existing links to remove.
+ * @returns Missing IDs to load and existing labels to remove.
  */
-export function resolveLabelChanges<T extends { label: { id: string } }>(
-  links: T[],
+export function resolveLabelChanges<T extends { id: string }>(
+  labels: T[],
   toAdd: string[],
   toRemove: string[],
 ) {
@@ -19,11 +19,11 @@ export function resolveLabelChanges<T extends { label: { id: string } }>(
       'A label cannot be added and removed in the same update',
     );
   }
-  for (const { label } of links) {
+  for (const label of labels) {
     additions.delete(label.id);
   }
-  const remove = links.filter(({ label }) => removals.has(label.id));
-  if (links.length + additions.size - remove.length > 100) {
+  const remove = labels.filter((label) => removals.has(label.id));
+  if (labels.length + additions.size - remove.length > 100) {
     throw new BadRequestException('At most 100 labels can be assigned');
   }
   return { add: [...additions], remove };

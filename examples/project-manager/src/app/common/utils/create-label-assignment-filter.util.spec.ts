@@ -11,28 +11,28 @@ describe('createLabelAssignmentFilter', () => {
         operator: '$eq',
         value: labelA,
       }),
-    ).toEqual({ labelAssignments: { $some: { label: { id: labelA } } } });
+    ).toEqual({ labels: { $some: { id: labelA } } });
     expect(
       createLabelAssignmentFilter({
         field: 'label_id',
         operator: '$eq',
         value: null,
       }),
-    ).toEqual({ labelAssignments: { $none: {} } });
+    ).toEqual({ labels: { $none: {} } });
     expect(
       createLabelAssignmentFilter({
         field: 'label_id',
         operator: '$ne',
         value: labelA,
       }),
-    ).toEqual({ labelAssignments: { $none: { label: { id: labelA } } } });
+    ).toEqual({ labels: { $none: { id: labelA } } });
     expect(
       createLabelAssignmentFilter({
         field: 'label_id',
         operator: '$ne',
         value: null,
       }),
-    ).toEqual({ labelAssignments: { $some: {} } });
+    ).toEqual({ labels: { $some: {} } });
   });
 
   it('handles $in and $nin arrays with empty, null-only, and deduplicated UUID sets', () => {
@@ -42,14 +42,14 @@ describe('createLabelAssignmentFilter', () => {
         operator: '$in',
         value: [],
       }),
-    ).toEqual({ labelAssignments: { $some: { label: { id: { $in: [] } } } } });
+    ).toEqual({ labels: { $some: { id: { $in: [] } } } });
     expect(
       createLabelAssignmentFilter({
         field: 'label_id',
         operator: '$in',
         value: [null],
       }),
-    ).toEqual({ labelAssignments: { $none: {} } });
+    ).toEqual({ labels: { $none: {} } });
     expect(
       createLabelAssignmentFilter({
         field: 'label_id',
@@ -57,7 +57,7 @@ describe('createLabelAssignmentFilter', () => {
         value: [labelA, labelB, labelA],
       }),
     ).toEqual({
-      labelAssignments: { $some: { label: { id: { $in: [labelA, labelB] } } } },
+      labels: { $some: { id: { $in: [labelA, labelB] } } },
     });
     expect(
       createLabelAssignmentFilter({
@@ -67,8 +67,8 @@ describe('createLabelAssignmentFilter', () => {
       }),
     ).toEqual({
       $or: [
-        { labelAssignments: { $some: { label: { id: { $in: [labelA] } } } } },
-        { labelAssignments: { $none: {} } },
+        { labels: { $some: { id: { $in: [labelA] } } } },
+        { labels: { $none: {} } },
       ],
     });
 
@@ -78,14 +78,14 @@ describe('createLabelAssignmentFilter', () => {
         operator: '$nin',
         value: [],
       }),
-    ).toEqual({ labelAssignments: { $none: { label: { id: { $in: [] } } } } });
+    ).toEqual({ labels: { $none: { id: { $in: [] } } } });
     expect(
       createLabelAssignmentFilter({
         field: 'label_id',
         operator: '$nin',
         value: [null],
       }),
-    ).toEqual({ labelAssignments: { $some: {} } });
+    ).toEqual({ labels: { $some: {} } });
     expect(
       createLabelAssignmentFilter({
         field: 'label_id',
@@ -93,7 +93,7 @@ describe('createLabelAssignmentFilter', () => {
         value: [labelA, labelB],
       }),
     ).toEqual({
-      labelAssignments: { $none: { label: { id: { $in: [labelA, labelB] } } } },
+      labels: { $none: { id: { $in: [labelA, labelB] } } },
     });
     expect(
       createLabelAssignmentFilter({
@@ -103,8 +103,8 @@ describe('createLabelAssignmentFilter', () => {
       }),
     ).toEqual({
       $and: [
-        { labelAssignments: { $some: {} } },
-        { labelAssignments: { $none: { label: { id: { $in: [labelA] } } } } },
+        { labels: { $some: {} } },
+        { labels: { $none: { id: { $in: [labelA] } } } },
       ],
     });
   });

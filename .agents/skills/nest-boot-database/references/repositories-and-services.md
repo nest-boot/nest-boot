@@ -45,56 +45,12 @@ For other fields, including those covered only by composite or partial unique in
 
 Await all pending repository batches before switching identities. Batches use the schema captured at enqueue time and reject if the manager or session has changed at dispatch or on completion. Use `em.fork({ session })` for a separate unit of work when changing permissions manually.
 
-## Transactions, Locking & Explicit Join Entities
+## Transactions and collection updates
 
-Coordinate writes and authorization in `@Injectable()` services. Call this helper after locking the parent issue in the same transaction so concurrent replacements serialize even when the label set is empty. The transaction flushes managed changes on success.
+Use a native `@ManyToMany` collection for links that only store two IDs. Use an explicit join entity when the link needs its own fields, policies or lifecycle.
 
-```ts
-import { EntityManager, LockMode } from "@mikro-orm/core";
-import { PreAuthorize, type Workspace } from "@nest-boot/auth";
-import { Injectable } from "@nestjs/common";
-
-import { IssueLabelAssignment } from "../entities/issue-label-assignment.entity.js";
-import { IssueLabelAssignmentRepository } from "../repositories/issue-label-assignment.repository.js";
-
-@Injectable()
-export class IssueLabelService {
-  constructor(
-    private readonly em: EntityManager,
-    private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
-  ) {}
-
-  @PreAuthorize("update", IssueLabelAssignment)
-  async setLabels(
-    workspace: Workspace,
-    issueId: string,
-    labelIds: readonly string[],
-  ): Promise<void> {
-    await this.em.transactional(async (em) => {
-      const desired = new Set(labelIds);
-      const links = await this.issueLabelAssignmentRepository.find(
-        { workspace: workspace.id, issue: issueId },
-        { orderBy: { id: "asc" }, lockMode: LockMode.PESSIMISTIC_WRITE },
-      );
-      for (const link of links) {
-        if (!desired.delete(link.label.id)) {
-          em.remove(link);
-        }
-      }
-      for (const label of [...desired].sort()) {
-        em.persist(
-          this.issueLabelAssignmentRepository.create({
-            workspace: workspace.id,
-            issue: issueId,
-            label,
-          }),
-        );
-      }
-    });
-  }
-}
-```
-
+- Authorize the operation and lock the parent inside the transaction. Load existing links with `await issue.labels.loadItems({ ref: true })`. Apply the delta with `issue.labels.add(labels)` and `issue.labels.remove(removed)`.
+- For workspace data, scope both endpoints to the authenticated workspace. Resolve requested IDs against the target repository and reject missing IDs before adding links. RLS on the endpoints alone cannot enforce same-workspace links.
 - When locking multiple rows with `LockMode.PESSIMISTIC_WRITE`, acquire locks in deterministic sorted ID order (`orderBy: { id: "asc" }`) or under a workspace sequence mutex row to prevent deadlocks.
 
 ## Event Subscribers

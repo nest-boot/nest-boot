@@ -1,4 +1,4 @@
-import { EntityManager, LockMode } from '@mikro-orm/core';
+import { LockMode } from '@mikro-orm/core';
 import {
   authorize,
   PreAuthorize,
@@ -16,13 +16,10 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import type { ProjectUpdateInput } from '../dtos/project-update.input.js';
 import { Project } from '../entities/project.entity.js';
-import { ProjectMemberRepository } from '../repositories/project-member.repository.js';
 
 @Injectable()
 export class ProjectMemberService {
   constructor(
-    private readonly em: EntityManager,
-    private readonly projectMemberRepository: ProjectMemberRepository,
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
   ) {}
 
@@ -33,19 +30,18 @@ export class ProjectMemberService {
     args: WorkspaceMemberConnectionArgs,
   ) {
     authorize('read', WorkspaceMember);
-    const { id } = requireWorkspace(workspace);
-    const assigned = this.projectMemberRepository
-      .createQueryBuilder()
-      .select('member')
-      .where({ workspace: id, project: { id: project.id, workspace: id } })
-      .toRaw();
-    const page = await WorkspaceMemberConnection.find(args, {
-      where: {
-        workspace: id,
-        id: { $in: assigned },
-        type: WorkspaceMemberType.USER,
+    const { id } = requireWorkspace(workspace, project);
+    const page = await WorkspaceMemberConnection.findByParent(
+      project,
+      'members',
+      args,
+      {
+        where: {
+          workspace: id,
+          type: WorkspaceMemberType.USER,
+        },
       },
-    });
+    );
     for (const { node } of page.edges) {
       authorize('read', node);
     }
@@ -111,24 +107,11 @@ export class ProjectMemberService {
       authorize('read', user);
     }
     if (add.size || remove.size) {
-      const existing = await this.projectMemberRepository.find({
-        workspace,
-        project: { id: project.id, workspace },
-        member: { $in: [...add, ...remove] },
-      });
-      for (const link of existing) {
-        if (remove.has(link.member.id)) {
-          this.em.remove(link);
-        }
-        add.delete(link.member.id);
-      }
-      for (const member of users) {
-        if (add.has(member.id)) {
-          this.em.persist(
-            this.projectMemberRepository.create({ workspace, project, member }),
-          );
-        }
-      }
+      const existing = await project.members.loadItems({ ref: true });
+      project.members.remove(
+        existing.filter((member) => remove.has(member.id)),
+      );
+      project.members.add(users);
     }
     if (leaderId !== undefined) {
       project.leader = leader
