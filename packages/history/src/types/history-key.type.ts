@@ -6,7 +6,10 @@ import type { HistoryRecord } from "../interfaces/history-record.interface.js";
 /** Candidate properties for snapshots. ORM metadata further restricts persisted fields. */
 export type HistoryKey<T extends BaseEntity> = Exclude<
   {
-    [K in EntityKey<T>]: NonNullable<T[K]> extends Collection<object>
+    // Comparing keys avoids resolving the snapshot type inside its own collection.
+    [K in EntityKey<T>]: keyof Collection<object> extends keyof NonNullable<
+      T[K]
+    >
       ? never
       : keyof Hidden extends keyof NonNullable<T[K]>
         ? never

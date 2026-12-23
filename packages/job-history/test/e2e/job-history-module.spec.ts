@@ -1,4 +1,4 @@
-import { MikroORM } from "@mikro-orm/core";
+import { MikroORM, ReferenceKind } from "@mikro-orm/core";
 import { AuthGuard, AuthModule, WorkspaceService } from "@nest-boot/auth";
 import { GraphQLModule, GraphQLSchemaHost } from "@nest-boot/graphql";
 import { BaseJob } from "@nest-boot/queue";
@@ -33,6 +33,10 @@ import { MockAuthModule } from "../auth.fixture.js";
 
 const mockOrm = {
   em: {
+    getMetadata: () => ({
+      className: "Job",
+      properties: { createdAt: { kind: ReferenceKind.SCALAR } },
+    }),
     getConnection: () => ({}),
     getRepository: vi.fn(),
     fork: vi.fn().mockReturnThis(),

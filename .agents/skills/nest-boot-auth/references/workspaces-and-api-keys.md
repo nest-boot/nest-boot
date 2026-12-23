@@ -26,6 +26,7 @@ API keys have **no** deletion mutation and **no** `enabled` toggle:
 
 - `userApiKeyRevoke(id)` / `workspaceApiKeyRevoke(id)` / `systemApiKeyRevoke(id)` idempotently sets `revokedAt`, `revokedBy`, `lastModifiedAt`, and `lastModifiedBy`.
 - Successful authentication records `lastUsedAt` before the business transaction starts. A later business error preserves the timestamp.
+- API key management reads, updates and revocations ignore MikroORM filters on key entities. Authorization checks, explicit predicates and applicable RLS policies determine access.
 - Once revoked, authentication immediately rejects the key (without touching `lastUsedAt`) and any subsequent `*ApiKeyUpdate` call fails (`API key is revoked`). Rows are physically deleted only via `ON DELETE CASCADE` when the owning identity or workspace is deleted.
 
 ## 3. Exclusive Arc Audit Actors

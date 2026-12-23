@@ -1,5 +1,16 @@
-import { type FormulaColumns, type Opt, type Ref, t } from '@mikro-orm/core';
-import { Entity, Index, Property } from '@mikro-orm/decorators/legacy';
+import {
+  Collection,
+  type FormulaColumns,
+  type Opt,
+  type Ref,
+  t,
+} from '@mikro-orm/core';
+import {
+  Entity,
+  Index,
+  OneToMany,
+  Property,
+} from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { BaseEntity, SearchableProperty } from '@nest-boot/database';
 import { Field, HideField, ObjectType } from '@nest-boot/graphql';
@@ -50,4 +61,7 @@ export class IssueComment extends mixinWorkspace(mixinAudit(BaseEntity)) {
 
   @WorkspaceManyToOne(() => IssueComment, { nullable: true })
   parent: Ref<IssueComment> | null = null;
+
+  @OneToMany(() => IssueComment, 'parent', { hidden: true })
+  children = new Collection<IssueComment>(this);
 }

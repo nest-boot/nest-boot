@@ -1,4 +1,4 @@
-import type { FilterQuery } from "@mikro-orm/core";
+import type { ObjectQuery } from "@mikro-orm/core";
 import { ArgsType, Field, Int } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 import { GraphQLScalarType } from "graphql";
@@ -37,7 +37,7 @@ export function createConnectionArgs<Entity extends object>(
   entityName: string,
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
   OrderClass: Type<OrderInterface<Entity>>,
-  FilterScalar: GraphQLScalarType<FilterQuery<Entity>>,
+  FilterScalar: GraphQLScalarType<ObjectQuery<Entity>>,
   CountArgs = createCountArgs(entityName, fieldOptionsMap, FilterScalar),
 ): Type<ConnectionArgsInterface<Entity>> {
   const humanizeAndPluralizeEntityName = pluralize(

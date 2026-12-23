@@ -31,7 +31,6 @@ export class IssueRelationResolver extends mixinAuditResolver() {
   async issue(@Parent() relation: IssueRelation) {
     return await relation.issue.loadOrFail({
       dataloader: true,
-      populate: ['status', 'project'],
     });
   }
 
@@ -43,7 +42,6 @@ export class IssueRelationResolver extends mixinAuditResolver() {
   async relatedIssue(@Parent() relation: IssueRelation) {
     return await relation.relatedIssue.loadOrFail({
       dataloader: true,
-      populate: ['status', 'project'],
     });
   }
 

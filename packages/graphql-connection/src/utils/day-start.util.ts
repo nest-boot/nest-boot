@@ -1,28 +1,26 @@
+import { GraphQLError } from "graphql";
+
 /**
- * Returns uTC instant corresponding to the start of the client's calendar day.
+ * Returns the UTC instant corresponding to the start of the client's calendar day.
  * @param value - Value to inspect or transform.
  * @param timezoneOffset - Client timezone offset in minutes.
- * @returns UTC instant corresponding to the start of the client's calendar day.
+ * @param next - Use the following midnight for exclusive upper bounds.
+ * @throws {GraphQLError} When the expanded boundary falls outside four-digit years.
+ * @returns UTC instant corresponding to the requested midnight.
  */
-export function dayStart(value: string, timezoneOffset: number): Date {
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!parts) {
-    throw new RangeError("Expected a YYYY-MM-DD date");
+export function dayStart(
+  value: string,
+  timezoneOffset: number,
+  next = false,
+): string {
+  // ISO date-only inputs are validated by the schema and parse at UTC midnight.
+  const date = new Date(value);
+  date.setUTCMinutes(timezoneOffset + (next ? 1440 : 0));
+  const utcYear = date.getUTCFullYear();
+  if (utcYear < 1 || utcYear > 9999) {
+    throw new GraphQLError("Calendar boundary is outside years 0001–9999", {
+      extensions: { code: "BAD_USER_INPUT" },
+    });
   }
-  const year = Number(parts[1]);
-  const month = Number(parts[2]) - 1;
-  const day = Number(parts[3]);
-  const date = new Date(0);
-  // setUTCFullYear preserves years 0–99, unlike the multi-argument constructor.
-  date.setUTCFullYear(year, month, day);
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month ||
-    date.getUTCDate() !== day
-  ) {
-    throw new RangeError("Invalid calendar date");
-  }
-  // getTimezoneOffset() is UTC minus local time, in minutes.
-  date.setUTCMinutes(timezoneOffset);
-  return date;
+  return date.toISOString();
 }

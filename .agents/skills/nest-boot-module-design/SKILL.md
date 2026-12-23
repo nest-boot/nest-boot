@@ -18,6 +18,12 @@ Check the host's package versions, TypeScript and ESLint presets before scaffold
 - For a configurable package, let a singleton core own shared state. Use `ConfigurableModuleBuilder` with `.build({})` only when empty options are valid. Register middleware in the module constructor.
 - Order HTTP middleware by class and request-context middleware by unique name using `before` and `after`. Import the target modules because missing targets are ignored.
 
+## Fail fast
+
+- Prefer compile-time checks. Use TypeScript to exclude invalid API calls and option combinations. Cover rejected calls in `*.spec-d.ts`.
+- Validate resolved configuration once at startup in the owning module. Name the invalid setting and its fix. Test that invalid configuration prevents startup before the first request.
+- Check external input, permissions and mutable state when used. Avoid repeating static configuration checks on each request.
+
 ## Choose the lifetime of module state
 
 - Share `AppModule` across HTTP and `CommandFactory.run(AppModule)`. Add CLI-only imports through `CommandFactory.run([AppModule, ReplModule])` for `nb repl` and `DatabaseModule.forFeature({ migrations })` for migrations.

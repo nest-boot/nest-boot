@@ -48,7 +48,7 @@ export class ApiKeyAuthenticationService {
       const key = hashApiKey(plaintext);
       const apiKey = await this.apiKeyRepository.findOne(
         { key },
-        { refresh: true, exclude: ["key"] },
+        { refresh: true },
       );
       if (!apiKey) {
         throw new UnauthorizedException("Invalid API key");

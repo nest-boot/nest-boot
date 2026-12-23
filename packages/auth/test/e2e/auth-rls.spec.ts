@@ -249,9 +249,13 @@ describe("Auth services and native RLS boundaries", () => {
         });
         try {
           const user = await admin.findOneOrFail(User, signedUp.user.id);
-          const session = await admin.findOneOrFail(Session, {
-            token: signedUp.token,
-          });
+          const session = await admin.findOneOrFail(
+            Session,
+            {
+              token: signedUp.token,
+            },
+            { populate: ["token"] },
+          );
           await backend.api.requestPasswordReset({ body: { email } });
           expect(resetToken).not.toBe("");
           const em = childOrm.em.fork({
@@ -356,9 +360,13 @@ describe("Auth services and native RLS boundaries", () => {
           .join("; ");
         try {
           const user = await admin.findOneOrFail(User, signup.user.id);
-          const session = await admin.findOneOrFail(Session, {
-            token: signup.token,
-          });
+          const session = await admin.findOneOrFail(
+            Session,
+            {
+              token: signup.token,
+            },
+            { populate: ["token"] },
+          );
           const em = childOrm.em.fork({
             useContext: true,
             session: {
@@ -492,7 +500,7 @@ describe("Auth services and native RLS boundaries", () => {
     }
   });
 
-  it("returns scalar Better Auth userId values without initializing user relations", async () => {
+  it("loads credentials only for Better Auth and keeps user references uninitialized", async () => {
     const admin = fixture.orm.em.fork();
     const user = admin.create(User, {
       name: "Adapter owner",
@@ -500,7 +508,14 @@ describe("Auth services and native RLS boundaries", () => {
       emailVerified: true,
     });
     await admin.persist(user).flush();
+    const secrets = {
+      password: randomUUID(),
+      accessToken: randomUUID(),
+      refreshToken: randomUUID(),
+      idToken: randomUUID(),
+    };
     const account = admin.create(Account, {
+      ...secrets,
       user,
       accountId: user.id,
       providerId: "credential",
@@ -523,11 +538,31 @@ describe("Auth services and native RLS boundaries", () => {
             : await reader.findOneOrFail(Session, session.id);
         expect(entity.user.id).toBe(user.id);
         expect(entity.user.isInitialized()).toBe(false);
-        const found = await adapter.findOne({
+        const credentials =
+          model === "account" ? secrets : { token: session.token };
+        for (const field of Object.keys(credentials)) {
+          expect(Reflect.get(entity, field)).toBeUndefined();
+        }
+        const where = [{ field: "userId", value: user.id }];
+        const expected = { id: entity.id, userId: user.id, ...credentials };
+        const found = await adapter.findOne({ model, where });
+        expect(found).toMatchObject(expected);
+        expect(entity).toMatchObject(credentials);
+        const serialized = JSON.stringify(entity);
+        for (const value of Object.values(credentials)) {
+          expect(serialized).not.toContain(value);
+        }
+        reader.clear();
+        expect(await adapter.findMany({ model, where })).toMatchObject([
+          expected,
+        ]);
+        reader.clear();
+        const updated = await adapter.update({
           model,
-          where: [{ field: "userId", value: user.id }],
+          where: [{ field: "id", value: entity.id }],
+          update: { updatedAt: new Date() },
         });
-        expect(found).toMatchObject({ id: entity.id, userId: user.id });
+        expect(updated).toMatchObject(expected);
         expect(found).not.toHaveProperty("user");
         expect(entity.user.isInitialized()).toBe(false);
       }
@@ -580,41 +615,33 @@ describe("Auth services and native RLS boundaries", () => {
       const sessionIds = sessions.map((s) => s.id);
       const accountIds = accounts.map((a) => a.id);
       expect(
-        (
-          await scoped(users[0].id).find(
-            Session,
-            { id: sessionIds },
-            { exclude: ["token"] },
-          )
-        ).map((s) => s.id),
+        (await scoped(users[0].id).find(Session, { id: sessionIds })).map(
+          (s) => s.id,
+        ),
       ).toEqual(expect.arrayContaining(sessionIds));
       expect(
-        await scoped("", "anonymous").find(
-          Session,
-          { id: sessionIds },
-          { exclude: ["token"] },
-        ),
+        await scoped("", "anonymous").find(Session, { id: sessionIds }),
       ).toEqual([]);
       expect(await scoped(users[2].id).count(Session, { id: sessionIds })).toBe(
         2,
       );
       expect(
-        (
-          await scoped(users[0].id).find(
-            Account,
-            { id: accountIds },
-            { exclude: ["password", "accessToken", "refreshToken", "idToken"] },
-          )
-        ).map((a) => a.id),
+        (await scoped(users[0].id).find(Account, { id: accountIds })).map(
+          (a) => a.id,
+        ),
       ).toEqual([accounts[0].id]);
       expect(await scoped(users[2].id).count(Account, { id: accountIds })).toBe(
         0,
       );
       expect(
-        await scoped(users[0].id).findOne(Session, sessions[0].id),
+        await scoped(users[0].id).findOne(Session, sessions[0].id, {
+          populate: ["token"],
+        }),
       ).toMatchObject({ token: sessions[0].token });
       expect(
-        await scoped(users[0].id).findOne(Account, accounts[0].id),
+        await scoped(users[0].id).findOne(Account, accounts[0].id, {
+          populate: ["password"],
+        }),
       ).toMatchObject({ password: accounts[0].password });
       expect(
         await scoped(users[0].id).nativeDelete(Session, sessions[0].id),

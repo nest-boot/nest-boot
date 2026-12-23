@@ -352,7 +352,7 @@ export async function verifyAuthFeatures(
     ) => {
       const record = await orm.em
         .fork()
-        .findOneOrFail(ApiKey, created.entity.id);
+        .findOneOrFail(ApiKey, created.entity.id, { populate: ["key"] });
       expect(record.revokedAt).toBeNull();
       const operation = `${scope.toLowerCase()}ApiKeyRevoke`;
       const source = `mutation($id: ID!) { ${operation}(id: $id) {id revokedAt} }`;
@@ -373,7 +373,9 @@ export async function verifyAuthFeatures(
       const repeated = await graphql(source, { id: record.id }, headers);
       expect(repeated.errors).toBeUndefined();
       expect(repeated.data?.[operation].revokedAt).toBe(timestamp);
-      const stored = await orm.em.fork().findOneOrFail(ApiKey, record.id);
+      const stored = await orm.em
+        .fork()
+        .findOneOrFail(ApiKey, record.id, { populate: ["key"] });
       expect(stored.revokedAt?.toISOString()).toBe(timestamp);
       expect(stored.permissions).toEqual(record.permissions);
       expect(stored.key).toBe(record.key);

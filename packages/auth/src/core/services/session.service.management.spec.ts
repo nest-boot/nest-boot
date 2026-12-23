@@ -1,4 +1,4 @@
-import { EntityManager, LockMode } from "@mikro-orm/core";
+import { EntityManager, LockMode, raw } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Mocked } from "vitest";
@@ -222,9 +222,9 @@ describe("session management", () => {
         edges: [{ cursor: "cursor", node: session }],
         pageInfo: {},
       };
-      const find = vi
-        .spyOn(SessionConnection, "find")
-        .mockResolvedValue(result as never);
+      const findByParent = vi
+        .spyOn(SessionConnection, "findByParent")
+        .mockResolvedValue(result);
       try {
         await RequestContext.run(
           async () => {
@@ -237,11 +237,12 @@ describe("session management", () => {
             expect(session.token).toBe("already-hydrated-token");
             expect(connection.pageInfo).toBe(result.pageInfo);
             expect(authorization.authorize).not.toHaveBeenCalled();
-            expect(find).toHaveBeenCalledWith(
+            expect(findByParent).toHaveBeenCalledWith(
+              user,
+              "sessions",
               { first: 2 },
               {
-                where: { user: "self", expiresAt: { $gt: expect.any(Date) } },
-                exclude: ["token"],
+                where: { expiresAt: { $gt: raw("statement_timestamp()") } },
               },
             );
             expect(em.fork).not.toHaveBeenCalled();
@@ -266,7 +267,7 @@ describe("session management", () => {
           { type: "test" },
         );
       } finally {
-        find.mockRestore();
+        findByParent.mockRestore();
       }
     });
     it("revokes user sessions", async () => {
@@ -354,7 +355,7 @@ describe("conditional authorization", () => {
           edges: [{ node, cursor: "cursor" }],
           pageInfo: { hasNextPage: true },
         };
-        vi.spyOn(SessionConnection, "find").mockResolvedValue(result as never);
+        vi.spyOn(SessionConnection, "findByParent").mockResolvedValue(result);
         const read = () =>
           sessionService.getSessionConnectionByUser(
             Object.assign(new User(), { id: "other" }),

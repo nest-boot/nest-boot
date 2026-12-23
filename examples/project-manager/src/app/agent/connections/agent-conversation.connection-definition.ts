@@ -8,7 +8,7 @@ export const agentConversationConnectionDefinition = new ConnectionBuilder(
   .addField({
     field: 'updated_at',
     replacement: 'updatedAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
   })
   .build();

@@ -1,4 +1,4 @@
-import type { FilterQuery } from "@mikro-orm/core";
+import type { ObjectQuery } from "@mikro-orm/core";
 import { ArgsType, Extensions, Field } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 import { GraphQLScalarType } from "graphql";
@@ -23,7 +23,7 @@ import type { ConnectionClass } from "../types/connection-class.type.js";
 export function createCountArgs<Entity extends object>(
   entityName: string,
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
-  FilterScalar: GraphQLScalarType<FilterQuery<Entity>>,
+  FilterScalar: GraphQLScalarType<ObjectQuery<Entity>>,
   connection?: ConnectionClass<Entity>,
 ): Type<CountArgsInterface<Entity>> {
   const humanizeAndPluralizeEntityName = pluralize(
@@ -31,7 +31,7 @@ export function createCountArgs<Entity extends object>(
   );
 
   const filterableFields = [...fieldOptionsMap.values()].filter(
-    (field) => field.filterable,
+    (field) => field.filterable !== false,
   );
 
   @ArgsType(`${entityName}CountArgs`)
@@ -54,7 +54,7 @@ export function createCountArgs<Entity extends object>(
       nullable: true,
       description: `Filter ${humanizeAndPluralizeEntityName} using MongoDB query syntax.`,
     })
-    filter?: FilterQuery<Entity> | null;
+    filter?: ObjectQuery<Entity> | null;
   }
 
   return CountArgs;

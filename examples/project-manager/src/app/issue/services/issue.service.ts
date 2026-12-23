@@ -66,7 +66,6 @@ export class IssueService {
     const prepared = prepareIssueArgs(args);
     return await IssueConnection.find(prepared, {
       where: issuesWhere(workspace, prepared),
-      populate: ['status', 'project'],
     });
   }
 
@@ -86,14 +85,13 @@ export class IssueService {
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
     const prepared = prepareIssueArgs(args);
-    return await IssueConnection.findByParent(project, 'project', prepared, {
+    return await IssueConnection.findByParent(project, 'issues', prepared, {
       where: {
         $and: [
           issuesWhere(workspace, prepared),
           { project: { workspace: workspaceId } },
         ],
       },
-      populate: ['status', 'project'],
     });
   }
 
@@ -105,14 +103,13 @@ export class IssueService {
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
     const prepared = prepareIssueArgs(args);
-    return await IssueConnection.findByParent(status, 'status', prepared, {
+    return await IssueConnection.findByParent(status, 'issues', prepared, {
       where: {
         $and: [
           issuesWhere(workspace, prepared),
           { status: { workspace: workspaceId } },
         ],
       },
-      populate: ['status', 'project'],
     });
   }
 
@@ -126,7 +123,7 @@ export class IssueService {
     const prepared = prepareIssueArgs(args);
     return await IssueConnection.findByParent(
       parent,
-      'parent',
+      'subIssues',
       {
         ...prepared,
         orderBy: prepared.orderBy ?? {
@@ -141,7 +138,6 @@ export class IssueService {
             { parent: { workspace: workspaceId } },
           ],
         },
-        populate: ['status', 'project'],
       },
     );
   }

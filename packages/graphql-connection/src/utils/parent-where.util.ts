@@ -1,4 +1,4 @@
-import type { FilterQuery } from "@mikro-orm/core";
+import type { ObjectQuery } from "@mikro-orm/core";
 
 /**
  * Intersects a parent constraint with application filters.
@@ -11,10 +11,10 @@ import type { FilterQuery } from "@mikro-orm/core";
 export function parentWhere<Entity extends object>(
   field: string,
   id: string,
-  where?: FilterQuery<Entity>,
-): FilterQuery<Entity> {
+  where?: ObjectQuery<Entity>,
+): ObjectQuery<Entity> {
   const condition = { [field]: id };
   return (
     where == null ? condition : { $and: [where, condition] }
-  ) as FilterQuery<Entity>;
+  ) as ObjectQuery<Entity>;
 }

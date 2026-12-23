@@ -84,13 +84,13 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue, {
   })
   .addField({
     field: "started_at",
-    type: "date",
+    type: "datetime",
     replacement: "startedAt",
     sortable: true,
   })
   .addField({
     field: "created_at",
-    type: "date",
+    type: "datetime",
     replacement: "createdAt",
     sortable: true,
   })
@@ -180,11 +180,21 @@ export class IssueService {
 
 Use `find` and `count` for top-level lists. For workspace-scoped data, include the authenticated workspace ID in `where` even with RLS. Compatible concurrent reads can share a query within the same request, database session and transaction.
 
-For nested pages, call `IssueCommentConnection.findByParent(issue, "issue", args, { where: { workspace: workspaceId, parent: null } })`. The second argument accepts the node’s `@ManyToOne` field or the parent’s `@OneToMany` or `@ManyToMany` collection. For example, `IssueLabelConnection.findByParent(issue, "labels", args, options)` uses the mapping of `Issue.labels`. A many-to-many batch reads parent and node IDs first, then loads the selected nodes together. Compatible pages and counts batch separately across parents. Each parent gets its own page and `pageInfo`. Use `IssueCommentConnection.countByParent(issue, "issue", args, options)` with the same scope for a separate count.
+For nested pages and counts, pass the name of a parent `@OneToMany` or `@ManyToMany` collection. For example, use `IssueCommentConnection.findByParent(issue, "comments", args, options)` and `IssueCommentConnection.countByParent(issue, "comments", args, options)` for `Issue.comments`. Both apply the collection’s `where` before pagination or counting. Use Connection `orderBy` for pagination. If only the child has a `@ManyToOne` field, use `find` and `count` with an explicit parent constraint.
 
-Batching compares the final `where` built from the service scope, `query`, `filter` and any cursor boundary. Parent IDs are grouped separately. Compatible aliases with the same order, direction and cursor share the largest requested page for each parent. Each alias gets its own edges and cursors. Parents with different maximum page sizes run in separate batches. Counts ignore pagination arguments.
+Connection pages and counts disable automatic relation loading (`populate: false`) and MikroORM filters (`filters: false`), including entity defaults and collection filters. Use service or collection `where` conditions for visibility rules such as `{ deletedAt: null }`. Cross-table predicates, GraphQL `filter` and `query`, and database RLS still apply.
 
-Queries containing a MikroORM `QueryBuilder` subquery run separately. Use explicit `populate` paths. Connections always use `PopulateHint.ALL`, even when the ORM defaults to `INFER`. Page filters select nodes and do not restrict their populated collections. Use `findByParent` with its own scope for filtered collections. Connections reject `populateWhere` and `populate: ["$infer"]`.
+Compatible pages and counts batch separately across parents. Each parent gets its own page and `pageInfo`. For many-to-many collections such as `Issue.labels`, a batch reads parent and node IDs first, then loads the selected nodes together.
+
+Use MikroORM `ObjectQuery<Entity>` for `where`, programmatic `filter` and field replacement results. Use `{ id }` for one ID or `{ id: { $in: ids } }` for several. Bare IDs and top-level arrays are rejected.
+
+Batching compares the final `where` built from the collection and service scopes, `query`, `filter` and any cursor boundary. Parent IDs are grouped separately. Compatible aliases with the same order, direction and cursor share the largest requested page for each parent. Each alias gets its own edges and cursors. Parents with different maximum page sizes run in separate batches. Counts ignore pagination arguments.
+
+Queries containing a MikroORM `QueryBuilder` subquery run separately. So do reads that request a lock, refresh entities or disable the identity map.
+
+`find` and `findByParent` accept only `where`, `refresh`, `disableIdentityMap` and `lockMode`. `count` and `countByParent` accept only `where`. Apply row visibility rules in `where` or RLS. Counts do not run per-node CASL checks.
+
+Load to-one relations in field resolvers with `ref.load({ dataloader: true })`. If authorization requires a relation, call `repository.populate(page.edges.map(({ node }) => node), ["member"])` once in the service before checking the nodes. Extra options such as `populate` are ignored at runtime.
 
 ### 4. Resolver Delegation
 
@@ -234,15 +244,15 @@ Every field registered on `ConnectionBuilder` is filterable by default (`filtera
 
 | Operator    | Field Types                                                  | Value Shape                                     | Description                                                                                               |
 | ----------- | ------------------------------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `$eq`       | `string`, `number`, `boolean`, `date`                        | Scalar or `null`                                | Matches values equal to the operand (`IS NULL` when `null`).                                              |
-| `$ne`       | `string`, `number`, `boolean`, `date`                        | Scalar or `null`                                | Matches values not equal to the operand (`IS NOT NULL` when `null`).                                      |
-| `$gt`       | `string`, `number`, `date`                                   | Scalar                                          | Strictly greater than (`>`).                                                                              |
-| `$gte`      | `string`, `number`, `date`                                   | Scalar                                          | Greater than or equal to (`>=`).                                                                          |
-| `$lt`       | `string`, `number`, `date`                                   | Scalar                                          | Strictly less than (`<`).                                                                                 |
-| `$lte`      | `string`, `number`, `date`                                   | Scalar                                          | Less than or equal to (`<=`).                                                                             |
-| `$in`       | `string`, `number`, `boolean`, `date`                        | Non-empty array (up to `maxArrayLength`)        | Matches any value in the provided array (`IN (...)`).                                                     |
-| `$nin`      | `string`, `number`, `boolean`, `date`                        | Non-empty array (up to `maxArrayLength`)        | Excludes all values in the provided array (`NOT IN (...)`).                                               |
-| `$between`  | `number`, `date`                                             | `[min, max]` two-element tuple                  | Inclusive range check (`>= min AND <= max`).                                                              |
+| `$eq`       | `string`, `number`, `boolean`, `date`, `datetime`            | Scalar or `null`                                | Matches values equal to the operand (`IS NULL` when `null`).                                              |
+| `$ne`       | `string`, `number`, `boolean`, `date`, `datetime`            | Scalar or `null`                                | Matches values not equal to the operand (`IS NOT NULL` when `null`).                                      |
+| `$gt`       | `number`, `date`, `datetime`                                 | Scalar                                          | Strictly greater than (`>`).                                                                              |
+| `$gte`      | `number`, `date`, `datetime`                                 | Scalar                                          | Greater than or equal to (`>=`).                                                                          |
+| `$lt`       | `number`, `date`, `datetime`                                 | Scalar                                          | Strictly less than (`<`).                                                                                 |
+| `$lte`      | `number`, `date`, `datetime`                                 | Scalar                                          | Less than or equal to (`<=`).                                                                             |
+| `$in`       | `string`, `number`, `boolean`, `date`, `datetime`            | Non-empty array (up to `maxArrayLength`)        | Matches any value in the provided array (`IN (...)`).                                                     |
+| `$nin`      | `string`, `number`, `boolean`, `date`, `datetime`            | Non-empty array (up to `maxArrayLength`)        | Excludes all values in the provided array (`NOT IN (...)`).                                               |
+| `$between`  | `number`, `date`, `datetime`                                 | `[min, max]` two-element tuple                  | Inclusive range check (`>= min AND <= max`).                                                              |
 | `$regex`    | `string`                                                     | String pattern                                  | Regular expression match validated for safety before execution.                                           |
 | `$fulltext` | `string` (requires `fulltext: true` or `fulltext: "<prop>"`) | Search string                                   | Tokenizes input via `@nest-boot/database`'s `tokenizer` and runs a PostgreSQL `tsvector` full-text match. |
 | `$prefix`   | `string`                                                     | Non-empty string                                | Case-sensitive prefix match (`LIKE 'prefix%'` with wildcards escaped).                                    |
@@ -250,17 +260,30 @@ Every field registered on `ConnectionBuilder` is filterable by default (`filtera
 | `$overlap`  | Array fields (`array: true`)                                 | Non-empty array                                 | Matches rows whose array column shares at least one element (`&&`).                                       |
 | `$and`      | Logical root / group                                         | Array of filter objects                         | Logical conjunction—every nested filter object must match.                                                |
 | `$or`       | Logical root / group                                         | Array of filter objects (up to `maxOrBranches`) | Logical disjunction—at least one branch must match.                                                       |
-| `$not`      | Logical group or field                                       | Filter object / operator map                    | Negates the nested filter predicate (`NOT (...)`).                                                        |
+| `$not`      | Logical root / group                                         | Filter object                                   | Negates the nested filter predicate (`NOT (...)`).                                                        |
+
+Raw SQL predicates returned by filter callbacks contribute to query cost like named fields. Lists are priced by item count.
 
 A schema transformer can add public filter criteria to a field’s existing argument with `intersectConnectionFilters(filterType, criteria, args.filter)` from `@nest-boot/graphql-connection`. Pass the filter argument type from the executable schema. The helper combines the public inputs before applying field replacements and validating the full predicate against the connection’s limits.
 
-### Whole-Day Date Normalization (`X-Timezone-Offset`)
+### Dates and timestamps (`X-Timezone-Offset`)
 
-When a client passes a calendar date string (`"YYYY-MM-DD"`, such as `"2026-12-08"`) on a `type: "date"` field in `filter`, `@nest-boot/graphql-connection` treats it as the user's **entire local calendar day** rather than midnight UTC:
+Use `type: "date"` with a string property for PostgreSQL `date` columns. Both `query: "due_date:2027-01-15"` and `filter: { due_date: "2027-01-15" }` compare calendar dates without time zone conversion. Use valid `YYYY-MM-DD` dates.
+
+Use `type: "datetime"` with a `Date` property for timestamps. Date-only strings in `query` and `filter` match the caller’s entire local calendar day. Both inputs apply the caller’s offset to local timestamps. An explicit `Z` or offset takes precedence.
+
+On timestamp fields, `query` also accepts a year or month. For example, `query: "created_at:2024-02"` and `filter: { created_at: { $between: ["2024-02-01", "2024-02-29"] } }` both include local midnight on February 1 and exclude local midnight on March 1. This includes the last microsecond of February.
+
+For scalar fields, `query: "due_date:>=-1d"` and `filter: { due_date: { $gte: "-1d" } }` both match dates from yesterday onward in the caller’s calendar. Use a comparison operator in `query`. Calendar dates accept integer offsets in days (`d`), weeks (`w`), months (`M`) and years (`y`). Timestamps also accept seconds (`s`), minutes (`m`) and hours (`h`).
+
+PostgreSQL evaluates relative values against `now()` at transaction start. For timestamps, `-1d` means exactly 24 hours earlier, with no rounding to midnight. Separate transactions can have different reference times.
+
+Use a string `replacement` for a simple alias. A scalar temporal callback receives resolved comparisons. For example, matching a timestamp day calls it twice, with `$gte` and `$lt`. Forward the operand unchanged. Relative values can be MikroORM SQL fragments. Conditions on the same target are combined with `$and`.
+
+Calendar dates and expanded UTC day boundaries must stay within years 0001–9999. Explicit timestamp offsets may reach ±15:59. Relative offsets are limited to 6,000 years back or 290,000 years ahead (365 days or 52 weeks per year), subject to the parser’s integer limit. Out-of-range inputs return `BAD_USER_INPUT`.
 
 - Send the `X-Timezone-Offset` HTTP request header set to the integer minute offset `UTC - local` in `[-840, 840]` (matching JavaScript's `new Date().getTimezoneOffset()`, for example `-480` for `UTC+8` or `300` for `UTC-5`; defaults to `0` when omitted).
 - `{ started_at: { $eq: "2026-12-08" } }` expands automatically to `{ startedAt: { $gte: startOfLocalDayUtc, $lt: nextLocalDayStartUtc } }`, and `$lte` / `$gt` / `$between` adjust to local day boundaries accordingly.
-- For a PostgreSQL `date` column, configure the connection field with `type: "date"` and `calendarDate: true`. Date-only operands then stay as calendar dates for both equality and range filters.
 - Pass a full ISO-8601 timestamp (`"2026-12-08T15:30:00Z"`) whenever you want exact instant comparison instead of whole-day expansion.
 
 ## Free-Text `query` (`search-syntax`) vs Structured `filter`
@@ -293,7 +316,10 @@ When a client passes a calendar date string (`"YYYY-MM-DD"`, such as `"2026-12-0
 Setting `sortable: true` on `.addField({ field: "created_at", ... })` adds an uppercase `CREATED_AT` member to the generated `${Entity}OrderField` GraphQL enum (`orderBy: { field: CREATED_AT, direction: DESC }`).
 
 - The generated `orderBy` argument includes `ID` by default. Setting `sortable: false` on `id` hides this option. When there are no other sortable fields, the schema omits `orderBy` and the connection still paginates by descending ID.
-- For a to-one relation, use a string path such as `replacement: "author.name"` with `sortable: true`. Cursor creation reads the populated value through MikroORM `Ref` wrappers without issuing per-row queries. A replacement callback can only filter records.
+- Only persisted, non-lazy scalar properties on the connection entity support sorting. A scalar alias such as `replacement: "createdAt"` can be sortable. Relation paths such as `"author.name"` and callbacks are filter-only. TypeScript checks `type` against the target property.
+- Use the generated argument type (e.g. `IssueConnectionArgs`) in resolvers and services. TypeScript limits `find` and `findByParent` to the connection’s public sort fields.
+- Chain `addField()` calls to infer `OrderField` from public sort names. For example, `field: "created_at", replacement: "createdAt"` gives `OrderField.CREATED_AT` the literal value `"createdAt"`.
+- At startup, `GraphQLConnectionModule` checks the sort fields of connections exposed through generated GraphQL arguments against the final MikroORM mappings. A lazy, formula, unmapped or non-persisted sort field prevents startup. Sort fields declared as `date` must map to PostgreSQL `date` columns.
 - For a non-unique sort key, the cursor stores the sort value and the row ID. The ID breaks ties in the same direction as the primary sort key.
-- When sorting by a JavaScript `Date`, keep the database column at millisecond precision or coarser, e.g. `timestamptz(3)`. A cursor loses sub-millisecond digits and can return the same row again. Check both the entity mapping and the deployed column.
+- When sorting by a JavaScript `Date`, keep the database column at millisecond precision or coarser, e.g. `timestamptz(3)`. A cursor loses sub-millisecond digits and can return the same row again. Startup rejects explicitly finer precision. Check the deployed column too, especially when the mapping omits precision.
 - The cursor decoder accepts any string `id` and preserves its case. It still validates the cursor structure and the sort value for the requested order.

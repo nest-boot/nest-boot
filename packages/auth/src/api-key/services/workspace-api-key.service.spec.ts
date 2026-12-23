@@ -67,7 +67,6 @@ describe("API-key management", () => {
                 { member },
               ],
             },
-            exclude: ["key"],
           }),
         );
         const foreign = createTestWorkspaceMember();
@@ -565,7 +564,6 @@ describe("API-key management", () => {
         });
         expect(findUsers).toHaveBeenLastCalledWith(args, {
           where: { user },
-          exclude: ["key"],
         });
         await expect(
           service.getWorkspaceApiKeyConnection(workspace, args),
@@ -585,8 +583,6 @@ describe("API-key management", () => {
         });
         expect(find).toHaveBeenLastCalledWith(args, {
           where: expect.objectContaining({ member: { $in: "member-query" } }),
-          populate: ["member"],
-          exclude: ["key"],
         });
         expect(authorization.assertCurrentUser).toHaveBeenCalledWith(user);
         expect(authorization.authorize).toHaveBeenCalledWith(

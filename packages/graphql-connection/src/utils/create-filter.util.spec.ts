@@ -307,6 +307,8 @@ describe("createFilter", () => {
 
     const { Filter } = createFilter("BookInvalid", fieldOptionsMap);
 
+    expect(() => Filter.coerceInputValue(["book"])).toThrow();
+    expect(() => Filter.coerceInputValue(JSON.stringify("book"))).toThrow();
     expect(() => Filter.coerceInputValue("{")).toThrow(
       "Filter must be a valid JSON string",
     );

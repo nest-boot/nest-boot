@@ -5,6 +5,7 @@ import {
   Index,
   ManyToMany,
   ManyToOne,
+  OneToMany,
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
@@ -27,14 +28,17 @@ import {
   ObjectType,
 } from '@nest-boot/graphql';
 
+import type { IssueAttachment } from '@/app/attachment/entities/issue-attachment.entity.js';
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
+import type { IssueComment } from '@/app/issue-comment/entities/issue-comment.entity.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 
 import { Cycle } from './cycle.entity.js';
+import type { IssueHistory } from './issue-history.entity.js';
 
 @ObjectType({
   description:
@@ -204,4 +208,28 @@ export class Issue extends mixinCustomFields(
     hidden: true,
   })
   labels = new Collection<IssueLabel>(this);
+
+  @OneToMany<IssueAttachment, Issue>({
+    type: 'IssueAttachment',
+    mappedBy: 'issue',
+    hidden: true,
+  })
+  attachments = new Collection<IssueAttachment>(this);
+
+  @OneToMany<IssueComment, Issue>({
+    type: 'IssueComment',
+    mappedBy: 'issue',
+    hidden: true,
+  })
+  comments = new Collection<IssueComment>(this);
+
+  @OneToMany<IssueHistory, Issue>({
+    type: 'IssueHistory',
+    mappedBy: 'source',
+    hidden: true,
+  })
+  history = new Collection<IssueHistory>(this);
+
+  @OneToMany(() => Issue, 'parent', { hidden: true })
+  subIssues = new Collection<Issue>(this);
 }

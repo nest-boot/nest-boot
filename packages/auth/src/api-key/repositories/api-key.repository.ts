@@ -16,7 +16,7 @@ export class ApiKeyRepository extends EntityRepository<ApiKey> {
     return await this.em.findOne(
       entity,
       { id },
-      { refresh: true, disableIdentityMap: true },
+      { filters: false, refresh: true, disableIdentityMap: true },
     );
   }
 
@@ -26,12 +26,11 @@ export class ApiKeyRepository extends EntityRepository<ApiKey> {
     where: FilterObject<ApiKey>,
     data: EntityData<ApiKey>,
   ) {
-    const condition = await em.applyFilters(entity, where, {}, "update");
     const row = await em
       .createQueryBuilder(entity)
       // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Return the database timestamp from the same conditional write.
       .update(data)
-      .where((condition ?? where) as FilterObject<ApiKey>)
+      .where(where)
       .returning("updatedAt")
       .execute<{ updatedAt: Date | string } | undefined>("get");
     return row && { updatedAt: new Date(row.updatedAt) };

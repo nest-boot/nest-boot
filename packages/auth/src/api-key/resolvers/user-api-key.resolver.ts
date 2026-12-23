@@ -7,7 +7,6 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { AuthUser } from "../../core/decorators/auth-user.decorator.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -17,7 +16,6 @@ import { UserApiKeyCreateInput } from "../dtos/user-api-key-create.input.js";
 import { UserApiKeyCreateResult } from "../dtos/user-api-key-create-result.object.js";
 import { UserApiKeyPermissionOption } from "../dtos/user-api-key-permission-option.object.js";
 import { UserApiKeyUpdateInput } from "../dtos/user-api-key-update.input.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKey } from "../entities/user-api-key.entity.js";
 import { UserApiKeyService } from "../services/user-api-key.service.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
@@ -148,7 +146,7 @@ export class UserApiKeyResolver {
   async apiKeys(
     @Parent() user: User,
     @Args({ type: () => UserApiKeyConnectionArgs })
-    args: ConnectionArgsInterface<ApiKey>,
+    args: UserApiKeyConnectionArgs,
   ) {
     return await this.apiKeyService.getUserApiKeyConnection(user, args);
   }

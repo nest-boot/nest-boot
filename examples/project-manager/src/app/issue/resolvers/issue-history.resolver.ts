@@ -23,7 +23,6 @@ export class IssueHistoryResolver extends HistoryResolver {
   async issue(@Parent() snapshot: IssueHistory) {
     return await snapshot.source.loadOrFail({
       dataloader: true,
-      populate: ['status', 'project'],
     });
   }
 

@@ -382,8 +382,8 @@ describe("application layers", () => {
     "void import(`@nest-boot/database`);",
     "IssueConnection.find({ first: 10 });",
     "IssueConnection.count({});",
-    "IssueCommentConnection.findByParent(issue, 'issue', { first: 10 });",
-    "IssueCommentConnection.countByParent(issue, 'issue', {});",
+    "IssueCommentConnection.findByParent(issue, 'comments', { first: 10 });",
+    "IssueCommentConnection.countByParent(issue, 'comments', {});",
   ])("rejects direct persistence in entries: %s", async (source) => {
     const [result] = await lint.lintText(source, {
       filePath: "src/app/project/schedulers/project-retention.scheduler.ts",

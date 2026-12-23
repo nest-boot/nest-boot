@@ -1,4 +1,4 @@
-import type { FilterQuery } from '@mikro-orm/core';
+import type { ObjectQuery } from '@mikro-orm/core';
 import type { Workspace } from '@nest-boot/auth';
 
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
@@ -18,7 +18,7 @@ import { IssueTriageView } from '../enums/issue-triage-view.enum.js';
 function triageVisibility(
   view: IssueTriageView,
   now = new Date(),
-): FilterQuery<Issue> {
+): ObjectQuery<Issue> {
   return {
     status: { type: IssueStatusType.TRIAGE },
     archivedAt: null,
@@ -43,7 +43,7 @@ function triageVisibility(
 export function issuesWhere(
   workspace: Workspace | null,
   args: IssueCountArgs,
-): FilterQuery<Issue> {
+): ObjectQuery<Issue> {
   const { id } = requireWorkspace(workspace);
   return {
     $and: [

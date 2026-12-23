@@ -7,11 +7,6 @@ import type { Cursor } from "../types/cursor.type.js";
 
 export const idCursor = z.strictObject({ id: z.string() });
 
-const dateValue = z.union([
-  z.iso.datetime({ offset: true, local: true }),
-  z.iso.date(),
-]);
-
 const anyScalarValue = z.union([z.string(), z.number(), z.boolean()]);
 
 /**
@@ -28,7 +23,9 @@ function getValueSchema(type?: FieldType): z.ZodType {
     case "boolean":
       return z.boolean();
     case "date":
-      return dateValue;
+      return z.iso.date();
+    case "datetime":
+      return z.iso.datetime({ offset: true, local: true });
     default:
       return anyScalarValue;
   }

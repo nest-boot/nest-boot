@@ -8,7 +8,7 @@ export const agentMessageConnectionDefinition = new ConnectionBuilder(
   .addField({
     field: 'created_at',
     replacement: 'createdAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
   })
   .build();

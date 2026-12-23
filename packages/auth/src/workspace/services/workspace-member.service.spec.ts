@@ -1,4 +1,5 @@
 import { LockMode } from "@mikro-orm/core";
+import { Count } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -22,6 +23,7 @@ import { can } from "../../common/utils/can.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import { createAuthAbility } from "../../core/utils/create-auth-ability.util.js";
+import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
@@ -66,7 +68,7 @@ describe("WorkspaceMemberService", () => {
     ["workspace-member:read", WorkspaceMemberType.USER],
     ["workspace-service-account:read", WorkspaceMemberType.SERVICE_ACCOUNT],
   ] as const)(
-    "scopes member pagination and lookup for %s",
+    "scopes member pagination, counts and lookup for %s",
     async (permission, type) => {
       const { workspaceMemberService, em } = createWorkspaceServices();
       const workspace = createTestWorkspace();
@@ -96,6 +98,16 @@ describe("WorkspaceMemberService", () => {
             workspace,
             type: { $in: [type] },
           });
+          const count = vi
+            .spyOn(WorkspaceMemberConnection, "count")
+            .mockResolvedValue(Count.from(0));
+          await workspaceMemberService.getWorkspaceMemberCount(workspace, {});
+          expect(count).toHaveBeenCalledExactlyOnceWith(
+            {},
+            {
+              where: { workspace, type: { $in: [type] } },
+            },
+          );
           await workspaceMemberService.getWorkspaceMember("target-member");
           expect(em.findOne).toHaveBeenCalledWith(
             WorkspaceMember,

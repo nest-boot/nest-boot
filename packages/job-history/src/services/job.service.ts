@@ -1,7 +1,6 @@
-import { type FilterQuery, raw } from "@mikro-orm/core";
+import { type ObjectQuery, raw } from "@mikro-orm/core";
 import { Session, User, UserService, WorkspaceService } from "@nest-boot/auth";
 import {
-  type ConnectionArgsInterface,
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
@@ -24,6 +23,7 @@ import {
 } from "@nestjs/common";
 
 import { JobConnection } from "../dtos/job.connection.js";
+import type { JobConnectionArgs } from "../dtos/job-connection.args.js";
 import { Job as JobEntity } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";
 import { CleanupJob } from "../jobs/cleanup.job.js";
@@ -69,7 +69,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
    * @returns A page of jobs in the authorized scope.
    */
   async getUserJobConnection(
-    args: ConnectionArgsInterface<JobEntity>,
+    args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
     return await this.getScopedJobConnection(this.userFilter(), args);
   }
@@ -89,7 +89,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
    * @returns A page of jobs in the authorized scope.
    */
   async getWorkspaceJobConnection(
-    args: ConnectionArgsInterface<JobEntity>,
+    args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
     return await this.getScopedJobConnection(this.workspaceFilter(), args);
   }
@@ -109,7 +109,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
    * @returns A page of jobs in the authorized scope.
    */
   async getSystemJobConnection(
-    args: ConnectionArgsInterface<JobEntity>,
+    args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
     return await this.getScopedJobConnection(this.systemFilter(), args);
   }
@@ -124,13 +124,13 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     return user;
   }
 
-  private userFilter(): FilterQuery<JobEntity> {
+  private userFilter(): ObjectQuery<JobEntity> {
     return {
       [raw((alias) => `${alias}."data"->>'userId'`)]: this.currentUser().id,
     };
   }
 
-  private workspaceFilter(): FilterQuery<JobEntity> {
+  private workspaceFilter(): ObjectQuery<JobEntity> {
     const workspace = this.workspaceService?.getCurrentWorkspace();
     if (!workspace?.id) {
       throw new ForbiddenException(
@@ -142,7 +142,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private systemFilter(): FilterQuery<JobEntity> {
+  private systemFilter(): ObjectQuery<JobEntity> {
     const user = this.currentUser();
     if (!RequestContext.get(Session) || !this.userService.isAdmin(user)) {
       throw new ForbiddenException("An administrator session is required.");
@@ -155,7 +155,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   private async getScopedJob(
     id: string,
-    where: FilterQuery<JobEntity>,
+    where: ObjectQuery<JobEntity>,
   ): Promise<JobEntity | null> {
     if (typeof id !== "string") {
       return null;
@@ -167,8 +167,8 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async getScopedJobConnection(
-    where: FilterQuery<JobEntity>,
-    args: ConnectionArgsInterface<JobEntity>,
+    where: ObjectQuery<JobEntity>,
+    args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
     if (args.orderBy && args.orderBy.field !== "createdAt") {
       throw new BadRequestException("Jobs can only be ordered by CREATED_AT.");
@@ -188,7 +188,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  private visibleFilter(where: FilterQuery<JobEntity>): FilterQuery<JobEntity> {
+  private visibleFilter(where: ObjectQuery<JobEntity>): ObjectQuery<JobEntity> {
     const pairs = this.jobVisibilityService.pairs;
     return pairs.length
       ? { $and: [where, { $or: pairs }] }

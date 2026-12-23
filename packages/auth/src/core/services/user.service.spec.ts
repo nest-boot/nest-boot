@@ -1,4 +1,5 @@
 import { EntityManager } from "@mikro-orm/core";
+import { Count } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 import type { Mocked } from "vitest";
@@ -7,7 +8,6 @@ import { testRepositories } from "../../../test/fixtures/repositories.fixture.js
 import { AuthAbility } from "../../common/auth.ability.js";
 import * as authorizeUtil from "../../common/utils/authorize.util.js";
 import * as getAuthAbilityUtil from "../../common/utils/get-auth-ability.util.js";
-import * as getCountAuthorizationUtil from "../../common/utils/get-count-authorization.util.js";
 import { UserConnection } from "../dtos/user.connection.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
@@ -104,16 +104,10 @@ describe("UserService", () => {
     const find = vi
       .spyOn(UserConnection, "find")
       .mockResolvedValue(connection as never);
-    const countResult = { count: 2, precision: "EXACT" };
+    const countResult = Count.from(2);
     const count = vi
       .spyOn(UserConnection, "count")
-      .mockResolvedValue(countResult as never);
-    const assertMatch = vi.fn();
-    vi.spyOn(
-      getCountAuthorizationUtil,
-      "getCountAuthorization",
-    ).mockReturnValue(assertMatch);
-
+      .mockResolvedValue(countResult);
     const args = { first: 10 };
     await expect(service.getUserConnection(args)).resolves.toBe(connection);
     expect(authorize).toHaveBeenCalledWith("read", User);
@@ -122,16 +116,20 @@ describe("UserService", () => {
     expect(em.getSessionContext()).toEqual(sessionContext);
 
     await expect(service.getUserCount({})).resolves.toBe(countResult);
-    expect(count).toHaveBeenCalledExactlyOnceWith({}, { assertMatch });
+    expect(count).toHaveBeenCalledExactlyOnceWith({});
+    expect(authorize).toHaveBeenCalledTimes(2);
 
     find.mockClear();
+    count.mockClear();
     authorize.mockImplementation(() => {
       throw new ForbiddenException();
     });
     await expect(service.getUserConnection(args)).rejects.toThrow(
       ForbiddenException,
     );
+    await expect(service.getUserCount({})).rejects.toThrow(ForbiddenException);
     expect(find).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
   });
 
   it("enforces conditional instance read abilities on user connection edges", async () => {

@@ -1,8 +1,5 @@
 import { EntityManager, Reference } from "@mikro-orm/core";
-import {
-  type ConnectionArgsInterface,
-  type ConnectionResult,
-} from "@nest-boot/graphql-connection";
+import { type ConnectionResult } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   ForbiddenException,
@@ -20,6 +17,7 @@ import { UserRepository } from "../../core/repositories/user.repository.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
+import type { WorkspaceInvitationConnectionArgs } from "../dtos/workspace-invitation-connection.args.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
@@ -240,7 +238,7 @@ export class WorkspaceInvitationService {
   @PreAuthorize("read", WorkspaceInvitation)
   async getWorkspaceInvitationConnectionByWorkspace(
     workspace: Workspace,
-    args: ConnectionArgsInterface<WorkspaceInvitation>,
+    args: WorkspaceInvitationConnectionArgs,
   ): Promise<ConnectionResult<WorkspaceInvitation>> {
     assertCurrentWorkspace(workspace);
     const connection = await WorkspaceInvitationConnection.find(args, {
@@ -260,7 +258,7 @@ export class WorkspaceInvitationService {
    */
   async getWorkspaceInvitationConnectionByUser(
     user: User,
-    args: ConnectionArgsInterface<WorkspaceInvitation>,
+    args: WorkspaceInvitationConnectionArgs,
   ): Promise<ConnectionResult<WorkspaceInvitation>> {
     assertUserSession(user);
     const now = new Date();

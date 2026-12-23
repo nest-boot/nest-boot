@@ -23,7 +23,7 @@ export class IssueHistoryService {
     }
     const page = await IssueHistoryConnection.findByParent(
       issue,
-      'source',
+      'history',
       {
         ...args,
         orderBy: args.orderBy ?? {

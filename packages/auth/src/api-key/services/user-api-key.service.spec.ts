@@ -579,7 +579,6 @@ describe("API-key management", () => {
               user,
               permissions: { $contained: ["admin.user:read"], $ne: [] },
             },
-            exclude: ["key"],
           },
         );
       },

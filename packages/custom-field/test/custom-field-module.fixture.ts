@@ -1,4 +1,4 @@
-import { MikroORM } from "@mikro-orm/core";
+import { MikroORM, ReferenceKind } from "@mikro-orm/core";
 import {
   AuthModule,
   WorkspaceMemberService,
@@ -51,6 +51,17 @@ export function compileCustomFieldModule(
     .useValue({
       em: {
         fork: vi.fn().mockReturnThis(),
+        getMetadata: () => ({
+          className: "CustomFieldDefinition",
+          properties: {
+            id: { kind: ReferenceKind.SCALAR },
+            key: { kind: ReferenceKind.SCALAR },
+            name: { kind: ReferenceKind.SCALAR },
+            position: { kind: ReferenceKind.SCALAR },
+            createdAt: { kind: ReferenceKind.SCALAR },
+            updatedAt: { kind: ReferenceKind.SCALAR },
+          },
+        }),
         getConnection: () => ({}),
         getRepository: vi.fn(),
       },

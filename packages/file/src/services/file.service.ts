@@ -1,6 +1,11 @@
 import { basename } from "node:path";
 
-import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
+import {
+  EntityManager,
+  type FilterQuery,
+  LockMode,
+  type ObjectQuery,
+} from "@mikro-orm/core";
 import { ApiKey, authorize, getAuthAbility, User } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import {
@@ -34,7 +39,7 @@ import { FileStorageService } from "./file-storage.service.js";
 
 interface ScopedFileConfig<TFile extends File> {
   subjectType: Type<TFile>;
-  scopeWhere: FilterQuery<TFile>;
+  scopeWhere: ObjectQuery<TFile>;
   repository?: Pick<FileRepository, "findOne">;
 }
 
@@ -90,7 +95,7 @@ export class FileService {
       connection: GeneratedConnection<TFile>;
     },
     args: ConnectionArgsInterface<TFile>,
-    where: FilterQuery<TFile> = {},
+    where: ObjectQuery<TFile> = {},
     { lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<TFile>> {
     this.requireAuthenticatedManager();
@@ -106,7 +111,7 @@ export class FileService {
         lockMode,
         where: {
           $and: [config.scopeWhere, { status: FileStatus.READY }, where],
-        } as FilterQuery<TFile>,
+        } as ObjectQuery<TFile>,
       },
     );
     for (const { node } of page.edges) {

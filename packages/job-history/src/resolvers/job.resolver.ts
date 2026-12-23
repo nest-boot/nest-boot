@@ -8,10 +8,7 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import type {
-  ConnectionArgsInterface,
-  ConnectionResult,
-} from "@nest-boot/graphql-connection";
+import type { ConnectionResult } from "@nest-boot/graphql-connection";
 import { UseGuards } from "@nestjs/common";
 
 import { JobConnection } from "../dtos/job.connection.js";
@@ -72,7 +69,7 @@ export class JobResolver {
   })
   async userJobs(
     @Args({ type: () => JobConnectionArgs })
-    args: ConnectionArgsInterface<JobEntity>,
+    args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
     return await this.jobService.getUserJobConnection(args);
   }
@@ -108,7 +105,7 @@ export class JobResolver {
   })
   async workspaceJobs(
     @Args({ type: () => JobConnectionArgs })
-    args: ConnectionArgsInterface<JobEntity>,
+    args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
     return await this.jobService.getWorkspaceJobConnection(args);
   }
@@ -144,7 +141,7 @@ export class JobResolver {
   })
   async systemJobs(
     @Args({ type: () => JobConnectionArgs })
-    args: ConnectionArgsInterface<JobEntity>,
+    args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
     return await this.jobService.getSystemJobConnection(args);
   }

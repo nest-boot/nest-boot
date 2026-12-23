@@ -57,7 +57,7 @@ export class ProjectCommentService {
     if (parent instanceof ProjectComment) {
       return await ProjectCommentConnection.findByParent(
         parent,
-        'parent',
+        'children',
         pageArgs,
         {
           where: { workspace: id, project: project.id },
@@ -66,7 +66,7 @@ export class ProjectCommentService {
     }
     return await ProjectCommentConnection.findByParent(
       project,
-      'project',
+      'comments',
       pageArgs,
       {
         where: { workspace: id, parent },

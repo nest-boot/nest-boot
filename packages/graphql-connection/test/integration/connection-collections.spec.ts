@@ -3,6 +3,7 @@ import {
   EntityManager,
   EntitySchema,
   MikroORM,
+  raw,
 } from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { BaseEntity } from "@nest-boot/database";
@@ -42,6 +43,8 @@ const issueSchema = new EntitySchema({
       kind: "m:n",
       entity: () => Label,
       owner: true,
+      where: { rank: { $gt: 0 } },
+      filters: ["hidden"],
       pivotTable: "assignments",
       joinColumn: "source",
       inverseJoinColumn: "target",
@@ -72,6 +75,7 @@ describe("native many-to-many connections", () => {
     const em = orm.em.fork();
     const label = (id: number, name: string, workspace = "local") =>
       em.create(Label, { id: fixtureId(id), rank: id, name, workspace });
+    const excluded = label(0, "0");
     const shared = label(1, "A");
     const hidden = label(2, "A", "other");
     const second = label(3, "B");
@@ -79,9 +83,9 @@ describe("native many-to-many connections", () => {
     const fourth = label(5, "D");
     const issue = (id: number, labels: Label[]) =>
       em.create(Issue, { id: fixtureId(id).replace(/^0/, "a"), labels });
-    issue(11, [shared, hidden, second, third]);
+    issue(11, [excluded, shared, hidden, second, third]);
     issue(12, [shared, hidden, fourth]);
-    issue(13, [hidden]);
+    issue(13, [excluded, hidden]);
     await em.flush();
   });
   afterAll(async () => {
@@ -104,15 +108,91 @@ describe("native many-to-many connections", () => {
   const options = { where: { workspace: "local" } };
   const orderBy = { field: "name", direction: OrderDirection.ASC } as const;
   const read = (parent: Issue, args: ConnectionArgsInterface<Label>) =>
-    Connection.findByParent(
-      parent,
-      "labels",
-      { ...args, orderBy },
-      { ...options, fields: ["name"] },
-    );
+    Connection.findByParent(parent, "labels", { ...args, orderBy }, options);
+
+  it("keeps raw callback constraints in batched pages and counts", async () => {
+    const { Connection: Labels, Filter } = new ConnectionBuilder(Label)
+      .addField({
+        field: "created_at",
+        replacement: "createdAt",
+        type: "datetime",
+        filterable: true,
+      })
+      .addField({
+        field: "lower_name",
+        type: "string",
+        filterable: true,
+        replacement: ({ value }) => ({
+          [raw((alias) => `lower(${alias}."name")`)]: value,
+        }),
+      })
+      .build();
+    await run(async ([a, b]) => {
+      const args = { query: "lower_name:a", first: 10 };
+      const pages = await Promise.all(
+        [a, b].map((parent) =>
+          Labels.findByParent(parent, "labels", args, options),
+        ),
+      );
+      expect(
+        pages.map((page) => page.edges.map((edge) => edge.node.id)),
+      ).toEqual([[fixtureId(1)], [fixtureId(1)]]);
+      const counts = await Promise.all(
+        [a, b].map((parent) =>
+          Labels.countByParent(parent, "labels", args, options),
+        ),
+      );
+      expect(counts.map((result) => result.count)).toEqual([1, 1]);
+      // Many-to-many pages select IDs first, then load all matching entities.
+      expect(sql).toHaveLength(3);
+      expect(sql[0]).toMatch(/join lateral/i);
+      expect(sql[2]).toMatch(/join lateral .*count\(/i);
+      for (const query of sql) {
+        expect(query).toMatch(/lower\(\w+\."name"\) = 'a'/i);
+      }
+
+      // Separate filter inputs with different raw operands must stay distinct.
+      sql.length = 0;
+      const separate = await Promise.all(
+        ["a", "d"].map((name) =>
+          Labels.countByParent(
+            a,
+            "labels",
+            {
+              filter: Filter.coerceInputValue({ lower_name: name }),
+            },
+            options,
+          ),
+        ),
+      );
+      expect(separate.map((result) => result.count)).toEqual([1, 0]);
+      expect(sql).toHaveLength(2);
+    });
+  });
+
+  it("matches native collection loading and counts without service filters", async () => {
+    await run(async ([parent]) => {
+      const page = await Connection.findByParent(parent, "labels", {
+        first: 10,
+      });
+      const { count } = await Connection.countByParent(parent, "labels", {});
+      const labels = await parent.labels.loadItems();
+      expect(count).toBe(4);
+      expect(count).toBe(labels.length);
+      expect(page.edges.map(({ node }) => node.id).sort()).toEqual(
+        labels.map((label) => label.id).sort(),
+      );
+    });
+  });
 
   it("keeps shared nodes on every page, filtering before each limit", async () => {
     await run(async (parents) => {
+      RequestContext.getOrThrow(EntityManager).addFilter({
+        name: "hidden",
+        entity: Label,
+        default: false,
+        cond: { rank: 0 },
+      });
       const batch = (args: ConnectionArgsInterface<Label>) =>
         Promise.all(parents.map((parent) => read(parent, args)));
       const pages = await batch({ first: 1 });
@@ -257,19 +337,25 @@ describe("native many-to-many connections", () => {
           { first: 5, orderBy, filter: { name: { $in: ["B", "A", "B"] } } },
           options,
         ),
+        Connection.find(
+          { first: 5, orderBy, query: "name:B OR name:A" },
+          options,
+        ),
       ]);
       const ids = [fixtureId(1), fixtureId(3)];
       expect(pages.map((page) => page.edges.map((e) => e.node.id))).toEqual([
         ids,
         ids,
+        ids,
       ]);
       expect(sql).toHaveLength(1);
       expect(sql[0].match(/"name" in /gi)).toHaveLength(1);
-      const empty = await Connection.count(
-        { filter: { name: { $in: ["D"] } } },
-        scope,
-      );
-      expect(empty.count).toBe(0);
+      const counts = await Promise.all([
+        Connection.count({ query: "name:D OR name:Z" }, scope),
+        Connection.count({ filter: { name: { $in: ["D"] } } }, scope),
+      ]);
+      expect(counts.map((c) => c.count)).toEqual([0, 0]);
+      expect(sql).toHaveLength(2);
     });
   });
 

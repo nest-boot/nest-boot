@@ -1,4 +1,4 @@
-import { EntityManager, type FilterQuery, LockMode } from '@mikro-orm/core';
+import { EntityManager, LockMode, type ObjectQuery } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import { OrderDirection } from '@nest-boot/graphql-connection';
@@ -93,7 +93,7 @@ export class ProjectService {
       includeTrashed,
       includeArchived,
     }: Pick<ProjectCountArgs, 'includeTrashed' | 'includeArchived'>,
-  ): FilterQuery<Project> {
+  ): ObjectQuery<Project> {
     const { id: workspaceId } = requireWorkspace(workspace);
     return {
       workspace: workspaceId,

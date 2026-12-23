@@ -53,6 +53,17 @@ describe("identity assertions", () => {
         );
       },
     );
+    it("rejects an unloaded token even when both session objects lack it", async () => {
+      await RequestContext.run(
+        () => {
+          RequestContext.set(Session, new Session());
+          expect(() => {
+            assertCurrentSession(new Session());
+          }).toThrow(ForbiddenException);
+        },
+        { type: "test" },
+      );
+    });
     it("rejects a missing member before touching its identity", () => {
       expect(() => {
         assertCurrentWorkspaceMember(null);

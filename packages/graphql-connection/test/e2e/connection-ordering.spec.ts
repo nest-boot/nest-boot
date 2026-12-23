@@ -142,7 +142,7 @@ async function createModule({
     books(
       @Args({ type: () => ConnectionArgs }) args: ConnectionArgsInterface<Book>,
     ) {
-      return Connection.find(args, args.first ? { fields: ["id"] } : undefined);
+      return Connection.find(args);
     }
   }
 
@@ -200,85 +200,38 @@ it("keeps default ID pagination without publishing an empty order enum", async (
   }
 });
 
-it("traverses a Ref sort path exactly once per book, including ties and nulls", async () => {
+it("filters by a relation without exposing it in the order enum", async () => {
   const module = await createModule(
     new ConnectionBuilder(Book)
       .addField({
         field: "author_name",
         type: "string",
         replacement: "author.name",
-        sortable: true,
+        filterable: true,
       })
       .build(),
   );
   try {
     await module.init();
     const schema = module.get(GraphQLSchemaHost).schema;
-    const execute = vi.spyOn(
-      module.get(MikroORM).em.getConnection(),
-      "execute",
+    const run = (source: string) =>
+      RequestContext.run(() => graphql({ schema, source }), {
+        type: "test",
+        moduleRef: module.get(ModuleRef),
+      });
+    const result =
+      await run(`{ books(first: 2, filter: { author_name: "A" }, orderBy: { field: ID, direction: ASC }) {
+      edges { node { id } }
+    } }`);
+    expect(result.errors).toBeUndefined();
+    expect(result.data?.books).toEqual({
+      edges: [2, 5].map((i) => ({ node: { id: fixtureId(i) } })),
+    });
+    const invalid = await run(
+      `{ books(first: 2, orderBy: { field: AUTHOR_NAME, direction: ASC }) { edges { cursor } } }`,
     );
-    // A missing author and an author without a name share the same null sort key.
-    const ascending = [2, 5, 1, 3, 4, 6].map(fixtureId);
-    await fc.assert(
-      fc.property(
-        fc.constantFrom(OrderDirection.ASC, OrderDirection.DESC),
-        fc.boolean(),
-        fc.integer({ min: 1, max: 4 }),
-        async (direction, backward, size) => {
-          const expected =
-            direction === OrderDirection.ASC
-              ? ascending
-              : ascending.toReversed();
-          const ids: string[] = [];
-          let cursor: string | null = null;
-          for (let page = 0; page < Math.ceil(expected.length / size); page++) {
-            execute.mockClear();
-            const result = await RequestContext.run(
-              () =>
-                graphql({
-                  schema,
-                  source: `query ($cursor: String) {
-              books(${backward ? "last" : "first"}: ${size}, ${backward ? "before" : "after"}: $cursor,
-                orderBy: { field: AUTHOR_NAME, direction: ${direction} }) {
-                edges { node { id } }
-                pageInfo { startCursor endCursor hasNextPage hasPreviousPage }
-              }
-            }`,
-                  variableValues: { cursor },
-                }),
-              { type: "test", moduleRef: module.get(ModuleRef) },
-            );
-            expect(result.errors).toBeUndefined();
-            expect(execute).toHaveBeenCalledTimes(1);
-            const { edges, pageInfo } = result.data
-              ?.books as ConnectionResult<Book>;
-            const rows = edges.map(({ node }) => node.id);
-            if (backward) {
-              ids.unshift(...rows);
-            } else {
-              ids.push(...rows);
-            }
-            cursor = backward ? pageInfo.startCursor : pageInfo.endCursor;
-            expect(
-              backward ? pageInfo.hasPreviousPage : pageInfo.hasNextPage,
-            ).toBe(ids.length < expected.length);
-          }
-          expect(ids).toEqual(expected);
-        },
-      ),
-      {
-        numRuns: 16,
-        examples: [
-          [OrderDirection.ASC, false, 1],
-          [OrderDirection.ASC, true, 2],
-          [OrderDirection.DESC, false, 2],
-          [OrderDirection.DESC, true, 1],
-        ],
-      },
-    );
+    expect(invalid.errors?.[0].message).toContain("AUTHOR_NAME");
   } finally {
-    vi.restoreAllMocks();
     await module.close();
   }
 });
@@ -304,7 +257,7 @@ it("paginates createdAt ties across page sizes and directions with an inclusive 
     .addField({
       field: "created_at",
       replacement: "createdAt",
-      type: "date",
+      type: "datetime",
       sortable: true,
     })
     .build();
@@ -410,19 +363,19 @@ it("verifies generalized root-field cursor bounds against PostgreSQL with fast-c
     .addField({
       field: "created_at",
       replacement: "createdAt",
-      type: "date",
+      type: "datetime",
       sortable: true,
     })
     .addField({
       field: "updated_at",
       replacement: "updatedAt",
-      type: "date",
+      type: "datetime",
       sortable: true,
     })
     .addField({
       field: "last_used_at",
       replacement: "lastUsedAt",
-      type: "date",
+      type: "datetime",
       sortable: true,
     })
     .build();

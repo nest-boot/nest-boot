@@ -286,7 +286,7 @@ describe("API-key management lifecycle", () => {
   }
 
   apiKeyTest(
-    "keeps update/revoke in the request RLS context and excludes the credential hash",
+    "keeps update/revoke in the request RLS context without requesting credentials",
     async () => {
       const { service, em } = createService();
       const context = mockRlsContext(em);
@@ -299,7 +299,7 @@ describe("API-key management lifecycle", () => {
         { id: key.id },
         {
           populate: ["member"],
-          exclude: ["key"],
+          filters: false,
           refresh: true,
         },
       );

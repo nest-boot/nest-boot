@@ -5,7 +5,7 @@ import type {
 } from "mikro-orm-filter-query-schema";
 
 import type { BaseFieldOptions } from "../interfaces/base-field-options.interface.js";
-import type { SortableFieldOptions } from "../interfaces/sortable-field-options.interface.js";
+import type { SortableTarget } from "./sortable-target.type.js";
 
 /**
  * Options for a field with a replacement property path.
@@ -23,6 +23,6 @@ export type ReplacementFieldOptions<
   FieldName extends string = never,
 > = FilterReplacementFieldOptions<Entity, Type, Field> &
   BaseFieldOptions &
-  SortableFieldOptions & {
+  SortableTarget<Entity, NoInfer<Type>, "replacement"> & {
     field: FieldName & SnakeCaseIdentifier<FieldName>;
   };

@@ -12,6 +12,7 @@ import type { SimpleFieldOptions } from "./simple-field-options.type.js";
  * @template Type - The field type
  * @template Field - The target entity property path
  * @template FieldName - The `snake_case` connection field name
+ * @template Target - Entity property inferred from a replacement path
  * @example Simple field
  * ```typescript
  * const options: FieldOptions<User, "string"> = {
@@ -36,7 +37,10 @@ export type FieldOptions<
   Type extends FieldType = never,
   Field extends string = never,
   FieldName extends string = never,
+  Target extends string = string,
 > =
   | SimpleFieldOptions<Entity, Type, Field, FieldName>
-  | ReplacementFieldOptions<Entity, Type, Field, FieldName>
+  | (ReplacementFieldOptions<Entity, Type, Field, FieldName> & {
+      replacement: Target;
+    })
   | ReplacementFunctionFieldOptions<Entity, Type, Field, FieldName>;

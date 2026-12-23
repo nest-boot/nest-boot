@@ -63,6 +63,26 @@ describe("connection query scope", () => {
       { type: "test" },
     );
 
+  it("rejects invalid parent relations before SQL", async () => {
+    await run(async (em) => {
+      const owner = em.getReference(Comment, fixtureId(1));
+      const read = (parent: Comment, field: string) =>
+        Connection.findByParent(parent, field as "responses", { first: 1 });
+      await expect(read(owner, "parent")).rejects.toThrow("collection");
+      await expect(
+        Connection.countByParent(owner, "parent" as "responses", {}),
+      ).rejects.toThrow("collection");
+      await expect(read(owner, "body")).rejects.toThrow("collection");
+      await expect(
+        read({ id: fixtureId(1) } as Comment, "responses"),
+      ).rejects.toThrow("collection");
+      await expect(read(new Comment(), "responses")).rejects.toThrow(
+        "collection",
+      );
+    });
+    expect(sql).toHaveLength(0);
+  });
+
   it("shares matching concurrent reads but never reuses settled results", async () => {
     await run(async () => {
       const read = () => Connection.find({ first: 2, query: "10" });
@@ -131,8 +151,8 @@ describe("connection query scope", () => {
           },
         });
         const [page, count] = await Promise.all([
-          Connection.findByParent(parent, "parent", { first: 1 }, options()),
-          Connection.countByParent(parent, "parent", {}, options()),
+          Connection.findByParent(parent, "responses", { first: 1 }, options()),
+          Connection.countByParent(parent, "responses", {}, options()),
         ]);
         return [page.edges[0]?.node.body, count.count];
       };
@@ -149,7 +169,7 @@ describe("connection query scope", () => {
       const read = (id: number) =>
         Connection.findByParent(
           em.getReference(Comment, fixtureId(id)),
-          "parent",
+          "responses",
           { first: 1 },
           {
             where: {
@@ -173,57 +193,56 @@ describe("connection query scope", () => {
     });
   });
 
-  it("populates whole collections even when the ORM infers filters by default", async () => {
-    const options = {
-      where: { responses: { visible: true } },
-      populate: ["responses"] as const,
-    };
-    await run(async () => {
-      const page = await Connection.find({ first: 1 }, options);
-      expect(page.edges[0].node.responses.length).toBe(2);
-    });
-    const read = (em: EntityManager, id: number) =>
-      Connection.findByParent(
-        em.getReference(Comment, fixtureId(id)),
-        "parent",
-        { first: 1 },
-        options,
-      );
+  it("filters by a collection without loading it on ordinary or batched pages", async () => {
+    const options = { where: { responses: { visible: true } } };
     await run(async (em) => {
-      const page = await read(em, 1);
-      expect(page.edges[0].node.responses.length).toBe(2);
-    });
-    await run(async (em) => {
-      const pages = await Promise.all([read(em, 1), read(em, 2)]);
-      expect(pages.map((page) => page.edges[0].node.responses.length)).toEqual([
-        2, 2,
+      const pages = await Promise.all([
+        Connection.find({ first: 1 }, options),
+        ...[1, 2].map((id) =>
+          Connection.findByParent(
+            em.getReference(Comment, fixtureId(id)),
+            "responses",
+            { first: 1 },
+            options,
+          ),
+        ),
       ]);
-      expect(sql[0]).toMatch(/join lateral/i);
+      expect(pages.map((page) => page.edges[0].node.body)).toEqual([
+        "20",
+        "10",
+        "20",
+      ]);
+      expect(
+        pages.every((page) => !page.edges[0].node.responses.isInitialized()),
+      ).toBe(true);
       expect(sql).toHaveLength(2);
+      expect(sql.some((query) => /join lateral/i.test(query))).toBe(true);
     });
   });
 
-  it("rejects an explicit populateWhere instead of silently dropping a restriction", async () => {
-    await run(async () => {
-      const options = {
-        populate: ["responses"] as const,
-        populateWhere: { responses: { visible: true } },
-      };
-      await expect(Connection.find({ first: 1 }, options)).rejects.toThrow(
-        "populateWhere",
-      );
+  it("rejects bare IDs and arrays before combining scopes or issuing SQL", async () => {
+    await run(async (em) => {
+      const parent = em.getReference(Comment, fixtureId(1));
+      for (const input of [fixtureId(10), [fixtureId(10)]]) {
+        const filter = input as never;
+        const args = { first: 1, filter };
+        const options = { where: filter };
+        const search = { query: "visible:true" };
+        await expect(
+          Connection.find(args, { where: { visible: true } }),
+        ).rejects.toThrow("object");
+        await expect(Connection.count({ filter })).rejects.toThrow("object");
+        await expect(
+          Connection.findByParent(parent, "responses", { first: 1 }, options),
+        ).rejects.toThrow("object");
+        await expect(
+          Connection.countByParent(parent, "responses", search, options),
+        ).rejects.toThrow("object");
+      }
       expect(sql).toHaveLength(0);
     });
   });
 
-  it("rejects inferred populate paths at runtime", async () => {
-    await run(async () => {
-      await expect(
-        Connection.find({ first: 1 }, { populate: ["$infer" as never] }),
-      ).rejects.toThrow("$infer");
-      expect(sql).toHaveLength(0);
-    });
-  });
   it("shares default and nullable arguments for top-level and parent pages", async () => {
     await run(async (em) => {
       const args = {
@@ -239,7 +258,7 @@ describe("connection query scope", () => {
       const pages = await Promise.all([
         Connection.find({ first: 1 }),
         Connection.find(args),
-        Connection.findByParent(a, "parent", args),
+        Connection.findByParent(a, "responses", args),
         Connection.findByParent(b, "responses", { first: 1 }),
       ]);
       expect(pages[0]).toEqual(pages[1]);
@@ -257,9 +276,9 @@ describe("connection query scope", () => {
       const b = em.getReference(Comment, fixtureId(20));
       const args = { first: 5, query: null, filter: { visible: true } };
       const counts = await Promise.all([
-        Connection.countByParent(a, "parent", args),
-        Connection.countByParent(b, "parent", { filter: { visible: true } }),
-        Connection.countByParent(b, "parent", {}),
+        Connection.countByParent(a, "responses", args),
+        Connection.countByParent(b, "responses", { filter: { visible: true } }),
+        Connection.countByParent(b, "responses", {}),
         Connection.count(args),
         Connection.count({ filter: { visible: true } }),
       ]);
@@ -268,15 +287,14 @@ describe("connection query scope", () => {
     });
   });
 
-  it("batches excluded scalars without loading the excluded column", async () => {
+  it("skips lazy scalar columns in both batched and individual reads", async () => {
     await run(async (em) => {
       const pages = await Promise.all(
         [10, 20].map((id) =>
           Connection.findByParent(
             em.getReference(Comment, fixtureId(id)),
-            "parent",
+            "responses",
             { first: 1 },
-            { exclude: ["body"] },
           ),
         ),
       );
@@ -284,35 +302,16 @@ describe("connection query scope", () => {
         fixtureId(101),
         fixtureId(201),
       ]);
-      expect(pages.every((p) => p.edges[0].node.body === undefined)).toBe(true);
+      expect(
+        pages.every((p) => p.edges[0].node.searchableBody === undefined),
+      ).toBe(true);
       expect(sql).toHaveLength(1);
-      expect(sql[0]).not.toContain('"body"');
-    });
-  });
-
-  it("keeps a hidden grouping key out of the result while batching", async () => {
-    await run(async (em) => {
-      const pages = await Promise.all(
-        [10, 20, 1, 10].map((id) =>
-          Connection.findByParent(
-            em.getReference(Comment, fixtureId(id)),
-            "parent",
-            { first: 1 },
-            { exclude: ["parent"] },
-          ),
-        ),
-      );
-      expect(pages.map((p) => p.edges[0].node.body)).toEqual([
-        "101",
-        "201",
-        "10",
-        "101",
-      ]);
-      expect(pages.every((p) => p.edges[0].node.parent === undefined)).toBe(
-        true,
-      );
+      await Connection.find({ first: 2 });
       expect(sql).toHaveLength(2);
-      expect(sql[0]).toContain("lateral");
+      for (const statement of sql) {
+        expect(statement).toContain('"body"');
+        expect(statement).not.toContain('"searchable_body"');
+      }
     });
   });
 
@@ -323,7 +322,7 @@ describe("connection query scope", () => {
         const page = (id: number, size: number) =>
           Connection.findByParent(
             em.getReference(Comment, fixtureId(id)),
-            "parent",
+            "responses",
             { [side]: size },
           );
         const calls = [
@@ -353,7 +352,7 @@ describe("connection query scope", () => {
       const page = (id: number, first: number) =>
         Connection.findByParent(
           em.getReference(Comment, fixtureId(id)),
-          "parent",
+          "responses",
           { first },
         );
       const [small, large] = await Promise.all([
@@ -467,21 +466,21 @@ describe("connection query scope", () => {
       await run(async (em) => {
         const query = { query: "visible:true" };
         const filter = { filter: { visible: true } };
-        const options = { where: { visible: true } };
+        const options = { where: { visible: true }, populate: ["responses"] };
         const a = em.getReference(Comment, fixtureId(10));
         const b = em.getReference(Comment, fixtureId(20));
         const [pages, counts] = await Promise.all([
           Promise.all([
-            Connection.findByParent(a, "parent", { first: 1, ...query }),
-            Connection.findByParent(b, "parent", { first: 1, ...filter }),
-            Connection.findByParent(a, "parent", { first: 1 }, options),
-            Connection.findByParent(b, "parent", { first: 1, ...query }),
+            Connection.findByParent(a, "responses", { first: 1, ...query }),
+            Connection.findByParent(b, "responses", { first: 1, ...filter }),
+            Connection.findByParent(a, "responses", { first: 1 }, options),
+            Connection.findByParent(b, "responses", { first: 1, ...query }),
           ]),
           Promise.all([
-            Connection.countByParent(a, "parent", filter),
-            Connection.countByParent(b, "parent", {}, options),
-            Connection.countByParent(a, "parent", query),
-            Connection.countByParent(b, "parent", query),
+            Connection.countByParent(a, "responses", filter),
+            Connection.countByParent(b, "responses", {}, options),
+            Connection.countByParent(a, "responses", query),
+            Connection.countByParent(b, "responses", query),
           ]),
         ]);
         const bodies = pages.map((p) => p.edges[0].node.body);

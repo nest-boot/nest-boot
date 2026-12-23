@@ -352,7 +352,7 @@ describe("system account and API-key lifecycle", () => {
     });
     const original = await orm.em
       .fork()
-      .findOneOrFail(ApiKey, issued.entity.id);
+      .findOneOrFail(ApiKey, issued.entity.id, { populate: ["key"] });
     const first = orm.em.fork();
     const second = orm.em.fork();
     const snapshots = await Promise.all([
@@ -383,7 +383,9 @@ describe("system account and API-key lifecycle", () => {
         }),
       ).rejects.toThrow("API key is revoked");
     });
-    const updated = await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id);
+    const updated = await orm.em
+      .fork()
+      .findOneOrFail(ApiKey, issued.entity.id, { populate: ["key"] });
     expect(updated).toMatchObject({
       name: original.name,
       key: original.key,

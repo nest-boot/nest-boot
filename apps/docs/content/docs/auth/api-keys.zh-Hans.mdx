@@ -83,6 +83,7 @@ curl https://api.example.com/graphql \
 API Key **不提供单条物理删除变更**，也**不支持吊销后重新启用**：
 
 - 调用 `userApiKeyRevoke(id)`、`workspaceApiKeyRevoke(id)` 或 `systemApiKeyRevoke(id)` 会幂等地写入 `revokedAt`、`revokedBy`、`lastModifiedAt` 与 `lastModifiedBy`。
+- 密钥管理接口查询、更新和吊销 API Key 时忽略密钥实体的 MikroORM 过滤器。访问范围由授权检查、显式查询条件和适用的 RLS 策略决定。
 - 一旦进入已吊销状态，认证请求会立即失败（`API key is revoked`）且不再更新 `lastUsedAt`，任何后续 `*ApiKeyUpdate` 修改操作也会抛出 `BadRequestException("API key is revoked")`。
 - 如需在不永久作废单把密钥的前提下临时停用某个 `SystemAccount` 名下的所有未吊销密钥，可调用 `systemAccountUpdate(id, input: { enabled: false })`（重新设为 `enabled: true` 时会校验操作管理员仍具备该账号的全部权限）。
 - 已吊销密钥的完整审计元数据（`createdBy`、`lastModifiedBy`、`revokedBy`、`lastUsedAt`、`revokedAt`）会保留在分页列表中供安全审计查询，仅在所属 `User`、`WorkspaceMember`、`Workspace` 或 `SystemAccount` 被删除时通过数据库 `ON DELETE CASCADE` 级联物理清除。

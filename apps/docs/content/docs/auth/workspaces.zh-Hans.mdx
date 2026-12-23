@@ -153,15 +153,15 @@ mutation WorkspaceInvitationAccept($id: ID!) {
 
 ### `WorkspaceService`
 
-| 方法                                          | 签名                                                                                             | 说明                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                                        | 校验读取权限并返回当前活跃工作区；未选择时返回 `null`。         |
-| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                                   | 按 ID 或 slug 查找 `user` 拥有 `ACTIVE` 成员身份的工作区。      |
-| `getWorkspaceConnectionByUser`                | `(user: User, args: ConnectionArgsInterface<Workspace>) => Promise<ConnectionResult<Workspace>>` | 游标分页查询当前会话用户已加入的工作区。                        |
-| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                                 | 检查工作区 `slug` 是否已被占用（需 `workspace:create`）。       |
-| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                              | 原子创建 `Workspace` 及初始 `ACTIVE` 所有者 `WorkspaceMember`。 |
-| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>`          | 更新目标工作区的 `name`、`slug`、`language` 或 `timezone`。     |
-| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                         | 永久删除目标工作区并级联清理租户资源。                          |
+| 方法                                          | 签名                                                                                    | 说明                                                            |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                               | 校验读取权限并返回当前活跃工作区；未选择时返回 `null`。         |
+| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                          | 按 ID 或 slug 查找 `user` 拥有 `ACTIVE` 成员身份的工作区。      |
+| `getWorkspaceConnectionByUser`                | `(user: User, args: WorkspaceConnectionArgs) => Promise<ConnectionResult<Workspace>>`   | 游标分页查询当前会话用户已加入的工作区。                        |
+| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                        | 检查工作区 `slug` 是否已被占用（需 `workspace:create`）。       |
+| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                     | 原子创建 `Workspace` 及初始 `ACTIVE` 所有者 `WorkspaceMember`。 |
+| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>` | 更新目标工作区的 `name`、`slug`、`language` 或 `timezone`。     |
+| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                | 永久删除目标工作区并级联清理租户资源。                          |
 
 ### `WorkspaceMemberService`
 

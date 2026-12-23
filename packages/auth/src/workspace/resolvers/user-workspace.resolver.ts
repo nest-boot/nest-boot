@@ -1,13 +1,10 @@
 import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceConnection } from "../dtos/workspace.connection.js";
 import { WorkspaceConnectionArgs } from "../dtos/workspace-connection.args.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
 import { WorkspaceInvitationConnectionArgs } from "../dtos/workspace-invitation-connection.args.js";
-import type { Workspace } from "../entities/workspace.entity.js";
-import type { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceService } from "../services/workspace.service.js";
 import { WorkspaceInvitationService } from "../services/workspace-invitation.service.js";
 
@@ -36,7 +33,7 @@ export class UserWorkspaceResolver {
   async workspaces(
     @Parent() user: User,
     @Args({ type: () => WorkspaceConnectionArgs })
-    args: ConnectionArgsInterface<Workspace>,
+    args: WorkspaceConnectionArgs,
   ) {
     return await this.workspaceService.getWorkspaceConnectionByUser(user, args);
   }
@@ -54,7 +51,7 @@ export class UserWorkspaceResolver {
   async invitations(
     @Parent() user: User,
     @Args({ type: () => WorkspaceInvitationConnectionArgs })
-    args: ConnectionArgsInterface<WorkspaceInvitation>,
+    args: WorkspaceInvitationConnectionArgs,
   ) {
     return await this.workspaceInvitationService.getWorkspaceInvitationConnectionByUser(
       user,

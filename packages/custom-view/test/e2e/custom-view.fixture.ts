@@ -56,7 +56,7 @@ const noteDefinition = new ConnectionBuilder(Note)
   .addField({
     field: "created_at",
     replacement: "createdAt",
-    type: "date",
+    type: "datetime",
     filterable: true,
     sortable: true,
   })

@@ -204,10 +204,10 @@ export class AuthContextService {
    */
   async adoptSession(token: string): Promise<User> {
     const data = await runAuthQuery(this.em, async () => {
-      const session = await this.sessionRepository.findOne({
-        token,
-        expiresAt: { $gt: new Date() },
-      });
+      const session = await this.sessionRepository.findOne(
+        { token, expiresAt: { $gt: new Date() } },
+        { populate: ["token"] },
+      );
       if (!session) {
         return null;
       }

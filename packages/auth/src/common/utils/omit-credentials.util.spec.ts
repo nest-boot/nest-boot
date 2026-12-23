@@ -18,12 +18,12 @@ const schema = new EntitySchema({
   properties: {
     id: { type: "integer", primary: true },
     name: { type: "string" },
-    token: { type: "string" },
-    key: { type: "string" },
-    password: { type: "string" },
-    accessToken: { type: "string" },
-    refreshToken: { type: "string" },
-    idToken: { type: "string" },
+    token: { type: "string", lazy: true, hidden: true },
+    key: { type: "string", lazy: true, hidden: true },
+    password: { type: "string", lazy: true, hidden: true },
+    accessToken: { type: "string", lazy: true, hidden: true },
+    refreshToken: { type: "string", lazy: true, hidden: true },
+    idToken: { type: "string", lazy: true, hidden: true },
   },
 });
 
@@ -56,7 +56,6 @@ describe("credential projection with a hydrated identity map", () => {
       });
       await em.persist(managed).flush();
       const queried = await em.findOneOrFail(CredentialRecord, managed.id, {
-        exclude: [...keys],
         refresh: true,
       });
       expect(queried).toBe(managed);
@@ -79,7 +78,7 @@ describe("credential projection with a hydrated identity map", () => {
       await em.flush();
       const persisted = await em
         .fork()
-        .findOneOrFail(CredentialRecord, managed.id);
+        .findOneOrFail(CredentialRecord, managed.id, { populate: keys });
       expect(persisted.name).toBe("Updated");
       for (const key of keys) {
         expect(persisted[key]).toBe(managed[key]);

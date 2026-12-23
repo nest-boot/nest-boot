@@ -196,15 +196,17 @@ query CurrentSessions {
 
 ### `SessionService` 与 `AccountService`
 
-| 方法                                            | 签名                                                                                                        | 说明                                                                          |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `SessionService.getCurrentAuthenticatedSession` | `() => Promise<AuthenticatedSession \| null>`                                                               | 从请求 Cookie 解析有效 `{ user, session }`（自动拦截封禁用户）。              |
-| `SessionService.getSessionConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Session>) => Promise<ConnectionResult<Omit<Session, "token">>>` | 游标分页查询指定用户的活跃会话（需本人会话或 `admin.session:read`）。         |
-| `SessionService.listCurrentUserSessions`        | `() => Promise<Session[]>`                                                                                  | 列出当前会话用户的全部活跃 `Session` 实体。                                   |
-| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                                          | 按 ID 吊销当前会话用户拥有的单个会话。                                        |
-| `SessionService.revokeCurrentUserOtherSessions` | `() => Promise<boolean>`                                                                                    | 吊销当前会话用户的其他所有设备会话。                                          |
-| `SessionService.revokeCurrentUserSessions`      | `() => Promise<boolean>`                                                                                    | 吊销当前会话用户的全部会话。                                                  |
-| `SessionService.revokeSession`                  | `(target: User \| string, id: string) => Promise<boolean>`                                                  | 管理员按会话 ID 吊销指定用户的单个会话（需 `admin.session:revoke`）。         |
-| `SessionService.revokeUserSessions`             | `(target: User \| string) => Promise<number>`                                                               | 管理员吊销指定用户的全部会话及其发起的模拟会话（需 `admin.session:revoke`）。 |
-| `SessionService.setSessionCookie`               | `(sessionToken: string) => Promise<void>`                                                                   | 向响应写入签名浏览器会话 Cookie，并使旧的缓存 Cookie 立即过期。               |
-| `AccountService.getAccountConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Account>) => Promise<ConnectionResult<...>>`                    | 游标分页查询当前会话用户的关联 `Account` 记录（自动剔除密钥字段）。           |
+MikroORM 默认查询和序列化时会跳过账号密码哈希、OAuth 令牌、会话令牌和 API Key 哈希。Auth 在认证时按需加载凭据。对外提供账号和会话列表时，请使用 `getAccountConnectionByUser` 和 `getSessionConnectionByUser`。
+
+| 方法                                            | 签名                                                                                             | 说明                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `SessionService.getCurrentAuthenticatedSession` | `() => Promise<AuthenticatedSession \| null>`                                                    | 从请求 Cookie 解析有效 `{ user, session }`（自动拦截封禁用户）。              |
+| `SessionService.getSessionConnectionByUser`     | `(user: User, args: SessionConnectionArgs) => Promise<ConnectionResult<Omit<Session, "token">>>` | 游标分页查询指定用户的活跃会话（需本人会话或 `admin.session:read`）。         |
+| `SessionService.listCurrentUserSessions`        | `() => Promise<Session[]>`                                                                       | 列出当前会话用户的全部活跃 `Session` 实体。                                   |
+| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                               | 按 ID 吊销当前会话用户拥有的单个会话。                                        |
+| `SessionService.revokeCurrentUserOtherSessions` | `() => Promise<boolean>`                                                                         | 吊销当前会话用户的其他所有设备会话。                                          |
+| `SessionService.revokeCurrentUserSessions`      | `() => Promise<boolean>`                                                                         | 吊销当前会话用户的全部会话。                                                  |
+| `SessionService.revokeSession`                  | `(target: User \| string, id: string) => Promise<boolean>`                                       | 管理员按会话 ID 吊销指定用户的单个会话（需 `admin.session:revoke`）。         |
+| `SessionService.revokeUserSessions`             | `(target: User \| string) => Promise<number>`                                                    | 管理员吊销指定用户的全部会话及其发起的模拟会话（需 `admin.session:revoke`）。 |
+| `SessionService.setSessionCookie`               | `(sessionToken: string) => Promise<void>`                                                        | 向响应写入签名浏览器会话 Cookie，并使旧的缓存 Cookie 立即过期。               |
+| `AccountService.getAccountConnectionByUser`     | `(user: User, args: AccountConnectionArgs) => Promise<ConnectionResult<...>>`                    | 游标分页查询当前会话用户的关联 `Account` 记录（自动剔除密钥字段）。           |

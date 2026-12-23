@@ -266,7 +266,7 @@ describe("SessionService", () => {
       {
         token: "session-token",
       },
-      undefined,
+      { populate: ["token"] },
     );
     expect("api" in service).toBe(false);
   });
@@ -453,7 +453,7 @@ describe("SessionService", () => {
       {
         token: { $in: ["session-2", "missing", "session-1"] },
       },
-      undefined,
+      { populate: ["token"] },
     );
   });
   it("uses its injected manager without changing the infrastructure's RLS context", async () => {

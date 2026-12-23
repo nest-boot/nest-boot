@@ -46,13 +46,13 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
   })
   .addField({
     field: "started_at",
-    type: "date",
+    type: "datetime",
     replacement: "startedAt",
     sortable: true,
   })
   .addField({
     field: "created_at",
-    type: "date",
+    type: "datetime",
     replacement: "createdAt",
     sortable: true,
   })
@@ -63,9 +63,10 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
 
 - **`filterable` (default `true`)**: Supports `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$and`, `$or`, `$not`, `$regex`, `$fulltext`, `$prefix`, `$contains`, `$overlap`, `$between`. Pass `filterable: false` on sort-only fields.
 - **`searchable` & `fulltext`**: `searchable: true` (string fields only) enables `search-syntax` clauses in the `query` argument (for example `query: "crash status_type:STARTED"`). Pair with `fulltext: "searchableText"` (backed by `@SearchableProperty` on the entity) so both `query` and `$fulltext` automatically tokenize terms via `@nest-boot/database`'s `tokenizer`.
-- **`type: "date"` whole-day expansion**: Date-only strings (`"2026-12-08"`) in `filter` expand to the caller's full local day using the `X-Timezone-Offset` HTTP header (integer minutes `UTC - local` in `[-840, 840]`, e.g. `-480` for `UTC+8`, defaulting to `0`). Full ISO timestamps remain exact instants.
+- Use `type: "date"` for PostgreSQL calendar dates (`YYYY-MM-DD` strings) and `type: "datetime"` for timestamps (`Date`). For scalar fields, `query: "due_date:>=-1d"` and `filter: { due_date: { $gte: "-1d" } }` use PostgreSQL `now()`. On dates, `-1d` means yesterday. On timestamps it means 24 hours ago. For timestamps, `query` also accepts `YYYY` or `YYYY-MM`. Connection expands days in both inputs to [local midnight, next midnight) using `X-Timezone-Offset` (integer minutes `UTC - local` in `[-840, 840]`, e.g. `-480` for `UTC+8`, defaulting to `0`). Both inputs apply that offset to local timestamps and honor explicit zones.
+- Prefer a string `replacement` for aliases. Forward temporal callback operands unchanged, including SQL fragments. A timestamp day produces both `$gte` and `$lt` comparisons.
 - The cursor decoder accepts any string ID and preserves case. It validates the cursor structure and sort value for the requested order.
-- Use `sortable: true` with an entity field or a to-one path such as `replacement: "author.name"`. Callback replacements are filter-only. Hiding the last sort key removes `orderBy` from the schema and leaves ID-descending pagination.
+- Use `sortable: true` only on persisted, non-lazy scalar fields of the connection entity. Match `type` to the target property. Keep sortable `Date` columns at millisecond precision or coarser, e.g. `timestamptz(3)`. Chain `addField()` calls and use the generated args DTO in services to retain sort key checks. Schema startup validates the final ORM mappings. Relation paths and callbacks are filter-only. Hiding the last sort key removes `orderBy` from the schema and leaves ID-descending pagination.
 
 ## 2. Create Concrete DTO Subclasses (`dtos/`)
 
@@ -102,9 +103,13 @@ export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 
 ## 3. Query in services
 
-Use `find` and `count` for top-level lists. Include the authenticated workspace ID in `where` even with RLS. Run compatible reads concurrently. Batching compares the combined `where` and groups parent IDs separately. Filters containing a `QueryBuilder` subquery run separately. Page filters do not restrict populated collections (`PopulateHint.ALL`). Use `findByParent` for filtered collections.
+Use `find` and `count` for top-level lists. Include the authenticated workspace ID in `where` even with RLS. Run compatible reads concurrently. Batching compares the combined `where` and groups parent IDs separately. Filters containing a `QueryBuilder` subquery run separately.
 
-Use `IssueHistoryConnection.findByParent(issue, "source", args, { where: { workspace: workspaceId } })` for nested pages. Pass the node’s `@ManyToOne` field or the parent’s `@OneToMany` / `@ManyToMany` collection (e.g. `IssueLabelConnection.findByParent(issue, "labels", args, options)`). Keep authorization constraints in `where`. Use `countByParent` with the same scope. Compatible reads batch per operation, with independent limits per parent.
+Use `ObjectQuery<Entity>` for `where`, programmatic `filter` and replacement results. Write `{ id }` or `{ id: { $in: ids } }`.
+
+`find` and `findByParent` accept only `where`, `refresh`, `disableIdentityMap` and `lockMode`. Counts accept only `where`. Extra options are ignored at runtime. Enforce row visibility in `where` or RLS because counts skip per-node checks. Load relations with [DataLoader](inputs-enums-and-relations.md) or call `repository.populate` once on the page nodes before per-node authorization.
+
+For nested pages and counts, pass the parent's `@OneToMany` or `@ManyToMany` collection name to `findByParent` and `countByParent`, e.g. `IssueCommentConnection.findByParent(issue, "comments", args, { where: { workspace: workspaceId } })`. Both apply the collection's `where` alongside service and client conditions. Connection reads disable automatic population and ORM filters (`populate: false`, `filters: false`). Cross-table `where` conditions still apply. Express visibility in `where` and RLS. Compatible reads batch per operation with independent limits per parent.
 
 Static methods use the active transaction or request `EntityManager`. Expose pages and counts separately.
 
@@ -127,10 +132,7 @@ export class IssueService {
           direction: OrderDirection.ASC,
         },
       },
-      {
-        where: { workspace: workspaceId },
-        populate: ["status", "project"],
-      },
+      { where: { workspace: workspaceId } },
     );
   }
 

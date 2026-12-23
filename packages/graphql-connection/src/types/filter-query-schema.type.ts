@@ -1,9 +1,10 @@
-import { FilterQuerySchemaBuilder } from "mikro-orm-filter-query-schema";
+import type { ObjectQuery } from "@mikro-orm/core";
+import type { ZodType } from "zod";
 
 /**
- * The Zod schema type returned by FilterQuerySchemaBuilder.
- * @template Entity - The entity type for the filter
+ * Validates connection filters and maps public fields to entity predicates.
+ * @template Entity - The filtered entity.
  */
-export type FilterQuerySchema<Entity extends object> = ReturnType<
-  FilterQuerySchemaBuilder<Entity>["build"]
+export type FilterQuerySchema<Entity extends object> = ZodType<
+  ObjectQuery<Entity>
 >;

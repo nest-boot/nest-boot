@@ -42,28 +42,28 @@ export function createApiKeyConnection(entity: Type<ApiKey>) {
     .addField({
       field: "revoked_at",
       replacement: "revokedAt",
-      type: "date",
+      type: "datetime",
       filterable: true,
       sortable: true,
     })
     .addField({
       field: "last_modified_at",
       replacement: "lastModifiedAt",
-      type: "date",
+      type: "datetime",
       filterable: true,
       sortable: true,
     })
     .addField({
       field: "last_used_at",
       replacement: "lastUsedAt",
-      type: "date",
+      type: "datetime",
       filterable: true,
       sortable: true,
     })
     .addField({
       field: "created_at",
       replacement: "createdAt",
-      type: "date",
+      type: "datetime",
       filterable: true,
       sortable: true,
     })
