@@ -256,11 +256,13 @@ Every field registered on `ConnectionBuilder` is filterable by default (`filtera
 | `$regex`    | `string`                                                     | String pattern                                  | Regular expression match validated for safety before execution.                                           |
 | `$fulltext` | `string` (requires `fulltext: true` or `fulltext: "<prop>"`) | Search string                                   | Tokenizes input via `@nest-boot/database`'s `tokenizer` and runs a PostgreSQL `tsvector` full-text match. |
 | `$prefix`   | `string`                                                     | Non-empty string                                | Case-sensitive prefix match (`LIKE 'prefix%'` with wildcards escaped).                                    |
-| `$contains` | Array fields (`array: true`) or `string`                     | Array / substring                               | Array containment (`@>`) on array fields or substring match on strings.                                   |
-| `$overlap`  | Array fields (`array: true`)                                 | Non-empty array                                 | Matches rows whose array column shares at least one element (`&&`).                                       |
+| `$contains` | Array fields (`array: true`)                                 | Array                                           | The array column contains all supplied elements (`@>`).                                                   |
+| `$overlap`  | Array fields (`array: true`)                                 | Array                                           | The array column shares at least one element with the supplied array (`&&`).                              |
 | `$and`      | Logical root / group                                         | Array of filter objects                         | Logical conjunction—every nested filter object must match.                                                |
 | `$or`       | Logical root / group                                         | Array of filter objects (up to `maxOrBranches`) | Logical disjunction—at least one branch must match.                                                       |
 | `$not`      | Logical root / group                                         | Filter object                                   | Negates the nested filter predicate (`NOT (...)`).                                                        |
+
+Only `string`, `number` and `boolean` fields support `array: true`. For scalar `date` and `datetime` fields, use `$in`, `$nin` or `$between` to compare multiple values.
 
 Raw SQL predicates returned by filter callbacks contribute to query cost like named fields. Lists are priced by item count.
 

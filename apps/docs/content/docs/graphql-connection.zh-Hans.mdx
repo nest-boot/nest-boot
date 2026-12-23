@@ -256,11 +256,13 @@ export class IssueResolver {
 | `$regex`    | `string`                                                    | 正则字符串                           | 经过安全校验的正则表达式匹配。                                                            |
 | `$fulltext` | `string`（需配置 `fulltext: true` 或 `fulltext: "<prop>"`） | 检索关键词字符串                     | 自动调用 `@nest-boot/database` 的 `tokenizer` 分词并执行 PostgreSQL `tsvector` 全文检索。 |
 | `$prefix`   | `string`                                                    | 非空字符串                           | 区分大小写的前缀匹配（自动转义通配符的 `LIKE 'prefix%'`）。                               |
-| `$contains` | 数组字段（`array: true`）或 `string`                        | 数组 / 子串                          | 数组列包含关系（`@>`）或字符串子串包含匹配。                                              |
-| `$overlap`  | 数组字段（`array: true`）                                   | 非空数组                             | 数组列与给定数组存在至少一个交集元素（`&&`）。                                            |
+| `$contains` | 数组字段（`array: true`）                                   | 数组                                 | 数组列包含给定的所有元素（`@>`）。                                                        |
+| `$overlap`  | 数组字段（`array: true`）                                   | 数组                                 | 数组列与给定数组存在至少一个交集元素（`&&`）。                                            |
 | `$and`      | 逻辑根 / 分组                                               | 过滤对象数组                         | 逻辑与——组内所有子条件必须同时满足。                                                      |
 | `$or`       | 逻辑根 / 分组                                               | 过滤对象数组（上限 `maxOrBranches`） | 逻辑或——组内至少满足一个分支条件。                                                        |
 | `$not`      | 逻辑根 / 分组                                               | 过滤对象                             | 对嵌套条件取逻辑非（`NOT (...)`）。                                                       |
+
+只有 `string`、`number` 和 `boolean` 字段支持 `array: true`。`date` 和 `datetime` 字段保持标量类型，可用 `$in`、`$nin` 或 `$between` 比较多个值。
 
 查询成本包含回调返回的原生 SQL 条件。它们与普通字段按同一规则计费，列表按元素数量计费。
 
