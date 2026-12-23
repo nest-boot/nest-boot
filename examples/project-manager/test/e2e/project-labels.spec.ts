@@ -80,6 +80,25 @@ describe('Project labels (e2e)', () => {
       { node: { id: other.id, labels: { edges: [] } } },
     ]);
 
+    const shared = await gql(addLabels, {
+      ...scope,
+      variables: { projectId: other.id, labelIdsToAdd: [labelId] },
+    });
+    expectNoGraphQLErrors(shared);
+    const both = await gql(listProjects, scope);
+    expectNoGraphQLErrors(both);
+    expect(both.body.data.projects.edges).toEqual([
+      {
+        node: { id: other.id, labels: { edges: [{ node: { id: labelId } }] } },
+      },
+      {
+        node: {
+          id: platform.id,
+          labels: { edges: [{ node: { id: labelId } }] },
+        },
+      },
+    ]);
+
     const updated = await gql(
       `mutation ($id: ID!) {
         projectLabelUpdate(id: $id, input: { name: "Infrastructure", description: "Work on shared systems" }) { name description }

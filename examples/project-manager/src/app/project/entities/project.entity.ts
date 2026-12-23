@@ -1,10 +1,10 @@
-import { Collection, type EntityName, type Ref, t } from '@mikro-orm/core';
+import { Collection, type Ref, t } from '@mikro-orm/core';
 import {
   Check,
   Entity,
   Index,
+  ManyToMany,
   ManyToOne,
-  OneToMany,
   Property,
 } from '@mikro-orm/decorators/legacy';
 import {
@@ -25,7 +25,7 @@ import {
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
-import type { ProjectLabelAssignment } from '@/app/project-label/entities/project-label-assignment.entity.js';
+import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
 @ObjectType({
@@ -92,13 +92,25 @@ export class Project extends mixinCustomFields(
   })
   leader: Ref<WorkspaceMember> | null = null;
 
-  @OneToMany(
-    () =>
-      'ProjectLabelAssignment' as unknown as EntityName<ProjectLabelAssignment>,
-    (assignment) => assignment.project,
-    { hidden: true },
-  )
-  labelAssignments = new Collection<ProjectLabelAssignment>(this);
+  @ManyToMany({
+    entity: () => ProjectLabel,
+    pivotTable: 'project_label_assignment',
+    index: true,
+    joinColumn: 'project_id',
+    inverseJoinColumn: 'label_id',
+    hidden: true,
+  })
+  labels = new Collection<ProjectLabel>(this);
+
+  @ManyToMany({
+    entity: () => WorkspaceMember,
+    pivotTable: 'project_member',
+    index: true,
+    joinColumn: 'project_id',
+    inverseJoinColumn: 'member_id',
+    hidden: true,
+  })
+  members = new Collection<WorkspaceMember>(this);
 
   @SearchableProperty({
     properties: ['name', 'description'],

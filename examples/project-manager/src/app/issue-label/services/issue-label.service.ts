@@ -1,7 +1,6 @@
 import {
   EntityManager,
   LockMode,
-  raw,
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
@@ -24,14 +23,12 @@ import type { IssueLabelCreateInput } from '../dtos/issue-label-create.input.js'
 import type { IssueLabelUpdateInput } from '../dtos/issue-label-update.input.js';
 import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
-import { IssueLabelAssignmentRepository } from '../repositories/issue-label-assignment.repository.js';
 
 @Injectable()
 export class IssueLabelService {
   constructor(
     private readonly em: EntityManager,
     private readonly issueLabelRepository: IssueLabelRepository,
-    private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
   ) {}
 
   @PreAuthorize('read', IssueLabel)
@@ -40,29 +37,23 @@ export class IssueLabelService {
     args: IssueLabelConnectionArgs,
     issue?: Issue,
   ) {
-    const { id } = requireWorkspace(workspace);
-    const links = issue
-      ? this.issueLabelAssignmentRepository
-          .createQueryBuilder()
-          .select(raw('label_id'))
-          .where({ workspace: id, issue: { id: issue.id, workspace: id } })
-          .toRaw()
-      : null;
-    return await IssueLabelConnection.find(
-      {
-        ...args,
-        orderBy: args.orderBy ?? {
-          field: 'name',
-          direction: OrderDirection.ASC,
-        },
+    const { id } = requireWorkspace(workspace, issue);
+    const pageArgs = {
+      ...args,
+      orderBy: args.orderBy ?? {
+        field: 'name' as const,
+        direction: OrderDirection.ASC,
       },
-      {
-        where: {
-          workspace: id,
-          ...(links && { id: { $in: links } }),
-        },
-      },
-    );
+    };
+    const options = { where: { workspace: id } };
+    return issue
+      ? await IssueLabelConnection.findByParent(
+          issue,
+          'labels',
+          pageArgs,
+          options,
+        )
+      : await IssueLabelConnection.find(pageArgs, options);
   }
 
   @PreAuthorize('read', IssueLabel)
@@ -132,11 +123,8 @@ export class IssueLabelService {
     }
     authorize('read', IssueLabel);
     const workspace = issue.workspace.id;
-    const links = await this.issueLabelAssignmentRepository.find({
-      workspace,
-      issue: { id: issue.id, workspace },
-    });
-    const { add, remove } = resolveLabelChanges(links, toAdd, toRemove);
+    const existing = await issue.labels.loadItems({ ref: true });
+    const { add, remove } = resolveLabelChanges(existing, toAdd, toRemove);
     if (add.length) {
       const labels = await this.issueLabelRepository.find(
         { id: { $in: add }, workspace },
@@ -147,19 +135,9 @@ export class IssueLabelService {
           'A label is unavailable in this workspace',
         );
       }
-      for (const label of labels) {
-        this.em.persist(
-          this.issueLabelAssignmentRepository.create({
-            workspace,
-            issue,
-            label,
-          }),
-        );
-      }
+      issue.labels.add(labels);
     }
-    for (const link of remove) {
-      this.em.remove(link);
-    }
+    issue.labels.remove(remove);
   }
 
   private async findForWrite(workspaceId: string, id: string) {

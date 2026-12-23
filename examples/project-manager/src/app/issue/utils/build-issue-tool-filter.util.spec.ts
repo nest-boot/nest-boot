@@ -37,7 +37,7 @@ describe('buildIssueToolFilter', () => {
       assignee: { id: { $eq: null } },
       project: { id: { $eq: projectId } },
       parent: { id: { $eq: parentId } },
-      labelAssignments: { $some: { label: { id: labelId } } },
+      labels: { $some: { id: labelId } },
       createdBy: { id: { $eq: createdById } },
       priority: { $eq: 2 },
       estimate: { $eq: 5 },
@@ -54,7 +54,7 @@ describe('buildIssueToolFilter', () => {
       assignee: { id: { $eq: assigneeId } },
       project: { id: { $eq: null } },
       parent: { id: { $eq: null } },
-      labelAssignments: { $none: {} },
+      labels: { $none: {} },
       estimate: { $eq: null },
     });
   });

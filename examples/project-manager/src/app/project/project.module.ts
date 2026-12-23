@@ -17,7 +17,6 @@ import { Project } from './entities/project.entity.js';
 import { ProjectDescriptionFile } from './entities/project-description-file.entity.js';
 import { ProjectHistory } from './entities/project-history.entity.js';
 import { ProjectRepository } from './repositories/project.repository.js';
-import { ProjectMemberRepository } from './repositories/project-member.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
 import { ProjectHistoryResolver } from './resolvers/project-history.resolver.js';
 import { ProjectRetentionScheduler } from './schedulers/project-retention.scheduler.js';
@@ -49,6 +48,7 @@ const tools = [
 @Module({
   imports: [
     DatabaseModule,
+    GraphQLConnectionModule,
     HistoryModule.forFeature([ProjectHistory]),
     CustomFieldModule.forFeature([Project]),
     CustomViewModule.forFeature([ProjectConnection]),
@@ -56,13 +56,11 @@ const tools = [
     ProjectLabelModule,
     FileMarkdownModule,
     AuthModule,
-    GraphQLConnectionModule,
     ProjectStatusModule,
     ScheduleModule,
   ],
   providers: [
     ProjectRepository,
-    ProjectMemberRepository,
     ProjectService,
     ProjectMemberService,
     ProjectHistoryService,
