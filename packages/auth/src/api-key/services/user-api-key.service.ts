@@ -4,10 +4,8 @@ import {
   ref,
   Reference,
 } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import {
@@ -128,9 +126,7 @@ export class UserApiKeyService {
     assertCurrentUser(user);
     authorize("read", UserApiKey);
     const where = this.getOwnedListFilter(user);
-    const connection = await new ConnectionManager(
-      this.em as SqlEntityManager,
-    ).find(UserApiKeyConnection, args, {
+    const connection = await UserApiKeyConnection.find(args, {
       where,
       exclude: ["key"],
     });

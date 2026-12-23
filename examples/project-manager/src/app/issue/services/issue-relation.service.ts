@@ -1,9 +1,6 @@
 import { EntityManager, LockMode } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
   ConflictException,
@@ -38,7 +35,6 @@ export class IssueRelationService {
     private readonly issueRepository: IssueRepository,
     private readonly issueRelationRepository: IssueRelationRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
-    private readonly cm: ConnectionManager,
     private readonly issueStatusService: IssueStatusService,
   ) {}
 
@@ -51,8 +47,7 @@ export class IssueRelationService {
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
     assertValidIssueRelationFilter(args.filter, args.query);
-    return await this.cm.find(
-      IssueRelationConnection,
+    return await IssueRelationConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

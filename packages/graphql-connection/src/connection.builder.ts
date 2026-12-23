@@ -41,11 +41,8 @@ import {
  *   })
  *   .build();
  *
- * // Use in resolver
- * @Query(() => Connection)
- * async users(@Args() args: typeof ConnectionArgs) {
- *   return this.connectionManager.find(Connection, args);
- * }
+ * // In a domain service
+ * const page = await Connection.find({ first: 10 });
  * ```
  * @example With custom filter options
  * ```typescript

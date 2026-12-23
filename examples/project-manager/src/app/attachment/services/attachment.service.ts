@@ -5,10 +5,7 @@ import {
   WorkspaceFile,
   WorkspaceFileService,
 } from '@nest-boot/file';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
   Injectable,
@@ -41,7 +38,6 @@ const newestFirst = {
 export class AttachmentService {
   constructor(
     private readonly em: EntityManager,
-    private readonly cm: ConnectionManager,
     private readonly issueAttachmentRepository: IssueAttachmentRepository,
     private readonly projectAttachmentRepository: ProjectAttachmentRepository,
     private readonly issueService: IssueService,
@@ -67,13 +63,13 @@ export class AttachmentService {
   ) {
     const current = requireWorkspace(workspace);
     authorize('read', issue);
-    return await this.cm.find(
-      IssueAttachmentConnection,
+    return await IssueAttachmentConnection.findByParent(
+      issue,
+      'issue',
       { ...args, orderBy: args.orderBy ?? newestFirst },
       {
         where: {
           workspace: current.id,
-          issue: issue.id,
           file: { status: FileStatus.READY },
         },
       },
@@ -88,13 +84,13 @@ export class AttachmentService {
   ) {
     const current = requireWorkspace(workspace);
     authorize('read', project);
-    return await this.cm.find(
-      ProjectAttachmentConnection,
+    return await ProjectAttachmentConnection.findByParent(
+      project,
+      'project',
       { ...args, orderBy: args.orderBy ?? newestFirst },
       {
         where: {
           workspace: current.id,
-          project: project.id,
           file: { status: FileStatus.READY },
         },
       },

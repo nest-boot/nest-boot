@@ -250,7 +250,7 @@ export class IssueCreateInput {
 
 在 `@nest-boot/eslint/app` 架构分层中，Resolver 仅作为传输入口层（Entry）：
 
-- Resolver **绝不**直接注入 `*Repository`、`EntityManager` 或 `ConnectionManager`——所有数据读写与分页查询均委托给领域 Service。
+- Resolver **绝不**直接注入 `*Repository` 或 `EntityManager`——所有数据读写与分页查询均委托给领域 Service。
 - MikroORM 对一关联在实体上声明为不带 `@Field` 的 `Ref<T>`（`ref: true`），并在 `@Resolver(() => Entity)` 中通过 `@ResolveField` 暴露。调用 `await issue.project.load({ dataloader: true })` 会将同一列表页中多个节点的关联加载自动合并为单条 `WHERE id IN (...)` 查询，彻底消除 N+1 问题：
 
 ```typescript title="src/app/issue/resolvers/issue.resolver.ts"

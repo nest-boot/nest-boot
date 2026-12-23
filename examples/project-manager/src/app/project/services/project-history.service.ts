@@ -1,8 +1,5 @@
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
@@ -14,8 +11,6 @@ import { ProjectHistory } from '../entities/project-history.entity.js';
 
 @Injectable()
 export class ProjectHistoryService {
-  constructor(private readonly cm: ConnectionManager) {}
-
   @PreAuthorize('read', ProjectHistory)
   async list(
     workspace: Workspace | null,
@@ -26,8 +21,9 @@ export class ProjectHistoryService {
     if (project.workspace.id !== id) {
       throw new NotFoundException('Project not found');
     }
-    const page = await this.cm.find(
-      ProjectHistoryConnection,
+    const page = await ProjectHistoryConnection.findByParent(
+      project,
+      'source',
       {
         ...args,
         orderBy: args.orderBy ?? {
@@ -35,7 +31,7 @@ export class ProjectHistoryService {
           direction: OrderDirection.DESC,
         },
       },
-      { where: { workspace: id, source: project.id } },
+      { where: { workspace: id } },
     );
     for (const { node } of page.edges) {
       authorize('read', node);

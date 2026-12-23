@@ -1,10 +1,15 @@
-import type { FilterQuery, FindOptions } from "@mikro-orm/core";
+import type {
+  AutoPath,
+  FilterQuery,
+  FindOptions,
+  PopulatePath,
+} from "@mikro-orm/core";
 
 /**
- * Options for the ConnectionManager.find method.
+ * Options for generated connection pages.
  *
- * Extends MikroORM FindOptions but excludes pagination-related options
- * (limit, offset, orderBy) which are handled by the connection arguments.
+ * Connections control pagination and always populate relations independently
+ * of the page filter.
  * @template Entity - The entity type being queried
  * @template Hint - Type hints for population
  * @template Fields - Fields to select
@@ -17,8 +22,13 @@ export interface ConnectionFindOptions<
   Excludes extends string = never,
 > extends Omit<
   FindOptions<Entity, Hint, Fields, Excludes>,
-  "limit" | "offset" | "orderBy"
+  "limit" | "offset" | "orderBy" | "populateWhere" | "populate"
 > {
+  /** Explicit relation paths or all relations. */
+  populate?:
+    | readonly Exclude<AutoPath<Entity, Hint, `${PopulatePath}`>, "$infer">[]
+    | false;
+
   /**
    * Additional filter query to apply to the connection query.
    * This is merged with any filters from the connection arguments.

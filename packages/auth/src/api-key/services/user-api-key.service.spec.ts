@@ -1,5 +1,4 @@
 import { ref } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -122,7 +121,7 @@ describe("API-key management", () => {
 
           pageInfo: { hasNextPage: true, endCursor: "cursor" },
         };
-        vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+        vi.spyOn(UserApiKeyConnection, "find").mockResolvedValue(
           result as never,
         );
         const read = () => service.getUserApiKeyConnection(user, { first: 1 });
@@ -377,7 +376,7 @@ describe("API-key management", () => {
         vi.mocked(authorization.assertCurrentUser).mockRestore();
         RequestContext.set(User, createTestUser());
         const otherUser = Object.assign(createTestUser(), { id: "user-2" });
-        const find = vi.spyOn(ConnectionManager.prototype, "find");
+        const find = vi.spyOn(UserApiKeyConnection, "find");
         await expect(
           service.getUserApiKeyConnection(otherUser, { first: 10 }),
         ).rejects.toBeInstanceOf(ForbiddenException);
@@ -570,11 +569,10 @@ describe("API-key management", () => {
           }),
         );
         const find = vi
-          .spyOn(ConnectionManager.prototype, "find")
+          .spyOn(UserApiKeyConnection, "find")
           .mockResolvedValue({ edges: [], pageInfo: {} } as never);
         await service.getUserApiKeyConnection(user, { first: 10 });
         expect(find).toHaveBeenCalledWith(
-          UserApiKeyConnection,
           { first: 10 },
           {
             where: {

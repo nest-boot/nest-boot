@@ -25,7 +25,6 @@ import {
   type ConnectionArgsInterface,
   ConnectionBuilder,
   type ConnectionBuildResult,
-  ConnectionManager,
   type ConnectionResult,
   GraphQLConnectionModule,
   OrderDirection,
@@ -79,7 +78,7 @@ const IndexedRecordSchema = new EntitySchema({
 
 let sharedModule: TestingModule | undefined;
 let orm: MikroORM<PgliteDriver> | undefined;
-let sharedManager: ConnectionManager | undefined;
+
 let sharedPglite: unknown;
 beforeAll(async () => {
   const compiled = await Test.createTestingModule({
@@ -116,7 +115,6 @@ beforeAll(async () => {
     ).getNativeClient();
     sharedModule = compiled;
     orm = initialized;
-    sharedManager = compiled.get(ConnectionManager);
   } catch (error) {
     await compiled.close();
     throw error;
@@ -140,17 +138,11 @@ async function createModule({
 }: ConnectionBuildResult<Book>) {
   @Resolver()
   class BookResolver {
-    constructor(private readonly cm: ConnectionManager) {}
-
     @Query(() => Connection)
     books(
       @Args({ type: () => ConnectionArgs }) args: ConnectionArgsInterface<Book>,
     ) {
-      return this.cm.find(
-        Connection,
-        args,
-        args.first ? { fields: ["id"] } : undefined,
-      );
+      return Connection.find(args, args.first ? { fields: ["id"] } : undefined);
     }
   }
 
@@ -316,8 +308,8 @@ it("paginates createdAt ties across page sizes and directions with an inclusive 
       sortable: true,
     })
     .build();
-  assert(sharedModule && sharedManager);
-  const manager = sharedManager;
+  assert(sharedModule);
+
   const moduleRef = sharedModule.get(ModuleRef);
   const execute = vi.spyOn(conn, "execute");
   const ascendingIds = [1, 2, 3, 4, 5, 6].map(fixtureId);
@@ -344,8 +336,7 @@ it("paginates createdAt ties across page sizes and directions with an inclusive 
               for (let page = 0; hasMore && page < 10; page++) {
                 em.clear();
                 execute.mockClear();
-                const result = await manager.find(
-                  Connection,
+                const result = await Connection.find(
                   {
                     ...(backward
                       ? { last: pageSize, before: cursor }
@@ -435,8 +426,8 @@ it("verifies generalized root-field cursor bounds against PostgreSQL with fast-c
       sortable: true,
     })
     .build();
-  assert(sharedModule && sharedManager);
-  const manager = sharedManager;
+  assert(sharedModule);
+
   const moduleRef = sharedModule.get(ModuleRef);
   const conn = em.getConnection();
   const execute = vi.spyOn(conn, "execute");
@@ -521,8 +512,7 @@ it("verifies generalized root-field cursor bounds against PostgreSQL with fast-c
               for (let step = 0; step < maxSteps; step++) {
                 em.clear();
                 execute.mockClear();
-                const result = await manager.find(
-                  Connection,
+                const result = await Connection.find(
                   {
                     ...(backward
                       ? { last: pageSize, before: cursor }

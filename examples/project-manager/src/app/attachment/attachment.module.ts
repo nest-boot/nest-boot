@@ -19,8 +19,8 @@ import { AttachmentService } from './services/attachment.service.js';
 @Module({
   imports: [
     DatabaseModule,
-    FileModule.forFeature([IssueAttachment, ProjectAttachment]),
     GraphQLConnectionModule,
+    FileModule.forFeature([IssueAttachment, ProjectAttachment]),
     IssueModule,
     ProjectModule,
   ],

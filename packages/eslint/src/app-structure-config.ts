@@ -3,6 +3,7 @@ import checkFile from "eslint-plugin-check-file";
 
 import { appStructure } from "./app-structure/index.js";
 import {
+  directConnectionQuery,
   dynamicEntryDatabaseImport,
   dynamicSupportDatabaseImport,
   supportRestrictedDatabaseImportsRule,
@@ -296,6 +297,7 @@ const structure: Linter.Config[] = [
         "error",
         obsoleteCommonImport,
         misplacedEnum,
+        directConnectionQuery,
         dynamicEntryDatabaseImport,
       ],
     },
@@ -308,6 +310,7 @@ const structure: Linter.Config[] = [
         "error",
         obsoleteCommonImport,
         misplacedEnum,
+        directConnectionQuery,
         dynamicSupportDatabaseImport,
       ],
       "no-restricted-imports": supportRestrictedDatabaseImportsRule,
@@ -320,6 +323,7 @@ const structure: Linter.Config[] = [
       "no-restricted-syntax": [
         "error",
         obsoleteCommonImport,
+        directConnectionQuery,
         dynamicSupportDatabaseImport,
       ],
       "no-restricted-imports": supportRestrictedDatabaseImportsRule,

@@ -12,10 +12,7 @@ import {
   Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import { RequestContext } from '@nest-boot/request-context';
 import {
   ConflictException,
@@ -39,7 +36,6 @@ export class AgentSkillService {
   constructor(
     private readonly em: EntityManager,
     private readonly agentSkillRepository: AgentSkillRepository,
-    private readonly cm: ConnectionManager,
   ) {}
 
   @PreAuthorize('read', AgentSkill)
@@ -49,8 +45,7 @@ export class AgentSkillService {
     scope: ObjectQuery<AgentSkill> = {},
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
-    return await this.cm.find<AgentSkill>(
-      AgentSkillConnection,
+    return await AgentSkillConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

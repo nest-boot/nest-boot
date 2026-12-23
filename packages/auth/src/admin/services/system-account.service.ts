@@ -3,10 +3,8 @@ import {
   LockMode,
   TransactionPropagation,
 } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import {
@@ -83,12 +81,8 @@ export class SystemAccountService {
     args: ConnectionArgsInterface<SystemAccount>,
   ): Promise<ConnectionResult<SystemAccount>> {
     this.assertAccess("read");
-    return await runAuthQuery(this.em, async (em) => {
-      const page = await new ConnectionManager(em as SqlEntityManager).find(
-        SystemAccountConnection,
-        args,
-        { where: {} },
-      );
+    return await runAuthQuery(this.em, async () => {
+      const page = await SystemAccountConnection.find(args, { where: {} });
       for (const { node } of page.edges) {
         authorize("read", node);
       }

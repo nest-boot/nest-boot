@@ -6,10 +6,7 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import { RequestContext } from '@nest-boot/request-context';
 import {
   ForbiddenException,
@@ -36,7 +33,6 @@ export class CommentService {
   constructor(
     private readonly em: EntityManager,
     private readonly commentRepository: CommentRepository,
-    private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
     private readonly issueService: IssueService,
   ) {}
@@ -51,8 +47,7 @@ export class CommentService {
     assertValidFilterUuids(args.filter, ['createdBy.id'], args.query, [
       'created_by_id',
     ]);
-    return await this.cm.find(
-      CommentConnection,
+    return await CommentConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

@@ -1,5 +1,4 @@
 import { EntityManager } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 import type { Mocked } from "vitest";
@@ -51,7 +50,7 @@ function createService(options: AuthModuleOptions = {}) {
     getAuthAbility,
     em,
     sessionContext,
-    service: new UserService(testRepositories(em).user, em, {
+    service: new UserService(testRepositories(em).user, {
       ...options,
       features: { admin: { enabled: true }, ...options.features },
     }),
@@ -103,11 +102,11 @@ describe("UserService", () => {
     const { authorize, em, service, sessionContext } = createService();
     const connection = { edges: [], pageInfo: {} };
     const find = vi
-      .spyOn(ConnectionManager.prototype, "find")
+      .spyOn(UserConnection, "find")
       .mockResolvedValue(connection as never);
     const countResult = { count: 2, precision: "EXACT" };
     const count = vi
-      .spyOn(ConnectionManager.prototype, "count")
+      .spyOn(UserConnection, "count")
       .mockResolvedValue(countResult as never);
     const assertMatch = vi.fn();
     vi.spyOn(
@@ -118,16 +117,12 @@ describe("UserService", () => {
     const args = { first: 10 };
     await expect(service.getUserConnection(args)).resolves.toBe(connection);
     expect(authorize).toHaveBeenCalledWith("read", User);
-    expect(find).toHaveBeenCalledExactlyOnceWith(UserConnection, args);
+    expect(find).toHaveBeenCalledExactlyOnceWith(args);
     expect(em.fork).not.toHaveBeenCalled();
     expect(em.getSessionContext()).toEqual(sessionContext);
 
     await expect(service.getUserCount({})).resolves.toBe(countResult);
-    expect(count).toHaveBeenCalledExactlyOnceWith(
-      UserConnection,
-      {},
-      { assertMatch },
-    );
+    expect(count).toHaveBeenCalledExactlyOnceWith({}, { assertMatch });
 
     find.mockClear();
     authorize.mockImplementation(() => {
@@ -148,9 +143,7 @@ describe("UserService", () => {
       edges: [{ node, cursor: "cursor" }],
       pageInfo: { hasNextPage: true },
     };
-    vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
-      result as never,
-    );
+    vi.spyOn(UserConnection, "find").mockResolvedValue(result as never);
 
     await RequestContext.run(
       async () => {

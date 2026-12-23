@@ -1,5 +1,4 @@
 import { ref } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -289,7 +288,7 @@ describe("WorkspaceInvitationService", () => {
     em.findOne.mockResolvedValue(invitation);
     const connection = { edges: [{ node: invitation }], pageInfo: {} };
     const find = vi
-      .spyOn(ConnectionManager.prototype, "find")
+      .spyOn(WorkspaceInvitationConnection, "find")
       .mockResolvedValue(connection as never);
     const args = { first: 20, after: "cursor" };
     await expect(
@@ -332,26 +331,16 @@ describe("WorkspaceInvitationService", () => {
       },
       undefined,
     );
-    expect(find).toHaveBeenNthCalledWith(
-      1,
-      WorkspaceInvitationConnection,
-      args,
-      {
-        where: { workspace },
+    expect(find).toHaveBeenNthCalledWith(1, args, {
+      where: { workspace },
+    });
+    expect(find).toHaveBeenNthCalledWith(2, args, {
+      where: {
+        email: "alice@example.com",
+        expiresAt: { $gt: expect.any(Date) },
+        status: "pending",
       },
-    );
-    expect(find).toHaveBeenNthCalledWith(
-      2,
-      WorkspaceInvitationConnection,
-      args,
-      {
-        where: {
-          email: "alice@example.com",
-          expiresAt: { $gt: expect.any(Date) },
-          status: "pending",
-        },
-      },
-    );
+    });
     find.mockRestore();
   });
 });
@@ -736,7 +725,7 @@ describe("conditional authorization", () => {
               edges: [{ node, cursor: "cursor" }],
               pageInfo: { hasNextPage: true },
             };
-            vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+            vi.spyOn(WorkspaceInvitationConnection, "find").mockResolvedValue(
               result as never,
             );
             const read = () =>
@@ -779,8 +768,9 @@ describe("conditional authorization", () => {
                   ]),
                 })),
               });
-              expect(ConnectionManager.prototype.find).toHaveBeenLastCalledWith(
-                expect.anything(),
+              expect(
+                WorkspaceInvitationConnection.find,
+              ).toHaveBeenLastCalledWith(
                 { first: 1 },
                 expect.objectContaining({
                   where: expect.objectContaining({

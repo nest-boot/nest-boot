@@ -1,6 +1,5 @@
 import { type EntityManager } from '@mikro-orm/core';
 import { authorize, Workspace } from '@nest-boot/auth';
-import type { ConnectionManager } from '@nest-boot/graphql-connection';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
@@ -80,7 +79,6 @@ describe('IssueRelationService', () => {
       issueRepository as unknown as IssueRepository,
       issueRelationRepository as unknown as IssueRelationRepository,
       issueSequenceRepository as unknown as IssueSequenceRepository,
-      {} as ConnectionManager,
       issueStatusService as unknown as IssueStatusService,
     );
     return {

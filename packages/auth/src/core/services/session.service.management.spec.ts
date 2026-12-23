@@ -1,5 +1,4 @@
 import { EntityManager, LockMode } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Mocked } from "vitest";
@@ -224,7 +223,7 @@ describe("session management", () => {
         pageInfo: {},
       };
       const find = vi
-        .spyOn(ConnectionManager.prototype, "find")
+        .spyOn(SessionConnection, "find")
         .mockResolvedValue(result as never);
       try {
         await RequestContext.run(
@@ -239,7 +238,6 @@ describe("session management", () => {
             expect(connection.pageInfo).toBe(result.pageInfo);
             expect(authorization.authorize).not.toHaveBeenCalled();
             expect(find).toHaveBeenCalledWith(
-              SessionConnection,
               { first: 2 },
               {
                 where: { user: "self", expiresAt: { $gt: expect.any(Date) } },
@@ -356,9 +354,7 @@ describe("conditional authorization", () => {
           edges: [{ node, cursor: "cursor" }],
           pageInfo: { hasNextPage: true },
         };
-        vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
-          result as never,
-        );
+        vi.spyOn(SessionConnection, "find").mockResolvedValue(result as never);
         const read = () =>
           sessionService.getSessionConnectionByUser(
             Object.assign(new User(), { id: "other" }),

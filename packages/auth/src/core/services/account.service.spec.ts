@@ -1,5 +1,4 @@
 import { EntityManager } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -28,7 +27,7 @@ describe("AccountService", () => {
       pageInfo: {},
     };
     const find = vi
-      .spyOn(ConnectionManager.prototype, "find")
+      .spyOn(AccountConnection, "find")
       .mockResolvedValue(result as never);
     const args = { first: 10, after: "cursor" };
     await RequestContext.run(
@@ -48,11 +47,10 @@ describe("AccountService", () => {
       },
       { type: "test" },
     );
-    expect(find).toHaveBeenCalledWith(AccountConnection, args, {
+    expect(find).toHaveBeenCalledWith(args, {
       where: { user: "self" },
       exclude: ["password", "accessToken", "refreshToken", "idToken"],
     });
-    expect(find.mock.instances[0]).toHaveProperty("em", em);
     expect(em.getSessionContext()).toEqual(context);
     expect(fork).not.toHaveBeenCalled();
   });
@@ -61,7 +59,7 @@ describe("AccountService", () => {
     "rejects %s before constructing a connection query",
     async (identity) => {
       const { service, user } = createService();
-      const find = vi.spyOn(ConnectionManager.prototype, "find");
+      const find = vi.spyOn(AccountConnection, "find");
       const check = async () => {
         await expect(
           service.getAccountConnectionByUser(user, { first: 10 }),
@@ -110,6 +108,6 @@ function createService() {
     fork,
     em,
     user: Object.assign(new User(), { id: "self" }),
-    service: new AccountService(em),
+    service: new AccountService(),
   };
 }

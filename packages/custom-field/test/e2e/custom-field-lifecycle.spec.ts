@@ -24,7 +24,6 @@ import {
 } from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
@@ -95,7 +94,6 @@ let service: CustomFieldService;
 let retentionService: CustomFieldRetentionService;
 let scheduler: CustomFieldRetentionScheduler;
 let definitionRepository: CustomFieldDefinitionRepository;
-let connectionManager: ConnectionManager;
 let owners: Map<string, CustomFieldOwnerClass>;
 
 beforeAll(async () => {
@@ -132,11 +130,9 @@ beforeAll(async () => {
     retentionService = compiled.get(CustomFieldRetentionService);
     scheduler = compiled.get(CustomFieldRetentionScheduler);
     definitionRepository = compiled.get(CustomFieldDefinitionRepository);
-    connectionManager = compiled.get(ConnectionManager);
     expect(definitionRepository).toBeInstanceOf(
       CustomFieldDefinitionRepository,
     );
-    expect(connectionManager).toBeInstanceOf(ConnectionManager);
     owners =
       compiled.get<Map<string, CustomFieldOwnerClass>>(CUSTOM_FIELD_OWNERS);
     await orm.em.execute("create role authenticated");
@@ -206,7 +202,6 @@ async function createFixture() {
       retentionService,
       scheduler,
       definitionRepository,
-      connectionManager,
       definitionInput,
     },
   };

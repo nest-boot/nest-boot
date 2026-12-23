@@ -4,13 +4,13 @@
     {
       "id": 1,
       "prompt": "帮我给 Article 实体加一个支持游标分页、按 author_id / published_at 筛选、按标题全文搜索和排序的 GraphQL Connection 查询，并且前端还需要展示匹配文章总数。请按 Nest Boot v8 最新规范写出 connection-definition、DTO、Service 和 Resolver。",
-      "expected_output": "Uses ConnectionBuilder with lowercase snake_case field keys, ConnectionManager.find (requiring first or last, without totalCount or info), and a standalone articlesCount query returning Count via ConnectionManager.count.",
+      "expected_output": "Uses ConnectionBuilder with lowercase snake_case field keys, ArticleConnection.find (requiring first or last, without totalCount or info), and a standalone articlesCount query returning Count via ArticleConnection.count.",
       "files": [],
       "expectations": [
         "Imports all GraphQL decorators from @nest-boot/graphql rather than @nestjs/graphql",
         "Uses lowercase snake_case field names (author_id, published_at, title) in ConnectionBuilder.addField",
-        "Exposes counts via a standalone @Query(() => Count) backed by cm.count(ArticleConnection, args, ...) instead of totalCount or { info } on Connection",
-        "Places ConnectionManager calls inside ArticleService rather than injecting ConnectionManager directly in ArticleResolver"
+        "Exposes counts via a standalone @Query(() => Count) backed by ArticleConnection.count(args, ...) instead of totalCount or { info } on Connection",
+        "Calls ArticleConnection static methods in ArticleService and delegates to it from ArticleResolver"
       ]
     },
     {

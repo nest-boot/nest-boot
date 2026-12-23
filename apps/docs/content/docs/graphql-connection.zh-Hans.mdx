@@ -15,12 +15,14 @@ pnpm add @nest-boot/graphql-connection @nest-boot/database @nest-boot/graphql \
   express "graphql@^17.1.0" ioredis zod
 ```
 
+在提供连接查询的业务模块中，从 `@nest-boot/graphql-connection` 导入 `GraphQLConnectionModule` 并将其加入 `imports`。它会注册 `CountPrecision` 和 `OrderDirection`，无需在 `AppModule` 中额外配置。
+
 ## 分页与计数核心契约
 
 在声明连接之前，请牢记两条核心设计契约：
 
 1. **必须提供 `first` 异或 `last`（取值范围 `1..100`）**：每次分页查询都必须提供 `first`（正向翻页，可选搭配 `after`）**或** `last`（反向翻页，可选搭配 `before`）中的**恰好一个**，且页大小必须在 `1` 到 `100` 之间。既不传或同时传入两者均会触发参数校验错误。
-2. **`Connection` 仅包含 `{ edges, pageInfo }`（不包含 `totalCount`）**：分页连接类型刻意移除了 `totalCount`，从而避免每次翻页都触发昂贵的全索引 `COUNT(*)` 扫描。当界面需要展示徽标数字或匹配总数时，请暴露独立的 `@Query(() => Count)` 查询并在 Service 中调用 `ConnectionManager.count(...)`——计数上限固定为 `10,000` 行，返回 `{ count: Int!, precision: CountPrecision! }`（不超过 `10,000` 条时返回 `EXACT`，超过 `10,000` 条时立即截断并返回 `AT_LEAST`）。
+2. **`Connection` 仅包含 `{ edges, pageInfo }`（不包含 `totalCount`）**：分页连接类型刻意移除了 `totalCount`，从而避免每次翻页都触发昂贵的全索引 `COUNT(*)` 扫描。当界面需要展示徽标数字或匹配总数时，请暴露独立的 `@Query(() => Count)` 查询并在 Service 中调用 `IssueConnection.count(...)`——计数上限固定为 `10,000` 行，返回 `{ count: Int!, precision: CountPrecision! }`（不超过 `10,000` 条时返回 `EXACT`，超过 `10,000` 条时立即截断并返回 `AT_LEAST`）。
 
 ## 领域分层架构（`@nest-boot/eslint/app`）
 
@@ -30,8 +32,8 @@ pnpm add @nest-boot/graphql-connection @nest-boot/database @nest-boot/graphql \
 2. `dtos/<stem>.connection.ts`：继承 `definition.Connection` 的具体 `@ObjectType` 类。
 3. `dtos/<stem>-connection.args.ts`：继承 `definition.ConnectionArgs` 的具体 `@ArgsType` 类。
 4. `dtos/<stem>-count.args.ts`：继承 `definition.CountArgs` 的具体 `@ArgsType` 类。
-5. `services/<stem>.service.ts`：注入 `private readonly cm: ConnectionManager` 的领域 Service。
-6. `resolvers/<stem>.resolver.ts`：委托领域 Service 执行查询的轻量 Resolver（Resolver 绝不直接注入 `ConnectionManager`）。
+5. `services/<stem>.service.ts`：领域 Service 负责授权并调用 Connection 的静态方法。
+6. `resolvers/<stem>.resolver.ts`：Resolver 将查询委托给领域 Service。
 
 ### 1. 定义连接元数据（`ConnectionBuilder`）
 
@@ -39,6 +41,8 @@ pnpm add @nest-boot/graphql-connection @nest-boot/database @nest-boot/graphql \
 
 ```typescript title="src/app/issue/connections/issue.connection-definition.ts"
 import { ConnectionBuilder } from "@nest-boot/graphql-connection";
+
+import { createLabelAssignmentFilter } from "@/app/common/utils/create-label-assignment-filter.util.js";
 
 import { Issue } from "../entities/issue.entity.js";
 
@@ -70,11 +74,7 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue, {
   .addField({
     field: "label_id",
     type: "string",
-    replacement: ({ operator, value }) => ({
-      labelAssignments: {
-        label: { [operator]: value },
-      },
-    }),
+    replacement: createLabelAssignmentFilter,
   })
   .addField({
     field: "position",
@@ -133,30 +133,12 @@ import { issueConnectionDefinition } from "../connections/issue.connection-defin
 export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 ```
 
-### 3. Service（`ConnectionManager`）与模块装配
+### 3. 在 Service 中查询
 
-在 `AppModule` 中按需注册一次 `GraphQLConnectionModule.forRoot()`（或 `forRootAsync(...)`），并在需要注入 `private readonly cm: ConnectionManager` 的领域模块中导入静态 `GraphQLConnectionModule` 类，以一致的租户 `where` 边界执行 `this.cm.find(...)` 与 `this.cm.count(...)`：
-
-```typescript title="src/app/issue/issue.module.ts"
-import { DatabaseModule } from "@nest-boot/database";
-import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
-import { Module } from "@nestjs/common";
-
-import { IssueRepository } from "./repositories/issue.repository.js";
-import { IssueResolver } from "./resolvers/issue.resolver.js";
-import { IssueService } from "./services/issue.service.js";
-
-@Module({
-  imports: [DatabaseModule, GraphQLConnectionModule],
-  providers: [IssueRepository, IssueService, IssueResolver],
-  exports: [IssueService],
-})
-export class IssueModule {}
-```
+Connection 静态方法使用当前事务或请求的 `EntityManager`。列表和计数应使用相同的工作区和权限条件。
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import {
-  ConnectionManager,
   type ConnectionResult,
   type Count,
   OrderDirection,
@@ -170,14 +152,11 @@ import type { Issue } from "../entities/issue.entity.js";
 
 @Injectable()
 export class IssueService {
-  constructor(private readonly cm: ConnectionManager) {}
-
   async listIssues(
     workspaceId: string,
     args: IssueConnectionArgs,
   ): Promise<ConnectionResult<Issue>> {
-    return await this.cm.find(
-      IssueConnection,
+    return await IssueConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {
@@ -192,12 +171,20 @@ export class IssueService {
   }
 
   async countIssues(workspaceId: string, args: IssueCountArgs): Promise<Count> {
-    return await this.cm.count(IssueConnection, args, {
+    return await IssueConnection.count(args, {
       where: { workspace: workspaceId },
     });
   }
 }
 ```
+
+顶层列表使用 `find` 和 `count`。查询工作区数据时，即使启用了 RLS，也在 `where` 中显式传入已认证的工作区 ID。同一请求、数据库会话和事务内，条件兼容的并发读取可以共享查询。
+
+嵌套分页使用 `IssueHistoryConnection.findByParent(issue, "source", args, { where: { workspace: workspaceId } })`。第二个参数可以是子实体的 `@ManyToOne` 字段，也可以是父实体的 `@OneToMany` 或 `@ManyToMany` 集合。例如，`IssueLabelConnection.findByParent(issue, "labels", args, options)` 会使用 `Issue.labels` 的映射。多对多批量分页先查询父节点与目标节点的 ID，再统一加载选中的目标实体。多个父节点的查询条件一致时，框架会分别合并分页和计数查询。每个父节点独立分页并生成 `pageInfo`。如需单独计数，使用相同的过滤条件调用 `IssueCommentConnection.countByParent(issue, "issue", args, options)`。
+
+合批时比较服务层条件、`query`、`filter` 和游标边界合成的最终 `where`，父键单独分组。排序、翻页方向和游标相同的兼容别名共享每个父节点请求的最大页，各自返回对应的边和游标。不同父节点按各自的最大页大小分批。计数忽略分页参数。
+
+含 MikroORM `QueryBuilder` 子查询的请求会单独执行。预加载时请显式指定 `populate` 路径。即使 ORM 全局配置为 `INFER`，Connection 也固定使用 `PopulateHint.ALL`。分页条件只筛选节点，不限制预加载的关联集合。需要过滤集合时，用 `findByParent` 单独指定查询范围。Connection 不接受 `populateWhere` 和 `populate: ["$infer"]`。
 
 ### 4. Resolver 入口委托
 

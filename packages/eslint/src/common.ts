@@ -3,6 +3,7 @@ import type { Linter } from "eslint";
 import base from "./base.js";
 import nestBoot from "./index.js";
 import {
+  directConnectionQuery,
   dynamicEntryDatabaseImport,
   entryRestrictedDatabaseImportsRule,
 } from "./structure/persistence-imports.js";
@@ -73,7 +74,11 @@ export function createCommonConfig(preset: "app" | "library"): Linter.Config[] {
       files: entrySources,
       rules: {
         "no-restricted-imports": entryRestrictedDatabaseImportsRule,
-        "no-restricted-syntax": ["error", dynamicEntryDatabaseImport],
+        "no-restricted-syntax": [
+          "error",
+          directConnectionQuery,
+          dynamicEntryDatabaseImport,
+        ],
         [preset === "app"
           ? "app-structure/reexported-dependencies"
           : "library-structure/layer-dependencies"]: "error",

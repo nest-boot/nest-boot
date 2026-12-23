@@ -215,18 +215,16 @@ describe("@nest-boot/eslint/app", () => {
         join(cwd, "src/app/issue/utils/impure-query.util.ts"),
         [
           'import { EntityManager } from "@mikro-orm/core";',
-          'import { ConnectionManager } from "@nest-boot/graphql-connection";',
           'import { IssueController } from "../controllers/issue.controller.js";',
           'import { IssueRepository } from "../repositories/issue.repository.js";',
           'import { IssueService } from "../services/issue.service.js";',
           "export function impureQuery(",
           "  em: EntityManager,",
-          "  cm: ConnectionManager,",
           "  repo: IssueRepository,",
           "  service: IssueService,",
           "  controller: IssueController,",
           "): number {",
-          "  return [em, cm, repo, service, controller].length;",
+          "  return [em, repo, service, controller].length;",
           "}",
         ].join("\n") + "\n",
       );
@@ -287,7 +285,7 @@ describe("@nest-boot/eslint/app", () => {
       ).toHaveLength(3);
       expect(
         impureRuleIds.filter((id) => id === "no-restricted-imports"),
-      ).toHaveLength(2);
+      ).toHaveLength(1);
 
       const toolRuleIds =
         byRel["src/app/issue/tools/create-issue.tool.ts"]?.map(

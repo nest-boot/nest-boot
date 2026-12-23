@@ -1,6 +1,5 @@
 import { EntityManager, LockMode } from "@mikro-orm/core";
 import { authorize, Workspace, WorkspaceMember } from "@nest-boot/auth";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -22,7 +21,6 @@ export class WorkspaceCustomViewService {
   constructor(
     private readonly em: EntityManager,
     private readonly workspaceCustomViewRepository: WorkspaceCustomViewRepository,
-    private readonly cm: ConnectionManager,
     private readonly customViewRegistryService: CustomViewRegistryService,
   ) {}
   private get membership() {
@@ -41,7 +39,7 @@ export class WorkspaceCustomViewService {
   async list(resourceType: string, args: WorkspaceCustomViewConnectionArgs) {
     this.customViewRegistryService.require("workspace", resourceType);
     const { workspace, owner } = this.membership;
-    return await this.cm.find(WorkspaceCustomViewConnection, args, {
+    return await WorkspaceCustomViewConnection.find(args, {
       where: {
         workspace: workspace.id,
         $or: [{ owner: owner.id }, { shared: true }],

@@ -59,7 +59,6 @@ Object.assign(configs, {
             aliases: {
               EntityManager: "em",
               MikroORM: "orm",
-              ConnectionManager: "cm",
             },
           },
         ],

@@ -4,9 +4,9 @@ import { EntityManager } from "@mikro-orm/core";
 import { SqlEntityManager } from "@mikro-orm/sql";
 import { BaseEntity } from "@nest-boot/database";
 import { ObjectType } from "@nest-boot/graphql";
+import { RequestContext } from "@nest-boot/request-context";
 
-import { ConnectionBuilder } from "./connection.builder.js";
-import { ConnectionManager } from "./connection.manager.js";
+import { ConnectionBuilder } from "../connection.builder.js";
 
 interface ManagerBook {
   id: string;
@@ -17,20 +17,12 @@ class ManagerBookEntity extends BaseEntity implements ManagerBook {
   title!: string;
 }
 
-describe("ConnectionManager", () => {
-  it("only accepts connection classes in its public type", () => {
-    expect(
-      false satisfies string extends Parameters<ConnectionManager["find"]>[0]
-        ? true
-        : false,
-    ).toBe(false);
+describe("generated connection queries", () => {
+  it("requires an active request when reading data", async () => {
+    const { Connection } = new ConnectionBuilder(ManagerBookEntity).build();
+    await expect(Connection.find({ first: 1 })).rejects.toThrow();
+    await expect(Connection.count({})).rejects.toThrow();
   });
-  it("injects the core entity manager token shared by SQL drivers", () => {
-    expect(Reflect.getMetadata("self:paramtypes", ConnectionManager)).toEqual([
-      { index: 0, param: EntityManager },
-    ]);
-  });
-
   it.each(["generated class", "subclass"])(
     "executes a connection query by %s with additional find options",
     async (reference) => {
@@ -50,24 +42,30 @@ describe("ConnectionManager", () => {
       ];
       const find = vi.fn().mockResolvedValue(rows);
       const entityManager = {
+        getMetadata: () => ({ properties: {} }),
+        getContext: vi.fn().mockReturnThis(),
         find,
       } as unknown as SqlEntityManager;
 
-      const manager = new ConnectionManager(entityManager);
       const connection =
         reference === "generated class" ? Connection : ApplicationConnection;
-      const result = await manager.find(
-        connection,
-        {
-          first: 1,
-          filter: { title: { $eq: "A" } },
+      const result = await RequestContext.run(
+        async () => {
+          RequestContext.set(EntityManager, entityManager);
+          return await connection.find(
+            {
+              first: 1,
+              filter: { title: { $eq: "A" } },
+            },
+            {
+              where: { id: { $gt: "0" } },
+              disableIdentityMap: true,
+              filters: false,
+              schema: "tenant",
+            },
+          );
         },
-        {
-          where: { id: { $gt: "0" } },
-          disableIdentityMap: true,
-          filters: false,
-          schema: "tenant",
-        },
+        { type: "test" },
       );
 
       expect(find).toHaveBeenNthCalledWith(
@@ -82,9 +80,9 @@ describe("ConnectionManager", () => {
           limit: 2,
           orderBy: [{ id: "DESC" }],
           schema: "tenant",
-          where: { id: { $gt: "0" } },
         }),
       );
+      expect(find.mock.calls[0][2]).not.toHaveProperty("where");
       expect(result.edges).toHaveLength(1);
       expect(result.pageInfo.hasNextPage).toBe(true);
       expect(result.pageInfo.hasPreviousPage).toBe(false);

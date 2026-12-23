@@ -16,9 +16,9 @@ import {
 
 const authOptionsToken = (
   Reflect.getMetadata(SELF_DECLARED_DEPS_METADATA, UserService) as
-    | { index: number; param: symbol }[]
+    | { param: symbol }[]
     | undefined
-)?.find(({ index }) => index === 2)?.param;
+)?.find(({ param }) => param.description === "AUTH_MODULE_OPTIONS")?.param;
 
 const authContextToken = (
   Reflect.getMetadata(PARAMTYPES_METADATA, WorkspaceService) as

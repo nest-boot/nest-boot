@@ -250,7 +250,7 @@ export class IssueCreateInput {
 
 Under `@nest-boot/eslint/app`, resolvers are transport entrypoints:
 
-- Resolvers **never** inject `*Repository`, `EntityManager`, or `ConnectionManager`—all persistence and pagination run inside domain Services.
+- Resolvers **never** inject `*Repository` or `EntityManager`—all persistence and pagination run inside domain Services.
 - MikroORM to-one associations are modeled as `Ref<T>` (`ref: true`) on the entity without `@Field`, and exposed in `@Resolver(() => Entity)` via `@ResolveField`. Calling `await issue.project.load({ dataloader: true })` batches concurrent loads across list edges into a single `WHERE id IN (...)` SQL query without N+1 round-trips:
 
 ```typescript title="src/app/issue/resolvers/issue.resolver.ts"

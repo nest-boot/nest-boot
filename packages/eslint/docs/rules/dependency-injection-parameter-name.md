@@ -20,7 +20,7 @@ Both the `app` and `library` presets enable this rule. It covers constructors on
 
 <!-- end auto-generated rule options list -->
 
-The `recommended` configuration maps `EntityManager` to `em`, `MikroORM` to `orm`, and `ConnectionManager` to `cm`. Projects can override `aliases` after spreading a preset, listing all desired aliases keyed by the local dependency name in the file:
+The `recommended` configuration maps `EntityManager` to `em` and `MikroORM` to `orm`. Projects can override `aliases` after spreading a preset, listing all desired aliases keyed by the local dependency name in the file:
 
 ```js
 {
@@ -32,7 +32,6 @@ The `recommended` configuration maps `EntityManager` to `em`, `MikroORM` to `orm
         aliases: {
           EntityManager: "em",
           MikroORM: "orm",
-          ConnectionManager: "cm",
           ConfigService: "config",
         },
       },
@@ -64,7 +63,6 @@ import { Injectable } from "@nestjs/common";
 class IssueService {}
 class EntityManager {}
 class MikroORM {}
-class ConnectionManager {}
 
 @Injectable()
 class Worker {
@@ -72,7 +70,6 @@ class Worker {
     private readonly issueService: IssueService,
     private readonly entityManager: EntityManager,
     private readonly mikroORM: MikroORM,
-    private readonly connectionManager: ConnectionManager,
   ) {}
 }
 ```
