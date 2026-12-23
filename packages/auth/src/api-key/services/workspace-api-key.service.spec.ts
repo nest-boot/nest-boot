@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 
 import { ref } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -42,7 +41,7 @@ describe("API-key management", () => {
         const { service } = createService();
         const member = createTestWorkspaceMember();
         const find = vi
-          .spyOn(ConnectionManager.prototype, "find")
+          .spyOn(WorkspaceApiKeyConnection, "find")
           .mockResolvedValue({
             edges: [],
             pageInfo: {
@@ -58,7 +57,6 @@ describe("API-key management", () => {
           member,
         );
         expect(find).toHaveBeenCalledWith(
-          WorkspaceApiKeyConnection,
           { first: 10 },
           expect.objectContaining({
             where: {
@@ -543,7 +541,10 @@ describe("API-key management", () => {
           pageInfo: {},
         };
         const find = vi
-          .spyOn(ConnectionManager.prototype, "find")
+          .spyOn(WorkspaceApiKeyConnection, "find")
+          .mockResolvedValue(result as never);
+        const findUsers = vi
+          .spyOn(UserApiKeyConnection, "find")
           .mockResolvedValue(result as never);
         const session = mockRlsContext(em);
         await expect(
@@ -562,7 +563,7 @@ describe("API-key management", () => {
             ]),
           })),
         });
-        expect(find).toHaveBeenLastCalledWith(UserApiKeyConnection, args, {
+        expect(findUsers).toHaveBeenLastCalledWith(args, {
           where: { user },
           exclude: ["key"],
         });
@@ -582,12 +583,11 @@ describe("API-key management", () => {
             ]),
           })),
         });
-        expect(find).toHaveBeenLastCalledWith(WorkspaceApiKeyConnection, args, {
+        expect(find).toHaveBeenLastCalledWith(args, {
           where: expect.objectContaining({ member: { $in: "member-query" } }),
           populate: ["member"],
           exclude: ["key"],
         });
-        expect(find.mock.instances[0]).toHaveProperty("em", em);
         expect(authorization.assertCurrentUser).toHaveBeenCalledWith(user);
         expect(authorization.authorize).toHaveBeenCalledWith(
           "read",
@@ -608,7 +608,8 @@ describe("API-key management", () => {
       "rejects API-key pagination before creating a connection query",
       async () => {
         const { service, authorization } = createService();
-        const find = vi.spyOn(ConnectionManager.prototype, "find");
+        const find = vi.spyOn(WorkspaceApiKeyConnection, "find");
+        const findUsers = vi.spyOn(UserApiKeyConnection, "find");
         vi.mocked(authorization.authorize).mockImplementation(() => {
           throw new ForbiddenException();
         });
@@ -624,6 +625,7 @@ describe("API-key management", () => {
           }),
         ).rejects.toBeInstanceOf(ForbiddenException);
         expect(find).not.toHaveBeenCalled();
+        expect(findUsers).not.toHaveBeenCalled();
       },
     );
     apiKeyTest(

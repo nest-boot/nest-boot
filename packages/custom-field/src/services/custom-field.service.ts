@@ -10,10 +10,7 @@ import {
   WorkspaceMember,
   WorkspaceMemberService,
 } from "@nest-boot/auth";
-import {
-  ConnectionManager,
-  OrderDirection,
-} from "@nest-boot/graphql-connection";
+import { OrderDirection } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -51,7 +48,6 @@ export class CustomFieldService {
 
   constructor(
     private readonly customFieldDefinitionRepository: CustomFieldDefinitionRepository,
-    private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
     @Inject(WorkspaceMemberService)
     private readonly workspaceMemberService: Pick<
@@ -82,8 +78,7 @@ export class CustomFieldService {
     args: CustomFieldDefinitionConnectionArgs,
   ) {
     authorize("read", this.registration(ownerType));
-    return await this.cm.find(
-      CustomFieldDefinitionConnection,
+    return await CustomFieldDefinitionConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

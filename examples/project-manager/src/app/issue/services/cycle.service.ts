@@ -5,10 +5,7 @@ import {
   type Workspace,
   WorkspaceRepository,
 } from '@nest-boot/auth';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
   ConflictException,
@@ -32,7 +29,6 @@ const UPCOMING_CYCLES = 3;
 export class CycleService {
   constructor(
     private readonly em: EntityManager,
-    private readonly cm: ConnectionManager,
     private readonly workspaceRepository: WorkspaceRepository,
     private readonly cycleRepository: CycleRepository,
     private readonly issueRepository: IssueRepository,
@@ -41,8 +37,7 @@ export class CycleService {
   @PreAuthorize('read', Cycle)
   async list(workspace: Workspace | null, args: CycleConnectionArgs) {
     const { id } = requireWorkspace(workspace);
-    return await this.cm.find(
-      CycleConnection,
+    return await CycleConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

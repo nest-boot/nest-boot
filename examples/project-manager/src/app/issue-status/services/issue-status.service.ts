@@ -6,10 +6,7 @@ import {
   WorkspaceRepository,
 } from '@nest-boot/auth';
 import { generatePositions } from '@nest-boot/database';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
   ConflictException,
@@ -34,7 +31,6 @@ const statusTypes = Object.values(IssueStatusType);
 export class IssueStatusService {
   constructor(
     private readonly workspaceRepository: WorkspaceRepository,
-    private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
     private readonly issueStatusRepository: IssueStatusRepository,
   ) {}
@@ -46,8 +42,7 @@ export class IssueStatusService {
     workspaceId = workspace?.id,
   ) {
     const { id } = requireWorkspace(workspace);
-    return await this.cm.find(
-      IssueStatusConnection,
+    return await IssueStatusConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

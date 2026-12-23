@@ -36,28 +36,28 @@ tester.run("dependency-injection-parameter-name", rule, {
       class IssueService {}
       class EntityManager {}
       class MikroORM {}
-      class ConnectionManager {}
+      class CacheManager {}
       @Injectable()
       class Worker {
-        constructor(issueService: IssueService, private readonly entityManager: EntityManager, mikroORM: MikroORM, connectionManager: ConnectionManager) {}
+        constructor(issueService: IssueService, private readonly entityManager: EntityManager, mikroORM: MikroORM, cacheManager: CacheManager) {}
       }
     `,
     {
       code: `
         import { Controller } from "@nestjs/common";
         class EntityManager {}
-        class ConnectionManager {}
+        class CacheManager {}
         class ConfigService {}
         @Controller()
         class Worker {
-          constructor(manager: EntityManager, cm: ConnectionManager, config: ConfigService) {}
+          constructor(manager: EntityManager, cache: CacheManager, config: ConfigService) {}
         }
       `,
       options: [
         {
           aliases: {
             EntityManager: "manager",
-            ConnectionManager: "cm",
+            CacheManager: "cache",
             ConfigService: "config",
           },
         },

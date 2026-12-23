@@ -72,7 +72,6 @@ describe("@nest-boot/eslint public plugin API", () => {
           aliases: {
             EntityManager: "em",
             MikroORM: "orm",
-            ConnectionManager: "cm",
           },
         },
       ],

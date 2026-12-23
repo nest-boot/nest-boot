@@ -366,10 +366,6 @@ describe("application layers", () => {
       "import { EntityRepository, Repository } from '@nest-boot/database';",
       true,
     ],
-    [
-      "import { ConnectionManager } from '@nest-boot/graphql-connection';",
-      true,
-    ],
     ["import type { FilterQuery } from '@mikro-orm/core';", false],
   ])("checks ORM imports in entry files: %s", async (source, restricted) => {
     const [result] = await lint.lintText(source, {
@@ -384,8 +380,11 @@ describe("application layers", () => {
   it.each([
     "void import('@mikro-orm/core');",
     "void import(`@nest-boot/database`);",
-    "void import('@nest-boot/graphql-connection');",
-  ])("rejects dynamically loading database APIs: %s", async (source) => {
+    "IssueConnection.find({ first: 10 });",
+    "IssueConnection.count({});",
+    "IssueCommentConnection.findByParent(issue, 'issue', { first: 10 });",
+    "IssueCommentConnection.countByParent(issue, 'issue', {});",
+  ])("rejects direct persistence in entries: %s", async (source) => {
     const [result] = await lint.lintText(source, {
       filePath: "src/app/project/schedulers/project-retention.scheduler.ts",
     });
@@ -407,10 +406,10 @@ describe("application layers", () => {
     "src/app/issue/tools/create-issue.tool.ts",
     "src/app/agent/agents/workspace.agent.ts",
   ])(
-    "rejects direct ORM and ConnectionManager imports in pure utils and Mastra providers (%s)",
+    "rejects ORM imports and direct connection queries in pure utils and Mastra providers (%s)",
     async (filePath) => {
       const [staticResult] = await lint.lintText(
-        "import { EntityManager } from '@mikro-orm/core';\nimport { ConnectionManager } from '@nest-boot/graphql-connection';",
+        "import { EntityManager } from '@mikro-orm/core';\nIssueConnection.find({ first: 10 });",
         { filePath },
       );
       expect(staticResult.messages).toEqual([
@@ -420,7 +419,7 @@ describe("application layers", () => {
         }),
         expect.objectContaining({
           line: 2,
-          ruleId: "no-restricted-imports",
+          ruleId: "no-restricted-syntax",
         }),
       ]);
 

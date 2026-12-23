@@ -1,8 +1,6 @@
 import { EntityManager, LockMode } from "@mikro-orm/core";
-import type { EntityManager as SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import { cookies, headers, RequestContext } from "@nest-boot/request-context";
@@ -93,9 +91,7 @@ export class SessionService {
     args: ConnectionArgsInterface<Session>,
   ): Promise<ConnectionResult<Omit<Session, "token">>> {
     this.assertCanListSessions(user);
-    const connection = await new ConnectionManager(
-      this.em as SqlEntityManager,
-    ).find(SessionConnection, args, {
+    const connection = await SessionConnection.find(args, {
       exclude: ["token"],
       where: {
         user: String(user.id),

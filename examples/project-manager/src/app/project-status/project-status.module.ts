@@ -16,8 +16,8 @@ import { ListProjectStatusesTool } from './tools/list-project-statuses.tool.js';
   imports: [
     GraphQLModule.forFeature({ enums: [ProjectStatusType] }),
     DatabaseModule,
-    AuthModule,
     GraphQLConnectionModule,
+    AuthModule,
   ],
   providers: [
     ProjectStatusRepository,

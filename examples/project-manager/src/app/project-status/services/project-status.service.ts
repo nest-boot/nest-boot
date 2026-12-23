@@ -1,10 +1,7 @@
 import { EntityManager, LockMode } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { generatePositions } from '@nest-boot/database';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
   ConflictException,
@@ -29,7 +26,6 @@ const statusOrder = { position: 'asc', id: 'asc' } as const;
 @Injectable()
 export class ProjectStatusService {
   constructor(
-    private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
     private readonly projectStatusRepository: ProjectStatusRepository,
   ) {}
@@ -41,8 +37,7 @@ export class ProjectStatusService {
     workspaceId = workspace?.id,
   ) {
     const { id } = requireWorkspace(workspace);
-    return await this.cm.find(
-      ProjectStatusConnection,
+    return await ProjectStatusConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

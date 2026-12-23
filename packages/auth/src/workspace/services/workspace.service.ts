@@ -4,10 +4,8 @@ import {
   LockMode,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
   type Count,
   type CountArgsInterface,
@@ -94,11 +92,7 @@ export class WorkspaceService {
     args: ConnectionArgsInterface<Workspace>,
   ): Promise<ConnectionResult<Workspace>> {
     this.assertPlatformRead();
-    const page = await new ConnectionManager(this.em as SqlEntityManager).find(
-      WorkspaceConnection,
-      args,
-      { where: {} },
-    );
+    const page = await WorkspaceConnection.find(args, { where: {} });
     for (const { node } of page.edges) {
       authorize("read", node);
     }
@@ -115,11 +109,7 @@ export class WorkspaceService {
   ): Promise<Count> {
     this.assertPlatformRead();
     const assertMatch = getCountAuthorization("read", Workspace);
-    return await new ConnectionManager(this.em as SqlEntityManager).count(
-      WorkspaceConnection,
-      args,
-      { where: {}, assertMatch },
-    );
+    return await WorkspaceConnection.count(args, { where: {}, assertMatch });
   }
 
   /**
@@ -232,9 +222,7 @@ export class WorkspaceService {
       .createQueryBuilder()
       .select("workspace")
       .where({ status: "ACTIVE", user: user.id });
-    const connection = await new ConnectionManager(
-      this.em as SqlEntityManager,
-    ).find<Workspace>(WorkspaceConnection, args, {
+    const connection = await WorkspaceConnection.find(args, {
       where: {
         id: { $in: memberships.toRaw() },
       },

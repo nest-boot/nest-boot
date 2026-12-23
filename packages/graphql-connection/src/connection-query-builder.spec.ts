@@ -1,6 +1,6 @@
 import "reflect-metadata";
 
-import { QueryOrder, ReferenceKind } from "@mikro-orm/core";
+import { PopulateHint, QueryOrder, ReferenceKind } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { BaseEntity } from "@nest-boot/database";
 
@@ -212,6 +212,7 @@ describe("ConnectionQueryBuilder", () => {
       {},
       {
         limit: 3,
+        populateWhere: PopulateHint.ALL,
         orderBy: ["id"].map((field) => ({
           [field]: args.last === 2 ? QueryOrder.ASC : QueryOrder.DESC,
         })),
@@ -238,6 +239,7 @@ describe("ConnectionQueryBuilder", () => {
       {},
       {
         limit,
+        populateWhere: PopulateHint.ALL,
         orderBy: [{ id: direction }],
       },
     );

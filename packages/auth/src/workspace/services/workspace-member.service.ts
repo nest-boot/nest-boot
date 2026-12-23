@@ -1,9 +1,7 @@
 import { subject } from "@casl/ability";
 import { EntityManager, type FilterObject, Reference } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
   type Count,
   type CountArgsInterface,
@@ -114,9 +112,7 @@ export class WorkspaceMemberService {
     args: ConnectionArgsInterface<WorkspaceMember>,
   ): Promise<ConnectionResult<WorkspaceMember>> {
     const where = this.getWorkspaceMemberListFilter(workspace);
-    const connection = await new ConnectionManager(
-      this.em as SqlEntityManager,
-    ).find<WorkspaceMember>(WorkspaceMemberConnection, args, {
+    const connection = await WorkspaceMemberConnection.find(args, {
       where,
     });
     for (const { node } of connection.edges) {
@@ -137,11 +133,7 @@ export class WorkspaceMemberService {
   ): Promise<Count> {
     const where = this.getWorkspaceMemberListFilter(workspace);
     const assertMatch = getCountAuthorization("read", WorkspaceMember);
-    return await new ConnectionManager(this.em as SqlEntityManager).count(
-      WorkspaceMemberConnection,
-      args,
-      { where, assertMatch },
-    );
+    return await WorkspaceMemberConnection.count(args, { where, assertMatch });
   }
 
   /**

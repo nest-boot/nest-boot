@@ -26,8 +26,8 @@ const tools = [
   imports: [
     GraphQLModule.forFeature({ enums: [IssueStatusType] }),
     DatabaseModule,
-    AuthModule,
     GraphQLConnectionModule,
+    AuthModule,
   ],
   providers: [
     IssueStatusRepository,

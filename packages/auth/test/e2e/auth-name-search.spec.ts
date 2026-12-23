@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 
 import { EntityManager, wrap } from "@mikro-orm/core";
 import { type BaseEntity } from "@nest-boot/database";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountConnection } from "../../src/admin/dtos/system-account.connection.js";
@@ -44,7 +43,6 @@ const cases = [
 
 describe("Auth name search through real connection queries", () => {
   let fixture: AuthRlsFixture;
-  let connectionManager: ConnectionManager;
 
   beforeAll(async () => {
     fixture = await createAuthRlsFixture({
@@ -62,7 +60,6 @@ describe("Auth name search through real connection queries", () => {
       }),
       seedBoundaryWorkspace: false,
     });
-    connectionManager = fixture.module.get(ConnectionManager);
   });
 
   afterAll(async () => {
@@ -107,11 +104,7 @@ describe("Auth name search through real connection queries", () => {
         async () => {
           RequestContext.set(EntityManager, em);
           const find = (query: string, id = record.id) =>
-            connectionManager.find<BaseEntity>(
-              connection,
-              { first: 10, query },
-              { where: { id } },
-            );
+            connection.find({ first: 10, query }, { where: { id } });
 
           for (const query of ["deployment", "世界", "name:Deployment"]) {
             const result = await find(query);
@@ -190,14 +183,12 @@ describe("Auth name search through real connection queries", () => {
       async () => {
         RequestContext.set(EntityManager, scoped);
         const args = { query: "deployment" };
-        const result = await connectionManager.find(WorkspaceMemberConnection, {
+        const result = await WorkspaceMemberConnection.find({
           ...args,
           first: 10,
         });
         expect(result.edges.map(({ node }) => node.id)).toEqual([member.id]);
-        await expect(
-          connectionManager.count(WorkspaceMemberConnection, args),
-        ).resolves.toEqual({
+        await expect(WorkspaceMemberConnection.count(args)).resolves.toEqual({
           count: 1,
           precision: "EXACT",
         });
@@ -333,11 +324,7 @@ describe("Auth name search through real connection queries", () => {
       async () => {
         RequestContext.set(EntityManager, em);
         const find = (id: string, query: string) =>
-          connectionManager.find(
-            UserConnection,
-            { first: 10, query },
-            { where: { id } },
-          );
+          UserConnection.find({ first: 10, query }, { where: { id } });
         expect((await find(user.id, "Deployment")).edges).toEqual([]);
         expect((await find(user.id, "上海 Release")).edges.length).toBe(1);
         expect((await find(other.id, "Deployment")).edges.length).toBe(1);

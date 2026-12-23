@@ -1,4 +1,5 @@
 import type { EntityClass, FilterQuery } from "@mikro-orm/core";
+import type { BaseEntity } from "@nest-boot/database";
 import type { Type } from "@nestjs/common";
 import { GraphQLScalarType } from "graphql";
 import type { ZodType } from "zod";
@@ -19,7 +20,7 @@ import type { GeneratedConnection } from "./generated-connection.type.js";
  * including dynamic named types based on the entity name.
  * @template Entity - The entity type for the connection
  */
-export type ConnectionBuildResult<Entity extends object> = {
+export type ConnectionBuildResult<Entity extends BaseEntity> = {
   /** The generated Connection object type class. */
   Connection: GeneratedConnection<Entity>;
   /** The generated ConnectionArgs input type class. */

@@ -100,16 +100,16 @@ import { issueConnectionDefinition } from "../connections/issue.connection-defin
 export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 ```
 
-## 3. Query in Services via `ConnectionManager` (`cm`)
+## 3. Query in services
 
-Import `GraphQLConnectionModule` in the domain module, inject `private readonly cm: ConnectionManager`, and expose `Connection` and `Count` separately:
+Use `find` and `count` for top-level lists. Include the authenticated workspace ID in `where` even with RLS. Run compatible reads concurrently. Batching compares the combined `where` and groups parent IDs separately. Filters containing a `QueryBuilder` subquery run separately. Page filters do not restrict populated collections (`PopulateHint.ALL`). Use `findByParent` for filtered collections.
+
+Use `IssueHistoryConnection.findByParent(issue, "source", args, { where: { workspace: workspaceId } })` for nested pages. Pass the node’s `@ManyToOne` field or the parent’s `@OneToMany` / `@ManyToMany` collection (e.g. `IssueLabelConnection.findByParent(issue, "labels", args, options)`). Keep authorization constraints in `where`. Use `countByParent` with the same scope. Compatible reads batch per operation, with independent limits per parent.
+
+Static methods use the active transaction or request `EntityManager`. Expose pages and counts separately.
 
 ```ts
-import {
-  ConnectionManager,
-  Count,
-  OrderDirection,
-} from "@nest-boot/graphql-connection";
+import { Count, OrderDirection } from "@nest-boot/graphql-connection";
 import { Injectable } from "@nestjs/common";
 
 import { IssueConnection } from "../dtos/issue.connection.js";
@@ -118,11 +118,8 @@ import type { IssueCountArgs } from "../dtos/issue-count.args.js";
 
 @Injectable()
 export class IssueService {
-  constructor(private readonly cm: ConnectionManager) {}
-
   async listIssues(workspaceId: string, args: IssueConnectionArgs) {
-    return await this.cm.find(
-      IssueConnection,
+    return await IssueConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {
@@ -138,7 +135,7 @@ export class IssueService {
   }
 
   async countIssues(workspaceId: string, args: IssueCountArgs): Promise<Count> {
-    return await this.cm.count(IssueConnection, args, {
+    return await IssueConnection.count(args, {
       where: { workspace: workspaceId },
     });
   }

@@ -1,10 +1,7 @@
 import { EntityManager, type FilterQuery, LockMode } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import { t } from '@nest-boot/i18n';
 import {
   BadRequestException,
@@ -45,7 +42,6 @@ export class ProjectService {
     private readonly projectStatusService: ProjectStatusService,
     private readonly fileMarkdownService: FileMarkdownService,
     private readonly projectMemberService: ProjectMemberService,
-    private readonly cm: ConnectionManager,
   ) {}
 
   @PreAuthorize('read', Project)
@@ -57,8 +53,7 @@ export class ProjectService {
     });
     this.validateFilters(args);
 
-    return await this.cm.find(
-      ProjectConnection,
+    return await ProjectConnection.find(
       {
         ...connectionArgs,
         orderBy: args.orderBy ?? {
@@ -74,7 +69,7 @@ export class ProjectService {
   async count(workspace: Workspace | null, args: ProjectCountArgs) {
     const where = this.projectsWhere(workspace, args);
     this.validateFilters(args);
-    return await this.cm.count(ProjectConnection, args, {
+    return await ProjectConnection.count(args, {
       where,
     });
   }

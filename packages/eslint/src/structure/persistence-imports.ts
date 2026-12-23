@@ -5,10 +5,15 @@ import { findEnclosingPackage } from "../utils/imports.js";
 
 // Dynamic imports expose the whole module rather than individual import names.
 export const persistenceModule =
-  /^(?:@mikro-orm\u002F.+|@nest-boot\u002F(?:database|graphql-connection))$/;
+  /^(?:@mikro-orm\u002F.+|@nest-boot\u002Fdatabase)$/;
 // Use Unicode escapes for slashes inside esquery regex selectors.
 const databaseSource = persistenceModule.toString();
 const dynamicDatabaseImportSelector = `ImportExpression:matches([source.value=${databaseSource}], [source.expressions.length=0][source.quasis.0.value.cooked=${databaseSource}])`;
+export const directConnectionQuery = {
+  selector:
+    "CallExpression[callee.type='MemberExpression'][callee.object.name=/^[A-Z].*Connection$/][callee.property.name=/^(find|findByParent|count|countByParent)$/]",
+  message: "Run connection queries in a domain service.",
+};
 export const dynamicEntryDatabaseImport = {
   selector: dynamicDatabaseImportSelector,
   message:
@@ -30,43 +35,28 @@ const databaseHandleName = new RegExp(restrictedDatabaseHandlePattern);
  * @returns Whether the declaration belongs to a restricted persistence package.
  */
 export function isPersistenceHandle(symbol: ts.Symbol): boolean {
-  if (
-    symbol.name !== "ConnectionManager" &&
-    !databaseHandleName.test(symbol.name)
-  ) {
+  if (!databaseHandleName.test(symbol.name)) {
     return false;
   }
   return (
     symbol.declarations?.some((decl) => {
       const pkg = findEnclosingPackage(decl.getSourceFile().fileName)?.name;
-      return pkg === "@nest-boot/graphql-connection"
-        ? symbol.name === "ConnectionManager"
-        : (pkg === "@nest-boot/database" || pkg?.startsWith("@mikro-orm/")) &&
-            databaseHandleName.test(symbol.name);
+      return pkg === "@nest-boot/database" || pkg?.startsWith("@mikro-orm/");
     }) ?? false
   );
 }
 
 /**
- * Builds `no-restricted-imports` options blocking runtime database and connection handles.
- * @param connectionMessage - Diagnostic shown when importing `ConnectionManager`.
+ * Builds `no-restricted-imports` options blocking runtime database handles.
  * @param databaseMessage - Diagnostic shown when importing runtime ORM persistence handles.
  * @returns Rule entry for `no-restricted-imports`.
  */
 function createRestrictedDatabaseImportsRule(
-  connectionMessage: string,
   databaseMessage: string,
 ): Linter.RuleEntry {
   return [
     "error",
     {
-      paths: [
-        {
-          name: "@nest-boot/graphql-connection",
-          importNames: ["ConnectionManager"],
-          message: connectionMessage,
-        },
-      ],
       // Non-service layers can still use ORM query/reference types in signatures.
       patterns: [
         {
@@ -81,12 +71,10 @@ function createRestrictedDatabaseImportsRule(
 
 export const supportRestrictedDatabaseImportsRule =
   createRestrictedDatabaseImportsRule(
-    "Keep utilities and support definitions pure; run connection queries in a domain service instead.",
     "Keep utilities and support definitions pure; move database queries to a custom EntityRepository or domain service instead.",
   );
 
 export const entryRestrictedDatabaseImportsRule =
   createRestrictedDatabaseImportsRule(
-    "Move the ConnectionManager query to a domain service and call that service from this entry.",
     "Move the database operation to a domain service and inject that service into this entry.",
   );

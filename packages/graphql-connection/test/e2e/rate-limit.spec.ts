@@ -24,7 +24,6 @@ import { Test } from "@nestjs/testing";
 import {
   type ConnectionArgsInterface,
   ConnectionBuilder,
-  ConnectionManager,
   type ConnectionResult,
   Count,
   type CountArgsInterface,
@@ -65,8 +64,6 @@ class BookOwner {
 
 @Resolver(() => BookOwner)
 class BookResolver {
-  constructor(private readonly cm: ConnectionManager) {}
-
   private readonly page = {
     edges: [{}, {}, {}],
     pageInfo: { hasNextPage: false },
@@ -103,7 +100,7 @@ class BookResolver {
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ): Promise<ConnectionResult<CostBook>> {
-    return this.cm.find(Connection, args);
+    return Connection.find(args);
   }
 
   @Query(() => Connection, { cost: 0 })
@@ -111,33 +108,33 @@ class BookResolver {
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ): Promise<ConnectionResult<CostBook>> {
-    return this.cm.find(Connection, args);
+    return Connection.find(args);
   }
 
   @Query(() => Count)
   catalogCount(
     @Args({ type: () => CountArgs }) args: CountArgsInterface<CostBook>,
   ): Promise<Count> {
-    return this.cm.count(Connection, args);
+    return Connection.count(args);
   }
 
   @Query(() => Count)
   unfilteredCount(): Promise<Count> {
-    return this.cm.count(Connection, {});
+    return Connection.count({});
   }
 
   @Query(() => Count, { cost: 0 })
   freeCount(
     @Args({ type: () => CountArgs }) args: CountArgsInterface<CostBook>,
   ): Promise<Count> {
-    return this.cm.count(Connection, args);
+    return Connection.count(args);
   }
 
   @ResolveField(() => Count)
   booksCount(
     @Args({ type: () => CountArgs }) args: CountArgsInterface<CostBook>,
   ): Promise<Count> {
-    return this.cm.count(Connection, args);
+    return Connection.count(args);
   }
 
   @ResolveField(() => BookPage, { nullable: true })
@@ -145,7 +142,7 @@ class BookResolver {
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ): Promise<ConnectionResult<CostBook>> {
-    return this.cm.find(Connection, args);
+    return Connection.find(args);
   }
 }
 
@@ -159,15 +156,13 @@ class BookPageResolver {
 
 @Resolver(() => CostBook)
 class CostBookResolver {
-  constructor(private readonly cm: ConnectionManager) {}
-
   @ResolveField(() => Connection)
   related(
     @Parent() book: CostBook,
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ) {
-    return this.cm.find(Connection, args, { where: { name: book.name } });
+    return Connection.find(args, { where: { name: book.name } });
   }
 
   @ResolveField(() => BookOwner)
@@ -541,7 +536,7 @@ describe("Connection cost over GraphQL HTTP", () => {
       .overrideProvider(MikroORM)
       .useValue(sharedOrmProxy)
       .compile();
-    expect(moduleRef.get(ConnectionManager)).toBeInstanceOf(ConnectionManager);
+
     let createdApp: INestApplication | undefined;
     try {
       createdApp = moduleRef.createNestApplication({ logger: false });

@@ -1,15 +1,14 @@
 import { basename } from "node:path";
 
 import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import { ApiKey, authorize, getAuthAbility, User } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import {
   type ConnectionArgsInterface,
-  type ConnectionInterface,
-  ConnectionManager,
   type ConnectionResult,
+  type GeneratedConnection,
   OrderDirection,
+  type OrderInterface,
 } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
@@ -88,25 +87,24 @@ export class FileService {
 
   async listScopedFiles<TFile extends File>(
     config: ScopedFileConfig<TFile> & {
-      connection: Type<ConnectionInterface<TFile>>;
+      connection: GeneratedConnection<TFile>;
     },
     args: ConnectionArgsInterface<TFile>,
     where: FilterQuery<TFile> = {},
     { lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<TFile>> {
-    const manager = this.requireAuthenticatedManager() as SqlEntityManager;
-    const page = await new ConnectionManager(manager).find(
-      config.connection,
+    this.requireAuthenticatedManager();
+    const page = await config.connection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {
-          field: "createdAt",
+          field: "createdAt" as OrderInterface<TFile>["field"],
           direction: OrderDirection.DESC,
         },
       },
       {
         lockMode,
-        where: { $and: [config.scopeWhere, where] },
+        where: { $and: [config.scopeWhere, where] } as FilterQuery<TFile>,
       },
     );
     for (const { node } of page.edges) {

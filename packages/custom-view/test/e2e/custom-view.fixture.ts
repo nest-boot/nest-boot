@@ -22,7 +22,6 @@ import {
 } from "@nest-boot/graphql";
 import {
   ConnectionBuilder,
-  ConnectionManager,
   Count,
   GraphQLConnectionModule,
   OrderDirection,
@@ -75,11 +74,9 @@ class NoteArgs extends noteDefinition.ConnectionArgs {}
 
 @Resolver()
 class NoteResolver {
-  constructor(private readonly cm: ConnectionManager) {}
-
   @Query(() => NoteConnection, { description: "Lists personal notes." })
   notes(@Args() args: NoteArgs) {
-    return this.cm.find(NoteConnection, args);
+    return NoteConnection.find(args);
   }
 }
 const issueDefinition = new ConnectionBuilder(Issue)
@@ -110,8 +107,6 @@ export const inspectGuardArgs = vi.fn((context: ExecutionContext) =>
 
 @Resolver(() => Issue)
 class IssueResolver {
-  constructor(private readonly cm: ConnectionManager) {}
-
   @Query(() => IssueConnection, { description: "List matching issues." })
   @UseGuards({
     canActivate(context: ExecutionContext) {
@@ -120,22 +115,22 @@ class IssueResolver {
     },
   })
   issues(@Args() args: IssueArgs) {
-    return this.cm.find(IssueConnection, args);
+    return IssueConnection.find(args);
   }
 
   @Query(() => Count, { description: "Count matching issues." })
   matchingIssues(@Args() args: IssueCountArgs) {
-    return this.cm.count(IssueConnection, args);
+    return IssueConnection.count(args);
   }
 
   @ResolveField(() => IssueConnection, { description: "Nested issue list." })
   children(@Args() args: IssueArgs) {
-    return this.cm.find(IssueConnection, args);
+    return IssueConnection.find(args);
   }
 
   @ResolveField(() => Count, { description: "Nested issue count." })
   childrenCount(@Args() args: IssueCountArgs) {
-    return this.cm.count(IssueConnection, args);
+    return IssueConnection.count(args);
   }
 }
 

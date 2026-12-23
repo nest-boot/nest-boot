@@ -1,9 +1,7 @@
-import { EntityManager, type FilterQuery, raw } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
+import { type FilterQuery, raw } from "@mikro-orm/core";
 import { Session, User, UserService, WorkspaceService } from "@nest-boot/auth";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
@@ -47,7 +45,6 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly jobRepository: JobRepository,
-    private readonly em: EntityManager,
     private readonly syncJob: SyncJob,
     private readonly cleanupJob: CleanupJob,
     private readonly queueManager: QueueManager,
@@ -176,8 +173,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     if (args.orderBy && args.orderBy.field !== "createdAt") {
       throw new BadRequestException("Jobs can only be ordered by CREATED_AT.");
     }
-    return await new ConnectionManager(this.em as SqlEntityManager).find(
-      JobConnection,
+    return await JobConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

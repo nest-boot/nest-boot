@@ -1,6 +1,5 @@
 import { EntityManager, LockMode } from "@mikro-orm/core";
 import { User } from "@nest-boot/auth";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   ForbiddenException,
@@ -21,7 +20,6 @@ export class UserCustomViewService {
   constructor(
     private readonly em: EntityManager,
     private readonly userCustomViewRepository: UserCustomViewRepository,
-    private readonly cm: ConnectionManager,
     private readonly customViewRegistryService: CustomViewRegistryService,
   ) {}
   private get user() {
@@ -34,7 +32,7 @@ export class UserCustomViewService {
 
   async list(resourceType: string, args: UserCustomViewConnectionArgs) {
     this.customViewRegistryService.require("user", resourceType);
-    return await this.cm.find(UserCustomViewConnection, args, {
+    return await UserCustomViewConnection.find(args, {
       where: { user: this.user.id, resourceType },
     });
   }

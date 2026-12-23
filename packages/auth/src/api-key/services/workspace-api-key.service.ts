@@ -4,10 +4,8 @@ import {
   ref,
   Reference,
 } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
@@ -149,9 +147,7 @@ export class WorkspaceApiKeyService {
         );
       }
     }
-    const connection = await new ConnectionManager(
-      this.em as SqlEntityManager,
-    ).find(WorkspaceApiKeyConnection, args, {
+    const connection = await WorkspaceApiKeyConnection.find(args, {
       where: member ? { $and: [where, { member }] } : where,
       populate: ["member"],
       exclude: ["key"],

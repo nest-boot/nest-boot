@@ -1,8 +1,6 @@
 import { EntityManager, LockMode, ref } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import {
@@ -138,20 +136,16 @@ export class SystemApiKeyService {
     args: ConnectionArgsInterface<ApiKey>,
   ): Promise<ConnectionResult<ApiKeyRecord<SystemApiKey>>> {
     this.assertAccess("read");
-    return await runAuthQuery(this.em, async (em) => {
-      const page = await new ConnectionManager(em as SqlEntityManager).find(
-        SystemApiKeyConnection,
-        args,
-        {
-          where: systemAccountId
-            ? {
-                systemAccount:
-                  this.systemAccountRepository.getReference(systemAccountId),
-              }
-            : {},
-          exclude: ["key"],
-        },
-      );
+    return await runAuthQuery(this.em, async () => {
+      const page = await SystemApiKeyConnection.find(args, {
+        where: systemAccountId
+          ? {
+              systemAccount:
+                this.systemAccountRepository.getReference(systemAccountId),
+            }
+          : {},
+        exclude: ["key"],
+      });
       return authorizeApiKeyConnection(page, SystemApiKey);
     });
   }

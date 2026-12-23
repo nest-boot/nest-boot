@@ -1,9 +1,4 @@
-import {
-  EntityManager,
-  type FilterQuery,
-  LoadStrategy,
-  LockMode,
-} from '@mikro-orm/core';
+import { EntityManager, LoadStrategy, LockMode } from '@mikro-orm/core';
 import { WorkspaceMemberRepository } from '@nest-boot/auth';
 import {
   authorize,
@@ -14,10 +9,7 @@ import {
   WorkspaceMemberType,
 } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
   ConflictException,
@@ -63,7 +55,6 @@ export class IssueService {
     private readonly issueOrderService: IssueOrderService,
     private readonly issueLabelService: IssueLabelService,
     private readonly customFieldService: CustomFieldService,
-    private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
     private readonly cycleService: CycleService,
     private readonly projectService: ProjectService,
@@ -73,13 +64,16 @@ export class IssueService {
   @PreAuthorize('read', Issue)
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
     const prepared = prepareIssueArgs(args);
-    return await this.findIssuePage(issuesWhere(workspace, prepared), prepared);
+    return await IssueConnection.find(prepared, {
+      where: issuesWhere(workspace, prepared),
+      populate: ['status', 'project'],
+    });
   }
 
   @PreAuthorize('read', Issue)
   async countIssues(workspace: Workspace | null, args: IssueCountArgs) {
     const prepared = prepareIssueArgs(args);
-    return await this.cm.count(IssueConnection, prepared, {
+    return await IssueConnection.count(prepared, {
       where: issuesWhere(workspace, prepared),
     });
   }
@@ -92,15 +86,15 @@ export class IssueService {
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
     const prepared = prepareIssueArgs(args);
-    return await this.findIssuePage(
-      {
+    return await IssueConnection.findByParent(project, 'project', prepared, {
+      where: {
         $and: [
           issuesWhere(workspace, prepared),
-          { project: { id: project.id, workspace: workspaceId } },
+          { project: { workspace: workspaceId } },
         ],
       },
-      prepared,
-    );
+      populate: ['status', 'project'],
+    });
   }
 
   @PreAuthorize('read', Issue)
@@ -111,15 +105,15 @@ export class IssueService {
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
     const prepared = prepareIssueArgs(args);
-    return await this.findIssuePage(
-      {
+    return await IssueConnection.findByParent(status, 'status', prepared, {
+      where: {
         $and: [
           issuesWhere(workspace, prepared),
-          { status: { id: status.id, workspace: workspaceId } },
+          { status: { workspace: workspaceId } },
         ],
       },
-      prepared,
-    );
+      populate: ['status', 'project'],
+    });
   }
 
   @PreAuthorize('read', Issue)
@@ -130,19 +124,24 @@ export class IssueService {
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
     const prepared = prepareIssueArgs(args);
-    return await this.findIssuePage(
-      {
-        $and: [
-          issuesWhere(workspace, prepared),
-          { parent: { id: parent.id, workspace: workspaceId } },
-        ],
-      },
+    return await IssueConnection.findByParent(
+      parent,
+      'parent',
       {
         ...prepared,
         orderBy: prepared.orderBy ?? {
           field: 'subIssuePosition',
           direction: OrderDirection.ASC,
         },
+      },
+      {
+        where: {
+          $and: [
+            issuesWhere(workspace, prepared),
+            { parent: { workspace: workspaceId } },
+          ],
+        },
+        populate: ['status', 'project'],
       },
     );
   }
@@ -393,16 +392,6 @@ export class IssueService {
       throw new ConflictException('Restore this issue before editing it');
     }
     return issue;
-  }
-
-  private async findIssuePage(
-    where: FilterQuery<Issue>,
-    args: IssueConnectionArgs,
-  ) {
-    return await this.cm.find(IssueConnection, args, {
-      where,
-      populate: ['status', 'project'],
-    });
   }
 
   private async findIssue(

@@ -1,18 +1,15 @@
+import { GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
 
-import { ConfigurableModuleClass } from "./graphql-connection.module-definition.js";
-import { GraphQLConnectionCoreModule } from "./graphql-connection-core.module.js";
+import { CountPrecision } from "./enums/count-precision.enum.js";
+import { OrderDirection } from "./enums/order-direction.enum.js";
 
-/**
- * NestJS module that provides GraphQL connection-based pagination functionality.
- *
- * Provides the {@link ConnectionManager} service for
- * executing paginated queries following the Relay connection specification.
- * @see {@link ConnectionManager} for executing paginated queries
- * @see {@link ConnectionBuilder} for building connection types
- */
+/** Registers shared connection enums once. */
 @Module({
-  imports: [GraphQLConnectionCoreModule],
-  exports: [GraphQLConnectionCoreModule],
+  imports: [
+    GraphQLModule.forFeature({
+      enums: [CountPrecision, OrderDirection],
+    }),
+  ],
 })
-export class GraphQLConnectionModule extends ConfigurableModuleClass {}
+export class GraphQLConnectionModule {}

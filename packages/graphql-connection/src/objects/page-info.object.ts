@@ -8,11 +8,11 @@ import { Field, ObjectType } from "@nest-boot/graphql";
  * @see {@link https://relay.dev/graphql/connections.htm#sec-undefined.PageInfo | Relay PageInfo Specification}
  * @example Using pageInfo for pagination
  * ```typescript
- * const result = await connectionManager.find(UserConnection, { first: 10 });
+ * const result = await UserConnection.find({ first: 10 });
  *
  * if (result.pageInfo.hasNextPage) {
  *   // Fetch next page using endCursor
- *   const nextPage = await connectionManager.find(UserConnection, {
+ *   const nextPage = await UserConnection.find({
  *     first: 10,
  *     after: result.pageInfo.endCursor,
  *   });

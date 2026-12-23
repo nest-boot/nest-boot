@@ -5,10 +5,7 @@ import {
   UniqueConstraintViolationException,
 } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
   BadRequestException,
   ConflictException,
@@ -35,7 +32,6 @@ export class IssueLabelService {
     private readonly em: EntityManager,
     private readonly issueLabelRepository: IssueLabelRepository,
     private readonly issueLabelAssignmentRepository: IssueLabelAssignmentRepository,
-    private readonly cm: ConnectionManager,
   ) {}
 
   @PreAuthorize('read', IssueLabel)
@@ -52,8 +48,7 @@ export class IssueLabelService {
           .where({ workspace: id, issue: { id: issue.id, workspace: id } })
           .toRaw()
       : null;
-    return await this.cm.find(
-      IssueLabelConnection,
+    return await IssueLabelConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

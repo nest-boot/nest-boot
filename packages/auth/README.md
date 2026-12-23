@@ -189,7 +189,7 @@ Omit `member` to list keys across the selected workspace. Pass a `WorkspaceMembe
 as the third argument to restrict the results to that member.
 
 Services own authorization, query scopes and
-`ConnectionManager` execution. User, session, workspace, member, API-key and
+connection queries. User, session, workspace, member, API-key and
 invitation connection reads retain the request's native RLS scope. API-key ownership and credential permission ceilings still apply.
 
 Use the member and invitation connection services to query workspace children;
@@ -225,7 +225,7 @@ cross-identity contexts supplied by infrastructure; creation and cancellation re
 Pass connection arguments such as `{ first: 20, after: cursor }` and read
 `edges` and `pageInfo` from the result.
 
-The service calls `ConnectionManager` after authorization, using the request
+The service queries `WorkspaceInvitationConnection` after authorization, using the request
 ORM manager without disabling filters or native RLS. It enforces the selected workspace or
 current recipient regardless of caller filters; recipient lists include only
 unexpired pending invitations. Deleting a workspace cascades to its invitations.

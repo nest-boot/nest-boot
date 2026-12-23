@@ -1,8 +1,5 @@
-import { EntityManager } from "@mikro-orm/core";
-import type { EntityManager as SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
   type Count,
   type CountArgsInterface,
@@ -34,12 +31,10 @@ export class UserService {
   /**
    * Creates a new UserService instance.
    * @param userRepository - Repository for user records.
-   * @param em - Entity manager used for persistence.
    * @param options - Authentication module configuration.
    */
   constructor(
     private readonly userRepository: UserRepository,
-    private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
   ) {}
@@ -94,8 +89,7 @@ export class UserService {
   async getUserConnection(
     args: ConnectionArgsInterface<User>,
   ): Promise<ConnectionResult<User>> {
-    const manager = new ConnectionManager(this.em as SqlEntityManager);
-    const connection = await manager.find<User>(UserConnection, args);
+    const connection = await UserConnection.find(args);
     for (const { node } of connection.edges) {
       authorize("read", node);
     }
@@ -109,11 +103,7 @@ export class UserService {
    */
   async getUserCount(args: CountArgsInterface<User>): Promise<Count> {
     const assertMatch = getCountAuthorization("read", User);
-    return await new ConnectionManager(this.em as SqlEntityManager).count(
-      UserConnection,
-      args,
-      { assertMatch },
-    );
+    return await UserConnection.count(args, { assertMatch });
   }
 
   /**

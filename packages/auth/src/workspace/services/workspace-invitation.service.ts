@@ -1,8 +1,6 @@
 import { EntityManager, Reference } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
 import {
   type ConnectionArgsInterface,
-  ConnectionManager,
   type ConnectionResult,
 } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
@@ -245,9 +243,7 @@ export class WorkspaceInvitationService {
     args: ConnectionArgsInterface<WorkspaceInvitation>,
   ): Promise<ConnectionResult<WorkspaceInvitation>> {
     assertCurrentWorkspace(workspace);
-    const connection = await new ConnectionManager(
-      this.em as SqlEntityManager,
-    ).find<WorkspaceInvitation>(WorkspaceInvitationConnection, args, {
+    const connection = await WorkspaceInvitationConnection.find(args, {
       where: { workspace },
     });
     for (const { node } of connection.edges) {
@@ -268,9 +264,7 @@ export class WorkspaceInvitationService {
   ): Promise<ConnectionResult<WorkspaceInvitation>> {
     assertUserSession(user);
     const now = new Date();
-    return await new ConnectionManager(
-      this.em as SqlEntityManager,
-    ).find<WorkspaceInvitation>(WorkspaceInvitationConnection, args, {
+    return await WorkspaceInvitationConnection.find(args, {
       where: {
         email: user.email.toLowerCase(),
         expiresAt: { $gt: now },

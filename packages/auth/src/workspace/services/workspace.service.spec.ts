@@ -1,5 +1,4 @@
 import { LockMode, UniqueConstraintViolationException } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -106,7 +105,10 @@ describe("WorkspaceService and cross-domain coordination", () => {
     const workspace = createTestWorkspace();
     const result = { edges: [], pageInfo: {} };
     const find = vi
-      .spyOn(ConnectionManager.prototype, "find")
+      .spyOn(WorkspaceConnection, "find")
+      .mockResolvedValue(result as never);
+    const findMembers = vi
+      .spyOn(WorkspaceMemberConnection, "find")
       .mockResolvedValue(result as never);
     const subquery = {
       select: vi.fn().mockReturnThis(),
@@ -123,7 +125,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
         status: "ACTIVE",
         user: user.id,
       });
-      expect(find).toHaveBeenLastCalledWith(WorkspaceConnection, args, {
+      expect(find).toHaveBeenLastCalledWith(args, {
         where: { id: { $in: subquery } },
       });
       await expect(
@@ -132,10 +134,9 @@ describe("WorkspaceService and cross-domain coordination", () => {
           args,
         ),
       ).resolves.toBe(result);
-      expect(find).toHaveBeenLastCalledWith(WorkspaceMemberConnection, args, {
+      expect(findMembers).toHaveBeenLastCalledWith(args, {
         where: { workspace },
       });
-      expect(find.mock.instances[0]).toHaveProperty("em", em);
       expect(authorization.assertCurrentWorkspace).toHaveBeenCalledWith(
         workspace,
       );
@@ -144,6 +145,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
         WorkspaceMember,
       );
       find.mockClear();
+      findMembers.mockClear();
       vi.mocked(authorization.assertUserSession).mockImplementation(() => {
         throw new ForbiddenException();
       });
@@ -160,8 +162,10 @@ describe("WorkspaceService and cross-domain coordination", () => {
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(find).not.toHaveBeenCalled();
+      expect(findMembers).not.toHaveBeenCalled();
     } finally {
       find.mockRestore();
+      findMembers.mockRestore();
     }
   });
 

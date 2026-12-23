@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 
 import { ref, Reference } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -96,7 +95,7 @@ describe("API-key management permissions", () => {
         edges: [{ cursor: "cursor", node: key }],
         pageInfo: { hasNextPage: true, endCursor: "cursor" },
       };
-      vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+      vi.spyOn(WorkspaceApiKeyConnection, "find").mockResolvedValue(
         result as never,
       );
       const read = () =>
@@ -499,11 +498,10 @@ describe("API-key management permissions", () => {
         }),
       );
       const find = vi
-        .spyOn(ConnectionManager.prototype, "find")
+        .spyOn(WorkspaceApiKeyConnection, "find")
         .mockResolvedValue({ edges: [], pageInfo: {} } as never);
       await service.getWorkspaceApiKeyConnection(workspace, { first: 10 });
       expect(find).toHaveBeenCalledWith(
-        WorkspaceApiKeyConnection,
         { first: 10 },
         {
           where: expect.objectContaining({
@@ -571,11 +569,10 @@ describe("API-key management permissions", () => {
         ForbiddenException,
       );
       const find = vi
-        .spyOn(ConnectionManager.prototype, "find")
+        .spyOn(WorkspaceApiKeyConnection, "find")
         .mockResolvedValue({ edges: [], pageInfo: {} } as never);
       await service.getWorkspaceApiKeyConnection(workspace, { first: 10 });
       expect(find).toHaveBeenCalledWith(
-        WorkspaceApiKeyConnection,
         { first: 10 },
         {
           where: expect.objectContaining({
@@ -667,7 +664,7 @@ describe("API-key management permissions", () => {
     "rejects connection queries for a member of another workspace",
     async () => {
       const { service } = createService();
-      const find = vi.spyOn(ConnectionManager.prototype, "find");
+      const find = vi.spyOn(WorkspaceApiKeyConnection, "find");
       const member = Object.assign(createTestWorkspaceMember(), {
         workspace: {
           id: "workspace-2",

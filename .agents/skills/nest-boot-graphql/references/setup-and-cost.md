@@ -50,8 +50,6 @@ In GraphQL-specific code import `GraphQLError` from `graphql`. For a field failu
 
 To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` for feature-specific expansion and validation. GraphQL prepares the selected fields before the first resolver even without a rate limiter. Keep transforms read-only. Custom View rejects invalid IDs and invalid combined criteria with HTTP 400 and `BAD_USER_INPUT`. Test admission through the Yoga endpoint. Direct `graphql()` calls run transforms at field resolution.
 
-Import `GraphQLConnectionModule` where a service injects `ConnectionManager`.
-
 ## Query Cost & Leaky-Bucket Rate Limiting (`@nest-boot/graphql-rate-limit`)
 
 `GraphQLRateLimitModule` uses `RedisModule`'s shared `Redis` client automatically when `RedisModule.forRoot()` is registered in `AppModule` (falling back to `MemoryGraphQLRateLimitDriver` per process unless explicit `driver` or `connection` options are supplied).

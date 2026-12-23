@@ -1,5 +1,4 @@
 import { LockMode } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 
@@ -20,6 +19,7 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
+import { WorkspaceConnection } from "../dtos/workspace.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 
@@ -523,7 +523,7 @@ describe("conditional authorization", () => {
           edges: [{ node, cursor: "cursor" }],
           pageInfo: { hasNextPage: true },
         };
-        vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+        vi.spyOn(WorkspaceConnection, "find").mockResolvedValue(
           result as never,
         );
         const read = () =>
@@ -545,8 +545,7 @@ describe("conditional authorization", () => {
         await expect(read()).resolves.toEqual(sanitizedResult());
         node.id = "blocked";
         await expect(read()).resolves.toEqual(sanitizedResult());
-        expect(ConnectionManager.prototype.find).toHaveBeenLastCalledWith(
-          expect.anything(),
+        expect(WorkspaceConnection.find).toHaveBeenLastCalledWith(
           { first: 1 },
           expect.objectContaining({
             where: expect.objectContaining({ id: expect.anything() }),

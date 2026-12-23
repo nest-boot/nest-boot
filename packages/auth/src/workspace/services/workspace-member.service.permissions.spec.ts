@@ -1,5 +1,4 @@
 import { ref } from "@mikro-orm/core";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
 
@@ -30,6 +29,7 @@ import {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
 } from "../constants/workspace.constants.js";
+import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -628,7 +628,7 @@ describe("conditional authorization", () => {
           edges: [{ node, cursor: "cursor" }],
           pageInfo: { hasNextPage: true },
         };
-        vi.spyOn(ConnectionManager.prototype, "find").mockResolvedValue(
+        vi.spyOn(WorkspaceMemberConnection, "find").mockResolvedValue(
           result as never,
         );
         const read = () =>

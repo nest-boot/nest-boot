@@ -10,7 +10,6 @@ import {
   WorkspaceMemberStatus,
   WorkspaceMemberType,
 } from '@nest-boot/auth';
-import { ConnectionManager } from '@nest-boot/graphql-connection';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
@@ -25,7 +24,6 @@ export class ProjectMemberService {
     private readonly em: EntityManager,
     private readonly projectMemberRepository: ProjectMemberRepository,
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
-    private readonly cm: ConnectionManager,
   ) {}
 
   @PreAuthorize('read', Project)
@@ -41,17 +39,13 @@ export class ProjectMemberService {
       .select('member')
       .where({ workspace: id, project: { id: project.id, workspace: id } })
       .toRaw();
-    const page = await this.cm.find<WorkspaceMember>(
-      WorkspaceMemberConnection,
-      args,
-      {
-        where: {
-          workspace: id,
-          id: { $in: assigned },
-          type: WorkspaceMemberType.USER,
-        },
+    const page = await WorkspaceMemberConnection.find(args, {
+      where: {
+        workspace: id,
+        id: { $in: assigned },
+        type: WorkspaceMemberType.USER,
       },
-    );
+    });
     for (const { node } of page.edges) {
       authorize('read', node);
     }

@@ -12,7 +12,7 @@ describe("UserResolver self-service relations", () => {
     const getAccountConnectionByUser = vi.fn().mockResolvedValue(result);
     const resolver = new UserResolver(
       { getSessionConnectionByUser } as unknown as SessionService,
-      { getAccountConnectionByUser } as unknown as AccountService,
+      { getAccountConnectionByUser },
     );
     await expect(resolver.sessions(user, args)).resolves.toBe(result);
     await expect(resolver.accounts(user, args)).resolves.toBe(result);
@@ -31,10 +31,9 @@ describe("UserResolver self-service relations", () => {
     const args = { first: 10, after: "cursor" };
     const result = { edges: [], pageInfo: {} };
     const getAccountConnectionByUser = vi.fn().mockResolvedValue(result);
-    const resolver = new UserResolver(
-      {} as never,
-      { getAccountConnectionByUser } as unknown as AccountService,
-    );
+    const resolver = new UserResolver({} as never, {
+      getAccountConnectionByUser,
+    });
     await expect(resolver.accounts(user, args)).resolves.toBe(result);
     expect(getAccountConnectionByUser).toHaveBeenCalledWith(user, args);
     const denied = new Error("Account access denied");

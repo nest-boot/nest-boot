@@ -15,12 +15,14 @@ pnpm add @nest-boot/graphql-connection @nest-boot/database @nest-boot/graphql \
   express "graphql@^17.1.0" ioredis zod
 ```
 
+Add `GraphQLConnectionModule` from `@nest-boot/graphql-connection` to the `imports` of each feature module that exposes connections. It registers `CountPrecision` and `OrderDirection` without additional setup in `AppModule`.
+
 ## Pagination & Count Contract
 
 Before defining connections, note two core design contracts:
 
 1. **`first` XOR `last` (`1..100`) is mandatory**: Every connection query requires **either** `first` (forward pagination, optionally paired with `after`) **or** `last` (backward pagination, optionally paired with `before`), with an integer page size between `1` and `100`. Passing neither or passing both throws a validation error.
-2. **`Connection` contains only `{ edges, pageInfo }` (no `totalCount`)**: Paginated connections intentionally omit `totalCount` so list queries never pay for full-index `COUNT(*)` scans. When a UI view needs a badge or match total, expose a separate `@Query(() => Count)` backed by `ConnectionManager.count(...)`, which caps counting at `10,000` rows and returns `{ count: Int!, precision: CountPrecision! }` (`EXACT` up to `10,000`, `AT_LEAST` when more than `10,000` rows match).
+2. **`Connection` contains only `{ edges, pageInfo }` (no `totalCount`)**: Paginated connections intentionally omit `totalCount` so list queries never pay for full-index `COUNT(*)` scans. When a UI view needs a badge or match total, expose a separate `@Query(() => Count)` backed by `IssueConnection.count(...)`, which caps counting at `10,000` rows and returns `{ count: Int!, precision: CountPrecision! }` (`EXACT` up to `10,000`, `AT_LEAST` when more than `10,000` rows match).
 
 ## Domain Architecture (`@nest-boot/eslint/app`)
 
@@ -30,8 +32,8 @@ Under `@nest-boot/eslint/app`, each paginated entity splits its connection artif
 2. `dtos/<stem>.connection.ts`: Concrete `@ObjectType` subclass of `definition.Connection`.
 3. `dtos/<stem>-connection.args.ts`: Concrete `@ArgsType` subclass of `definition.ConnectionArgs`.
 4. `dtos/<stem>-count.args.ts`: Concrete `@ArgsType` subclass of `definition.CountArgs`.
-5. `services/<stem>.service.ts`: Domain Service injecting `private readonly cm: ConnectionManager`.
-6. `resolvers/<stem>.resolver.ts`: Thin Resolver delegating to the domain Service (resolvers never inject `ConnectionManager` directly).
+5. `services/<stem>.service.ts` handles authorization and calls static connection methods.
+6. `resolvers/<stem>.resolver.ts` delegates queries to the domain service.
 
 ### 1. Connection Definition (`ConnectionBuilder`)
 
@@ -39,6 +41,8 @@ Field names passed to `.addField({ field })` **must** use lowercase `snake_case`
 
 ```typescript title="src/app/issue/connections/issue.connection-definition.ts"
 import { ConnectionBuilder } from "@nest-boot/graphql-connection";
+
+import { createLabelAssignmentFilter } from "@/app/common/utils/create-label-assignment-filter.util.js";
 
 import { Issue } from "../entities/issue.entity.js";
 
@@ -70,11 +74,7 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue, {
   .addField({
     field: "label_id",
     type: "string",
-    replacement: ({ operator, value }) => ({
-      labelAssignments: {
-        label: { [operator]: value },
-      },
-    }),
+    replacement: createLabelAssignmentFilter,
   })
   .addField({
     field: "position",
@@ -133,30 +133,12 @@ import { issueConnectionDefinition } from "../connections/issue.connection-defin
 export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 ```
 
-### 3. Service (`ConnectionManager`) & Module Wiring
+### 3. Query in the service
 
-Register `GraphQLConnectionModule.forRoot()` (or `forRootAsync(...)`) once in `AppModule` when configuring root options, and import the static `GraphQLConnectionModule` class in each domain module whose Service injects `private readonly cm: ConnectionManager` to run `this.cm.find(...)` and `this.cm.count(...)` with identical tenant `where` scoping:
-
-```typescript title="src/app/issue/issue.module.ts"
-import { DatabaseModule } from "@nest-boot/database";
-import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
-import { Module } from "@nestjs/common";
-
-import { IssueRepository } from "./repositories/issue.repository.js";
-import { IssueResolver } from "./resolvers/issue.resolver.js";
-import { IssueService } from "./services/issue.service.js";
-
-@Module({
-  imports: [DatabaseModule, GraphQLConnectionModule],
-  providers: [IssueRepository, IssueService, IssueResolver],
-  exports: [IssueService],
-})
-export class IssueModule {}
-```
+Static connection methods use the active transaction or request `EntityManager`. Apply the same workspace and authorization filters to lists and counts.
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import {
-  ConnectionManager,
   type ConnectionResult,
   type Count,
   OrderDirection,
@@ -170,14 +152,11 @@ import type { Issue } from "../entities/issue.entity.js";
 
 @Injectable()
 export class IssueService {
-  constructor(private readonly cm: ConnectionManager) {}
-
   async listIssues(
     workspaceId: string,
     args: IssueConnectionArgs,
   ): Promise<ConnectionResult<Issue>> {
-    return await this.cm.find(
-      IssueConnection,
+    return await IssueConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {
@@ -192,12 +171,20 @@ export class IssueService {
   }
 
   async countIssues(workspaceId: string, args: IssueCountArgs): Promise<Count> {
-    return await this.cm.count(IssueConnection, args, {
+    return await IssueConnection.count(args, {
       where: { workspace: workspaceId },
     });
   }
 }
 ```
+
+Use `find` and `count` for top-level lists. For workspace-scoped data, include the authenticated workspace ID in `where` even with RLS. Compatible concurrent reads can share a query within the same request, database session and transaction.
+
+For nested pages, call `IssueHistoryConnection.findByParent(issue, "source", args, { where: { workspace: workspaceId } })`. The second argument accepts the node’s `@ManyToOne` field or the parent’s `@OneToMany` or `@ManyToMany` collection. For example, `IssueLabelConnection.findByParent(issue, "labels", args, options)` uses the mapping of `Issue.labels`. A many-to-many batch reads parent and node IDs first, then loads the selected nodes together. Compatible pages and counts batch separately across parents. Each parent gets its own page and `pageInfo`. Use `IssueCommentConnection.countByParent(issue, "issue", args, options)` with the same scope for a separate count.
+
+Batching compares the final `where` built from the service scope, `query`, `filter` and any cursor boundary. Parent IDs are grouped separately. Compatible aliases with the same order, direction and cursor share the largest requested page for each parent. Each alias gets its own edges and cursors. Parents with different maximum page sizes run in separate batches. Counts ignore pagination arguments.
+
+Queries containing a MikroORM `QueryBuilder` subquery run separately. Use explicit `populate` paths. Connections always use `PopulateHint.ALL`, even when the ORM defaults to `INFER`. Page filters select nodes and do not restrict their populated collections. Use `findByParent` with its own scope for filtered collections. Connections reject `populateWhere` and `populate: ["$infer"]`.
 
 ### 4. Resolver Delegation
 

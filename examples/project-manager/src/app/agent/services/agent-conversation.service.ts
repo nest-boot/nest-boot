@@ -1,8 +1,5 @@
 import { ApiKey } from '@nest-boot/auth';
-import {
-  ConnectionManager,
-  OrderDirection,
-} from '@nest-boot/graphql-connection';
+import { OrderDirection } from '@nest-boot/graphql-connection';
 import { RequestContext } from '@nest-boot/request-context';
 import {
   ForbiddenException,
@@ -16,15 +13,12 @@ import { AgentConversationConnection } from '../dtos/agent-conversation.connecti
 import type { AgentConversationConnectionArgs } from '../dtos/agent-conversation-connection.args.js';
 import { AgentMessageConnection } from '../dtos/agent-message.connection.js';
 import type { AgentMessageConnectionArgs } from '../dtos/agent-message-connection.args.js';
-import type { AgentConversation } from '../entities/agent-conversation.entity.js';
-import type { AgentMessage } from '../entities/agent-message.entity.js';
 import { MikroORMMemoryStorage } from '../storage/mikro-orm-memory-storage.js';
 import { WorkspaceMemoryService } from './workspace-memory.service.js';
 
 @Injectable()
 export class AgentConversationService {
   constructor(
-    private readonly cm: ConnectionManager,
     private readonly mikroORMMemoryStorage: MikroORMMemoryStorage,
     private readonly workspaceMemoryService: WorkspaceMemoryService,
     private readonly workspaceAgent: WorkspaceAgent,
@@ -32,8 +26,7 @@ export class AgentConversationService {
 
   async list(args: AgentConversationConnectionArgs) {
     const scope = await this.conversationScope();
-    return await this.cm.find<AgentConversation>(
-      AgentConversationConnection,
+    return await AgentConversationConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {
@@ -57,8 +50,7 @@ export class AgentConversationService {
 
   async messages(id: string, args: AgentMessageConnectionArgs) {
     const scope = await this.conversationScope();
-    return await this.cm.find<AgentMessage>(
-      AgentMessageConnection,
+    return await AgentMessageConnection.find(
       {
         ...args,
         orderBy: args.orderBy ?? {

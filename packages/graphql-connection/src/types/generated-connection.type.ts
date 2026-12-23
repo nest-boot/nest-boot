@@ -1,5 +1,7 @@
-import { createConnection } from "../utils/index.js";
+import type { BaseEntity } from "@nest-boot/database";
 
-export type GeneratedConnection<Entity extends object> = ReturnType<
+import { createConnection } from "../utils/create-connection.util.js";
+
+export type GeneratedConnection<Entity extends BaseEntity> = ReturnType<
   typeof createConnection<Entity>
 >;
