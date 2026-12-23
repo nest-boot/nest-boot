@@ -150,5 +150,9 @@
     "duplicate": "Mark as duplicate",
     "snooze": "Snooze",
     "unsnooze": "Unsnooze"
+  },
+  "label_settings": {
+    "title": "Issue labels",
+    "delete_description": "The label will also be removed from issues that use it."
   }
 }

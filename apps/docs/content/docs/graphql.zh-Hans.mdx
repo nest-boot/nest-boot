@@ -214,6 +214,8 @@ SDL 和可执行 Schema 共用同一套枚举定义。使用 `GraphQLSchemaFacto
 
 Mutation 先写资源，再写动作。例如，`projectUpdate` 的输入类为 `ProjectUpdateInput`，文件名为 `project-update.input.ts`。如需专用返回类型，使用 `ProjectUpdatePayload`。
 
+根字段使用完整资源名。项目管理示例提供 `issueLabel`、`issueLabels` 和 `issueLabelCreate(input: IssueLabelCreateInput!)`，项目标签使用对应的 `projectLabel` 系列接口。已分配的标签通过 `Issue.labels` 和 `Project.labels` 查询。更新时，`labelIdsToAdd` 或 `labelIdsToRemove` 省略或传 `[]` 表示跳过对应操作。
+
 将 `@nest-boot/graphql` 的 `@InputType()`、`@Field()` 与 [`@nest-boot/validator`](/docs/validator) 的 `@ZodField`、`ZodPartialType` 搭配使用：
 
 ```typescript title="src/app/issue/dtos/issue-create.input.ts"

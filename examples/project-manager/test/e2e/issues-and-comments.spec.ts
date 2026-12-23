@@ -36,9 +36,9 @@ describe('Issues and comments (e2e)', () => {
     expectNoGraphQLErrors(issue);
     const issueId = issue.body.data.issueCreate.id as string;
 
-    const createLabel = (scope: typeof alphaScope) =>
+    const createIssueLabel = (scope: typeof alphaScope) =>
       gql(
-        'mutation ($input: LabelCreateInput!) { labelCreate(input: $input) { __typename id color } }',
+        'mutation ($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { __typename id color } }',
         {
           ...scope,
           variables: {
@@ -46,19 +46,19 @@ describe('Issues and comments (e2e)', () => {
           },
         },
       );
-    const local = await createLabel(alphaScope);
-    const foreign = await createLabel(betaScope);
+    const local = await createIssueLabel(alphaScope);
+    const foreign = await createIssueLabel(betaScope);
     expectNoGraphQLErrors(local);
     expectNoGraphQLErrors(foreign);
-    const localId = local.body.data.labelCreate.id as string;
-    const foreignId = foreign.body.data.labelCreate.id as string;
-    expect(local.body.data.labelCreate).toMatchObject({
+    const localId = local.body.data.issueLabelCreate.id as string;
+    const foreignId = foreign.body.data.issueLabelCreate.id as string;
+    expect(local.body.data.issueLabelCreate).toMatchObject({
       __typename: 'IssueLabel',
       color: '#de350b',
     });
-    expect((await createLabel(alphaScope)).body.errors[0].extensions.code).toBe(
-      'CONFLICT',
-    );
+    expect(
+      (await createIssueLabel(alphaScope)).body.errors[0].extensions.code,
+    ).toBe('CONFLICT');
 
     const changeLabels = (
       labelIdsToAdd: string[],
@@ -92,20 +92,20 @@ describe('Issues and comments (e2e)', () => {
     });
     await expect(
       scoped.execute(
-        'insert into issue_label (id, issue_id, label_id, workspace_id) values (?, ?, ?, ?)',
+        'insert into issue_label_assignment (id, issue_id, label_id, workspace_id) values (?, ?, ?, ?)',
         [uuidv7(), issueId, foreignId, alpha.id],
       ),
-    ).rejects.toThrow(/issue_label_workspace_label_foreign/i);
+    ).rejects.toThrow(/issue_label_assignment_workspace_label_foreign/i);
 
     const update = await gql(
-      'mutation ($id: ID!, $input: LabelUpdateInput!) { labelUpdate(id: $id, input: $input) { color } }',
+      'mutation ($id: ID!, $input: IssueLabelUpdateInput!) { issueLabelUpdate(id: $id, input: $input) { color } }',
       {
         ...alphaScope,
         variables: { id: localId, input: { color: '#112233' } },
       },
     );
     expectNoGraphQLErrors(update);
-    expect(update.body.data.labelUpdate.color).toBe('#112233');
+    expect(update.body.data.issueLabelUpdate.color).toBe('#112233');
 
     const readLabels = () =>
       gql(
@@ -121,11 +121,11 @@ describe('Issues and comments (e2e)', () => {
       { node: { id: localId, color: '#112233' } },
     ]);
     const foreignLookup = await gql(
-      'query ($id: ID!) { label(id: $id) { id } }',
+      'query ($id: ID!) { issueLabel(id: $id) { id } }',
       { ...betaScope, variables: { id: localId } },
     );
     expectNoGraphQLErrors(foreignLookup);
-    expect(foreignLookup.body.data.label).toBeNull();
+    expect(foreignLookup.body.data.issueLabel).toBeNull();
 
     expectNoGraphQLErrors(await changeLabels([], [localId]));
     const cleared = await readLabels();
@@ -134,7 +134,7 @@ describe('Issues and comments (e2e)', () => {
     expectNoGraphQLErrors(await changeLabels([localId]));
 
     expectNoGraphQLErrors(
-      await gql('mutation ($id: ID!) { labelDelete(id: $id) }', {
+      await gql('mutation ($id: ID!) { issueLabelDelete(id: $id) }', {
         ...alphaScope,
         variables: { id: localId },
       }),

@@ -4,7 +4,7 @@ import {
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
-const createLabel = `mutation ($name: String!) {
+const createProjectLabel = `mutation ($name: String!) {
   projectLabelCreate(input: { name: $name, color: "#5e6ad2" }) { id name }
 }`;
 const addLabels = `mutation ($projectId: ID!, $labelIdsToAdd: [ID!]!) {
@@ -26,7 +26,7 @@ describe('Project labels (e2e)', () => {
     const owner = await createAuthenticatedUser('Project labels owner');
     const workspace = await createWorkspace(owner, 'Project label workspace');
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
-    const labelResult = await gql(createLabel, {
+    const labelResult = await gql(createProjectLabel, {
       ...scope,
       variables: { name: 'Platform' },
     });
@@ -34,7 +34,7 @@ describe('Project labels (e2e)', () => {
     const labelId = labelResult.body.data.projectLabelCreate.id;
     const seeded = await gql(
       `mutation {
-        issueLabel: labelCreate(input: { name: "Platform", color: "#eab308" }) { id }
+        issueLabel: issueLabelCreate(input: { name: "Platform", color: "#eab308" }) { id }
         platform: projectCreate(input: { name: "Platform project" }) { id }
         other: projectCreate(input: { name: "Other project" }) { id }
       }`,
@@ -100,13 +100,13 @@ describe('Project labels (e2e)', () => {
     const afterDelete = await gql(
       `query ($id: ID!) {
         project(id: $id) { labels(first: 10) { edges { node { id } } } }
-        labels(first: 10) { edges { node { id } } }
+        issueLabels(first: 10) { edges { node { id } } }
       }`,
       { ...scope, variables: { id: platform.id } },
     );
     expectNoGraphQLErrors(afterDelete);
     expect(afterDelete.body.data.project.labels.edges).toEqual([]);
-    expect(afterDelete.body.data.labels.edges).toEqual([
+    expect(afterDelete.body.data.issueLabels.edges).toEqual([
       { node: { id: issueLabel.id } },
     ]);
   });
@@ -117,7 +117,10 @@ describe('Project labels (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     const ids: string[] = [];
     for (const name of ['First', 'Second']) {
-      const result = await gql(createLabel, { ...scope, variables: { name } });
+      const result = await gql(createProjectLabel, {
+        ...scope,
+        variables: { name },
+      });
       expectNoGraphQLErrors(result);
       ids.push(result.body.data.projectLabelCreate.id);
     }
@@ -152,11 +155,11 @@ describe('Project labels (e2e)', () => {
     );
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     const foreignScope = { ...scope, workspaceId: foreignWorkspace.id };
-    const home = await gql(createLabel, {
+    const home = await gql(createProjectLabel, {
       ...scope,
       variables: { name: 'Owned label' },
     });
-    const foreign = await gql(createLabel, {
+    const foreign = await gql(createProjectLabel, {
       ...foreignScope,
       variables: { name: 'Foreign label' },
     });

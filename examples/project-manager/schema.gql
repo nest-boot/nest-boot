@@ -2226,6 +2226,22 @@ type IssueLabelConnection {
   pageInfo: PageInfo!
 }
 
+"""The details for creating a new workspace issue label."""
+input IssueLabelCreateInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String!
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
+  name: String!
+}
+
 """
 An auto-generated type which holds one IssueLabel and a cursor during pagination.
 """
@@ -2259,6 +2275,24 @@ enum IssueLabelOrderField {
 
   """Order issue labels by `name`."""
   NAME
+}
+
+"""
+The changes to apply to an existing workspace issue label. Omit a field to keep its current value; pass null on `description` to clear it.
+"""
+input IssueLabelUpdateInput {
+  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  color: String
+
+  """
+  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  """
+  name: String
 }
 
 """
@@ -2826,40 +2860,6 @@ The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](
 """
 scalar JSONObject
 
-"""The details for creating a new workspace issue label."""
-input LabelCreateInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String!
-
-  """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
-  """
-  name: String!
-}
-
-"""
-The changes to apply to an existing workspace issue label. Omit a field to keep its current value; pass null on `description` to clear it.
-"""
-input LabelUpdateInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String
-
-  """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
-  """
-  name: String
-}
-
 type Mutation {
   """
   Starts a new empty AI assistant conversation for the current caller in the active workspace.
@@ -3124,6 +3124,31 @@ type Mutation {
     permanentlyDelete: Boolean! = false
   ): ID!
 
+  """Creates a new issue label in the current workspace."""
+  issueLabelCreate(
+    """The label details to create."""
+    input: IssueLabelCreateInput!
+  ): IssueLabel!
+
+  """
+  Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID.
+  """
+  issueLabelDelete(
+    """The UUID of the issue label to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Updates an existing issue label by UUID. Omitted fields keep their current values.
+  """
+  issueLabelUpdate(
+    """The UUID of the issue label to update."""
+    id: ID!
+
+    """The partial fields to update on the issue label."""
+    input: IssueLabelUpdateInput!
+  ): IssueLabel!
+
   """
   Reorders an active issue in manually sorted workspace lists relative to another active issue.
   """
@@ -3221,31 +3246,6 @@ type Mutation {
     """The partial fields to update on the issue."""
     input: IssueUpdateInput!
   ): Issue!
-
-  """Creates a new issue label in the current workspace."""
-  labelCreate(
-    """The label details to create."""
-    input: LabelCreateInput!
-  ): IssueLabel!
-
-  """
-  Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID.
-  """
-  labelDelete(
-    """The UUID of the issue label to delete."""
-    id: ID!
-  ): ID!
-
-  """
-  Updates an existing issue label by UUID. Omitted fields keep their current values.
-  """
-  labelUpdate(
-    """The UUID of the issue label to update."""
-    id: ID!
-
-    """The partial fields to update on the issue label."""
-    input: LabelUpdateInput!
-  ): IssueLabel!
 
   """
   Archives an active project so it is hidden from default project lists while remaining restorable via `projectUnarchive`. Fails if the project is currently in the trash.
@@ -5255,6 +5255,48 @@ type Query {
   ): Issue!
 
   """
+  Finds an issue label in the current workspace by UUID, or returns null if it does not exist.
+  """
+  issueLabel(
+    """The UUID of the issue label to fetch."""
+    id: ID!
+  ): IssueLabel
+
+  """
+  Lists issue labels in the current workspace, ordered by `name` ascending by default.
+  """
+  issueLabels(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issue labels using MongoDB query syntax."""
+    filter: IssueLabelFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issue labels."""
+    orderBy: IssueLabelOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`
+    """
+    query: String
+  ): IssueLabelConnection!
+
+  """
   Lists issues in the current workspace with cursor pagination, sorting, and filtering. Archived and trashed issues are excluded unless `includeArchived` or `includeTrashed` is true.
   """
   issues(
@@ -5338,48 +5380,6 @@ type Query {
     """
     triage: IssueTriageView
   ): Count!
-
-  """
-  Finds an issue label in the current workspace by UUID, or returns null if it does not exist.
-  """
-  label(
-    """The UUID of the issue label to fetch."""
-    id: ID!
-  ): IssueLabel
-
-  """
-  Lists issue labels in the current workspace, ordered by `name` ascending by default.
-  """
-  labels(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter issue labels using MongoDB query syntax."""
-    filter: IssueLabelFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned issue labels."""
-    orderBy: IssueLabelOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `name`
-    """
-    query: String
-  ): IssueLabelConnection!
 
   """Lists supported workspace OAuth scopes and their protocol values."""
   oauthScopes: [OAuthScopeOption!]!

@@ -1,5 +1,4 @@
 {
-  "title": "Labels",
   "read_denied": "You do not have access to labels in this workspace.",
   "loading": "Loading labels…",
   "load_failed": "Could not load labels.",
@@ -10,7 +9,6 @@
   "description": "Description",
   "save_failed": "Could not save the labels. Check your changes and try again.",
   "delete_title": "Delete {{name}}?",
-  "delete_description": "The label will also be removed from issues that use it.",
   "delete_failed": "Could not delete the label.",
   "none_assigned": "No labels assigned.",
   "edit_assignment": "Edit labels",

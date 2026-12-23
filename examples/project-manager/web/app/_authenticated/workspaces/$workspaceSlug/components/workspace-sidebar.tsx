@@ -118,10 +118,10 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
         ...(ability.can("read", "IssueLabel")
           ? [
               {
-                title: t("label:title"),
+                title: t("issue:label_settings.title"),
                 icon: Tags,
                 link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/labels",
+                  to: "/workspaces/$workspaceSlug/issue-labels",
                   params: { workspaceSlug },
                 }),
               },

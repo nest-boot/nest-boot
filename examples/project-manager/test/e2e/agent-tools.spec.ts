@@ -440,7 +440,7 @@ describe('Agent tools (e2e)', () => {
       },
       { name: 'list_comments', arguments: { issueId: home.issueId } },
       {
-        name: 'create_label',
+        name: 'create_issue_label',
         arguments: { name: 'Deployment', color: '#245988' },
       },
       { name: 'list_files', arguments: {} },
@@ -460,7 +460,7 @@ describe('Agent tools (e2e)', () => {
         name: 'update_issue',
         arguments: { id: home.issueId, input: { labelIdsToAdd: [labelId] } },
       },
-      { name: 'list_labels', arguments: { issueId: home.issueId } },
+      { name: 'list_issue_labels', arguments: { issueId: home.issueId } },
     ]);
     expect(labelAssignment.outputs).toEqual([
       expect.objectContaining({ id: home.issueId }),
@@ -485,7 +485,7 @@ describe('Agent tools (e2e)', () => {
           name: 'list_comments',
           arguments: { issueId: home.issueId, query: 'deployment' },
         },
-        { name: 'get_label', arguments: { id: labelId } },
+        { name: 'get_issue_label', arguments: { id: labelId } },
         {
           name: 'list_files',
           arguments: { query: 'release', mimeType: 'text/plain', used: false },
@@ -494,11 +494,15 @@ describe('Agent tools (e2e)', () => {
       reader.apiKey,
     );
     expect(readContent.available).toEqual(
-      expect.arrayContaining(['list_comments', 'get_label', 'list_files']),
+      expect.arrayContaining([
+        'list_comments',
+        'get_issue_label',
+        'list_files',
+      ]),
     );
     for (const name of [
       'create_comment',
-      'create_label',
+      'create_issue_label',
       'update_issue',
       'create_file',
       'delete_file',

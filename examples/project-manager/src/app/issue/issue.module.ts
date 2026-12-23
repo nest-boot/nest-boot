@@ -51,7 +51,7 @@ import { GetIssueTool } from './tools/get-issue.tool.js';
 import { ListIssueAssigneesTool } from './tools/list-issue-assignees.tool.js';
 import { ListIssueRelationsTool } from './tools/list-issue-relations.tool.js';
 import { ListIssuesTool } from './tools/list-issues.tool.js';
-import { ListLabelsTool } from './tools/list-labels.tool.js';
+import { ListIssueLabelsTool } from './tools/list-issue-labels.tool.js';
 import { MoveIssueTool } from './tools/move-issue.tool.js';
 import { MoveSubIssueTool } from './tools/move-sub-issue.tool.js';
 import { UnarchiveIssueTool } from './tools/unarchive-issue.tool.js';
@@ -59,7 +59,7 @@ import { UpdateIssueTool } from './tools/update-issue.tool.js';
 import { UpdateIssueRelationTool } from './tools/update-issue-relation.tool.js';
 
 const tools = [
-  ListLabelsTool,
+  ListIssueLabelsTool,
   ArchiveIssueTool,
   CountIssuesTool,
   CreateIssueTool,

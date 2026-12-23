@@ -23,16 +23,16 @@ import { GetIssueTool } from '@/app/issue/tools/get-issue.tool.js';
 import { ListIssueAssigneesTool } from '@/app/issue/tools/list-issue-assignees.tool.js';
 import { ListIssueRelationsTool } from '@/app/issue/tools/list-issue-relations.tool.js';
 import { ListIssuesTool } from '@/app/issue/tools/list-issues.tool.js';
-import { ListLabelsTool } from '@/app/issue/tools/list-labels.tool.js';
+import { ListIssueLabelsTool } from '@/app/issue/tools/list-issue-labels.tool.js';
 import { MoveIssueTool } from '@/app/issue/tools/move-issue.tool.js';
 import { MoveSubIssueTool } from '@/app/issue/tools/move-sub-issue.tool.js';
 import { UnarchiveIssueTool } from '@/app/issue/tools/unarchive-issue.tool.js';
 import { UpdateIssueTool } from '@/app/issue/tools/update-issue.tool.js';
 import { UpdateIssueRelationTool } from '@/app/issue/tools/update-issue-relation.tool.js';
-import { CreateLabelTool } from '@/app/issue-label/tools/create-label.tool.js';
-import { DeleteLabelTool } from '@/app/issue-label/tools/delete-label.tool.js';
-import { GetLabelTool } from '@/app/issue-label/tools/get-label.tool.js';
-import { UpdateLabelTool } from '@/app/issue-label/tools/update-label.tool.js';
+import { CreateIssueLabelTool } from '@/app/issue-label/tools/create-issue-label.tool.js';
+import { DeleteIssueLabelTool } from '@/app/issue-label/tools/delete-issue-label.tool.js';
+import { GetIssueLabelTool } from '@/app/issue-label/tools/get-issue-label.tool.js';
+import { UpdateIssueLabelTool } from '@/app/issue-label/tools/update-issue-label.tool.js';
 import { CreateIssueStatusTool } from '@/app/issue-status/tools/create-issue-status.tool.js';
 import { ListIssueStatusesTool } from '@/app/issue-status/tools/list-issue-statuses.tool.js';
 import { MoveIssueStatusTool } from '@/app/issue-status/tools/move-issue-status.tool.js';
@@ -74,11 +74,11 @@ export class WorkspaceAgent extends BaseAgent({
     getCommentTool: GetCommentTool,
     listCommentsTool: ListCommentsTool,
     updateCommentTool: UpdateCommentTool,
-    createLabelTool: CreateLabelTool,
-    deleteLabelTool: DeleteLabelTool,
-    getLabelTool: GetLabelTool,
-    listLabelsTool: ListLabelsTool,
-    updateLabelTool: UpdateLabelTool,
+    createIssueLabelTool: CreateIssueLabelTool,
+    deleteIssueLabelTool: DeleteIssueLabelTool,
+    getIssueLabelTool: GetIssueLabelTool,
+    listIssueLabelsTool: ListIssueLabelsTool,
+    updateIssueLabelTool: UpdateIssueLabelTool,
     archiveIssueTool: ArchiveIssueTool,
     countIssuesTool: CountIssuesTool,
     createIssueRelationTool: CreateIssueRelationTool,
@@ -138,11 +138,11 @@ export class WorkspaceAgent extends BaseAgent({
         getCommentTool,
         listCommentsTool,
         updateCommentTool,
-        createLabelTool,
-        deleteLabelTool,
-        getLabelTool,
-        listLabelsTool,
-        updateLabelTool,
+        createIssueLabelTool,
+        deleteIssueLabelTool,
+        getIssueLabelTool,
+        listIssueLabelsTool,
+        updateIssueLabelTool,
         archiveIssueTool,
         countIssuesTool,
         createIssueRelationTool,

@@ -10,7 +10,7 @@ import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
   description:
     'A workspace label used to categorize and filter issues, such as Bug or Feature.',
 })
-@Entity({ tableName: 'label' })
+@Entity()
 @Unique({ properties: ['workspace', 'name'] })
 export class IssueLabel extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Field(() => String, {

@@ -4,7 +4,7 @@ import { ZodField } from '@nest-boot/validator';
 @InputType({
   description: 'The details for creating a new workspace issue label.',
 })
-export class LabelCreateInput {
+export class IssueLabelCreateInput {
   @Field(() => String, {
     description:
       'The label name, trimmed and between 1 and 120 characters, unique within the workspace.',

@@ -1,7 +1,7 @@
 # Project manager
 
 Nest Boot hosts the [TanStack Start web app](web/) and the project management API on one port. It provides workspaces,
-issue statuses, issues, cycles, projects, project statuses, and project labels through GraphQL. It uses Auth permissions,
+issues, issue labels, issue statuses, cycles, projects, project labels, and project statuses through GraphQL. It uses Auth permissions,
 MikroORM, and PostgreSQL row-level security to limit access to each workspace.
 
 ## Run locally

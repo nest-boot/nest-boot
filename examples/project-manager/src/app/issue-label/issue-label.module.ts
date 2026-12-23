@@ -8,12 +8,17 @@ import { IssueLabelAssignmentRepository } from './repositories/issue-label-assig
 import { IssueLabelResolver } from './resolvers/issue-label.resolver.js';
 import { IssueLabelsResolver } from './resolvers/issue-labels.resolver.js';
 import { IssueLabelService } from './services/issue-label.service.js';
-import { CreateLabelTool } from './tools/create-label.tool.js';
-import { DeleteLabelTool } from './tools/delete-label.tool.js';
-import { GetLabelTool } from './tools/get-label.tool.js';
-import { UpdateLabelTool } from './tools/update-label.tool.js';
+import { CreateIssueLabelTool } from './tools/create-issue-label.tool.js';
+import { DeleteIssueLabelTool } from './tools/delete-issue-label.tool.js';
+import { GetIssueLabelTool } from './tools/get-issue-label.tool.js';
+import { UpdateIssueLabelTool } from './tools/update-issue-label.tool.js';
 
-const tools = [CreateLabelTool, DeleteLabelTool, GetLabelTool, UpdateLabelTool];
+const tools = [
+  CreateIssueLabelTool,
+  DeleteIssueLabelTool,
+  GetIssueLabelTool,
+  UpdateIssueLabelTool,
+];
 
 @Module({
   imports: [DatabaseModule, AuthModule, GraphQLConnectionModule],
