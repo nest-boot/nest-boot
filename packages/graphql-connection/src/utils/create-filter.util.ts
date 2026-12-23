@@ -56,7 +56,7 @@ export function createFilter<Entity extends object>(
     filterableFields.push(options.field);
     const { field, type, replacement } = options;
     let definition = options;
-    if ((type === "date" || type === "datetime") && !options.array) {
+    if (type === "date" || type === "datetime") {
       if (typeof replacement === "function") {
         // Resolve temporal operators before the callback chooses its target paths.
         definition = {

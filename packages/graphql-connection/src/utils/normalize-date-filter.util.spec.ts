@@ -176,13 +176,13 @@ describe("connection date-only filters", () => {
     expect(
       Filter.coerceInputValue({
         updatedAt: { $lte: timestamp },
-        name: "2026-09-24",
+        name: { $in: ["2026-09-24", "-1d"] },
         count: { $between: [1, 2] },
         created_at: { $eq: null },
       }),
     ).toEqual({
       updatedAt: { $lte: timestamp },
-      name: "2026-09-24",
+      name: { $in: ["2026-09-24", "-1d"] },
       count: { $gte: 1, $lte: 2 },
       createdAt: { $eq: null },
     });

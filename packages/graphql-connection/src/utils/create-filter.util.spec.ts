@@ -17,6 +17,18 @@ interface Book {
 }
 
 describe("createFilter", () => {
+  it.each(["date", "datetime"] as const)(
+    "rejects a %s array when constructing the filter scalar",
+    (type) => {
+      const fields = new Map<string, ConnectionFieldOptions<Book>>([
+        ["times", { field: "times", type, array: true }],
+      ]);
+      expect(() => createFilter("Book", fields)).toThrow(
+        `Field "times" of type "${type}" must be scalar`,
+      );
+    },
+  );
+
   it("omits the supported fields list when no fields can be filtered", () => {
     const { Filter } = createFilter<Book>("Book", new Map());
 

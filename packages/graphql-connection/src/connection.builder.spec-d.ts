@@ -17,6 +17,8 @@ class SpecIssueEntity extends BaseEntity {
 
   startedAt!: Date | null;
 
+  due!: string;
+
   labels!: string[];
 
   author!: {
@@ -33,6 +35,20 @@ class SpecIndexedEntity extends BaseEntity {
 }
 
 describe("ConnectionBuilder field name type contracts", () => {
+  it("allows arrays only on non-temporal fields", () => {
+    const builder = new ConnectionBuilder(SpecIssueEntity);
+    builder.addField({ field: "labels", type: "string", array: true });
+    // @ts-expect-error Calendar dates must be scalar.
+    builder.addField({ field: "due", type: "date", array: true });
+    builder.addField({
+      field: "started_at",
+      type: "datetime",
+      replacement: "startedAt",
+      // @ts-expect-error Timestamp aliases must be scalar.
+      array: true,
+    });
+  });
+
   it("accepts lowercase snake_case fields and rejects non-snake_case or unmapped fields", () => {
     const builder = new ConnectionBuilder(SpecIssueEntity);
 
