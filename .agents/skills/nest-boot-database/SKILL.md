@@ -18,7 +18,7 @@ description: Build and maintain NestJS persistence layers with @nest-boot/databa
 - **Write preference** — Unit of Work (managed entities and `flush`) → direct writes (`nativeUpdate`, `nativeDelete`, `upsert`) → QueryBuilder → raw SQL.
 - Writes outside the Unit of Work can skip subscribers. Explain exceptions on the ESLint suppression line.
 - Use `this.em` in repositories and inject `EntityManager` in services.
-- Batch independent point reads with `load(id)` or `loadBy("email", email)`. IDs match the exact string returned by the database. A non-unique key returns the first match by ascending ID. Use `find` for all matches and `chunkById` for bounded scans.
+- Batch independent point reads with `load(id)` or `loadBy("email", email)`. Use standard UUIDs for case-insensitive batching on UUID columns. Other spellings run individually. A non-unique key returns the first match by ascending ID. Use `find` for all matches and `chunkById` for bounded scans.
 - Finish reads and commit writes before changing identity. For an isolated task, use `repository.withManager(em.fork({ session }))`. See [row-level security](../nest-boot-row-level-security/SKILL.md).
 
 ## Migrations

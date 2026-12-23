@@ -171,7 +171,7 @@ PostgreSQL 存储 `bigint`，应用使用字符串 ID。应用生成 ID 时设�
 
 内置模块中，只有 [Auth](/docs/auth/configuration) 支持配置 `primaryKey`。
 
-应用按字符串原样传递 ID。请使用数据库返回的规范形式。数据库仍会拒绝无法写入目标列的值。切换已有表的主键类型时，需要显式迁移数据、外键及其他引用。
+请使用数据库返回的字符串 ID 格式。对于 UUID 列，内置加载器接受大小写不同的标准带连字符 UUID。数据库仍会拒绝无法写入目标列的值。切换已有表的主键类型时，需要显式迁移数据、外键及其他引用。
 
 ### 属性与关联类型规范
 
@@ -279,7 +279,7 @@ MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中
 
 `EntityRepository<T>` 继承自 MikroORM `SqlEntityRepository<T>`，并额外内置：
 
-- `load(idOrEntity)` / `loadOrFail(idOrEntity)`：在相同的 `EntityManager`、数据库会话和 Schema 内合并同一轮主键查询。每批都通过数据库查询检查行可见性，MikroORM 默认复用可见行对应的托管实例。记录不存在或 ID 不是字符串时，`load` 返回 `null`，`loadOrFail` 默认抛出 `NotFoundException`。DataLoader 按原始字符串精确匹配，区分大小写。请使用数据库返回的 ID 格式（如小写 UUID）。仓库只校验 ID 是否为字符串，并通过一次 `$in` 查询将字符串原样传给数据库。如果某个字符串无法转换为主键列的类型，整批查询可能失败，当前事务也可能中止。
+- `load(idOrEntity)` / `loadOrFail(idOrEntity)`：在相同的 `EntityManager`、数据库会话和 Schema 内合并同一轮主键查询。每批都通过数据库查询检查行可见性，MikroORM 默认复用可见行对应的托管实例。记录不存在或 ID 不是字符串时，`load` 返回 `null`，`loadOrFail` 默认抛出 `NotFoundException`。对于 UUID 列，`load` 和 `loadBy` 合批时忽略标准 UUID 的大小写。其他写法会单独查询，由 PostgreSQL 匹配。无效输入仍可能导致当前事务中止。其他字符串键按原值精确匹配。
 - `findOneOrFail(where, options?)`：查询单条记录，不存在时默认抛出 NestJS `NotFoundException`。
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`：采用游标键集分页（`WHERE id > lastId ORDER BY id ASC`）按固定内存上限分批遍历数据。
 - `loadBy("status", status)` / `loadByOrFail("status", status)` 按标量字段查询，返回当前可见记录中 `id` 最小的一条。无匹配时，前者返回 `null`，后者默认抛出 `NotFoundException`。TypeScript 根据字段名推断非空值类型，支持日期，排除关系、集合和方法。`loadBy("id", id)` 与 `load(id)` 共用同一批次。

@@ -1,6 +1,7 @@
 import { type EntityManager, ReferenceKind } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { NotFoundException } from "@nestjs/common";
+import * as fc from "fast-check";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "./entity.repository.js";
@@ -73,6 +74,68 @@ function createEntityManager(
 }
 
 describe("EntityRepository.loadBy", () => {
+  it("deduplicates UUID keys and matches results regardless of input and row casing", async () => {
+    await fc.assert(
+      fc.property(
+        fc.uuid({ version: 7 }),
+        fc.boolean(),
+        async (id, uppercaseRow) => {
+          const { em, mocks, findMetadata } = createEntityManager();
+          Object.assign(findMetadata().properties.id, {
+            columnTypes: ["uuid"],
+          });
+          const repo = new EntityRepository(em, TestUser);
+          const row = createUser(uppercaseRow ? id.toUpperCase() : id);
+          mocks.find.mockResolvedValue([row]);
+          const results = await Promise.all([
+            repo.load(id),
+            repo.loadBy("id", id.toUpperCase()),
+            repo.load(row),
+          ]);
+          expect(results).toEqual([row, row, row]);
+          expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
+            TestUser,
+            { id: { $in: [id] } },
+            expect.objectContaining({ limit: 1 }),
+          );
+        },
+      ),
+      { seed: 5072, numRuns: 40 },
+    );
+  });
+
+  it("preserves read options and pending removals for UUIDs resolved by the database", async () => {
+    await fc.assert(
+      fc.property(
+        fc.uuid({ version: 7 }),
+        fc.boolean(),
+        fc.boolean(),
+        async (id, compact, removed) => {
+          const { em, mocks, findMetadata, removeStack } =
+            createEntityManager();
+          Object.assign(findMetadata().properties.id, {
+            columnTypes: ["uuid"],
+          });
+          const repo = new EntityRepository(em, TestUser);
+          const input = compact ? id.replaceAll("-", "") : `{${id}}`;
+          const row = createUser(id);
+          if (removed) {
+            removeStack.add(row);
+          }
+          mocks.find.mockResolvedValue([row]);
+          const options = { refresh: true, disableIdentityMap: true };
+          expect(await repo.load(input, options)).toBe(removed ? null : row);
+          expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
+            TestUser,
+            { id: { $in: [input] } },
+            expect.objectContaining({ ...options, limit: 1 }),
+          );
+        },
+      ),
+      { seed: 511, numRuns: 30 },
+    );
+  });
+
   it("isolates loaders across repository instances", async () => {
     const { em, mocks } = createEntityManager();
     const firstUser = createUser(ID_1, { email: "alice@example.com" });
