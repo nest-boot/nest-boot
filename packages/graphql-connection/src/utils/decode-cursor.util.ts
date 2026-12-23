@@ -4,8 +4,38 @@ import { z } from "zod";
 
 import type { CursorDecodeOptions } from "../interfaces/cursor-decode-options.interface.js";
 import type { Cursor } from "../types/cursor.type.js";
+import { isPostgresDateInRange } from "./is-postgres-date-in-range.util.js";
 
 export const idCursor = z.strictObject({ id: z.string() });
+
+const uuidCursor = idCursor.extend({ id: z.uuid() });
+const bigintCursor = idCursor.extend({
+  // Bound the decimal input before conversion and never round through Number.
+  id: z
+    .string()
+    .regex(/^-?\d{1,19}$/)
+    .transform(BigInt)
+    .pipe(z.int64())
+    .transform(String),
+});
+
+/**
+ * @param column - SQL type of the entity's ID column.
+ * @returns The cursor schema shared by ID ordering and tie breakers.
+ */
+function getCursorSchema(column?: string) {
+  switch (column) {
+    case "uuid":
+      return uuidCursor;
+    case "bigint":
+    case "int8":
+    case "bigserial":
+    case "serial8":
+      return bigintCursor;
+    default:
+      return idCursor;
+  }
+}
 
 const anyScalarValue = z.union([z.string(), z.number(), z.boolean()]);
 
@@ -23,9 +53,11 @@ function getValueSchema(type?: FieldType): z.ZodType {
     case "boolean":
       return z.boolean();
     case "date":
-      return z.iso.date();
+      return z.iso.date().refine(isPostgresDateInRange);
     case "datetime":
-      return z.iso.datetime({ offset: true, local: true });
+      return z.iso
+        .datetime({ offset: true, local: true })
+        .refine(isPostgresDateInRange);
     default:
       return anyScalarValue;
   }
@@ -45,12 +77,13 @@ export function decodeCursor(
     const payload: unknown = JSON.parse(
       Buffer.from(encoded, "base64").toString(),
     );
+    const schema = getCursorSchema(options.idColumnType);
     if (!options.field || options.field === "id") {
-      return idCursor.parse(payload);
+      return schema.parse(payload);
     }
     const baseValue = getValueSchema(options.type);
     const value = options.nonNullable ? baseValue : z.nullable(baseValue);
-    return idCursor.extend({ value }).parse(payload) as Cursor;
+    return schema.extend({ value }).parse(payload) as Cursor;
   } catch {
     throw new GraphQLError(
       "Invalid pagination cursor for this order. Start from the first page.",

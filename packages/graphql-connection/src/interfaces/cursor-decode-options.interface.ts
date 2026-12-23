@@ -5,6 +5,8 @@ import type { FieldType } from "mikro-orm-filter-query-schema";
  * @internal
  */
 export interface CursorDecodeOptions {
+  /** Discovered PostgreSQL type of the ID, including for secondary sorting. */
+  idColumnType?: string;
   field?: string;
   type?: FieldType;
   nonNullable?: boolean;

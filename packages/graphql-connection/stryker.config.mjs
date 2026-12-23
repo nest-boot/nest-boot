@@ -8,6 +8,7 @@ export default mutationSuite(
     "src/utils/format-timezone-offset.util.ts",
     "src/utils/date-condition.util.ts",
     "src/utils/day-start.util.ts",
+    "src/utils/is-postgres-date-in-range.util.ts",
     "src/utils/normalize-date-field.util.ts",
     "src/utils/normalize-date-filter.util.ts",
     "src/utils/relative-date.util.ts",

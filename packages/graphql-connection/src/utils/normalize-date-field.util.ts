@@ -6,6 +6,7 @@ import { combine } from "./combine.util.js";
 import { dateCondition } from "./date-condition.util.js";
 import { formatTimezoneOffset } from "./format-timezone-offset.util.js";
 import { isDateOnly } from "./is-date-only.util.js";
+import { isPostgresDateInRange } from "./is-postgres-date-in-range.util.js";
 import { relativeDate } from "./relative-date.util.js";
 
 /**
@@ -29,8 +30,7 @@ export function normalizeDateField(
     if (typeof operand !== "string") {
       return operand;
     }
-    // ISO syntax is already validated. PostgreSQL only accepts offsets up to ±15:59.
-    if (operand.startsWith("0000-") || /[+-](?:1[6-9]|2\d):/.test(operand)) {
+    if (!isPostgresDateInRange(operand)) {
       throw new GraphQLError(
         "Date or timezone offset is outside the supported range",
         {
