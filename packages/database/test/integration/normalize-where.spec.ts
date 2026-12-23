@@ -67,6 +67,24 @@ it("returns the same ordered rows before and after folding scalar predicates", a
     const endpoint = fc.integer({ min: -4, max: 4 });
     const list = fc.array(endpoint, { maxLength: 8 });
     await fc.assert(
+      fc.property(
+        fc.array(endpoint, { minLength: 1, maxLength: 8 }),
+        list,
+        async (values, allowed) => {
+          const alternatives = {
+            $or: values.map((v, i) => ({
+              rank: i % 2 ? { $eq: v } : v,
+            })),
+          };
+          const where = { $and: [alternatives, { rank: { $in: allowed } }] };
+          const normalized = normalizeWhere(where, meta);
+          expect(normalized).not.toHaveProperty("$and");
+          expect(await ids(normalized)).toEqual(await ids(where));
+        },
+      ),
+      { seed: 8712, numRuns: 60 },
+    );
+    await fc.assert(
       fc.property(list, list, async (a, b) => {
         const where = { $and: [{ rank: { $in: a } }, { rank: { $in: b } }] };
         const normalized = normalizeWhere(where, meta);
