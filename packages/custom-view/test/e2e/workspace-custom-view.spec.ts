@@ -150,15 +150,18 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
           service.get(crypto.randomUUID(), "ISSUE"),
           service.get(shared.id),
           service.get(retired.id, "ISSUE"),
+          service.get(personal.id.toUpperCase(), "ISSUE"),
         ]);
         expect(batch.map((view) => view?.id ?? null)).toEqual([
           null,
           shared.id,
-          null,
+          shared.id,
           null,
           shared.id,
           null,
+          null,
         ]);
+        expect(batch[1]).toBe(batch[2]);
         expect(batch[1]).toBe(batch[4]);
         expect(viewReads).toHaveLength(1);
         const apply = (id: string, overrides: Record<string, unknown> = {}) =>
