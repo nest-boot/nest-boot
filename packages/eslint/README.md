@@ -129,7 +129,7 @@ export default [
 
 ## Rules
 
-For TypeScript source files, `recommended` enables every rule below except `logger-no-direct-nestjs-import`. The `app` preset enables that rule in application source. For TypeScript tests (`**/test/**` or `*.{spec,spec-d,test,test-d}.*`), `recommended` disables `database-no-entity-construction`, `database-no-raw-sql`, `database-prefer-unit-of-work`, `graphql-require-describe-enum-type` and `graphql-require-description`. For JavaScript files, it enables only `test-layout`.
+For TypeScript source files, `recommended` enables every rule below except `logger-no-direct-nestjs-import`. The `app` preset enables that rule in application source. For TypeScript tests (`**/test/**` or `*.{spec,spec-d,test,test-d}.*`), `recommended` disables `database-no-entity-construction`, `database-no-filters`, `database-no-raw-sql`, `database-prefer-unit-of-work`, `graphql-require-describe-enum-type` and `graphql-require-description`. For JavaScript files, it enables only `test-layout`.
 
 <!-- begin auto-generated rules list -->
 
@@ -144,6 +144,7 @@ For TypeScript source files, `recommended` enables every rule below except `logg
 | [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                     |     |     |
 | [database-entity-property-opt](docs/rules/database-entity-property-opt.md)                                 | require Opt<T> for initialized non-nullable entity properties and remove redundant nullable wrappers                    | 🔧  | 💭  |
 | [database-no-entity-construction](docs/rules/database-no-entity-construction.md)                           | disallow constructing BaseEntity subclasses with new                                                                    |     | 💭  |
+| [database-no-filters](docs/rules/database-no-filters.md)                                                   | disallow implicit MikroORM filters                                                                                      |     | 💭  |
 | [database-no-raw-sql](docs/rules/database-no-raw-sql.md)                                                   | disallow raw SQL execution on MikroORM entity managers, connections and drivers                                         |     | 💭  |
 | [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                               | 🔧  |     |
 | [database-no-repository-lookup](docs/rules/database-no-repository-lookup.md)                               | disallow @InjectRepository, getRepositoryToken, and EntityManager.getRepository() in favor of custom repository classes |     | 💭  |

@@ -1,5 +1,4 @@
 import {
-  type ConnectionArgsInterface,
   type ConnectionResult,
   type Count,
   type CountArgsInterface,
@@ -10,7 +9,6 @@ import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
-import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { resolveUserPermissions } from "../../common/utils/resolve-user-permissions.util.js";
 import {
   DEFAULT_MAX_PASSWORD_LENGTH,
@@ -20,6 +18,7 @@ import {
 } from "../constants/user.constants.js";
 import type { PasswordPolicy } from "../dtos/password-policy.object.js";
 import { UserConnection } from "../dtos/user.connection.js";
+import type { UserConnectionArgs } from "../dtos/user-connection.args.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { UserHasPermissionsOptions } from "../interfaces/user-has-permissions-options.interface.js";
@@ -87,7 +86,7 @@ export class UserService {
    */
   @PreAuthorize("read", User)
   async getUserConnection(
-    args: ConnectionArgsInterface<User>,
+    args: UserConnectionArgs,
   ): Promise<ConnectionResult<User>> {
     const connection = await UserConnection.find(args);
     for (const { node } of connection.edges) {
@@ -101,9 +100,9 @@ export class UserService {
    * @param args - The search and filter arguments.
    * @returns The bounded count of matching users.
    */
+  @PreAuthorize("read", User)
   async getUserCount(args: CountArgsInterface<User>): Promise<Count> {
-    const assertMatch = getCountAuthorization("read", User);
-    return await UserConnection.count(args, { assertMatch });
+    return await UserConnection.count(args);
   }
 
   /**

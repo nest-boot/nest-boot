@@ -1,4 +1,4 @@
-import type { FilterQuery } from "@mikro-orm/core";
+import type { ObjectQuery } from "@mikro-orm/core";
 import { GraphQLError } from "graphql";
 import {
   NoSearchableFieldsError,
@@ -24,7 +24,7 @@ export function parseConnectionQuery<Entity extends object>(
     ConnectionMetadata<Entity>,
     "fieldOptionsMap" | "filterQuerySchema"
   >,
-): FilterQuery<Entity> | null {
+): ObjectQuery<Entity> | null {
   if (!query?.trim()) {
     return null;
   }
@@ -32,7 +32,7 @@ export function parseConnectionQuery<Entity extends object>(
   const { fieldOptionsMap, filterQuerySchema } = metadata;
   const fields: ParseOptions["fields"] = {};
   for (const [key, options] of fieldOptionsMap) {
-    if (options.filterable === true) {
+    if (options.filterable !== false) {
       fields[key] = {
         type: options.type,
         array: options.array,
@@ -47,7 +47,7 @@ export function parseConnectionQuery<Entity extends object>(
 
   try {
     const rawFilter = parse(query, { fields });
-    return rawFilter === null ? null : filterQuerySchema.parse(rawFilter);
+    return filterQuerySchema.parse(rawFilter);
   } catch (error) {
     if (
       error instanceof ParseError ||

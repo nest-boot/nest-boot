@@ -1,4 +1,4 @@
-import { FilterQuery } from "@mikro-orm/core";
+import { ObjectQuery } from "@mikro-orm/core";
 import { tokenizer } from "@nest-boot/database";
 import { GraphQLScalarType, valueFromASTUntyped } from "graphql";
 import {
@@ -16,6 +16,7 @@ import type { CreateFilterResult } from "../interfaces/create-filter-result.inte
 import { ConnectionFieldOptions } from "../interfaces/index.js";
 import type { FilterQuerySchema } from "../types/filter-query-schema.type.js";
 import { getTimezoneOffset } from "./get-timezone-offset.util.js";
+import { normalizeDateField } from "./normalize-date-field.util.js";
 import { normalizeDateFilter } from "./normalize-date-filter.util.js";
 import { parseJson } from "./parse-json.util.js";
 
@@ -38,10 +39,8 @@ export function createFilter<Entity extends object>(
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
   filterOptions?: FilterOptions,
 ): CreateFilterResult<Entity> {
-  const filterableFields = [...fieldOptionsMap.values()]
-    .filter((field) => field.filterable !== false)
-    .map((field) => field.field);
-
+  const filterableFields: string[] = [];
+  const dateFields = new Map<string, "date" | "datetime">();
   const builder = new FilterQuerySchemaBuilder<Entity>({
     ...filterOptions,
     operatorTransforms: {
@@ -50,52 +49,55 @@ export function createFilter<Entity extends object>(
     },
   });
 
-  for (const [, options] of fieldOptionsMap) {
-    if (options.filterable !== false) {
-      builder.addField(
-        options as unknown as FilterFieldOptions<Entity, FieldType, string>,
-      );
+  for (const options of fieldOptionsMap.values()) {
+    if (options.filterable === false) {
+      continue;
     }
-  }
-
-  const dateFields = new Set(
-    [...fieldOptionsMap.values()]
-      .filter(
-        (options) =>
-          options.filterable !== false &&
-          options.type === "date" &&
-          !options.calendarDate &&
-          !options.array &&
-          typeof options.replacement !== "function",
-      )
-      .map((options) =>
-        typeof options.replacement === "string"
-          ? options.replacement
-          : options.field,
-      ),
-  );
-  // Date-only values on registered date paths represent whole days, including
-  // callback output targeting those paths. Use timestamps for exact instants.
-  const filterQuerySchema: FilterQuerySchema<Entity> = builder
-    .build()
-    .transform(
-      (filter) =>
-        normalizeDateFilter(
-          filter,
-          dateFields,
-          getTimezoneOffset(),
-        ) as FilterQuery<Entity>,
+    filterableFields.push(options.field);
+    const { field, type, replacement } = options;
+    let definition = options;
+    if ((type === "date" || type === "datetime") && !options.array) {
+      if (typeof replacement === "function") {
+        // Resolve temporal operators before the callback chooses its target paths.
+        definition = {
+          ...options,
+          replacement: ({ operator, value }) =>
+            normalizeDateField(
+              field,
+              type,
+              { [operator]: value },
+              getTimezoneOffset,
+              (op, operand) =>
+                replacement({
+                  field,
+                  operator: op,
+                  value: operand,
+                } as Parameters<typeof replacement>[0]),
+            ) as ObjectQuery<Entity>,
+        };
+      } else {
+        dateFields.set(replacement ?? field, type);
+      }
+    }
+    builder.addField(
+      definition as unknown as FilterFieldOptions<Entity, FieldType, string>,
     );
+  }
+  // Normalize after validation so aliases and callback output use entity paths.
+  const schema = builder.build();
+  const filterQuerySchema = (
+    dateFields.size
+      ? schema.transform((filter) => normalizeDateFilter(filter, dateFields))
+      : schema
+  ) as FilterQuerySchema<Entity>;
 
   const description = `A filter for ${entityName} that accepts MongoDB query syntax.`;
   const coerce = (input: unknown) => {
     const filter = filterQuerySchema.parse(input);
-    if (filter !== null && typeof filter === "object") {
-      CONNECTION_FILTER_INPUTS.set(filter, input);
-    }
+    CONNECTION_FILTER_INPUTS.set(filter, input);
     return filter;
   };
-  const Filter = new GraphQLScalarType<FilterQuery<Entity>>({
+  const Filter = new GraphQLScalarType<ObjectQuery<Entity>>({
     name: `${entityName}Filter`,
     extensions: {
       [FILTER_METADATA_EXTENSION]: { fieldOptionsMap, filterQuerySchema },
@@ -104,7 +106,7 @@ export function createFilter<Entity extends object>(
       filterableFields.length > 0
         ? `${description}\nSupported fields: ${filterableFields.join(", ")}`
         : description,
-    coerceOutputValue: (value) => value as FilterQuery<Entity>,
+    coerceOutputValue: (value) => value as ObjectQuery<Entity>,
     coerceInputValue: (value) => coerce(parseJson(value)),
     coerceInputLiteral: (ast) => coerce(valueFromASTUntyped(ast)),
   });

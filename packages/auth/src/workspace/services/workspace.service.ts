@@ -5,7 +5,6 @@ import {
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
 import {
-  type ConnectionArgsInterface,
   type ConnectionResult,
   type Count,
   type CountArgsInterface,
@@ -27,7 +26,6 @@ import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js
 import { regionalPreferencesSchema } from "../../common/schemas/regional-preferences.schema.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
-import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
@@ -41,6 +39,7 @@ import { assertUserSession } from "../../core/utils/assert-user-session.util.js"
 import { createAuthDatabaseSession } from "../../core/utils/create-auth-database-session.util.js";
 import { DEFAULT_WORKSPACE_CREATOR_ROLE } from "../constants/workspace.constants.js";
 import { WorkspaceConnection } from "../dtos/workspace.connection.js";
+import type { WorkspaceConnectionArgs } from "../dtos/workspace-connection.args.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { CreateWorkspaceOptions } from "../interfaces/create-workspace-options.interface.js";
@@ -89,10 +88,10 @@ export class WorkspaceService {
    */
   @PreAuthorize("read", Workspace)
   async getPlatformWorkspaceConnection(
-    args: ConnectionArgsInterface<Workspace>,
+    args: WorkspaceConnectionArgs,
   ): Promise<ConnectionResult<Workspace>> {
     this.assertPlatformRead();
-    const page = await WorkspaceConnection.find(args, { where: {} });
+    const page = await WorkspaceConnection.find(args);
     for (const { node } of page.edges) {
       authorize("read", node);
     }
@@ -104,12 +103,12 @@ export class WorkspaceService {
    * @param args - The search and filter arguments.
    * @returns The bounded count of matching workspaces.
    */
+  @PreAuthorize("read", Workspace)
   async getPlatformWorkspaceCount(
     args: CountArgsInterface<Workspace>,
   ): Promise<Count> {
     this.assertPlatformRead();
-    const assertMatch = getCountAuthorization("read", Workspace);
-    return await WorkspaceConnection.count(args, { where: {}, assertMatch });
+    return await WorkspaceConnection.count(args);
   }
 
   /**
@@ -215,7 +214,7 @@ export class WorkspaceService {
    */
   async getWorkspaceConnectionByUser(
     user: User,
-    args: ConnectionArgsInterface<Workspace>,
+    args: WorkspaceConnectionArgs,
   ): Promise<ConnectionResult<Workspace>> {
     assertUserSession(user);
     const memberships = this.workspaceMemberRepository

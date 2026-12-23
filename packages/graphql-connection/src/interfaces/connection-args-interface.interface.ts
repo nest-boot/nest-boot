@@ -1,3 +1,4 @@
+import type { OrderFieldValue } from "../types/order-field-value.type.js";
 import type { CountArgsInterface } from "./count-args-interface.interface.js";
 import { OrderInterface } from "./order-interface.interface.js";
 
@@ -9,6 +10,7 @@ import { OrderInterface } from "./order-interface.interface.js";
  * Provide exactly one of `first` or `last`. Use `after` with `first` or `before` with `last`.
  * Explicit `null` is treated as omission.
  * @template Entity - The entity type being queried
+ * @template Field - Sort properties registered by the connection.
  * @example Forward pagination
  * ```typescript
  * const args: ConnectionArgsInterface<User> = {
@@ -27,6 +29,7 @@ import { OrderInterface } from "./order-interface.interface.js";
  */
 export interface ConnectionArgsInterface<
   Entity extends object,
+  Field extends OrderFieldValue<Entity> = OrderFieldValue<Entity>,
 > extends CountArgsInterface<Entity> {
   /**
    * Returns elements after this cursor (for forward pagination).
@@ -51,5 +54,5 @@ export interface ConnectionArgsInterface<
   /**
    * Ordering options for the returned results.
    */
-  orderBy?: OrderInterface<Entity> | null;
+  orderBy?: OrderInterface<Entity, Field> | null;
 }

@@ -22,7 +22,6 @@ import type { DynamicModule, INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import {
-  type ConnectionArgsInterface,
   ConnectionBuilder,
   type ConnectionResult,
   Count,
@@ -72,7 +71,7 @@ class BookResolver {
   @Mutation(() => Connection)
   snapshot(
     @Args({ type: () => ConnectionArgs })
-    _args: ConnectionArgsInterface<CostBook>,
+    _args: InstanceType<typeof ConnectionArgs>,
   ) {
     return this.page;
   }
@@ -98,7 +97,7 @@ class BookResolver {
   @Query(() => Connection)
   catalog(
     @Args({ type: () => ConnectionArgs })
-    args: ConnectionArgsInterface<CostBook>,
+    args: InstanceType<typeof ConnectionArgs>,
   ): Promise<ConnectionResult<CostBook>> {
     return Connection.find(args);
   }
@@ -106,7 +105,7 @@ class BookResolver {
   @Query(() => Connection, { cost: 0 })
   zeroBaseCatalog(
     @Args({ type: () => ConnectionArgs })
-    args: ConnectionArgsInterface<CostBook>,
+    args: InstanceType<typeof ConnectionArgs>,
   ): Promise<ConnectionResult<CostBook>> {
     return Connection.find(args);
   }
@@ -140,7 +139,7 @@ class BookResolver {
   @ResolveField(() => BookPage, { nullable: true })
   books(
     @Args({ type: () => ConnectionArgs })
-    args: ConnectionArgsInterface<CostBook>,
+    args: InstanceType<typeof ConnectionArgs>,
   ): Promise<ConnectionResult<CostBook>> {
     return Connection.find(args);
   }
@@ -160,7 +159,7 @@ class CostBookResolver {
   related(
     @Parent() book: CostBook,
     @Args({ type: () => ConnectionArgs })
-    args: ConnectionArgsInterface<CostBook>,
+    args: InstanceType<typeof ConnectionArgs>,
   ) {
     return Connection.find(args, { where: { name: book.name } });
   }

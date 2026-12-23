@@ -154,7 +154,7 @@ describe("API-key authentication", () => {
         {
           key: hashApiKey("plaintext"),
         },
-        { refresh: true, exclude: ["key"] },
+        { refresh: true },
       );
       expect(em.findOne).toHaveBeenCalledWith(owner, identities[scope].id, {
         refresh: true,

@@ -58,16 +58,21 @@ export class IssueCommentService {
     if (parent instanceof IssueComment) {
       return await IssueCommentConnection.findByParent(
         parent,
-        'parent',
+        'children',
         pageArgs,
         {
           where: { workspace: id, issue: issue.id },
         },
       );
     }
-    return await IssueCommentConnection.findByParent(issue, 'issue', pageArgs, {
-      where: { workspace: id, parent },
-    });
+    return await IssueCommentConnection.findByParent(
+      issue,
+      'comments',
+      pageArgs,
+      {
+        where: { workspace: id, parent },
+      },
+    );
   }
 
   @PreAuthorize('read', IssueComment)

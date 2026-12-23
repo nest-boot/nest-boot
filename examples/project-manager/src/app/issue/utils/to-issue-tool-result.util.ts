@@ -44,7 +44,7 @@ export function toIssueToolResult(
     number: issue.number,
     position: issue.position,
     subIssuePosition: issue.subIssuePosition,
-    statusId: issue.status.getEntity().id,
+    statusId: issue.status.id,
     projectId: issue.project?.id ?? null,
     parentId: issue.parent?.id ?? null,
     assigneeId: issue.assignee?.id ?? null,

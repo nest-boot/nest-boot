@@ -13,6 +13,7 @@ export type { ConnectionArgsInterface } from "./connection-args-interface.interf
 export * from "./connection-builder-options.interface.js";
 export type { ConnectionInterface } from "./connection-interface.interface.js";
 export * from "./connection-metadata.interface.js";
+export type { ConnectionReplacementArgs } from "./connection-replacement-args.interface.js";
 export type { CountArgsInterface } from "./count-args-interface.interface.js";
 export * from "./edge-interface.interface.js";
 export * from "./order-interface.interface.js";

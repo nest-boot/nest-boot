@@ -39,7 +39,7 @@ export function createOrder<Entity extends object>(
   const OrderField: Record<string, string> = {};
   const values: GraphQLEnumValueConfigMap = {};
   for (const [field, path] of getSortableFields(fieldOptionsMap)) {
-    const key = underscore(field).toUpperCase();
+    const key = field.toUpperCase();
     OrderField[key] = path;
     values[key] = {
       value: path,

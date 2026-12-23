@@ -1,5 +1,11 @@
-import { type Opt, t } from "@mikro-orm/core";
-import { Entity, Index, Property, Unique } from "@mikro-orm/decorators/legacy";
+import { Collection, type Opt, t } from "@mikro-orm/core";
+import {
+  Entity,
+  Index,
+  OneToMany,
+  Property,
+  Unique,
+} from "@mikro-orm/decorators/legacy";
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
@@ -9,6 +15,8 @@ import {
   DEFAULT_TIMEZONE,
 } from "../../common/schemas/regional-preferences.schema.js";
 import { UserRole } from "../enums/user-role.enum.js";
+// eslint-disable-next-line library-structure/no-runtime-cycle -- MikroORM resolves both sides of this bidirectional relation through deferred class callbacks.
+import { Session } from "./session.entity.js";
 
 /** Built-in User entity with authentication persistence and access policies. */
 @ObjectType({
@@ -156,4 +164,9 @@ export class User extends BaseEntity {
     description: "When the user account was last updated, in UTC.",
   })
   declare updatedAt: Opt<Date>;
+
+  /** Sessions owned by this user. */
+  @OneToMany(() => Session, "user", { hidden: true })
+  @HideField()
+  sessions = new Collection<Session>(this);
 }

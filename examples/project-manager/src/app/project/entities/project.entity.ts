@@ -5,6 +5,7 @@ import {
   Index,
   ManyToMany,
   ManyToOne,
+  OneToMany,
   Property,
 } from '@mikro-orm/decorators/legacy';
 import {
@@ -22,11 +23,16 @@ import {
   ObjectType,
 } from '@nest-boot/graphql';
 
+import type { ProjectAttachment } from '@/app/attachment/entities/project-attachment.entity.js';
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
+import type { Issue } from '@/app/issue/entities/issue.entity.js';
+import type { ProjectComment } from '@/app/project-comment/entities/project-comment.entity.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
+
+import type { ProjectHistory } from './project-history.entity.js';
 
 @ObjectType({
   description:
@@ -118,4 +124,32 @@ export class Project extends mixinCustomFields(
   })
   @HideField()
   searchableText: string | null = null;
+
+  @OneToMany<ProjectAttachment, Project>({
+    type: 'ProjectAttachment',
+    mappedBy: 'project',
+    hidden: true,
+  })
+  attachments = new Collection<ProjectAttachment>(this);
+
+  @OneToMany<ProjectComment, Project>({
+    type: 'ProjectComment',
+    mappedBy: 'project',
+    hidden: true,
+  })
+  comments = new Collection<ProjectComment>(this);
+
+  @OneToMany<ProjectHistory, Project>({
+    type: 'ProjectHistory',
+    mappedBy: 'source',
+    hidden: true,
+  })
+  history = new Collection<ProjectHistory>(this);
+
+  @OneToMany<Issue, Project>({
+    type: 'Issue',
+    mappedBy: 'project',
+    hidden: true,
+  })
+  issues = new Collection<Issue>(this);
 }

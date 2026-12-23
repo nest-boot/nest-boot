@@ -7,7 +7,6 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
 import { SystemApiKeyConnectionArgs } from "../dtos/system-api-key-connection.args.js";
@@ -15,7 +14,6 @@ import { SystemApiKeyCreateInput } from "../dtos/system-api-key-create.input.js"
 import { SystemApiKeyCreateResult } from "../dtos/system-api-key-create-result.object.js";
 import { SystemApiKeyPermissionOption } from "../dtos/system-api-key-permission-option.object.js";
 import { SystemApiKeyUpdateInput } from "../dtos/system-api-key-update.input.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKey } from "../entities/system-api-key.entity.js";
 import { SystemApiKeyService } from "../services/system-api-key.service.js";
@@ -85,7 +83,7 @@ export class SystemApiKeyResolver {
   })
   systemApiKeys(
     @Args({ type: () => SystemApiKeyConnectionArgs })
-    args: ConnectionArgsInterface<ApiKey>,
+    args: SystemApiKeyConnectionArgs,
   ) {
     return this.systemApiKeyService.getSystemApiKeyConnection(undefined, args);
   }
@@ -103,7 +101,7 @@ export class SystemApiKeyResolver {
   apiKeys(
     @Parent() account: SystemAccount,
     @Args({ type: () => SystemApiKeyConnectionArgs })
-    args: ConnectionArgsInterface<ApiKey>,
+    args: SystemApiKeyConnectionArgs,
   ) {
     return this.systemApiKeyService.getSystemApiKeyConnection(account.id, args);
   }

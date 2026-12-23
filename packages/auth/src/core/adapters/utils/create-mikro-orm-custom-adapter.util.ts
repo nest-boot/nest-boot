@@ -7,6 +7,7 @@ import type {
 } from "better-auth/adapters";
 
 import { runAuthQuery } from "../../../common/utils/run-auth-query.util.js";
+import { ACCOUNT_CREDENTIAL_FIELDS } from "../../constants/auth.constants.js";
 import type { CreateCustomAdapterOptions } from "../interfaces/create-custom-adapter-options.interface.js";
 import { convertWhereToMikroOrm } from "./convert-where-to-mikro-orm.util.js";
 import { createEntityMetadataResolver } from "./create-entity-metadata-resolver.util.js";
@@ -35,6 +36,19 @@ export function createMikroOrmCustomAdapter({
         (field) => resolver.getPropertyName(model, field),
       );
 
+    // Better Auth needs full records, including credentials omitted by ordinary reads.
+    const credentialOptions = (model: string) => {
+      const name = context.getDefaultModelName(model);
+      const fields =
+        name === "account"
+          ? ACCOUNT_CREDENTIAL_FIELDS
+          : name === "session"
+            ? ["token"]
+            : undefined;
+      // The model is resolved at runtime, so EntityClass<object> has no static populate paths.
+      return fields ? { populate: fields as never } : {};
+    };
+
     const findOneForUpdate = async (
       transactionalEntityManager: EntityManager,
       model: string,
@@ -43,7 +57,7 @@ export function createMikroOrmCustomAdapter({
       await transactionalEntityManager.findOne(
         resolver.getEntityClass(model),
         convertWhere(model, where),
-        { lockMode: LockMode.PESSIMISTIC_WRITE },
+        { ...credentialOptions(model), lockMode: LockMode.PESSIMISTIC_WRITE },
       );
 
     const runInTransaction = async <T>(
@@ -93,6 +107,7 @@ export function createMikroOrmCustomAdapter({
           const entity = await em.findOne(
             resolver.getEntityClass(model),
             convertWhere(model, where),
+            credentialOptions(model),
           );
 
           if (!entity) {
@@ -193,6 +208,7 @@ export function createMikroOrmCustomAdapter({
           const entity = await em.findOne(
             resolver.getEntityClass(model),
             convertWhere(model, where),
+            credentialOptions(model),
           );
 
           return entity
@@ -202,6 +218,7 @@ export function createMikroOrmCustomAdapter({
       findMany: async ({ model, where, limit, offset, sortBy }) =>
         await runUnrestricted(async (em) => {
           const result = await em.findAll(resolver.getEntityClass(model), {
+            ...credentialOptions(model),
             ...(where ? { where: convertWhere(model, where) } : {}),
             limit,
             offset: offset ?? 0,

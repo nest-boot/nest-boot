@@ -9,6 +9,7 @@ import {
 import { BaseEntity } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
+// eslint-disable-next-line library-structure/no-runtime-cycle -- MikroORM resolves both sides of this bidirectional relation through deferred class callbacks.
 import { User } from "./user.entity.js";
 
 /** Built-in Session entity with authentication persistence and access policies. */
@@ -35,7 +36,7 @@ export class Session extends BaseEntity {
   declare id: Opt<string>;
 
   /** Unique session token used for authentication. */
-  @Property({ type: t.text })
+  @Property({ type: t.text, lazy: true, hidden: true })
   @Unique()
   @HideField()
   token!: string;

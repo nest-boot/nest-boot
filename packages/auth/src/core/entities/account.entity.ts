@@ -64,17 +64,17 @@ export class Account extends BaseEntity {
   user!: Ref<User>;
 
   /** OAuth access token, if available. */
-  @Property({ type: t.text, nullable: true })
+  @Property({ type: t.text, nullable: true, lazy: true, hidden: true })
   @HideField()
   accessToken?: string;
 
   /** OAuth refresh token, if available. */
-  @Property({ type: t.text, nullable: true })
+  @Property({ type: t.text, nullable: true, lazy: true, hidden: true })
   @HideField()
   refreshToken?: string;
 
   /** OpenID Connect ID token, if available. */
-  @Property({ type: t.text, nullable: true })
+  @Property({ type: t.text, nullable: true, lazy: true, hidden: true })
   @HideField()
   idToken?: string;
 
@@ -94,7 +94,7 @@ export class Account extends BaseEntity {
   scope?: string;
 
   /** Hashed password for credential-based accounts. */
-  @Property({ type: t.text, nullable: true })
+  @Property({ type: t.text, nullable: true, lazy: true, hidden: true })
   @HideField()
   password?: string;
 

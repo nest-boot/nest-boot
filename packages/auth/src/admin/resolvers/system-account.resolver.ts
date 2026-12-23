@@ -8,7 +8,6 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 import type { GraphQLResolveInfo } from "graphql";
 
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
@@ -90,7 +89,7 @@ export class SystemAccountResolver {
   })
   systemAccounts(
     @Args({ type: () => SystemAccountConnectionArgs })
-    args: ConnectionArgsInterface<SystemAccount>,
+    args: SystemAccountConnectionArgs,
   ) {
     return this.systemAccountService.getSystemAccountConnection(args);
   }

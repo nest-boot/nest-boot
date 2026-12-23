@@ -104,17 +104,19 @@ describe("nested connection queries", () => {
     await run(async () => {
       const parent = getParent(1);
       const args = { query: "fix", filter: { visible: true } };
-      const page = await Connection.findByParent(parent, "parent", {
+      const page = await Connection.findByParent(parent, "responses", {
         ...args,
         first: 5,
       });
       expect(page.edges).toHaveLength(3);
-      expect(await Connection.countByParent(parent, "parent", args)).toEqual({
-        count: 3,
-        precision: "EXACT",
-      });
+      expect(await Connection.countByParent(parent, "responses", args)).toEqual(
+        {
+          count: 3,
+          precision: "EXACT",
+        },
+      );
       expect(
-        await Connection.countByParent(parent, "parent", args, {
+        await Connection.countByParent(parent, "responses", args, {
           where: { parent: fixtureId(2) },
         }),
       ).toMatchObject({ count: 0 });
@@ -164,11 +166,11 @@ describe("nested connection queries", () => {
     expect(sql).toHaveLength(3);
   });
 
-  it("shares aliases ordered by a nullable many-to-one path", async () => {
+  it("shares aliases filtered by a nullable many-to-one path", async () => {
     const data = await query(`{
       comments(first:3, query:"bug") { edges { node {
-        small: children(first:1,orderBy:{field:ORIGINAL_BODY,direction:ASC}) { edges { node { id } } }
-        large: children(first:3,orderBy:{field:ORIGINAL_BODY,direction:ASC}) { edges { node { id } } }
+        small: children(first:1,filter:{original_body:"bug"},orderBy:{field:ID,direction:ASC}) { edges { node { id } } }
+        large: children(first:3,filter:{original_body:"bug"},orderBy:{field:ID,direction:ASC}) { edges { node { id } } }
       } } }
     }`);
     const page = (...ids: number[]) => ({
@@ -177,15 +179,15 @@ describe("nested connection queries", () => {
     expect(data).toEqual({
       comments: {
         edges: [
-          { node: { small: page(31), large: page(31) } },
-          { node: { small: page(21), large: page(21) } },
-          { node: { small: page(11), large: page(11, 12, 13) } },
+          { node: { small: page(), large: page() } },
+          { node: { small: page(), large: page() } },
+          { node: { small: page(11), large: page(11) } },
         ],
       },
     });
     expect(sql.filter((q) => q.includes("lateral"))).toHaveLength(1);
     expect(sql.find((q) => q.includes("lateral"))).toMatch(
-      /order by .*"body" asc.*limit 4/i,
+      /"body" = .*order by .*"id" asc.*limit 4/i,
     );
   });
 
@@ -212,20 +214,13 @@ describe("nested connection queries", () => {
     expect(sql).toHaveLength(4);
   });
 
-  it("matches individual cursor pages with tied dates, partial fields and repeated parents", async () => {
+  it("matches individual cursor pages with tied dates and repeated parents", async () => {
     await run(async () => {
       const read = (parent: number, args: ConnectionArgsInterface<Comment>) =>
-        Connection.findByParent(
-          getParent(parent),
-          "parent",
-          {
-            ...args,
-            orderBy: { field: "createdAt", direction: OrderDirection.ASC },
-          },
-          {
-            fields: ["id"],
-          },
-        );
+        Connection.findByParent(getParent(parent), "responses", {
+          ...args,
+          orderBy: { field: "createdAt", direction: OrderDirection.ASC },
+        });
       const { pageInfo } = await read(1, { first: 2 });
       const pages = [
         { first: 1, after: pageInfo.endCursor },
@@ -251,7 +246,7 @@ describe("nested connection queries", () => {
     const read = (parent: number, visible: boolean) =>
       Connection.findByParent(
         getParent(parent),
-        "parent",
+        "responses",
         { first: 2 },
         { where: { visible } },
       );
@@ -269,8 +264,8 @@ describe("nested connection queries", () => {
     const pages = await run(() => {
       const parent = getParent(2);
       return Promise.all([
-        Connection.findByParent(parent, "parent", { first: 1 }),
-        Connection.findByParent(parent, "original", { first: 1 }),
+        Connection.findByParent(parent, "responses", { first: 1 }),
+        Connection.findByParent(parent, "copies", { first: 1 }),
       ]);
     });
     expect(pages.map((p) => p.edges[0].node.id)).toEqual([
@@ -286,7 +281,7 @@ describe("nested connection queries", () => {
         [1, 2].map((id) =>
           Connection.findByParent(
             getParent(id),
-            "parent",
+            "responses",
             { first: 1 },
             {
               where: { parent: fixtureId(1), visible: true },
@@ -301,43 +296,55 @@ describe("nested connection queries", () => {
     expect(sql).toHaveLength(2);
   });
 
-  it("resolves a one-to-many collection to the same batch as its mapped field", async () => {
+  it("batches equivalent collection and service scopes without mixing unrestricted reads", async () => {
     await run(async () => {
-      const [a, b] = await Promise.all([
-        Connection.findByParent(getParent(1), "responses", { first: 1 }),
-        Connection.findByParent(getParent(2), "parent", { first: 1 }),
+      const a = getParent(1);
+      const b = getParent(2);
+      const args = { first: 2 };
+      const [visible, other, all] = await Promise.all([
+        Connection.findByParent(a, "visibleResponses", args),
+        Connection.findByParent(b, "responses", args, {
+          where: { visible: true },
+        }),
+        Connection.findByParent(a, "responses", args),
       ]);
-      expect([a.edges[0].node.id, b.edges[0].node.id]).toEqual([
+      expect(visible.edges.map((e) => e.node.id)).toEqual([
         fixtureId(15),
-        fixtureId(21),
+        fixtureId(13),
       ]);
-      expect(
-        await Connection.countByParent(getParent(2), "responses", {}),
-      ).toMatchObject({ count: 1 });
+      expect(other.edges[0].node.id).toBe(fixtureId(21));
+      expect(all.edges[1].node.id).toBe(fixtureId(14));
       expect(sql).toHaveLength(2);
-    });
-  });
-
-  it("rejects invalid parent relations before SQL", async () => {
-    await run(async () => {
-      const read = (parent: Comment, field: string) =>
-        Connection.findByParent(parent, field as "parent", { first: 1 });
-      await expect(read(getParent(1), "body")).rejects.toThrow("many-to-one");
-      await expect(
-        read({ id: fixtureId(1) } as Comment, "parent"),
-      ).rejects.toThrow("many-to-one");
-      await expect(read(new Comment(), "parent")).rejects.toThrow(
-        "many-to-one",
+      const counts = await Promise.all(
+        [a, b].map((p) =>
+          Connection.countByParent(p, "visibleResponses", {
+            filter: { body: "fix" },
+          }),
+        ),
       );
+      expect(counts.map((c) => c.count)).toEqual([3, 1]);
+      expect(sql).toHaveLength(3);
+      expect(
+        await Connection.findByParent(a, "visibleResponses", args, {
+          refresh: true,
+        }),
+      ).toEqual(visible);
+      expect(
+        await Connection.countByParent(
+          a,
+          "visibleResponses",
+          {},
+          { where: { visible: false } },
+        ),
+      ).toMatchObject({ count: 0 });
     });
-    expect(sql).toHaveLength(0);
   });
 
   it("batches bounded counts, including repeated and empty parents", async () => {
     await run(async () => {
       const counts = await Promise.all(
         [1, 2, 3, 1].map((id) =>
-          Connection.countByParent(getParent(id), "parent", {
+          Connection.countByParent(getParent(id), "responses", {
             query: "fix",
             filter: { visible: true },
           }),
@@ -355,47 +362,46 @@ describe("nested connection queries", () => {
       const parents = [getParent(1), getParent(2)];
       const pages = await Promise.all(
         parents.map((parent) =>
-          Connection.findByParent(parent, "parent", { first: 1 }, options),
+          Connection.findByParent(parent, "responses", { first: 1 }, options),
         ),
       );
       expect(pages.map((p) => p.pageInfo.hasNextPage)).toEqual([true, false]);
       const counts = await Promise.all(
         parents.map((parent) =>
-          Connection.countByParent(parent, "parent", {}, options),
+          Connection.countByParent(parent, "responses", {}, options),
         ),
       );
       expect(counts.map((c) => c.count)).toEqual([2, 1]);
     });
   });
 
-  it("runs per-row count assertions for each caller", async () => {
-    await run(async () => {
-      const assertMatch = vi.fn();
-      const count = () =>
-        Connection.countByParent(getParent(2), "parent", {}, { assertMatch });
-      await Promise.all([count(), count()]);
-      expect(assertMatch).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  it("preserves implicit relation filters when loading multiple parents", async () => {
+  it("ignores ORM filters but keeps collection where on individual and batched reads", async () => {
     await run(async () => {
       const em = app.get(EntityManager).getContext();
+      em.addFilter({ name: "onlyFix", entity: Comment, cond: { body: "fix" } });
       em.addFilter({
-        name: "hiddenParent",
+        name: "byBody",
         entity: Comment,
-        cond: { id: { $ne: fixtureId(1) } },
+        default: false,
+        cond: ({ body }) => ({ body }),
       });
       const parents = [getParent(1), getParent(2)];
-      const pages = await Promise.all(
-        parents.map((parent) =>
-          Connection.findByParent(parent, "parent", { first: 1 }),
-        ),
+      const page = (parent: Comment) =>
+        Connection.findByParent(parent, "visibleResponses", { first: 1 });
+      const count = (parent: Comment) =>
+        Connection.countByParent(parent, "visibleResponses", {});
+      const pages = await Promise.all(parents.map(page));
+      const totals = await Promise.all(parents.map(count));
+      expect(pages.map((p) => p.edges[0]?.node.id)).toEqual(
+        [15, 21].map(fixtureId),
       );
-      expect(pages.map((p) => p.edges.length)).toEqual([1, 1]);
-      expect(sql.every((statement) => !statement.includes("lateral"))).toBe(
-        true,
-      );
+      expect(totals.map((c) => c.count)).toEqual([4, 1]);
+      expect(sql).toHaveLength(2);
+      for (const statement of sql) {
+        expect(statement).toMatch(/join lateral/i);
+      }
+      expect(await page(parents[0])).toEqual(pages[0]);
+      expect(await count(parents[0])).toEqual(totals[0]);
     });
   });
 
@@ -426,7 +432,7 @@ describe("nested connection queries", () => {
       const pages = () =>
         Promise.all(
           parents.map((parent) =>
-            Connection.findByParent(parent, "parent", {
+            Connection.findByParent(parent, "responses", {
               first: 1,
               query: "temporary",
             }),
@@ -436,7 +442,7 @@ describe("nested connection queries", () => {
         (
           await Promise.all(
             parents.map((parent) =>
-              Connection.countByParent(parent, "parent", {
+              Connection.countByParent(parent, "responses", {
                 query: "temporary",
               }),
             ),
@@ -475,7 +481,7 @@ describe("nested connection queries", () => {
     await run(async () => {
       const orm = app.get(MikroORM);
       RequestContext.set(EntityManager, orm.em.fork());
-      const pending = Connection.findByParent(getParent(1), "parent", {
+      const pending = Connection.findByParent(getParent(1), "responses", {
         first: 1,
       });
       RequestContext.set(EntityManager, orm.em.fork());
@@ -486,7 +492,7 @@ describe("nested connection queries", () => {
 
   it("rejects queued reads if the session changes before dispatch", async () => {
     await run(async () => {
-      const pending = Connection.findByParent(getParent(1), "parent", {
+      const pending = Connection.findByParent(getParent(1), "responses", {
         first: 1,
       });
       const em = app.get(MikroORM).em;

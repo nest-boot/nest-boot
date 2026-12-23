@@ -72,6 +72,7 @@ Object.assign(configs, {
       },
       rules: {
         "nest-boot/database-no-entity-construction": "off",
+        "nest-boot/database-no-filters": "off",
         "nest-boot/database-no-raw-sql": "off",
         "nest-boot/database-prefer-unit-of-work": "off",
         "nest-boot/graphql-require-describe-enum-type": "off",

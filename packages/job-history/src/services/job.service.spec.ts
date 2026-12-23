@@ -287,6 +287,7 @@ it("rejects unsupported ordering from direct service callers", async () => {
       () =>
         service.getUserJobConnection({
           first: 10,
+          // @ts-expect-error Simulate a caller without static type checking.
           orderBy: { field: "status", direction: OrderDirection.ASC },
         }),
       context,

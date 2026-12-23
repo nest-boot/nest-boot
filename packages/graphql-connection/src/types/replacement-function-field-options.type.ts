@@ -1,12 +1,12 @@
-import type { FilterQuery } from "@mikro-orm/core";
+import type { ObjectQuery } from "@mikro-orm/core";
 import type { SnakeCaseIdentifier } from "@nest-boot/common";
 import type {
+  BaseFieldOptions as FilterBaseFieldOptions,
   FieldType,
-  ReplacementCallbackArgs,
-  ReplacementCallbackFieldOptions as FilterReplacementCallbackFieldOptions,
 } from "mikro-orm-filter-query-schema";
 
 import type { BaseFieldOptions } from "../interfaces/base-field-options.interface.js";
+import type { ConnectionReplacementArgs } from "../interfaces/connection-replacement-args.interface.js";
 
 /**
  * Options for a field with a replacement callback function.
@@ -22,10 +22,10 @@ export type ReplacementFunctionFieldOptions<
   Type extends FieldType = never,
   Field extends string = never,
   FieldName extends string = never,
-> = FilterReplacementCallbackFieldOptions<Entity, Type, Field> &
+> = FilterBaseFieldOptions<Entity, Type, Field> &
   BaseFieldOptions & {
     /** Filter callbacks do not supply an entity path for ordering. */
     sortable?: false;
     field: FieldName & SnakeCaseIdentifier<FieldName>;
-    replacement: (args: ReplacementCallbackArgs<Type>) => FilterQuery<Entity>;
+    replacement: (args: ConnectionReplacementArgs<Type>) => ObjectQuery<Entity>;
   };

@@ -1,6 +1,6 @@
 import "reflect-metadata";
 
-import { QueryOrder, Reference, ReferenceKind } from "@mikro-orm/core";
+import { QueryOrder, ReferenceKind } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { BaseEntity } from "@nest-boot/database";
 import * as fc from "fast-check";
@@ -25,7 +25,6 @@ class PropertyBook extends BaseEntity {
   title!: string;
   subtitle!: string | null;
   isbn!: string;
-  author!: { name: string | null } | null;
 }
 
 class PropertyBookConnection {}
@@ -52,23 +51,10 @@ function registerMetadata() {
     filterable: true,
     sortable: true,
   } satisfies FieldOptions<PropertyBook, "string">;
-  const authorNameField = {
-    field: "author_name",
-    replacement: "author.name",
-    type: "string",
-    filterable: true,
-    sortable: true,
-  } satisfies FieldOptions<
-    PropertyBook,
-    "string",
-    "author.name",
-    "author_name"
-  >;
   const fieldOptionsMap = new Map<string, ConnectionFieldOptions<PropertyBook>>(
     [
       ["title", titleField],
       ["isbn", isbnField],
-      ["author_name", authorNameField],
     ],
   );
   const { filterQuerySchema } = createFilter("PropertyBook", fieldOptionsMap);
@@ -85,39 +71,20 @@ function registerMetadata() {
 }
 
 /**
- * Reads a possibly nested property path from a plain row fixture.
- * @param row - Row object.
- * @param path - Dot-separated property path.
- * @returns Extracted scalar value or `null`.
- */
-function readPath(row: Record<string, unknown>, path: string): unknown {
-  let current: unknown = row;
-  for (const key of path.split(".")) {
-    if (typeof current !== "object" || current === null) {
-      return null;
-    }
-    current = Reflect.get(Reference.unwrapReference(current), key);
-  }
-  return current ?? null;
-}
-
-/**
  * Evaluates a MikroORM-shaped cursor/filter object using SQL three-valued logic.
  * @param row - Candidate entity row.
- * @param filter - Emitted `FilterQuery` object.
- * @param prefix - Accumulated nested field path.
+ * @param filter - Emitted `ObjectQuery` object.
  * @returns Whether the row satisfies `WHERE` in SQL.
  */
 function matchesSqlFilter(
   row: Record<string, unknown>,
   filter: Record<string, unknown>,
-  prefix = "",
 ): boolean {
   for (const [key, clause] of Object.entries(filter)) {
     if (key === "$and") {
       if (
         !(clause as Record<string, unknown>[]).every((item) =>
-          matchesSqlFilter(row, item, prefix),
+          matchesSqlFilter(row, item),
         )
       ) {
         return false;
@@ -127,7 +94,7 @@ function matchesSqlFilter(
     if (key === "$or") {
       if (
         !(clause as Record<string, unknown>[]).some((item) =>
-          matchesSqlFilter(row, item, prefix),
+          matchesSqlFilter(row, item),
         )
       ) {
         return false;
@@ -135,9 +102,8 @@ function matchesSqlFilter(
       continue;
     }
 
-    const fieldPath = prefix ? `${prefix}.${key}` : key;
     if (typeof clause !== "object" || clause === null) {
-      const actual = readPath(row, fieldPath);
+      const actual = row[key];
       if (actual === null || actual !== clause) {
         return false;
       }
@@ -146,7 +112,7 @@ function matchesSqlFilter(
 
     const operators = Object.keys(clause);
     if (operators.some((op) => op.startsWith("$"))) {
-      const actual = readPath(row, fieldPath);
+      const actual = row[key];
       for (const [op, expected] of Object.entries(clause)) {
         if (op === "$eq") {
           if (expected === null ? actual !== null : actual !== expected) {
@@ -171,10 +137,8 @@ function matchesSqlFilter(
           return false;
         }
       }
-    } else if (
-      !matchesSqlFilter(row, clause as Record<string, unknown>, fieldPath)
-    ) {
-      return false;
+    } else {
+      throw new Error("Unexpected non-scalar cursor condition");
     }
   }
   return true;
@@ -198,8 +162,8 @@ function compareSqlRows(
 ): number {
   const direction = ascending ? 1 : -1;
   if (field !== "id") {
-    const a = readPath(left, field);
-    const b = readPath(right, field);
+    const a = left[field];
+    const b = right[field];
     if (a !== b) {
       if (a === null || b === null) {
         const nullsFirst = nullsLowest === ascending;
@@ -226,7 +190,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
       {
         field: "id",
         allowsNullData: false,
-        rootScalar: true,
         nonNullable: true,
         metadata: {
           properties: { ...baseProperties },
@@ -235,7 +198,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
       {
         field: "createdAt",
         allowsNullData: false,
-        rootScalar: true,
         nonNullable: true,
         metadata: {
           properties: { ...baseProperties },
@@ -244,7 +206,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
       {
         field: "updatedAt",
         allowsNullData: false,
-        rootScalar: true,
         nonNullable: true,
         metadata: {
           properties: { ...baseProperties },
@@ -253,7 +214,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
       {
         field: "title",
         allowsNullData: false,
-        rootScalar: true,
         nonNullable: true,
         metadata: {
           virtual: false,
@@ -266,7 +226,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
       {
         field: "subtitle",
         allowsNullData: true,
-        rootScalar: true,
         nonNullable: false,
         metadata: {
           virtual: false,
@@ -281,19 +240,8 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
         } satisfies MockEntityMetadata,
       },
       {
-        field: "title",
-        allowsNullData: true,
-        rootScalar: false,
-        nonNullable: false,
-        metadata: {
-          virtual: false,
-          properties: { ...baseProperties },
-        } satisfies MockEntityMetadata,
-      },
-      {
         field: "isbn",
         allowsNullData: true,
-        rootScalar: true,
         nonNullable: false,
         metadata: {
           virtual: false,
@@ -317,7 +265,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
       {
         field: "title",
         allowsNullData: true,
-        rootScalar: true,
         nonNullable: false,
         metadata: {
           virtual: true,
@@ -325,49 +272,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
             ...baseProperties,
             title: { kind: ReferenceKind.SCALAR, runtimeType: "string" },
           },
-        } satisfies MockEntityMetadata,
-      },
-      {
-        field: "title",
-        allowsNullData: true,
-        rootScalar: false,
-        nonNullable: false,
-        metadata: {
-          virtual: false,
-          properties: {
-            ...baseProperties,
-            title: {
-              kind: ReferenceKind.SCALAR,
-              runtimeType: "string",
-              formula: () => "title",
-            },
-          },
-        } satisfies MockEntityMetadata,
-      },
-      {
-        field: "title",
-        allowsNullData: true,
-        rootScalar: false,
-        nonNullable: false,
-        metadata: {
-          virtual: false,
-          properties: {
-            ...baseProperties,
-            title: {
-              kind: ReferenceKind.SCALAR,
-              runtimeType: "string",
-              persist: false,
-            },
-          },
-        } satisfies MockEntityMetadata,
-      },
-      {
-        field: "author.name",
-        allowsNullData: true,
-        rootScalar: false,
-        nonNullable: false,
-        metadata: {
-          properties: { ...baseProperties },
         } satisfies MockEntityMetadata,
       },
     ] as const;
@@ -410,9 +314,6 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
                 : config.field === "createdAt" || config.field === "updatedAt"
                   ? timestampValues[normalizedSlot]
                   : `V${String(normalizedSlot)}`;
-            if (config.field === "author.name") {
-              return { id, author: value === null ? null : { name: value } };
-            }
             return { id, [config.field]: value };
           });
 
@@ -440,10 +341,7 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
               const matched = dataset.filter((row) =>
                 matchesSqlFilter(row, where),
               );
-              const primaryDir = readPath(
-                findOptions.orderBy[0] ?? {},
-                config.field,
-              );
+              const primaryDir = findOptions.orderBy[0]?.[config.field];
               matched.sort((a, b) =>
                 compareSqlRows(
                   a,
@@ -485,10 +383,7 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
             if (cursor !== undefined && config.field !== "id") {
               if (lastCursorValue === null) {
                 expect(lastWhere).toHaveProperty(nullsFirst ? "$or" : "$and");
-              } else if (
-                config.rootScalar &&
-                (nullsFirst || config.nonNullable)
-              ) {
+              } else if (nullsFirst || config.nonNullable) {
                 expect(lastWhere).toMatchObject({
                   $and: [
                     {
@@ -527,10 +422,7 @@ describe("ConnectionQueryBuilder three-valued-logic property suite", () => {
             }
             const boundaryEdge = backward ? page.edges[0] : page.edges.at(-1);
             cursor = boundaryEdge?.cursor;
-            lastCursorValue = readPath(
-              boundaryEdge?.node as unknown as Record<string, unknown>,
-              config.field,
-            );
+            lastCursorValue = boundaryEdge?.node[config.field];
           }
 
           expect(collected).toEqual(expectedIds);

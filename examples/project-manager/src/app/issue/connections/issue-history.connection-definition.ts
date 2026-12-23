@@ -8,7 +8,7 @@ export const issueHistoryConnectionDefinition = new ConnectionBuilder(
   .addField({
     field: 'created_at',
     replacement: 'createdAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })

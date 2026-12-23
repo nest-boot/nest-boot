@@ -458,6 +458,9 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       [{ query: 'status_type:"STARTED" failover' }, [secondIssueId]],
       [{ query: 'priority: 1' }, [secondIssueId]],
       [{ query: 'estimate:>=8' }, [secondIssueId]],
+      [{ query: 'due_date:2027-01-15' }, [secondIssueId]],
+      [{ filter: { due_date: '2027-01-15' } }, [secondIssueId]],
+      [{ query: 'due_date:<2027-02-01' }, [secondIssueId]],
       [{ filter: { status_type: { $in: ['STARTED'] } } }, [secondIssueId]],
       [
         { filter: { assignee_id: { $eq: null } } },

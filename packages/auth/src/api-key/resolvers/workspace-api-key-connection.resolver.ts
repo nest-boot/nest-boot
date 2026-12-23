@@ -6,13 +6,11 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { SelectedWorkspace } from "../../workspace/decorators/selected-workspace.decorator.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
 import { WorkspaceApiKeyConnectionArgs } from "../dtos/workspace-api-key-connection.args.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
@@ -65,7 +63,7 @@ export class WorkspaceApiKeyConnectionResolver {
   async workspaceApiKeys(
     @SelectedWorkspace() workspace: Workspace,
     @Args({ type: () => WorkspaceApiKeyConnectionArgs })
-    args: ConnectionArgsInterface<ApiKey>,
+    args: WorkspaceApiKeyConnectionArgs,
   ) {
     return await this.apiKeyService.getWorkspaceApiKeyConnection(
       workspace,

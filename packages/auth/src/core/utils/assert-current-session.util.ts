@@ -12,7 +12,7 @@ export function assertCurrentSession(session: Session): void {
     ? RequestContext.get(Session)
     : undefined;
 
-  if (currentSession?.token !== session.token) {
+  if (!currentSession?.token || currentSession.token !== session.token) {
     throw new ForbiddenException("The operation belongs to another session");
   }
 }

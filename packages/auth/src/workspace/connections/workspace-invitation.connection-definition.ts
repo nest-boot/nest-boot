@@ -1,28 +1,26 @@
 import { ObjectType } from "@nest-boot/graphql";
-import {
-  ConnectionBuilder,
-  type ConnectionBuildResult,
-} from "@nest-boot/graphql-connection";
+import { ConnectionBuilder } from "@nest-boot/graphql-connection";
 
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 
-export const workspaceInvitationConnectionDefinition: ConnectionBuildResult<WorkspaceInvitation> =
-  new ConnectionBuilder(WorkspaceInvitation)
-    .addField({
-      field: "email",
-      filterable: true,
-      searchable: true,
-      type: "string",
-    })
-    .addField({ field: "status", filterable: true, type: "string" })
-    .addField({
-      field: "created_at",
-      replacement: "createdAt",
-      filterable: true,
-      sortable: true,
-      type: "date",
-    })
-    .build();
+export const workspaceInvitationConnectionDefinition = new ConnectionBuilder(
+  WorkspaceInvitation,
+)
+  .addField({
+    field: "email",
+    filterable: true,
+    searchable: true,
+    type: "string",
+  })
+  .addField({ field: "status", filterable: true, type: "string" })
+  .addField({
+    field: "created_at",
+    replacement: "createdAt",
+    filterable: true,
+    sortable: true,
+    type: "datetime",
+  })
+  .build();
 
 // Keep optional connection nodes out of the base-only schema.
 ObjectType("WorkspaceInvitationEdge", {

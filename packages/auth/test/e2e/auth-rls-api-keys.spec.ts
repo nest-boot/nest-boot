@@ -209,7 +209,6 @@ describe("Auth services and native API-key RLS boundaries", () => {
             const persistedKey = await admin.findOneOrFail(
               WorkspaceApiKey,
               created.entity.id,
-              { exclude: ["key"] },
             );
             expect(persistedKey.permissions).toEqual(permissions);
             stageIdentity({
@@ -335,6 +334,11 @@ describe("Auth services and native API-key RLS boundaries", () => {
         },
       },
     });
+    em.addFilter({
+      name: "hideKeys",
+      entity: WorkspaceApiKey,
+      cond: { id: { $in: [] } },
+    });
     const authContext = module.get(AuthContextService);
     const service = module.get(WorkspaceApiKeyService);
     await RequestContext.run(
@@ -369,6 +373,15 @@ describe("Auth services and native API-key RLS boundaries", () => {
           first: 10,
         });
         expect(fullPage.edges.length).toBe(2);
+        expect(
+          (await service.getWorkspaceApiKey(limited.id, workspace))?.id,
+        ).toBe(limited.id);
+        const renamed = await service.updateWorkspaceApiKey(limited.id, {
+          name: "Renamed",
+        });
+        expect(renamed.name).toBe("Renamed");
+        const revoked = await service.revokeWorkspaceApiKey(limited.id);
+        expect(revoked.revokedAt).toBeInstanceOf(Date);
       },
       { type: "test", moduleRef },
     );

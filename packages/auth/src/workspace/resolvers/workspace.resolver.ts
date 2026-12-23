@@ -8,11 +8,7 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import {
-  type ConnectionArgsInterface,
-  Count,
-  type CountArgsInterface,
-} from "@nest-boot/graphql-connection";
+import { Count, type CountArgsInterface } from "@nest-boot/graphql-connection";
 import { BadRequestException } from "@nestjs/common";
 
 import { AuthUser } from "../../core/decorators/auth-user.decorator.js";
@@ -35,7 +31,6 @@ import { WorkspaceMemberCountArgs } from "../dtos/workspace-member-count.args.js
 import { WorkspaceUpdateInput } from "../dtos/workspace-update.input.js";
 import { WorkspaceUpdatePayload } from "../dtos/workspace-update-payload.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
-import type { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceService } from "../services/workspace.service.js";
 import { WorkspaceInvitationService } from "../services/workspace-invitation.service.js";
@@ -69,7 +64,7 @@ export class WorkspaceResolver {
   async members(
     @Parent() workspace: Workspace,
     @Args({ type: () => WorkspaceMemberConnectionArgs })
-    args: ConnectionArgsInterface<WorkspaceMember>,
+    args: WorkspaceMemberConnectionArgs,
   ) {
     return await this.workspaceMemberService.getWorkspaceMemberConnectionByWorkspace(
       workspace,
@@ -111,7 +106,7 @@ export class WorkspaceResolver {
   async invitations(
     @Parent() workspace: Workspace,
     @Args({ type: () => WorkspaceInvitationConnectionArgs })
-    args: ConnectionArgsInterface<WorkspaceInvitation>,
+    args: WorkspaceInvitationConnectionArgs,
   ) {
     return await this.workspaceInvitationService.getWorkspaceInvitationConnectionByWorkspace(
       workspace,
@@ -130,7 +125,7 @@ export class WorkspaceResolver {
   })
   workspaces(
     @Args({ type: () => WorkspaceConnectionArgs })
-    args: ConnectionArgsInterface<Workspace>,
+    args: WorkspaceConnectionArgs,
   ) {
     return this.workspaceService.getPlatformWorkspaceConnection(args);
   }

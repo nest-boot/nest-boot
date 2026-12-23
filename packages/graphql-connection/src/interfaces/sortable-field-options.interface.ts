@@ -4,7 +4,7 @@
 export interface SortableFieldOptions {
   /**
    * Whether this field can be used for ordering results.
-   * When true, the field will be included in the OrderField enum.
+   * Only persisted, non-lazy scalar properties on this entity can be ordered.
    */
   sortable?: boolean;
 }

@@ -1,21 +1,23 @@
 import type { FilterObject } from "../types/filter-object.type.js";
+import { combine } from "./combine.util.js";
 import { dayStart } from "./day-start.util.js";
 import { isDateOnly } from "./is-date-only.util.js";
-import { nextDayStart } from "./next-day-start.util.js";
 
 /**
- * Returns date-aware comparison for the selected field.
- * @param field - Field name to inspect.
- * @param operator - Comparison operator to apply.
- * @param value - Value to inspect or transform.
- * @param timezoneOffset - Client timezone offset in minutes.
- * @returns Date-aware comparison for the selected field.
+ * Expand timestamp days before emitting comparisons, including custom predicates.
+ * @param field - Entity path or public callback field.
+ * @param operator - Validated comparison.
+ * @param value - Resolved operand, which may still contain calendar days.
+ * @param offset - Read the caller's offset only when expanding a day.
+ * @param replace - Map one concrete comparison to a custom predicate.
+ * @returns A timestamp condition covering the requested instants.
  */
 export function dateCondition(
   field: string,
   operator: string,
   value: unknown,
-  timezoneOffset: number,
+  offset: () => number,
+  replace?: (operator: string, value: unknown) => FilterObject,
 ): FilterObject {
   if (
     (operator === "$in" || operator === "$nin") &&
@@ -23,35 +25,36 @@ export function dateCondition(
     value.some(isDateOnly)
   ) {
     const alternatives = value.map((item) =>
-      dateCondition(field, "$eq", item, timezoneOffset),
+      dateCondition(field, "$eq", item, offset, replace),
     );
     const included = { $or: alternatives };
     return operator === "$nin" ? { $not: included } : included;
   }
+  const compare =
+    replace ?? ((op, operand) => ({ [field]: { [op]: operand } }));
   if (!isDateOnly(value)) {
-    return { [field]: { [operator]: value } };
+    return compare(operator, value);
   }
 
-  const start = dayStart(value, timezoneOffset).toISOString();
+  const minutes = offset();
   switch (operator) {
     case "$eq":
-      return {
-        [field]: { $gte: start, $lt: nextDayStart(value, timezoneOffset) },
-      };
-    case "$ne":
-      return {
-        $not: {
-          [field]: { $gte: start, $lt: nextDayStart(value, timezoneOffset) },
-        },
-      };
+    case "$ne": {
+      const start = dayStart(value, minutes);
+      const end = dayStart(value, minutes, true);
+      const range = replace
+        ? combine([replace("$gte", start), replace("$lt", end)])
+        : { [field]: { $gte: start, $lt: end } };
+      return operator === "$ne" ? { $not: range } : range;
+    }
     case "$gte":
     case "$lt":
-      return { [field]: { [operator]: start } };
+      return compare(operator, dayStart(value, minutes));
     case "$gt":
-      return { [field]: { $gte: nextDayStart(value, timezoneOffset) } };
+      return compare("$gte", dayStart(value, minutes, true));
     case "$lte":
-      return { [field]: { $lt: nextDayStart(value, timezoneOffset) } };
+      return compare("$lt", dayStart(value, minutes, true));
     default:
-      return { [field]: { [operator]: value } };
+      return compare(operator, value);
   }
 }

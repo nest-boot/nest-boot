@@ -6,7 +6,7 @@ import type { FilterObject } from "../types/filter-object.type.js";
  * @returns Combined filter preserving duplicate field constraints with `$and`.
  */
 export function combine(clauses: FilterObject[]): FilterObject {
-  const keys = clauses.flatMap((clause) => Object.keys(clause));
+  const keys = clauses.flatMap(Reflect.ownKeys);
   return new Set(keys).size === keys.length
     ? Object.assign({}, ...clauses)
     : { $and: clauses };

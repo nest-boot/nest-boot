@@ -1,8 +1,5 @@
 import { EntityManager, LockMode, ref } from "@mikro-orm/core";
-import {
-  type ConnectionArgsInterface,
-  type ConnectionResult,
-} from "@nest-boot/graphql-connection";
+import { type ConnectionResult } from "@nest-boot/graphql-connection";
 import {
   BadRequestException,
   Inject,
@@ -21,8 +18,8 @@ import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
+import type { SystemApiKeyConnectionArgs } from "../dtos/system-api-key-connection.args.js";
 import type { SystemApiKeyPermissionOption } from "../dtos/system-api-key-permission-option.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemApiKey } from "../entities/system-api-key.entity.js";
 import type { CreateSystemApiKeyOptions } from "../interfaces/create-system-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
@@ -71,7 +68,7 @@ export class SystemApiKeyService {
       if (apiKeyId) {
         const key = await this.systemApiKeyRepository.findOne(
           { id: apiKeyId },
-          { refresh: true, exclude: ["key"] },
+          { filters: false, refresh: true },
         );
         if (!(key instanceof SystemApiKey)) {
           throw new NotFoundException("System account API key not found");
@@ -115,7 +112,7 @@ export class SystemApiKeyService {
     return await runAuthQuery(this.em, async () => {
       const key = await this.systemApiKeyRepository.findOne(
         { id },
-        { refresh: true, exclude: ["key"] },
+        { filters: false, refresh: true },
       );
       if (!(key instanceof SystemApiKey)) {
         return null;
@@ -133,7 +130,7 @@ export class SystemApiKeyService {
    */
   async getSystemApiKeyConnection(
     systemAccountId: string | undefined,
-    args: ConnectionArgsInterface<ApiKey>,
+    args: SystemApiKeyConnectionArgs,
   ): Promise<ConnectionResult<ApiKeyRecord<SystemApiKey>>> {
     this.assertAccess("read");
     return await runAuthQuery(this.em, async () => {
@@ -144,7 +141,6 @@ export class SystemApiKeyService {
                 this.systemAccountRepository.getReference(systemAccountId),
             }
           : {},
-        exclude: ["key"],
       });
       return authorizeApiKeyConnection(page, SystemApiKey);
     });
@@ -236,7 +232,7 @@ export class SystemApiKeyService {
         async () => {
           const located = await this.systemApiKeyRepository.findOne(
             { id },
-            { refresh: true, fields: ["id", "systemAccount"] },
+            { filters: false, refresh: true, fields: ["id", "systemAccount"] },
           );
           if (!located?.systemAccount) {
             throw new NotFoundException("System account API key not found");
@@ -255,7 +251,11 @@ export class SystemApiKeyService {
           // A key loaded before the account lock can contain an obsolete delegation ceiling.
           const key = await this.systemApiKeyRepository.findOne(
             { id, systemAccount: account },
-            { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+            {
+              filters: false,
+              lockMode: LockMode.PESSIMISTIC_WRITE,
+              refresh: true,
+            },
           );
           if (!(key instanceof SystemApiKey)) {
             throw new NotFoundException("System account API key not found");
@@ -302,7 +302,7 @@ export class SystemApiKeyService {
     return await runAuthQuery(this.em, async () => {
       const key = await this.systemApiKeyRepository.findOne(
         { id },
-        { refresh: true },
+        { filters: false, refresh: true },
       );
       if (!(key instanceof SystemApiKey)) {
         throw new NotFoundException("System account API key not found");

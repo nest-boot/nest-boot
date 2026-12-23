@@ -1,10 +1,15 @@
+import { raw } from "@mikro-orm/core";
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
+import * as fc from "fast-check";
 import { parseConstValue } from "graphql";
 
 import type { ConnectionFieldOptions } from "../interfaces/index.js";
+import { combine } from "./combine.util.js";
 import { createFilter } from "./create-filter.util.js";
+import { normalizeDateFilter } from "./normalize-date-filter.util.js";
 
 interface RecordWithDates {
+  dueDate: string;
   createdAt: Date;
   updatedAt: Date;
   owner: { birthday: Date };
@@ -15,12 +20,13 @@ interface RecordWithDates {
 const fields = new Map<string, ConnectionFieldOptions<RecordWithDates>>([
   [
     "created_at",
-    { field: "created_at", type: "date", replacement: "createdAt" },
+    { field: "created_at", type: "datetime", replacement: "createdAt" },
   ],
-  ["updatedAt", { field: "updatedAt", type: "date" }],
+  ["due_date", { field: "due_date", type: "date", replacement: "dueDate" }],
+  ["updatedAt", { field: "updatedAt", type: "datetime" }],
   [
     "birthday",
-    { field: "birthday", type: "date", replacement: "owner.birthday" },
+    { field: "birthday", type: "datetime", replacement: "owner.birthday" },
   ],
   ["name", { field: "name", type: "string" }],
   ["count", { field: "count", type: "number" }],
@@ -52,6 +58,7 @@ describe("connection date-only filters", () => {
   it("reads the request timezone for GraphQL variables and literals and respects aliases", async () => {
     const input = {
       created_at: "2026-09-24",
+      due_date: "2026-09-24",
       updatedAt: { $eq: "2026-09-24" },
     };
     const expectedRange = {
@@ -61,10 +68,12 @@ describe("connection date-only filters", () => {
     await withTimezoneOffset("-480", () => {
       expect(Filter.coerceInputValue(input)).toEqual({
         createdAt: expectedRange,
+        dueDate: "2026-09-24",
         updatedAt: expectedRange,
       });
       expect(Filter.coerceInputValue(JSON.stringify(input))).toEqual({
         createdAt: expectedRange,
+        dueDate: "2026-09-24",
         updatedAt: expectedRange,
       });
       expect(
@@ -95,7 +104,6 @@ describe("connection date-only filters", () => {
     ["2100-02-28", "2100-03-01"],
     ["2026-04-30", "2026-05-01"],
     ["2026-12-31", "2027-01-01"],
-    ["0000-02-29", "0000-03-01"],
     ["0099-12-31", "0100-01-01"],
   ])("preserves calendar boundaries and the year for %s", (date, next) => {
     expect(Filter.coerceInputValue({ updatedAt: date })).toEqual({
@@ -266,4 +274,220 @@ describe("connection date-only filters", () => {
       ),
     ).rejects.toThrow("Invalid X-Timezone-Offset header");
   });
+});
+
+it("skips timezone handling when no datetime field can expand", async () => {
+  const { Filter } = createFilter<RecordWithDates>(
+    "CalendarOnly",
+    new Map([
+      ["due_date", { field: "due_date", type: "date", replacement: "dueDate" }],
+    ]),
+  );
+  await withTimezoneOffset("unused", () => {
+    expect(Filter.coerceInputValue({ due_date: "2028-02-29" })).toEqual({
+      dueDate: "2028-02-29",
+    });
+  });
+});
+
+it("retains raw values by identity, including in callback predicates", () => {
+  const fragment = raw("lower(?)", ["Example"]);
+  const { filterQuerySchema } = createFilter<RecordWithDates>(
+    "WithExpression",
+    new Map([
+      ...fields,
+      [
+        "computed",
+        {
+          field: "computed",
+          type: "boolean",
+          replacement: () => ({ name: { $eq: fragment } }),
+        },
+      ],
+    ]),
+  );
+  const result = filterQuerySchema.parse({ computed: true });
+  expect(result).toHaveProperty("name.$eq", fragment);
+  expect(Reflect.get(result.name as object, "$eq")).toBe(fragment);
+});
+
+it("preserves raw keys at every logical depth while expanding adjacent timestamps", async () => {
+  const key = raw((alias) => `lower(${alias}.name)`);
+  const wrap = (clause: object, operator: string) =>
+    operator === "$not" ? { $not: clause } : { [operator]: [clause] };
+  await fc.assert(
+    fc.property(
+      fc.array(fc.constantFrom("$and", "$or", "$not"), { maxLength: 5 }),
+      fc.string(),
+      fc.boolean(),
+      fc.integer({ min: -840, max: 840 }),
+      (operators, text, nested, offset) => {
+        const root = (clause: object) => (nested ? { owner: clause } : clause);
+        const predicate = { [key]: text };
+        const input = operators.reduce<object>(wrap, {
+          ...predicate,
+          createdAt: "2028-02-29",
+        });
+        const start = Date.UTC(2028, 1, 29) + offset * 60_000;
+        const expected = operators.reduce<object>(wrap, {
+          ...predicate,
+          createdAt: {
+            $gte: new Date(start).toISOString(),
+            $lt: new Date(start + 86_400_000).toISOString(),
+          },
+        });
+        expect(
+          normalizeDateFilter(
+            root(input),
+            new Map([
+              ["createdAt", "datetime"],
+              ["owner.createdAt", "datetime"],
+            ] as const),
+            offset,
+          ),
+        ).toStrictEqual(root(expected));
+      },
+    ),
+  );
+});
+
+it("retains symbol operands next to date operators and repeated raw keys", () => {
+  const key = raw("lower(name)");
+  // A date-shaped SQL operand is text here, even if it is not a real date.
+  const left = { [key]: "2027-02-29" };
+  const right = { [key]: "other" };
+  expect(combine([left, right])).toEqual({ $and: [left, right] });
+  expect(
+    normalizeDateFilter(
+      { createdAt: { $gte: "2028-02-29", ...left } },
+      new Map([["createdAt", "datetime"]] as const),
+      0,
+    ),
+  ).toStrictEqual({
+    $and: [
+      { createdAt: { $gte: "2028-02-29T00:00:00.000Z" } },
+      { createdAt: left },
+    ],
+  });
+});
+
+it("expands callback date lists and mixed bounds without rewriting raw operands", () => {
+  const instant = raw("now()");
+  const fields = new Map([["createdAt", "datetime"]] as const);
+  const day = "2028-02-29";
+  const start = "2028-02-29T00:00:00.000Z";
+  expect(normalizeDateFilter({ createdAt: null }, fields, 0)).toEqual({
+    createdAt: null,
+  });
+  expect(normalizeDateFilter({ createdAt: [day, null] }, fields, 0)).toEqual({
+    $or: [
+      { createdAt: { $gte: start, $lt: "2028-03-01T00:00:00.000Z" } },
+      { createdAt: { $eq: null } },
+    ],
+  });
+  expect(
+    normalizeDateFilter({ createdAt: { $gte: day, $lt: instant } }, fields, 0),
+  ).toStrictEqual({
+    $and: [{ createdAt: { $gte: start } }, { createdAt: { $lt: instant } }],
+  });
+});
+
+it("applies the caller's offset to local timestamps in scalar, range and list filters", async () => {
+  await fc.assert(
+    fc.property(
+      fc.integer({ min: -840, max: 840 }),
+      fc.date({
+        min: new Date("2000-01-01"),
+        max: new Date("2099-12-31"),
+        noInvalidDate: true,
+      }),
+      async (offset, date) => {
+        const local = date.toISOString().slice(0, -1);
+        const utc = date.getTime() + offset * 60_000;
+        const instant = (value: unknown) => Date.parse(String(value));
+        await withTimezoneOffset(String(offset), () => {
+          const filter = filterQuerySchema.parse({
+            created_at: local,
+            updatedAt: { $gte: local, $lt: date.toISOString() },
+            birthday: { $in: [local, date.toISOString()] },
+          });
+          expect(instant(filter.createdAt)).toBe(utc);
+          const range = filter.updatedAt as { $gte: string; $lt: string };
+          expect(instant(range.$gte)).toBe(utc);
+          expect(range.$lt).toBe(date.toISOString());
+          const owner = filter.owner as { birthday: { $in: string[] } };
+          expect(owner.birthday.$in.map(instant)).toEqual([
+            utc,
+            date.getTime(),
+          ]);
+        });
+      },
+    ),
+  );
+});
+
+it("keeps local precision and explicit zones in a mixed datetime list", () => {
+  const local = "2026-03-08T12:34:56.123456";
+  const utc = local + "Z";
+  const other = local + "-04:00";
+  const fields = new Map([["createdAt", "datetime"]] as const);
+  expect(
+    normalizeDateFilter({ createdAt: [local, utc, other] }, fields, 0),
+  ).toEqual({
+    createdAt: { $in: [local + "+00:00", utc, other] },
+  });
+  expect(
+    normalizeDateFilter(
+      { createdAt: { $nin: [local, utc, other] } },
+      fields,
+      -345,
+    ),
+  ).toEqual({
+    createdAt: { $nin: [local + "+05:45", utc, other] },
+  });
+});
+
+it.each([
+  { $like: "%2026-03-08T12:34:56" },
+  { $like: "2026-03-08" },
+  { $contains: ["2026-03-08"] },
+])(
+  "preserves callback operators without date comparison semantics: %j",
+  (condition) => {
+    const predicate = { createdAt: condition };
+    expect(
+      normalizeDateFilter(
+        predicate,
+        new Map([["createdAt", "datetime"]] as const),
+        60,
+      ),
+    ).toEqual(predicate);
+  },
+);
+
+it("keeps calendar lists returned by callbacks independent of timestamp rules", async () => {
+  const dates = ["2028-02-29", "2028-03-01"];
+  const { filterQuerySchema } = createFilter<RecordWithDates>(
+    "CalendarList",
+    new Map([
+      ...fields,
+      [
+        "upcoming",
+        {
+          field: "upcoming",
+          type: "boolean",
+          replacement: () => ({ dueDate: dates }),
+        },
+      ],
+    ]),
+  );
+  await withTimezoneOffset("unused", () => {
+    expect(filterQuerySchema.parse({ upcoming: true })).toEqual({
+      dueDate: { $in: dates },
+    });
+  });
+  const predicate = { dueDate: { $lt: "2028-03-01T00:00:00" } };
+  expect(
+    normalizeDateFilter(predicate, new Map([["dueDate", "date"]]), 60),
+  ).toEqual(predicate);
 });

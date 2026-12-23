@@ -4,11 +4,8 @@ import {
   type EntityMetadata,
   type EntityProperty,
   type FilterQuery,
-  type FindOptions,
-  PopulateHint,
-  PopulatePath,
+  type ObjectQuery,
   QueryOrder,
-  Reference,
   ReferenceKind,
   sql,
   Utils,
@@ -16,10 +13,11 @@ import {
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { type BaseEntity, normalizeUuid } from "@nest-boot/database";
 import { GraphQLError } from "graphql";
-import { set } from "lodash-es";
+import { pick } from "lodash-es";
 import type { FieldType } from "mikro-orm-filter-query-schema";
 
 import { OrderDirection, PagingType } from "./enums/index.js";
+import { CONNECTION_FIND_OPTION_KEYS } from "./graphql-connection.constants.js";
 import type { ConnectionFindOptions } from "./interfaces/connection-find-options.interface.js";
 import {
   ConnectionArgsInterface,
@@ -27,7 +25,6 @@ import {
   ConnectionResult,
   EdgeInterface,
 } from "./interfaces/index.js";
-import type { Cursor } from "./types/cursor.type.js";
 import { ConnectionClass } from "./types/index.js";
 import { decodeCursor } from "./utils/decode-cursor.util.js";
 import { encodeCursor } from "./utils/encode-cursor.util.js";
@@ -35,12 +32,6 @@ import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
 import { getConnectionWhere } from "./utils/get-connection-where.util.js";
 import { parentQuery } from "./utils/parent-query.util.js";
 import { resolveConnectionPagination } from "./utils/resolve-connection-pagination.util.js";
-
-interface SortFieldResolution {
-  rootScalar: boolean;
-  nonNullable: boolean;
-  type?: FieldType;
-}
 
 /**
  * Builds and executes paginated queries for GraphQL connections.
@@ -53,22 +44,14 @@ interface SortFieldResolution {
  *
  * Generated connections use this builder for both ordinary and parent pages.
  * @template Entity - The entity type being queried
- * @template Hint - Type hints for population
- * @template Fields - Fields to select
- * @template Excludes - Fields to exclude
  * @internal
  */
-export class ConnectionQueryBuilder<
-  Entity extends BaseEntity,
-  Hint extends string = never,
-  Fields extends string = "*",
-  Excludes extends string = never,
-> {
+export class ConnectionQueryBuilder<Entity extends BaseEntity> {
   private readonly metadata: ConnectionMetadata<Entity>;
 
   readonly limit: number;
 
-  private readonly cursor: Cursor | null;
+  private readonly hasCursor: boolean;
 
   readonly forward: boolean;
 
@@ -76,18 +59,17 @@ export class ConnectionQueryBuilder<
 
   private readonly orderFields: string[];
 
-  private readonly sortField: SortFieldResolution | null;
+  private readonly findOptions;
 
-  private readonly findOptions: FindOptions<Entity, Hint, Fields, Excludes>;
-
-  readonly where: FilterQuery<Entity>;
+  readonly where: ObjectQuery<Entity>;
 
   constructor(
     private readonly entityManager: SqlEntityManager,
     connectionClass: ConnectionClass<Entity>,
     args: ConnectionArgsInterface<Entity>,
-    options?: ConnectionFindOptions<Entity, Hint, Fields, Excludes>,
-    searches?: Map<string, FilterQuery<Entity> | null>,
+    options: ConnectionFindOptions<Entity> = {},
+    searches?: Map<string, ObjectQuery<Entity> | null>,
+    collectionWhere?: FilterQuery<Entity>,
   ) {
     this.metadata = getConnectionMetadata(connectionClass);
 
@@ -101,32 +83,22 @@ export class ConnectionQueryBuilder<
     this.forward = pagination.pagingType === PagingType.FORWARD;
     const field = args.orderBy?.field ?? "id";
     this.orderFields = field === "id" ? ["id"] : [field, "id"];
-    this.sortField = field === "id" ? null : this.resolveSortField(field);
+    const entity = this.entityManager.getMetadata(this.metadata.entityClass);
     const cursor = this.forward ? args.after : args.before;
-    this.cursor =
-      cursor == null
-        ? null
-        : this.sortField
-          ? decodeCursor(cursor, {
-              field,
-              type: this.sortField.type,
-              nonNullable: this.sortField.nonNullable,
-            })
-          : decodeCursor(cursor);
+    this.hasCursor = cursor != null;
     const ascending = args.orderBy?.direction === OrderDirection.ASC;
     this.queryOrder =
       this.forward === ascending ? QueryOrder.ASC : QueryOrder.DESC;
-    const { where, ...readOptions } = options ?? {};
-    this.findOptions = this.getFindOptions(readOptions);
+    this.findOptions = this.getFindOptions(options);
 
-    const entity = this.entityManager.getMetadata(this.metadata.entityClass);
     this.where = getConnectionWhere(
       this.metadata,
       entity,
       args,
-      where,
+      options.where,
       searches,
-      this.getCursorFilterQuery(entity),
+      collectionWhere,
+      this.getCursorFilterQuery(entity, cursor),
     );
   }
 
@@ -136,71 +108,22 @@ export class ConnectionQueryBuilder<
       where: this.where,
       options: this.findOptions,
       forward: this.forward,
-      hasCursor: this.cursor !== null,
+      hasCursor: this.hasCursor,
     };
   }
 
-  private getFindOptions(
-    options: ConnectionFindOptions<Entity, Hint, Fields, Excludes>,
-  ): FindOptions<Entity, Hint, Fields, Excludes> {
-    if ("populateWhere" in options) {
-      throw new Error(
-        "Connection queries do not support populateWhere. Use findByParent to filter a collection.",
-      );
-    }
-    if (
-      options.populate &&
-      options.populate.some((path) => path === PopulatePath.INFER)
-    ) {
-      throw new Error(
-        "Connection populate does not support $infer. Specify relation paths explicitly.",
-      );
-    }
-    if (options.exclude) {
-      for (const excluded of options.exclude) {
-        if (
-          this.orderFields.some(
-            (field) => field === excluded || field.startsWith(excluded + "."),
-          )
-        ) {
-          throw new Error(
-            "Connection find options cannot exclude a pagination sort field.",
-          );
-        }
-      }
-    }
-    const field = this.orderFields[0];
-    const needsPopulate =
-      !options.fields &&
-      field !== "id" &&
-      (field.includes(".") ||
-        this.entityManager.getMetadata(this.metadata.entityClass).properties[
-          field as EntityKey<Entity>
-        ]?.lazy);
+  private getFindOptions(options: ConnectionFindOptions<Entity>) {
     return {
-      ...options,
-      populateWhere: PopulateHint.ALL,
-      ...(needsPopulate && {
-        populate: [
-          ...new Set([
-            ...(Array.isArray(options.populate) ? options.populate : []),
-            field,
-          ]),
-        ],
-      }),
-      // Partial projections must still load every value used to emit the cursor.
-      ...(options.fields && {
-        fields: [
-          ...new Set([...options.fields, ...this.orderFields]),
-        ] as unknown as typeof options.fields,
-      }),
-      orderBy: this.orderFields.map((field) => set({}, field, this.queryOrder)),
+      ...pick(options, CONNECTION_FIND_OPTION_KEYS),
+      filters: false,
+      populate: false,
+      orderBy: this.orderFields.map((field) => ({ [field]: this.queryOrder })),
     };
   }
 
   private resolveConfiguredFieldType(field: string): FieldType | undefined {
     for (const option of this.metadata.fieldOptionsMap.values()) {
-      if ((option.replacement ?? option.field) === field) {
+      if (option.sortable && (option.replacement ?? option.field) === field) {
         return option.type;
       }
     }
@@ -215,7 +138,7 @@ export class ConnectionQueryBuilder<
     }
     switch (property.runtimeType) {
       case "Date":
-        return "date";
+        return "datetime";
       case "string":
         return "string";
       case "number":
@@ -225,41 +148,39 @@ export class ConnectionQueryBuilder<
     }
   }
 
-  private resolveSortField(field: string): SortFieldResolution {
-    const entityMetadata = this.entityManager.getMetadata(
-      this.metadata.entityClass,
-    );
-    const rootMetadata = entityMetadata.root ?? entityMetadata;
-    const property = rootMetadata.properties[field as EntityKey<Entity>];
-    const rootScalar =
-      !field.includes(".") &&
-      property?.kind === ReferenceKind.SCALAR &&
-      !property.formula &&
-      property.persist !== false;
-    const nonNullable =
-      rootScalar && !rootMetadata.virtual && !property.nullable;
-    const type =
-      this.resolveConfiguredFieldType(field) ??
-      (rootScalar ? this.resolvePropertyFieldType(property) : undefined);
-    return { rootScalar, nonNullable, type };
+  private resolveSortField(entity: EntityMetadata<Entity>, field: string) {
+    const key = field as EntityKey<Entity>;
+    const property = entity.properties[key];
+    // A subclass-only column can be nullable on the shared STI table.
+    const column = entity.root?.properties[key] ?? property;
+    return {
+      field,
+      nonNullable: !entity.virtual && !column.nullable,
+      type:
+        this.resolveConfiguredFieldType(field) ??
+        this.resolvePropertyFieldType(property),
+    };
   }
 
   private getCursorFilterQuery(
     entity: EntityMetadata<Entity>,
-  ): FilterQuery<Entity> | null {
-    const cursor = this.cursor;
-    if (!cursor) {
+    encoded: string | null | undefined,
+  ): ObjectQuery<Entity> | null {
+    if (encoded == null) {
       return null;
     }
 
+    const field = this.orderFields[0];
+    const sortField =
+      field === "id" ? undefined : this.resolveSortField(entity, field);
+    const cursor = decodeCursor(encoded, sortField);
     const ascending = this.queryOrder === QueryOrder.ASC;
     const operator = ascending ? "$gt" : "$lt";
     const id =
       normalizeUuid(cursor.id, entity.properties["id" as EntityKey<Entity>]) ??
       cursor.id;
     const idBoundary = { id: { [operator]: id } };
-    const field = this.orderFields[0];
-    if (!this.sortField) {
+    if (!sortField) {
       return idBoundary;
     }
 
@@ -268,42 +189,30 @@ export class ConnectionQueryBuilder<
         cursor.value,
         entity.properties[field as EntityKey<Entity>],
       ) ?? cursor.value;
-    const tied = { $and: [set({}, field, { $eq: value }), idBoundary] };
+    const tied = { $and: [{ [field]: { $eq: value } }, idBoundary] };
     const nullsFirst =
       this.entityManager.getPlatform().sortsNullsLowest() === ascending;
     if (value === null) {
       return (
-        nullsFirst ? { $or: [set({}, field, { $ne: null }), tied] } : tied
-      ) as FilterQuery<Entity>;
+        nullsFirst ? { $or: [{ [field]: { $ne: null } }, tied] } : tied
+      ) as ObjectQuery<Entity>;
     }
 
-    const { rootScalar, nonNullable } = this.sortField;
-    const excludesNulls = nullsFirst || nonNullable;
+    const excludesNulls = nullsFirst || sortField.nonNullable;
     const strictBoundary = {
       $or: [
-        set({}, field, { [operator]: value }),
+        { [field]: { [operator]: value } },
         tied,
-        ...(excludesNulls ? [] : [set({}, field, { $eq: null })]),
+        ...(excludesNulls ? [] : [{ [field]: { $eq: null } }]),
       ],
     };
-    if (!rootScalar || !excludesNulls) {
-      return strictBoundary as FilterQuery<Entity>;
+    if (!excludesNulls) {
+      return strictBoundary as ObjectQuery<Entity>;
     }
     const rangeOperator = ascending ? "$gte" : "$lte";
     return {
       $and: [{ [field]: { [rangeOperator]: value } }, strictBoundary],
-    } as FilterQuery<Entity>;
-  }
-
-  private getSortValue(node: Entity, path: string[]): unknown {
-    let value: unknown = node;
-    for (const key of path) {
-      if (typeof value !== "object" || value === null) {
-        return null;
-      }
-      value = Reflect.get(Reference.unwrapReference(value), key);
-    }
-    return value ?? null;
+    } as ObjectQuery<Entity>;
   }
 
   /**
@@ -318,7 +227,7 @@ export class ConnectionQueryBuilder<
   ): Promise<ConnectionResult<Entity>> {
     const rows = await this.entityManager.find<Entity>(
       this.metadata.entityClass,
-      where as never,
+      where,
       { ...this.findOptions, limit: limit + 1 } as never,
     );
     return this.page(rows, limit);
@@ -336,24 +245,22 @@ export class ConnectionQueryBuilder<
     keys: readonly string[],
     limit = this.limit,
   ): Promise<ConnectionResult<Entity>[] | undefined> {
-    const { fields, ...options } = this.findOptions;
-    const { query } = await parentQuery(
+    const options = this.findOptions;
+    const query = parentQuery(
       this.entityManager,
       this.metadata.entityClass,
       field,
       keys,
       this.where,
-      { ...options, limit: limit + 1 },
+      { orderBy: options.orderBy, limit: limit + 1 },
     );
     const entity = this.metadata.entityClass;
     const relation = this.entityManager.getMetadata(entity).properties[field];
-    // Keep ownership separate when a node can be shared or the caller excluded its parent.
+    // Keep ownership separate for nodes shared by multiple parents.
     const owners = new Map<string, string[]>();
-    const usePairs =
-      relation.kind === ReferenceKind.MANY_TO_MANY ||
-      options.exclude?.some((path) => path === field);
+    const usePairs = relation.kind === ReferenceKind.MANY_TO_MANY;
     if (usePairs) {
-      await this.entityManager.tryFlush(entity, options);
+      await this.entityManager.tryFlush(entity, {});
       const pairs = await query
         .select([sql.ref("pk.id").as("parent_id"), sql.ref("page.id")])
         .execute<
@@ -376,12 +283,7 @@ export class ConnectionQueryBuilder<
     const rows = await this.entityManager.find<Entity>(
       entity,
       where as never,
-      {
-        ...options,
-        ...(fields && {
-          fields: usePairs ? fields : [...new Set([...fields, field])],
-        }),
-      } as never,
+      options as never,
     );
     const groups = new Map<string, Entity[]>();
     for (const row of rows) {
@@ -409,20 +311,19 @@ export class ConnectionQueryBuilder<
       page.reverse();
     }
     const field = this.orderFields[0];
-    const path = field.split(".");
     const edges = page.map<EdgeInterface<Entity>>((node) => ({
       node,
       cursor: encodeCursor({
         id: node.id,
-        ...(field !== "id" && { value: this.getSortValue(node, path) }),
+        ...(field !== "id" && { value: Reflect.get(node, field) ?? null }),
       }),
     }));
 
     return {
       edges,
       pageInfo: {
-        hasNextPage: this.forward ? hasMore : this.cursor !== null,
-        hasPreviousPage: this.forward ? this.cursor !== null : hasMore,
+        hasNextPage: this.forward ? hasMore : this.hasCursor,
+        hasPreviousPage: this.forward ? this.hasCursor : hasMore,
         startCursor: edges.at(0)?.cursor ?? null,
         endCursor: edges.at(-1)?.cursor ?? null,
       },

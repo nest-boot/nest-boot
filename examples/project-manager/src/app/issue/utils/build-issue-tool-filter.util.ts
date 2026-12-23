@@ -1,4 +1,4 @@
-import type { FilterQuery } from '@mikro-orm/core';
+import type { ObjectQuery } from '@mikro-orm/core';
 import type { z } from 'zod';
 
 import { issueConnectionDefinition } from '../connections/issue.connection-definition.js';
@@ -32,7 +32,7 @@ const TOOL_FILTER_FIELD_MAP = [
 export function buildIssueToolFilter(
   input: IssueQueryToolFilterInput,
   options: { includeProject?: boolean } = {},
-): FilterQuery<Issue> | undefined {
+): ObjectQuery<Issue> | undefined {
   const { includeProject = true } = options;
   const rawFilter: Record<string, unknown> = {};
 

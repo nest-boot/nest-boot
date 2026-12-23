@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { type FilterQuery, isSubquery, Utils } from "@mikro-orm/core";
+import { isSubquery, type ObjectQuery, Utils } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import type { BaseEntity } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
@@ -14,6 +14,7 @@ import type {
   ConnectionResult,
   CountArgsInterface,
 } from "./interfaces/index.js";
+import type { ParentScope } from "./interfaces/parent-scope.interface.js";
 import type { Count } from "./objects/count.object.js";
 import type { ConnectionCountOptions } from "./types/connection-count-options.type.js";
 import type { ConnectionClass } from "./types/index.js";
@@ -24,11 +25,6 @@ import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
 import { getConnectionWhere } from "./utils/get-connection-where.util.js";
 import { parentWhere } from "./utils/parent-where.util.js";
 import { resolveParentScope } from "./utils/resolve-parent-scope.util.js";
-
-interface ParentScope {
-  parent: BaseEntity;
-  field: string;
-}
 
 interface PendingBatch {
   matches: (query: object) => boolean;
@@ -57,7 +53,7 @@ interface PendingReads<Entity extends BaseEntity> {
   em: SqlEntityManager;
   connection: ConnectionClass<Entity>;
   sameScope: () => boolean;
-  searches: Map<string, FilterQuery<Entity> | null>;
+  searches: Map<string, ObjectQuery<Entity> | null>;
   batches: Set<PendingBatch>;
 }
 
@@ -98,35 +94,27 @@ export class ConnectionBatcher<Entity extends BaseEntity> {
 
   /**
    * Shares identical pages and combines compatible parent pages.
-   * @template Hint - Relations to populate.
-   * @template Fields - Fields to select.
-   * @template Excludes - Fields to exclude.
    * @param connection - Connection definition.
    * @param args - Client pagination and filters.
    * @param options - Additional service restrictions.
    * @param scope - Optional parent constraint.
    * @returns The requested page.
    */
-  async find<
-    Hint extends string,
-    Fields extends string,
-    Excludes extends string,
-  >(
+  async find(
     connection: ConnectionClass<Entity>,
     args: ConnectionArgsInterface<Entity>,
-    options: ConnectionFindOptions<Entity, Hint, Fields, Excludes> = {},
+    options: ConnectionFindOptions<Entity> = {},
     scope?: ParentScope,
   ): Promise<ConnectionResult<Entity>> {
     const em = getConnectionEntityManager();
-    const { field, id, canBatch } = resolveParentScope(em, connection, scope);
+    const { field, id, canBatch, collectionWhere } = resolveParentScope(
+      em,
+      connection,
+      scope,
+    );
     const reads =
       !canBatch ||
       options.lockMode != null ||
-      options.flags ||
-      options.groupBy ||
-      options.having ||
-      options.cache ||
-      options.signal ||
       options.refresh ||
       options.disableIdentityMap
         ? undefined
@@ -137,16 +125,14 @@ export class ConnectionBatcher<Entity extends BaseEntity> {
       args,
       options,
       reads?.searches,
+      collectionWhere,
     );
     const single = (key?: string, size = builder.limit) =>
       builder.query(
         field && key ? parentWhere(field, key, builder.where) : builder.where,
         size,
       );
-    if (
-      !reads ||
-      [builder.where, options.filters, options.populateFilter].some(hasSubquery)
-    ) {
+    if (!reads || hasSubquery(builder.where)) {
       return await single(id);
     }
     const page = await this.load(
@@ -157,13 +143,10 @@ export class ConnectionBatcher<Entity extends BaseEntity> {
         if (!field || ids.length === 1) {
           return [await single(ids[0], size)];
         }
-        if (!(await this.hasJoinedFilters(em, connection, options.filters))) {
-          const pages = await builder.queryByParent(field, ids, size);
-          if (pages) {
-            return pages;
-          }
-        }
-        return await Promise.all(ids.map((key) => single(key, size)));
+        const pages = await builder.queryByParent(field, ids, size);
+        return (
+          pages ?? (await Promise.all(ids.map((key) => single(key, size))))
+        );
       },
       builder.limit,
     );
@@ -171,7 +154,7 @@ export class ConnectionBatcher<Entity extends BaseEntity> {
   }
 
   /**
-   * Shares counts with the same scope, except for per-row authorization callbacks.
+   * Shares counts with the same scope.
    * @param connection - Connection definition.
    * @param args - Client search and filters.
    * @param options - Additional service restrictions.
@@ -185,62 +168,41 @@ export class ConnectionBatcher<Entity extends BaseEntity> {
     scope?: ParentScope,
   ): Promise<Count> {
     const em = getConnectionEntityManager();
-    const { field, id, canBatch } = resolveParentScope(em, connection, scope);
-    const reads =
-      canBatch && !options.assertMatch
-        ? this.getReads(em, connection)
-        : undefined;
-    const { where: restriction, ...readOptions } = options;
+    const { field, id, canBatch, collectionWhere } = resolveParentScope(
+      em,
+      connection,
+      scope,
+    );
+    const reads = canBatch ? this.getReads(em, connection) : undefined;
     const metadata = getConnectionMetadata(connection);
     const where = getConnectionWhere(
       metadata,
       em.getMetadata(metadata.entityClass),
       args,
-      restriction,
+      options.where,
       reads?.searches,
+      collectionWhere,
     );
     const single = (key?: string) =>
       countConnection(
         em,
         connection,
         field && key ? parentWhere(field, key, where) : where,
-        readOptions,
       );
-    if (!reads || [where, options.filters].some(hasSubquery)) {
+    if (!reads || hasSubquery(where)) {
       return await single(id);
     }
     return await this.load(
       reads,
-      { op: "count", field, where, options: readOptions },
+      { op: "count", field, where },
       id,
       async (ids) => {
         if (!field || ids.length === 1) {
           return [await single(id)];
         }
-        if (await this.hasJoinedFilters(em, connection, options.filters)) {
-          return await Promise.all(ids.map(single));
-        }
-        return await countByParents(
-          em,
-          connection,
-          field,
-          ids,
-          where,
-          readOptions,
-        );
+        return await countByParents(em, connection, field, ids, where);
       },
     );
-  }
-
-  // Automatic relation filters can change which rows qualify before LIMIT.
-  private async hasJoinedFilters(
-    em: SqlEntityManager,
-    connection: ConnectionClass<Entity>,
-    filters: ConnectionCountOptions<Entity>["filters"],
-  ) {
-    const { entityClass } = getConnectionMetadata(connection);
-    const hints = await em.preparePopulate(entityClass, { filters });
-    return hints.some((hint) => hint.filter);
   }
 
   private getReads(

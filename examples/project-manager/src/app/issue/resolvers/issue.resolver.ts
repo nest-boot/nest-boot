@@ -119,8 +119,8 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'The issue’s current issue status in the workspace. Its `type` determines lifecycle category and timestamps.',
   })
-  status(@Parent() issue: Issue): IssueStatus {
-    return issue.status.getEntity();
+  async status(@Parent() issue: Issue): Promise<IssueStatus> {
+    return await issue.status.loadOrFail({ dataloader: true });
   }
 
   @PreAuthorize('read', Cycle)
@@ -139,8 +139,8 @@ export class IssueResolver extends mixinTrashResolver(
     description:
       'The project that the issue belongs to. Null if the issue is not associated with any project.',
   })
-  project(@Parent() issue: Issue): Project | null {
-    return issue.project?.getEntity() ?? null;
+  async project(@Parent() issue: Issue): Promise<Project | null> {
+    return (await issue.project?.load({ dataloader: true })) ?? null;
   }
 
   @PreAuthorize('read', Issue)
@@ -155,7 +155,6 @@ export class IssueResolver extends mixinTrashResolver(
     }
     const parent = await issue.parent.load({
       dataloader: true,
-      populate: ['status', 'project'],
     });
     return parent && !parent.trashedAt ? parent : null;
   }

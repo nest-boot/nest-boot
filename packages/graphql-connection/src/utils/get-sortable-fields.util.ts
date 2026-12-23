@@ -1,9 +1,10 @@
 import type { ConnectionFieldOptions } from "../types/connection-field-options.type.js";
 
 /**
- * Resolve public sort keys to entity paths, including the implicit ID order.
+ * Resolve public sort keys to scalar properties, including the implicit ID order.
  * @param fields - Configured connection fields.
- * @returns Public field names and their sortable paths.
+ * @returns Public field names and their sortable properties.
+ * @throws {TypeError} If a relation path is marked sortable.
  * @internal
  */
 export function getSortableFields<Entity extends object>(
@@ -15,7 +16,13 @@ export function getSortableFields<Entity extends object>(
   }
   for (const { field, sortable, replacement } of fields.values()) {
     if (sortable && typeof replacement !== "function") {
-      paths.set(field, replacement ?? field);
+      const key = replacement ?? field;
+      if (key.includes(".")) {
+        throw new TypeError(
+          `Cannot sort by "${key}". Use a scalar field on the entity or remove sortable: true.`,
+        );
+      }
+      paths.set(field, key);
     }
   }
   return paths;

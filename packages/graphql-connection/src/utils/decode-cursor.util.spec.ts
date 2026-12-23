@@ -20,7 +20,7 @@ describe("pagination cursors", () => {
       expect(
         decodeCursor(encodeCursor(sorted), {
           field: "createdAt",
-          type: "date",
+          type: "datetime",
           nonNullable: true,
         }),
       ).toEqual(sorted);
@@ -64,17 +64,16 @@ describe("pagination cursors", () => {
     }
   });
 
-  it("accepts ISO UTC, offset, local datetime, and calendar date strings for date fields", () => {
+  it("accepts UTC, offset and local timestamps for datetime cursors", () => {
     for (const value of [
       "2026-11-29T00:00:00.000Z",
       "2026-11-29T08:00:00+08:00",
       "2026-11-29T00:00:00",
-      "2026-11-29",
     ]) {
       expect(
         decodeCursor(encodeCursor({ id, value }), {
           field: "updatedAt",
-          type: "date",
+          type: "datetime",
           nonNullable: true,
         }),
       ).toEqual({ id, value });
@@ -89,7 +88,7 @@ describe("pagination cursors", () => {
     expect(
       decodeCursor(cursor, {
         field: "createdAt",
-        type: "date",
+        type: "datetime",
         nonNullable: true,
       }),
     ).toEqual({ id, value: createdAt });
@@ -118,23 +117,31 @@ describe("pagination cursors", () => {
     [{}, { id: "A", value: "" }],
     [{ field: "id" }, { id: "A", value: "" }],
     [
-      { field: "createdAt", type: "date", nonNullable: true },
+      { field: "dueDate", type: "date" },
+      { id: "A", value: createdAt },
+    ],
+    [
+      { field: "createdAt", type: "datetime" },
+      { id: "A", value: "2027-01-15" },
+    ],
+    [
+      { field: "createdAt", type: "datetime", nonNullable: true },
       { id: "A", value: "not a date" },
     ],
     [
-      { field: "updatedAt", type: "date", nonNullable: true },
+      { field: "updatedAt", type: "datetime", nonNullable: true },
       { id: "A", value: "2026-02-30" },
     ],
     [
-      { field: "updatedAt", type: "date", nonNullable: true },
+      { field: "updatedAt", type: "datetime", nonNullable: true },
       { id: "A", value: "1" },
     ],
     [
-      { field: "updatedAt", type: "date", nonNullable: true },
+      { field: "updatedAt", type: "datetime", nonNullable: true },
       { id: "A", value: null },
     ],
     [
-      { field: "createdAt", type: "date", nonNullable: true },
+      { field: "createdAt", type: "datetime", nonNullable: true },
       { id: null, value: "2026-01-01" },
     ],
     [
@@ -209,7 +216,7 @@ it("preserves exact string keys and enforces scalar type and nullability contrac
         expect(
           decodeCursor(encodeCursor(dated), {
             field: "updatedAt",
-            type: "date",
+            type: "datetime",
             nonNullable: true,
           }),
         ).toStrictEqual(dated);

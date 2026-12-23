@@ -4,10 +4,7 @@ import {
   ref,
   Reference,
 } from "@mikro-orm/core";
-import {
-  type ConnectionArgsInterface,
-  type ConnectionResult,
-} from "@nest-boot/graphql-connection";
+import { type ConnectionResult } from "@nest-boot/graphql-connection";
 import {
   BadRequestException,
   ForbiddenException,
@@ -29,6 +26,7 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
+import type { UserApiKeyConnectionArgs } from "../dtos/user-api-key-connection.args.js";
 import type { UserApiKeyPermissionOption } from "../dtos/user-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKey } from "../entities/user-api-key.entity.js";
@@ -120,7 +118,7 @@ export class UserApiKeyService {
    */
   async getUserApiKeyConnection(
     user: User,
-    args: ConnectionArgsInterface<ApiKey>,
+    args: UserApiKeyConnectionArgs,
   ): Promise<ConnectionResult<ApiKeyRecord<UserApiKey>>> {
     assertApiKeyFeature(this.authOptions, "userApiKey");
     assertCurrentUser(user);
@@ -128,7 +126,6 @@ export class UserApiKeyService {
     const where = this.getOwnedListFilter(user);
     const connection = await UserApiKeyConnection.find(args, {
       where,
-      exclude: ["key"],
     });
     return authorizeApiKeyConnection(connection, UserApiKey);
   }
@@ -259,7 +256,7 @@ export class UserApiKeyService {
       {
         $and: [{ id }, this.getOwnedListFilter(user)],
       },
-      { populate: ["user"], exclude: ["key"] },
+      { filters: false, populate: ["user"] },
     );
     if (!(apiKey instanceof UserApiKey)) {
       return null;
@@ -275,8 +272,8 @@ export class UserApiKeyService {
     const apiKey = await this.userApiKeyRepository.findOne(
       { id },
       {
+        filters: false,
         populate: ["user"],
-        exclude: ["key"],
         refresh: true,
       },
     );

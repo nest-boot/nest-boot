@@ -1,7 +1,6 @@
 import { subject } from "@casl/ability";
 import { EntityManager, type FilterObject, Reference } from "@mikro-orm/core";
 import {
-  type ConnectionArgsInterface,
   type ConnectionResult,
   type Count,
   type CountArgsInterface,
@@ -20,7 +19,6 @@ import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
-import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
 import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
@@ -35,6 +33,7 @@ import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspac
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 import { listAuthPermissions } from "../../core/utils/list-auth-permissions.util.js";
 import { WorkspaceMemberConnection } from "../dtos/workspace-member.connection.js";
+import type { WorkspaceMemberConnectionArgs } from "../dtos/workspace-member-connection.args.js";
 import type { WorkspacePermissionOption } from "../dtos/workspace-permission-option.object.js";
 import type { WorkspaceRoleOption } from "../dtos/workspace-role-option.object.js";
 import { Workspace } from "../entities/workspace.entity.js";
@@ -109,7 +108,7 @@ export class WorkspaceMemberService {
    */
   async getWorkspaceMemberConnectionByWorkspace(
     workspace: Workspace,
-    args: ConnectionArgsInterface<WorkspaceMember>,
+    args: WorkspaceMemberConnectionArgs,
   ): Promise<ConnectionResult<WorkspaceMember>> {
     const where = this.getWorkspaceMemberListFilter(workspace);
     const connection = await WorkspaceMemberConnection.find(args, {
@@ -132,8 +131,7 @@ export class WorkspaceMemberService {
     args: CountArgsInterface<WorkspaceMember>,
   ): Promise<Count> {
     const where = this.getWorkspaceMemberListFilter(workspace);
-    const assertMatch = getCountAuthorization("read", WorkspaceMember);
-    return await WorkspaceMemberConnection.count(args, { where, assertMatch });
+    return await WorkspaceMemberConnection.count(args, { where });
   }
 
   /**

@@ -11,10 +11,7 @@ import {
   Resolver,
 } from "@nest-boot/graphql";
 
-import {
-  type ConnectionArgsInterface,
-  ConnectionBuilder,
-} from "../src/index.js";
+import { ConnectionBuilder } from "../src/index.js";
 
 @ObjectType()
 export class Comment extends BaseEntity {
@@ -26,6 +23,12 @@ export class Comment extends BaseEntity {
 
   @HideField()
   responses = new Collection<Comment>(this);
+
+  @HideField()
+  visibleResponses = new Collection<Comment>(this);
+
+  @HideField()
+  copies = new Collection<Comment>(this);
 
   @HideField()
   body!: string;
@@ -43,11 +46,21 @@ export const schema = new EntitySchema({
   properties: {
     parent: { kind: "m:1", entity: () => Comment, ref: true, nullable: true },
     responses: { kind: "1:m", entity: () => Comment, mappedBy: "parent" },
+    visibleResponses: {
+      kind: "1:m",
+      entity: () => Comment,
+      mappedBy: "parent",
+      where: { visible: true },
+      filters: { byBody: { body: "other" } },
+    },
+    copies: { kind: "1:m", entity: () => Comment, mappedBy: "original" },
     original: { kind: "m:1", entity: () => Comment, ref: true, nullable: true },
     body: { type: "string" },
     visible: { type: "boolean" },
     searchableBody: {
       type: FullTextType,
+      lazy: true,
+      hidden: true,
       nullable: true,
       onCreate: onFullTextCreate("body"),
     },
@@ -66,13 +79,13 @@ export const { Connection, ConnectionArgs } = new ConnectionBuilder(Comment)
     field: "original_body",
     replacement: "original.body",
     type: "string",
-    sortable: true,
+    filterable: true,
   })
   .addField({ field: "visible", type: "boolean", filterable: true })
   .addField({
     field: "created_at",
     replacement: "createdAt",
-    type: "date",
+    type: "datetime",
     sortable: true,
   })
   .build();
@@ -82,7 +95,7 @@ export class CommentResolver {
   @Query(() => Connection)
   comments(
     @Args({ type: () => ConnectionArgs })
-    args: ConnectionArgsInterface<Comment>,
+    args: InstanceType<typeof ConnectionArgs>,
   ) {
     return Connection.find(args, { where: { parent: null } });
   }
@@ -91,8 +104,8 @@ export class CommentResolver {
   children(
     @Parent() parent: Comment,
     @Args({ type: () => ConnectionArgs })
-    args: ConnectionArgsInterface<Comment>,
+    args: InstanceType<typeof ConnectionArgs>,
   ) {
-    return Connection.findByParent(parent, "parent", args);
+    return Connection.findByParent(parent, "responses", args);
   }
 }

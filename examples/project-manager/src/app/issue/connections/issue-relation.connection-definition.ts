@@ -9,14 +9,14 @@ export const issueRelationConnectionDefinition = new ConnectionBuilder(
   .addField({
     field: 'created_at',
     replacement: 'createdAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'updated_at',
     replacement: 'updatedAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })

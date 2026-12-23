@@ -1,5 +1,6 @@
 import "reflect-metadata";
 
+import { raw } from "@mikro-orm/core";
 import { BaseEntity } from "@nest-boot/database";
 import { getFieldsAndDecoratorForType } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
@@ -103,6 +104,39 @@ describe("ConnectionBuilder", () => {
     }
   });
 
+  it("charges SQL expressions like named fields for both query and filter", async () => {
+    const { Connection, Filter } = new ConnectionBuilder(BuilderBookEntity)
+      .addField({
+        field: "lower_title",
+        type: "string",
+        replacement: ({ operator, value }) => ({
+          [raw((alias) => `lower(${alias}.title)`)]: { [operator]: value },
+        }),
+      })
+      .build();
+    const metadata = getConnectionMetadata(Connection);
+    expect(
+      estimateConnectionFilterCost({ query: "lower_title:book" }, metadata),
+    ).toBe(1);
+    const nested = Filter.coerceInputValue({
+      $and: [
+        { $not: { lower_title: { $in: ["a", null] } } },
+        { lower_title: "b" },
+      ],
+    });
+    // Two logical groups, two list entries (including null), and one equality.
+    expect(estimateConnectionFilterCost({ filter: nested }, metadata)).toBe(5);
+    await fc.assert(
+      fc.property(fc.integer({ min: 1, max: 50 }), (n) => {
+        const values = Array.from({ length: n }, (_, i) => String(i));
+        const filter = Filter.coerceInputValue({
+          lower_title: { $in: values },
+        });
+        expect(estimateConnectionFilterCost({ filter }, metadata)).toBe(n);
+      }),
+    );
+  });
+
   it("builds connection types with ordering metadata and filter parsing", () => {
     const result = new ConnectionBuilder(BuilderBookEntity, {
       filter: {
@@ -125,12 +159,11 @@ describe("ConnectionBuilder", () => {
         type: "string",
         replacement: "author.name",
         filterable: true,
-        sortable: true,
       })
       .addField({
         field: "published_at",
         replacement: "publishedAt",
-        type: "date",
+        type: "datetime",
         filterable: false,
         sortable: true,
       })
@@ -145,7 +178,6 @@ describe("ConnectionBuilder", () => {
     expect(result.OrderField).toEqual({
       ID: "id",
       TITLE: "title",
-      AUTHOR_NAME: "author.name",
       PUBLISHED_AT: "publishedAt",
     });
 
@@ -236,7 +268,7 @@ it("can exclude ID from public sorting while preserving another sortable field",
     .addField({
       field: "created_at",
       replacement: "createdAt",
-      type: "date",
+      type: "datetime",
       sortable: true,
     })
     .build();
@@ -270,7 +302,6 @@ it("preserves calendar dates for equality and range filters", () => {
       field: "due_date",
       replacement: "dueDate",
       type: "date",
-      calendarDate: true,
       sortable: true,
     })
     .build();
@@ -303,7 +334,7 @@ it("isolates same-name order enums and parses replacements for each connection",
     .addField({
       field: "created_at",
       replacement: "createdAt",
-      type: "date",
+      type: "datetime",
       sortable: true,
     })
     .build();
@@ -318,7 +349,21 @@ it("isolates same-name order enums and parses replacements for each connection",
   expect(id.getValue("CREATED_AT")).toBeUndefined();
 });
 
-it("round-trips exactly the sortable fields and their replacement paths", async () => {
+it("rejects a dynamic nested order path before publishing the schema", () => {
+  const field = {
+    field: "author_name",
+    replacement: "author.name",
+    type: "string",
+    sortable: true,
+  };
+  expect(() =>
+    new ConnectionBuilder(BuilderBookEntity).addField(field as never).build(),
+  ).toThrow(
+    'Cannot sort by "author.name". Use a scalar field on the entity or remove sortable: true.',
+  );
+});
+
+it("round-trips exactly the sortable fields and their scalar replacements", async () => {
   const fields = fc.uniqueArray(
     fc.record({
       id: fc.integer({ min: 1, max: 12 }),
@@ -333,7 +378,7 @@ it("round-trips exactly the sortable fields and their replacement paths", async 
       const expected: Record<string, string> = { ID: "id" };
       for (const { id, sortable, replace } of entries) {
         const field = `field_${id}`;
-        const replacement = replace ? `record.prop${id}` : undefined;
+        const replacement = replace ? `prop${id}` : undefined;
         options.set(field, { field, type: "string", sortable, replacement });
         if (sortable) {
           expected[`FIELD_${id}`] = replacement ?? field;
@@ -347,6 +392,45 @@ it("round-trips exactly the sortable fields and their replacement paths", async 
         expect(type.coerceInputValue(key)).toBe(value);
         expect(type.coerceOutputValue(value)).toBe(key);
       }
+    }),
+  );
+});
+
+it("uses the last declaration of each public sort key", async () => {
+  const declarations = fc.array(
+    fc.record({
+      field: fc.constantFrom("id", "title", "last_activity"),
+      sortable: fc.option(fc.boolean(), { nil: undefined }),
+    }),
+  );
+  await fc.assert(
+    fc.property(declarations, (fields) => {
+      const builder = new ConnectionBuilder(BuilderBookEntity);
+      for (const { field, sortable } of fields) {
+        if (field === "last_activity") {
+          builder.addField({
+            field,
+            replacement: "publishedAt",
+            type: "datetime",
+            sortable,
+          });
+        } else {
+          builder.addField({ field, type: "string", sortable });
+        }
+      }
+      const last = (name: string) =>
+        fields.findLast(({ field }) => field === name)?.sortable;
+      const { Order, OrderField } = builder.build();
+      const expected = {
+        ...(last("id") !== false && { ID: "id" }),
+        ...(last("title") && { TITLE: "title" }),
+        ...(last("last_activity") && { LAST_ACTIVITY: "publishedAt" }),
+      };
+      expect(OrderField).toEqual(expected);
+      const values = getOrderField(Order).getValues();
+      expect(
+        Object.fromEntries(values.map(({ name, value }) => [name, value])),
+      ).toEqual(expected);
     }),
   );
 });

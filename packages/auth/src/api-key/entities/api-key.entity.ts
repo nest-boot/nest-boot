@@ -152,7 +152,7 @@ export abstract class ApiKey extends BaseEntity {
   prefix?: string | null = null;
 
   /** SHA-256 hash of the complete plaintext API key. */
-  @Property({ type: t.text, unique: true, hidden: true })
+  @Property({ type: t.text, unique: true, lazy: true, hidden: true })
   @HideField()
   key!: string;
 

@@ -49,7 +49,6 @@ describe("AccountService", () => {
     );
     expect(find).toHaveBeenCalledWith(args, {
       where: { user: "self" },
-      exclude: ["password", "accessToken", "refreshToken", "idToken"],
     });
     expect(em.getSessionContext()).toEqual(context);
     expect(fork).not.toHaveBeenCalled();

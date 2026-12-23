@@ -46,27 +46,27 @@ export const projectConnectionDefinition = new ConnectionBuilder(Project)
   .addField({
     field: 'created_at',
     replacement: 'createdAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'updated_at',
     replacement: 'updatedAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'archived_at',
     replacement: 'archivedAt',
-    type: 'date',
+    type: 'datetime',
     filterable: true,
   })
   .addField({
     field: 'trashed_at',
     replacement: 'trashedAt',
-    type: 'date',
+    type: 'datetime',
     filterable: true,
   })
   .build();

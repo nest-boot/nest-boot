@@ -161,6 +161,8 @@ describe("built-in auth entity discovery", () => {
       expect(typeof reloaded.id).toBe("string");
       expect(reloaded.id).toBe(key.id);
       expect(reloaded).toBeInstanceOf(UserApiKey);
+      expect(reloaded.key).toBeUndefined();
+      await em.populate(reloaded, ["key"]);
       expect(reloaded.key).toBe("synthetic-test-hash");
       expect(reloaded.toObject()).not.toHaveProperty("key");
       expect(JSON.stringify(reloaded)).not.toContain(reloaded.key);

@@ -23,7 +23,7 @@ export class ProjectHistoryService {
     }
     const page = await ProjectHistoryConnection.findByParent(
       project,
-      'source',
+      'history',
       {
         ...args,
         orderBy: args.orderBy ?? {

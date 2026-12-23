@@ -84,13 +84,13 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue, {
   })
   .addField({
     field: "started_at",
-    type: "date",
+    type: "datetime",
     replacement: "startedAt",
     sortable: true,
   })
   .addField({
     field: "created_at",
-    type: "date",
+    type: "datetime",
     replacement: "createdAt",
     sortable: true,
   })
@@ -180,11 +180,21 @@ export class IssueService {
 
 顶层列表使用 `find` 和 `count`。查询工作区数据时，即使启用了 RLS，也在 `where` 中显式传入已认证的工作区 ID。同一请求、数据库会话和事务内，条件兼容的并发读取可以共享查询。
 
-嵌套分页使用 `IssueCommentConnection.findByParent(issue, "issue", args, { where: { workspace: workspaceId, parent: null } })`。第二个参数可以是子实体的 `@ManyToOne` 字段，也可以是父实体的 `@OneToMany` 或 `@ManyToMany` 集合。例如，`IssueLabelConnection.findByParent(issue, "labels", args, options)` 会使用 `Issue.labels` 的映射。多对多批量分页先查询父节点与目标节点的 ID，再统一加载选中的目标实体。多个父节点的查询条件一致时，框架会分别合并分页和计数查询。每个父节点独立分页并生成 `pageInfo`。如需单独计数，使用相同的过滤条件调用 `IssueCommentConnection.countByParent(issue, "issue", args, options)`。
+嵌套分页和计数的第二个参数只接受父实体的 `@OneToMany` 或 `@ManyToMany` 集合名。例如，查询 `Issue.comments` 时使用 `IssueCommentConnection.findByParent(issue, "comments", args, options)` 和 `IssueCommentConnection.countByParent(issue, "comments", args, options)`。两者都会在分页或计数前应用集合的 `where`。分页排序通过 Connection 的 `orderBy` 指定。如果仅在子实体上声明了 `@ManyToOne`，可以用 `find` 和 `count` 显式指定父键条件。
 
-合批时比较服务层条件、`query`、`filter` 和游标边界合成的最终 `where`，父键单独分组。排序、翻页方向和游标相同的兼容别名共享每个父节点请求的最大页，各自返回对应的边和游标。不同父节点按各自的最大页大小分批。计数忽略分页参数。
+Connection 分页和计数统一关闭自动关联加载（`populate: false`）和 MikroORM 过滤器（`filters: false`），包括实体默认过滤器和集合过滤器。请把 `{ deletedAt: null }` 等可见性条件写在服务层或集合的 `where` 中。跨表条件、GraphQL 的 `filter` 和 `query` 以及数据库 RLS 仍然生效。
 
-含 MikroORM `QueryBuilder` 子查询的请求会单独执行。预加载时请显式指定 `populate` 路径。即使 ORM 全局配置为 `INFER`，Connection 也固定使用 `PopulateHint.ALL`。分页条件只筛选节点，不限制预加载的关联集合。需要过滤集合时，用 `findByParent` 单独指定查询范围。Connection 不接受 `populateWhere` 和 `populate: ["$infer"]`。
+多个父节点的查询条件一致时，框架会分别合并分页和计数查询。每个父节点独立分页并生成 `pageInfo`。对于 `Issue.labels` 这样的多对多集合，批量分页先查询父节点与目标节点的 ID，再统一加载选中的目标实体。
+
+`where`、代码中传入的 `filter` 和字段替换回调的返回值统一使用 MikroORM 的 `ObjectQuery<Entity>`。单个 ID 写成 `{ id }`，多个 ID 写成 `{ id: { $in: ids } }`。不接受裸 ID 和顶层数组。
+
+合批时比较集合条件、服务层条件、`query`、`filter` 和游标边界合成的最终 `where`，父键单独分组。排序、翻页方向和游标相同的兼容别名共享每个父节点请求的最大页，各自返回对应的边和游标。不同父节点按各自的最大页大小分批。计数忽略分页参数。
+
+含 MikroORM `QueryBuilder` 子查询的请求会单独执行。加锁、刷新实体或禁用身份映射的查询也会单独执行。
+
+`find` 和 `findByParent` 只接受 `where`、`refresh`、`disableIdentityMap` 和 `lockMode`。`count` 和 `countByParent` 只接受 `where`。计数不会逐条执行 CASL 检查，请在 `where` 或 RLS 中限定可见范围。
+
+在字段解析器中用 `ref.load({ dataloader: true })` 按需加载对一关联。如果授权依赖关联数据，在服务中先调用一次 `repository.populate(page.edges.map(({ node }) => node), ["member"])` 批量加载，再逐条检查。运行时会忽略 `populate` 等额外选项。
 
 ### 4. Resolver 入口委托
 
@@ -234,15 +244,15 @@ export class IssueResolver {
 
 | 操作符      | 支持字段类型                                                | 参数形态                             | 语义说明                                                                                  |
 | ----------- | ----------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `$eq`       | `string`、`number`、`boolean`、`date`                       | 标量或 `null`                        | 等于指定值（传入 `null` 时转换为 `IS NULL`）。                                            |
-| `$ne`       | `string`、`number`、`boolean`、`date`                       | 标量或 `null`                        | 不等于指定值（传入 `null` 时转换为 `IS NOT NULL`）。                                      |
-| `$gt`       | `string`、`number`、`date`                                  | 标量                                 | 严格大于（`>`）。                                                                         |
-| `$gte`      | `string`、`number`、`date`                                  | 标量                                 | 大于或等于（`>=`）。                                                                      |
-| `$lt`       | `string`、`number`、`date`                                  | 标量                                 | 严格小于（`<`）。                                                                         |
-| `$lte`      | `string`、`number`、`date`                                  | 标量                                 | 小于或等于（`<=`）。                                                                      |
-| `$in`       | `string`、`number`、`boolean`、`date`                       | 非空数组（上限 `maxArrayLength`）    | 命中数组内任意元素（`IN (...)`）。                                                        |
-| `$nin`      | `string`、`number`、`boolean`、`date`                       | 非空数组（上限 `maxArrayLength`）    | 排除数组内全部元素（`NOT IN (...)`）。                                                    |
-| `$between`  | `number`、`date`                                            | `[min, max]` 二元元组                | 闭区间范围匹配（`>= min AND <= max`）。                                                   |
+| `$eq`       | `string`、`number`、`boolean`、`date`、`datetime`           | 标量或 `null`                        | 等于指定值（传入 `null` 时转换为 `IS NULL`）。                                            |
+| `$ne`       | `string`、`number`、`boolean`、`date`、`datetime`           | 标量或 `null`                        | 不等于指定值（传入 `null` 时转换为 `IS NOT NULL`）。                                      |
+| `$gt`       | `number`、`date`、`datetime`                                | 标量                                 | 严格大于（`>`）。                                                                         |
+| `$gte`      | `number`、`date`、`datetime`                                | 标量                                 | 大于或等于（`>=`）。                                                                      |
+| `$lt`       | `number`、`date`、`datetime`                                | 标量                                 | 严格小于（`<`）。                                                                         |
+| `$lte`      | `number`、`date`、`datetime`                                | 标量                                 | 小于或等于（`<=`）。                                                                      |
+| `$in`       | `string`、`number`、`boolean`、`date`、`datetime`           | 非空数组（上限 `maxArrayLength`）    | 命中数组内任意元素（`IN (...)`）。                                                        |
+| `$nin`      | `string`、`number`、`boolean`、`date`、`datetime`           | 非空数组（上限 `maxArrayLength`）    | 排除数组内全部元素（`NOT IN (...)`）。                                                    |
+| `$between`  | `number`、`date`、`datetime`                                | `[min, max]` 二元元组                | 闭区间范围匹配（`>= min AND <= max`）。                                                   |
 | `$regex`    | `string`                                                    | 正则字符串                           | 经过安全校验的正则表达式匹配。                                                            |
 | `$fulltext` | `string`（需配置 `fulltext: true` 或 `fulltext: "<prop>"`） | 检索关键词字符串                     | 自动调用 `@nest-boot/database` 的 `tokenizer` 分词并执行 PostgreSQL `tsvector` 全文检索。 |
 | `$prefix`   | `string`                                                    | 非空字符串                           | 区分大小写的前缀匹配（自动转义通配符的 `LIKE 'prefix%'`）。                               |
@@ -250,17 +260,30 @@ export class IssueResolver {
 | `$overlap`  | 数组字段（`array: true`）                                   | 非空数组                             | 数组列与给定数组存在至少一个交集元素（`&&`）。                                            |
 | `$and`      | 逻辑根 / 分组                                               | 过滤对象数组                         | 逻辑与——组内所有子条件必须同时满足。                                                      |
 | `$or`       | 逻辑根 / 分组                                               | 过滤对象数组（上限 `maxOrBranches`） | 逻辑或——组内至少满足一个分支条件。                                                        |
-| `$not`      | 逻辑分组或字段内部                                          | 过滤对象 / 操作符映射                | 对嵌套条件取逻辑非（`NOT (...)`）。                                                       |
+| `$not`      | 逻辑根 / 分组                                               | 过滤对象                             | 对嵌套条件取逻辑非（`NOT (...)`）。                                                       |
+
+查询成本包含回调返回的原生 SQL 条件。它们与普通字段按同一规则计费，列表按元素数量计费。
 
 在 schema transformer 中，可以调用 `@nest-boot/graphql-connection` 的 `intersectConnectionFilters(filterType, criteria, args.filter)` 给请求追加筛选条件。`filterType` 取自可执行 schema 的过滤参数，`criteria` 使用对外公开的字段名。连接先将两组条件取交集，再转换字段名并校验整个条件的复杂度限制。
 
-### 基于 `X-Timezone-Offset` 的自然日归一化
+### 日期和时间戳（`X-Timezone-Offset`）
 
-当客户端在 `filter` 中对 `type: "date"` 字段传入纯日历日期字符串（`"YYYY-MM-DD"`，例如 `"2026-12-08"`）时，`@nest-boot/graphql-connection` 会将其视为**调用方本地时区的完整自然日**，而非 UTC 零点这一瞬时时刻：
+PostgreSQL `date` 列使用 `type: "date"`，实体属性为 `string`。例如，`query: "due_date:2027-01-15"` 和 `filter: { due_date: "2027-01-15" }` 都按日历日期比较，不做时区转换。日期值必须是有效的 `YYYY-MM-DD`。
+
+时间戳列使用 `type: "datetime"`，实体属性为 `Date`。在 `query` 和 `filter` 中传入纯日期时，框架按调用方本地的整个自然日筛选。两种输入中，未指定时区的时间戳都使用调用方的偏移量。显式指定的 `Z` 或偏移量优先。
+
+时间戳字段的 `query` 还支持按年或月查询。例如，`query: "created_at:2024-02"` 和 `filter: { created_at: { $between: ["2024-02-01", "2024-02-29"] } }` 都从当地 2 月 1 日零点开始，到 3 月 1 日零点之前结束，包含 2 月的最后一微秒。
+
+对标量字段，`query: "due_date:>=-1d"` 和 `filter: { due_date: { $gte: "-1d" } }` 都会匹配调用方当地昨天及以后的日期。`query` 中的相对时间需配合比较运算符使用。日历日期支持按整数偏移天（`d`）、周（`w`）、月（`M`）和年（`y`），时间戳还支持秒（`s`）、分钟（`m`）和小时（`h`）。
+
+PostgreSQL 以事务开始时的 `now()` 为基准计算相对时间。时间戳的 `-1d` 表示恰好 24 小时前，不会取整到零点。不同事务的基准时刻可能不同。
+
+简单别名用字符串 `replacement`。标量时间字段的回调接收已解析的比较条件。例如，匹配时间戳的某一天会分别调用 `$gte` 和 `$lt`。请原样传递比较值，相对时间可能是 MikroORM SQL 片段。指向同一字段的条件用 `$and` 合并。
+
+日历日期及按天展开后的 UTC 边界年份必须在 0001–9999 之间。时间戳显式偏移量最大为 ±15:59。相对时间最多向前回溯 6,000 年或向后推算 290,000 年（每年按 365 天或 52 周折算），同时受解析器的整数范围限制。越界输入返回 `BAD_USER_INPUT`。
 
 - 客户端可在 HTTP 请求头中携带 `X-Timezone-Offset`，取值为 `[-840, 840]` 区间内的整数分钟偏移量 `UTC - local`（与浏览器 `new Date().getTimezoneOffset()` 返回值完全一致，例如 `UTC+8` 传 `-480`、`UTC-5` 传 `300`；未传时默认为 `0`）。
 - `{ started_at: { $eq: "2026-12-08" } }` 会自动归一化为 `{ startedAt: { $gte: 本地当日零点UTC, $lt: 本地次日零点UTC } }`，`$lte`、`$gt` 与 `$between` 也会同步对齐到本地自然日边界。
-- 对于 PostgreSQL `date` 列，在连接字段上同时配置 `type: "date"` 和 `calendarDate: true`。等值和范围筛选会保留日历日期作为比较值。
 - 若需要按精确毫秒时刻比较，请直接传入完整的 ISO-8601 时间戳（如 `"2026-12-08T15:30:00Z"`）。
 
 ## 自由文本 `query`（`search-syntax`）与结构化 `filter` 的分工
@@ -293,7 +316,10 @@ export class IssueResolver {
 在 `.addField({ field: "created_at", ... })` 上声明 `sortable: true` 后，生成的 `${Entity}OrderField` GraphQL 枚举会自动包含大写的 `CREATED_AT` 枚举值（调用方式：`orderBy: { field: CREATED_AT, direction: DESC }`）。
 
 - `orderBy` 默认提供 `ID` 排序项。在 `id` 上设置 `sortable: false` 可以隐藏该选项。如果没有其他可排序字段，Schema 会省略 `orderBy` 参数，分页仍按 ID 降序进行。
-- 按单值关联字段排序时，使用 `replacement: "author.name"` 和 `sortable: true`。生成游标时会逐层解包 MikroORM 的 `Ref`，读取已加载的值，不会逐行查询数据库。函数形式的 `replacement` 仅用于过滤。
+- 只允许按主实体上非延迟加载的持久化标量字段排序。可用 `replacement: "createdAt"` 为排序字段设置别名。`"author.name"` 等关联路径和回调仅用于过滤。TypeScript 检查 `type` 是否匹配目标属性。
+- 在解析器和服务中使用生成的参数类型（如 `IssueConnectionArgs`）。TypeScript 将 `find` 和 `findByParent` 的排序字段限制在当前连接公开的范围内。
+- 链式调用 `addField()` 时，TypeScript 根据公开的排序字段名推断 `OrderField`。例如，`field: "created_at", replacement: "createdAt"` 对应的 `OrderField.CREATED_AT` 值为 `"createdAt"`。
+- 启动时，`GraphQLConnectionModule` 通过生成的 GraphQL 参数找到当前 Schema 使用的 Connection，并根据 MikroORM 最终映射校验排序字段。将 `lazy` 字段、公式字段、未映射或非持久化属性设为可排序会导致启动失败。声明为 `date` 的排序字段必须映射到 PostgreSQL `date` 列。
 - 排序值可能重复时，游标同时记录排序值和行 ID。排序值相同的行按 ID 排序，方向与主排序字段一致。
-- 按 `Date` 排序时，数据库列的精度最多为毫秒（例如 `timestamptz(3)`）。游标无法保留额外的微秒，翻页时可能重复返回同一行。请同时核对实体映射和数据库实际列定义。
+- 按 `Date` 排序时，数据库列的精度最多为毫秒（例如 `timestamptz(3)`）。游标无法保留额外的微秒，翻页时可能重复返回同一行。启动时会拒绝显式声明的更高精度。请同时核对数据库实际列定义，尤其是实体未声明精度时。
 - 游标解码器接受任意字符串 `id` 并保留原始大小写，同时按请求的排序方式校验游标结构和排序值。

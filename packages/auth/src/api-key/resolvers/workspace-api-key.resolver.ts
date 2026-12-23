@@ -8,7 +8,6 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
-import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 
 import { SelectedWorkspace } from "../../workspace/decorators/selected-workspace.decorator.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -19,7 +18,6 @@ import { WorkspaceApiKeyCreateInput } from "../dtos/workspace-api-key-create.inp
 import { WorkspaceApiKeyCreateResult } from "../dtos/workspace-api-key-create-result.object.js";
 import { WorkspaceApiKeyPermissionOption } from "../dtos/workspace-api-key-permission-option.object.js";
 import { WorkspaceApiKeyUpdateInput } from "../dtos/workspace-api-key-update.input.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
@@ -134,7 +132,7 @@ export class WorkspaceApiKeyResolver {
   apiKeys(
     @Parent() member: WorkspaceMember,
     @Args({ type: () => WorkspaceApiKeyConnectionArgs })
-    args: ConnectionArgsInterface<ApiKey>,
+    args: WorkspaceApiKeyConnectionArgs,
   ) {
     return this.apiKeyService.getWorkspaceApiKeyConnection(
       Reference.unwrapReference(member.workspace),

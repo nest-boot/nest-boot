@@ -3,10 +3,7 @@ import {
   LockMode,
   TransactionPropagation,
 } from "@mikro-orm/core";
-import {
-  type ConnectionArgsInterface,
-  type ConnectionResult,
-} from "@nest-boot/graphql-connection";
+import { type ConnectionResult } from "@nest-boot/graphql-connection";
 import {
   ForbiddenException,
   Inject,
@@ -27,6 +24,7 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { SystemAccountConnection } from "../dtos/system-account.connection.js";
+import type { SystemAccountConnectionArgs } from "../dtos/system-account-connection.args.js";
 import type { SystemAccountPermissionOption } from "../dtos/system-account-permission-option.object.js";
 import type { CreateSystemAccountOptions } from "../interfaces/create-system-account-options.interface.js";
 import type { UpdateSystemAccountOptions } from "../interfaces/update-system-account-options.interface.js";
@@ -78,7 +76,7 @@ export class SystemAccountService {
    * @returns Page of authorized independent system accounts.
    */
   async getSystemAccountConnection(
-    args: ConnectionArgsInterface<SystemAccount>,
+    args: SystemAccountConnectionArgs,
   ): Promise<ConnectionResult<SystemAccount>> {
     this.assertAccess("read");
     return await runAuthQuery(this.em, async () => {

@@ -48,28 +48,27 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     field: 'due_date',
     replacement: 'dueDate',
     type: 'date',
-    calendarDate: true,
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'started_at',
     replacement: 'startedAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'completed_at',
     replacement: 'completedAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'canceled_at',
     replacement: 'canceledAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
@@ -124,33 +123,33 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
   .addField({
     field: 'created_at',
     replacement: 'createdAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'updated_at',
     replacement: 'updatedAt',
-    type: 'date',
+    type: 'datetime',
     sortable: true,
     filterable: true,
   })
   .addField({
     field: 'last_modified_at',
     replacement: 'lastModifiedAt',
-    type: 'date',
+    type: 'datetime',
     filterable: true,
   })
   .addField({
     field: 'archived_at',
     replacement: 'archivedAt',
-    type: 'date',
+    type: 'datetime',
     filterable: true,
   })
   .addField({
     field: 'trashed_at',
     replacement: 'trashedAt',
-    type: 'date',
+    type: 'datetime',
     filterable: true,
   })
   .build();

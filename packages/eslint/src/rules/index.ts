@@ -7,6 +7,7 @@ import databaseEntityPropertyDefiniteAssignment from "./database-entity-property
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
 import databaseEntityPropertyOpt from "./database-entity-property-opt.js";
 import databaseNoEntityConstruction from "./database-no-entity-construction.js";
+import databaseNoFilters from "./database-no-filters.js";
 import databaseNoRawSql from "./database-no-raw-sql.js";
 import databaseNoRedundantModuleImport from "./database-no-redundant-module-import.js";
 import databaseNoRepositoryLookup from "./database-no-repository-lookup.js";
@@ -39,6 +40,7 @@ export const rules: Record<
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,
   "database-entity-property-opt": databaseEntityPropertyOpt,
   "database-no-entity-construction": databaseNoEntityConstruction,
+  "database-no-filters": databaseNoFilters,
   "database-no-raw-sql": databaseNoRawSql,
   "database-no-redundant-module-import": databaseNoRedundantModuleImport,
   "database-no-repository-lookup": databaseNoRepositoryLookup,

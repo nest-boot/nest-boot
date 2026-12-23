@@ -4,10 +4,7 @@ import {
   ref,
   Reference,
 } from "@mikro-orm/core";
-import {
-  type ConnectionArgsInterface,
-  type ConnectionResult,
-} from "@nest-boot/graphql-connection";
+import { type ConnectionResult } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -35,6 +32,7 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
+import type { WorkspaceApiKeyConnectionArgs } from "../dtos/workspace-api-key-connection.args.js";
 import type { WorkspaceApiKeyPermissionOption } from "../dtos/workspace-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
@@ -129,7 +127,7 @@ export class WorkspaceApiKeyService {
    */
   async getWorkspaceApiKeyConnection(
     workspace: Workspace,
-    args: ConnectionArgsInterface<ApiKey>,
+    args: WorkspaceApiKeyConnectionArgs,
     member?: WorkspaceMember,
   ): Promise<ConnectionResult<ApiKeyRecord<WorkspaceApiKey>>> {
     assertApiKeyFeature(this.authOptions, "workspaceApiKey");
@@ -149,9 +147,14 @@ export class WorkspaceApiKeyService {
     }
     const connection = await WorkspaceApiKeyConnection.find(args, {
       where: member ? { $and: [where, { member }] } : where,
-      populate: ["member"],
-      exclude: ["key"],
     });
+    // CASL checks the workspace through each key's owning member.
+    await this.workspaceApiKeyRepository.populate(
+      connection.edges
+        .map(({ node }) => node)
+        .filter((key) => key instanceof WorkspaceApiKey),
+      ["member"],
+    );
     return authorizeApiKeyConnection(connection, WorkspaceApiKey);
   }
 
@@ -329,7 +332,7 @@ export class WorkspaceApiKeyService {
       {
         $and: [{ id }, this.getOwnedListFilter(workspace)],
       },
-      { populate: ["member"], exclude: ["key"] },
+      { filters: false, populate: ["member"] },
     );
     if (!(apiKey instanceof WorkspaceApiKey)) {
       return null;
@@ -351,8 +354,8 @@ export class WorkspaceApiKeyService {
     const apiKey = await this.workspaceApiKeyRepository.findOne(
       { id },
       {
+        filters: false,
         populate: ["member"],
-        exclude: ["key"],
         refresh: true,
       },
     );

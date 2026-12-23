@@ -1,10 +1,11 @@
 import "reflect-metadata";
 
-import { QueryOrder, Reference, ReferenceKind } from "@mikro-orm/core";
+import { QueryOrder, ReferenceKind } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { BaseEntity } from "@nest-boot/database";
 
 import { fixtureId } from "../test/fixture-id.js";
+import { ConnectionBuilder } from "./connection.builder.js";
 import { ConnectionQueryBuilder } from "./connection-query-builder.js";
 import { OrderDirection } from "./enums/index.js";
 import { GRAPHQL_CONNECTION_METADATA } from "./graphql-connection.constants.js";
@@ -14,13 +15,8 @@ import type {
   FieldOptions,
 } from "./interfaces/index.js";
 import type { ConnectionClass } from "./types/index.js";
-import { decodeCursor } from "./utils/decode-cursor.util.js";
 import { encodeCursor } from "./utils/encode-cursor.util.js";
 import { createFilter } from "./utils/index.js";
-
-class Author extends BaseEntity {
-  name!: string | null;
-}
 
 class CursorBook extends BaseEntity {
   title!: string;
@@ -30,7 +26,6 @@ class CursorBook extends BaseEntity {
   priority!: number | null;
   published!: boolean;
   customScalar!: unknown;
-  author!: Author | null;
 }
 
 class CursorBookConnection {}
@@ -40,9 +35,6 @@ export interface MockPropertyMetadata {
   type?: string;
   runtimeType?: string;
   nullable?: boolean;
-  lazy?: boolean;
-  formula?: () => string;
-  persist?: boolean;
 }
 
 export interface MockEntityMetadata {
@@ -73,17 +65,9 @@ function registerConnectionMetadata() {
     filterable: true,
     sortable: true,
   } satisfies FieldOptions<CursorBook, "string">;
-  const authorNameField = {
-    field: "author_name",
-    replacement: "author.name",
-    type: "string",
-    filterable: true,
-    sortable: true,
-  } satisfies FieldOptions<CursorBook, "string", "author.name", "author_name">;
   const fieldOptionsMap = new Map<string, ConnectionFieldOptions<CursorBook>>([
     ["title", titleField],
     ["isbn", isbnField],
-    ["author_name", authorNameField],
   ]);
   const { filterQuerySchema } = createFilter("CursorBook", fieldOptionsMap);
 
@@ -267,7 +251,6 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
           },
         },
       } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: true,
     },
     {
       label: "STI subclass-only column nullable on root table",
@@ -290,7 +273,6 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
           },
         },
       } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: true,
     },
     {
       label: "virtual SQL entity column",
@@ -302,76 +284,10 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
           title: { kind: ReferenceKind.SCALAR, runtimeType: "string" },
         },
       } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: true,
-    },
-    {
-      label: "unmapped property missing from metadata",
-      field: "title",
-      metadata: {
-        virtual: false,
-        properties: { ...baseProperties },
-      } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: false,
-    },
-    {
-      label: "SQL formula scalar",
-      field: "title",
-      metadata: {
-        virtual: false,
-        properties: {
-          ...baseProperties,
-          title: {
-            kind: ReferenceKind.SCALAR,
-            runtimeType: "string",
-            formula: () => "lower(title)",
-          },
-        },
-      } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: false,
-    },
-    {
-      label: "non-persisted scalar",
-      field: "title",
-      metadata: {
-        virtual: false,
-        properties: {
-          ...baseProperties,
-          title: {
-            kind: ReferenceKind.SCALAR,
-            runtimeType: "string",
-            persist: false,
-          },
-        },
-      } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: false,
-    },
-    {
-      label: "many-to-one relation property",
-      field: "author",
-      metadata: {
-        virtual: false,
-        properties: {
-          ...baseProperties,
-          author: { kind: ReferenceKind.MANY_TO_ONE },
-        },
-      } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: false,
-    },
-    {
-      label: "relation dot-path",
-      field: "author.name",
-      metadata: {
-        virtual: false,
-        properties: {
-          ...baseProperties,
-          "author.name": { kind: ReferenceKind.SCALAR, runtimeType: "string" },
-        },
-      } satisfies MockEntityMetadata,
-      boundsOnNullsFirst: false,
     },
   ])(
     "classifies $label accurately under NULLS FIRST and NULLS LAST",
-    async ({ field, metadata, boundsOnNullsFirst }) => {
+    async ({ field, metadata }) => {
       const cursor = encodeCursor({ id: fixtureId(5), value: "M" });
 
       const asc = createMockManager({ metadata, nullsLowest: false });
@@ -391,27 +307,22 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
         orderBy: { field: field as never, direction: OrderDirection.DESC },
       }).query();
       const descWhere = desc.find.mock.calls[0]?.[1] as Record<string, unknown>;
-      if (boundsOnNullsFirst) {
-        expect(descWhere).toEqual({
-          $and: [
-            { [field]: { $lte: "M" } },
-            {
-              $or: [
-                { [field]: { $lt: "M" } },
-                {
-                  $and: [
-                    { [field]: { $eq: "M" } },
-                    { id: { $lt: fixtureId(5) } },
-                  ],
-                },
-              ],
-            },
-          ],
-        });
-      } else {
-        expect(descWhere).not.toHaveProperty("$and");
-        expect(descWhere.$or).toHaveLength(2);
-      }
+      expect(descWhere).toEqual({
+        $and: [
+          { [field]: { $lte: "M" } },
+          {
+            $or: [
+              { [field]: { $lt: "M" } },
+              {
+                $and: [
+                  { [field]: { $eq: "M" } },
+                  { id: { $lt: fixtureId(5) } },
+                ],
+              },
+            ],
+          },
+        ],
+      });
     },
   );
 
@@ -442,11 +353,6 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
           runtimeType: "unknown",
           nullable: true,
         },
-        computedNumber: {
-          kind: ReferenceKind.SCALAR,
-          runtimeType: "number",
-          formula: () => "1",
-        },
       },
     };
     const { entityManager, find } = createMockManager({ metadata });
@@ -456,11 +362,11 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
       ["updatedAt", "2026-02-30"],
       ["updatedAt", null],
       ["dueDate", "not-a-date"],
+      ["dueDate", timestamp],
       ["dueDate", null],
       ["title", null],
       ["title", 42],
       ["subtitle", 42],
-      ["author.name", 42],
       ["priority", "42"],
       ["published", "true"],
       ["published", null],
@@ -491,7 +397,6 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
       ["customScalar", "text"],
       ["customScalar", 7],
       ["customScalar", false],
-      ["computedNumber", "unconstrained-formula-cursor"],
     ] as const) {
       await new ConnectionQueryBuilder(entityManager, connection, {
         first: 1,
@@ -499,7 +404,7 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
         orderBy: { field: field as never, direction: OrderDirection.ASC },
       }).query();
     }
-    expect(find).toHaveBeenCalledTimes(10);
+    expect(find).toHaveBeenCalledTimes(9);
   });
 
   it("preserves server scope, client filters, uncoursored pages, and ID-only cursors", async () => {
@@ -598,146 +503,7 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
     );
   });
 
-  it("enforces sort field exclusion guards, lazy/path populate, projections, and Reference cursor extraction", async () => {
-    const metadata: MockEntityMetadata = {
-      properties: {
-        ...baseProperties,
-        id: { kind: ReferenceKind.SCALAR, runtimeType: "string", lazy: true },
-        title: {
-          kind: ReferenceKind.SCALAR,
-          runtimeType: "string",
-          lazy: true,
-        },
-        isbn: {
-          kind: ReferenceKind.SCALAR,
-          runtimeType: "string",
-          lazy: false,
-        },
-      },
-    };
-    const { entityManager, find } = createMockManager({ metadata });
-
-    for (const [orderByField, excluded, shouldThrow] of [
-      ["id", "id", true],
-      ["author.name", "id", true],
-      ["author.name", "author", true],
-      ["author.name", "author.name", true],
-      ["authorName", "author", false],
-      ["title", "isbn", false],
-    ] as const) {
-      const build = () =>
-        new ConnectionQueryBuilder(
-          entityManager,
-          connection,
-          {
-            first: 1,
-            orderBy: {
-              field: orderByField as never,
-              direction: OrderDirection.ASC,
-            },
-          },
-          { exclude: [excluded as never] },
-        );
-      if (shouldThrow) {
-        expect(build).toThrow(
-          "Connection find options cannot exclude a pagination sort field.",
-        );
-      } else {
-        expect(build).not.toThrow();
-      }
-    }
-
-    find.mockClear();
-    await new ConnectionQueryBuilder(
-      entityManager,
-      connection,
-      {
-        first: 1,
-        orderBy: { field: "title" as never, direction: OrderDirection.ASC },
-      },
-      { populate: ["author" as never, "title" as never] },
-    ).query();
-    expect(find).toHaveBeenLastCalledWith(
-      CursorBook,
-      {},
-      expect.objectContaining({ populate: ["author", "title"] }),
-    );
-
-    find.mockClear();
-    await new ConnectionQueryBuilder(entityManager, connection, {
-      first: 1,
-    }).query();
-    expect(find.mock.calls[0]?.[2]).not.toHaveProperty("populate");
-
-    find.mockClear();
-    await new ConnectionQueryBuilder(entityManager, connection, {
-      first: 1,
-      orderBy: { field: "isbn" as never, direction: OrderDirection.ASC },
-    }).query();
-    expect(find.mock.calls[0]?.[2]).not.toHaveProperty("populate");
-
-    find.mockClear();
-    await new ConnectionQueryBuilder(
-      entityManager,
-      connection,
-      {
-        first: 1,
-        orderBy: {
-          field: "author.name" as never,
-          direction: OrderDirection.ASC,
-        },
-      },
-      { fields: ["title", "id"] as never },
-    ).query();
-    expect(find.mock.calls[0]?.[2]).not.toHaveProperty("populate");
-    expect(find.mock.calls[0]?.[2]).toMatchObject({
-      fields: ["title", "id", "author.name"],
-    });
-
-    const authorEntity = Object.assign(new Author(), {
-      id: fixtureId(99),
-      name: "Ada",
-    });
-    const authorRef = Object.assign(Object.create(Reference.prototype), {
-      unwrap: () => authorEntity,
-    }) as Reference<Author>;
-    const rows = [
-      { id: fixtureId(1), author: authorRef },
-      { id: fixtureId(2), author: null },
-      { id: fixtureId(3), author: "invalid-primitive" },
-      { id: fixtureId(4), author: { name: undefined } },
-    ];
-    const refManager = createMockManager({ rows });
-    const page = await new ConnectionQueryBuilder(
-      refManager.entityManager,
-      connection,
-      {
-        first: 4,
-        orderBy: {
-          field: "author.name" as never,
-          direction: OrderDirection.ASC,
-        },
-      },
-    ).query();
-    expect(refManager.find).toHaveBeenCalledWith(
-      CursorBook,
-      {},
-      expect.objectContaining({ populate: ["author.name"] }),
-    );
-    expect(
-      page.edges.map(
-        (e) =>
-          decodeCursor(e.cursor, { field: "author.name", type: "string" })
-            .value,
-      ),
-    ).toEqual(["Ada", null, null, null]);
-    expect(page.pageInfo).toEqual({
-      hasNextPage: false,
-      hasPreviousPage: false,
-      startCursor: page.edges[0]?.cursor,
-      endCursor: page.edges[3]?.cursor,
-    });
-
+  it("keeps empty backward pages cursor-free", async () => {
     const emptyBackward = await new ConnectionQueryBuilder(
       createMockManager({ rows: [] }).entityManager,
       connection,
@@ -750,4 +516,29 @@ describe("ConnectionQueryBuilder metadata-driven cursor bounds and validation", 
       endCursor: null,
     });
   });
+});
+
+it("decodes a calendar cursor using the sortable alias even after a string filter on the same column", () => {
+  const { Connection } = new ConnectionBuilder(CursorBook)
+    .addField({ field: "date_text", replacement: "dueDate", type: "string" })
+    .addField({
+      field: "due_date",
+      replacement: "dueDate",
+      type: "date",
+      sortable: true,
+    })
+    .build();
+  const { entityManager } = createMockManager({
+    metadata: {
+      properties: { ...baseProperties, dueDate: { runtimeType: "string" } },
+    },
+  });
+  const page = (value: string) =>
+    new ConnectionQueryBuilder(entityManager, Connection, {
+      first: 1,
+      after: encodeCursor({ id: fixtureId(1), value }),
+      orderBy: { field: "dueDate", direction: OrderDirection.ASC },
+    });
+  expect(() => page("2026-12-08")).not.toThrow();
+  expect(() => page("not-a-date")).toThrow("Invalid pagination cursor");
 });

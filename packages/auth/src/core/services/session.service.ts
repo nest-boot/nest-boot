@@ -1,8 +1,5 @@
-import { EntityManager, LockMode } from "@mikro-orm/core";
-import {
-  type ConnectionArgsInterface,
-  type ConnectionResult,
-} from "@nest-boot/graphql-connection";
+import { EntityManager, LockMode, raw } from "@mikro-orm/core";
+import { type ConnectionResult } from "@nest-boot/graphql-connection";
 import { cookies, headers, RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -20,6 +17,7 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { SessionConnection } from "../dtos/session.connection.js";
+import type { SessionConnectionArgs } from "../dtos/session-connection.args.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthenticatedSession } from "../interfaces/authenticated-session.interface.js";
@@ -66,7 +64,7 @@ export class SessionService {
     const session = RequestContext.isActive()
       ? RequestContext.get(Session)
       : null;
-    if (!session || getCurrentAccessCredential()) {
+    if (!session?.token || getCurrentAccessCredential()) {
       throw new ForbiddenException("A user session is required");
     }
     const { authCookies, secret } = await this.auth.$context;
@@ -88,16 +86,17 @@ export class SessionService {
    */
   async getSessionConnectionByUser(
     user: User,
-    args: ConnectionArgsInterface<Session>,
+    args: SessionConnectionArgs,
   ): Promise<ConnectionResult<Omit<Session, "token">>> {
     this.assertCanListSessions(user);
-    const connection = await SessionConnection.find(args, {
-      exclude: ["token"],
-      where: {
-        user: String(user.id),
-        expiresAt: { $gt: new Date() },
+    const connection = await SessionConnection.findByParent(
+      user,
+      "sessions",
+      args,
+      {
+        where: { expiresAt: { $gt: raw("statement_timestamp()") } },
       },
-    });
+    );
     for (const { node } of connection.edges) {
       this.assertCanListSessions(user, node);
     }
@@ -284,9 +283,10 @@ export class SessionService {
 
     const [user, session] = await Promise.all([
       this.userRepository.findOne({ id: data.user.id }),
-      this.sessionRepository.findOne({
-        token: data.session.token,
-      }),
+      this.sessionRepository.findOne(
+        { token: data.session.token },
+        { populate: ["token"] },
+      ),
     ]);
 
     if (!user || !session || isUserBanned(user)) {
@@ -315,9 +315,10 @@ export class SessionService {
 
       // Better Auth already authorized this list; the credential-bearing entities
       // are needed internally by revocation. GraphQL uses getSessionConnectionByUser without credential columns.
-      const sessions = await this.sessionRepository.find({
-        token: { $in: data.map(({ token }) => token) },
-      });
+      const sessions = await this.sessionRepository.find(
+        { token: { $in: data.map(({ token }) => token) } },
+        { populate: ["token"] },
+      );
       const sessionsByToken = new Map(
         sessions.map((session) => [session.token, session]),
       );

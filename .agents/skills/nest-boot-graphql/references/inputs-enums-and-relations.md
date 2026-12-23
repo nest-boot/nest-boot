@@ -97,8 +97,7 @@ export class IssueUpdateInput extends ZodPartialType(
 
 Entities declare to-one associations as `Ref<Target>` (`ref: true`) without exposing raw `Ref` wrappers directly as `@Field` on the entity class. Expose the GraphQL field in `@Resolver(() => Entity)`:
 
-- If the parent query always populates the relation (`populate: ["status"]`), return `issue.status.getEntity()`.
-- If the association is loaded on demand across list edges, call `load({ dataloader: true })` so concurrent field resolutions batch into one `$in` query:
+Use `ref.id` for the foreign key. Load the target on demand with `load({ dataloader: true })` or `loadOrFail({ dataloader: true })` for a required relation. Concurrent field resolutions batch into one `$in` query.
 
 ```ts
 import { PreAuthorize } from "@nest-boot/auth";
@@ -117,10 +116,7 @@ export class IssueResolver {
     if (!issue.parent) {
       return null;
     }
-    const parent = await issue.parent.load({
-      dataloader: true,
-      populate: ["status", "project"],
-    });
+    const parent = await issue.parent.load({ dataloader: true });
     return parent && !parent.trashedAt ? parent : null;
   }
 }

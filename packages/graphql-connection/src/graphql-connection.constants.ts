@@ -13,6 +13,13 @@ export const GRAPHQL_CONNECTION_METADATA = Symbol(
 /** Maximum requested page size for a Connection. */
 export const MAX_CONNECTION_PAGE_SIZE = 100;
 
+/** MikroORM options forwarded by connection page queries. */
+export const CONNECTION_FIND_OPTION_KEYS = [
+  "refresh",
+  "disableIdentityMap",
+  "lockMode",
+] as const;
+
 /** Scalar extension identifying the schema and fields used to parse a search expression. */
 export const FILTER_METADATA_EXTENSION = "nestBootFilterMetadata";
 

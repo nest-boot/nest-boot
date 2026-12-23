@@ -83,7 +83,7 @@ describe("API-key management permissions", () => {
           cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
         },
       };
-      const { service, authorization } = createService(options);
+      const { service, authorization, em } = createService(options);
       vi.mocked(authorization.authorize).mockRestore();
       const user = Object.assign(createTestUser(), { roles: ["admin"] });
       stageIdentity({ user });
@@ -103,6 +103,11 @@ describe("API-key management permissions", () => {
           first: 1,
         });
       const page = await read();
+      expect(em.populate).toHaveBeenCalledExactlyOnceWith(
+        [key],
+        ["member"],
+        undefined,
+      );
       expect(page.edges).toHaveLength(1);
       expect(page.edges[0].node).toBeInstanceOf(WorkspaceApiKey);
       expect(page.edges[0].node).not.toBe(key);
@@ -507,8 +512,6 @@ describe("API-key management permissions", () => {
           where: expect.objectContaining({
             permissions: { $contained: ["workspace:update"], $ne: [] },
           }),
-          populate: ["member"],
-          exclude: ["key"],
         },
       );
       expect(await service.getWorkspaceApiKey(target.id, workspace)).toEqual(
@@ -578,8 +581,6 @@ describe("API-key management permissions", () => {
           where: expect.objectContaining({
             permissions: { $contained: ["workspace:read"], $ne: [] },
           }),
-          populate: ["member"],
-          exclude: ["key"],
         },
       );
       const otherWorkspace = Object.assign(createTestWorkspace(), {

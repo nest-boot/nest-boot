@@ -25,6 +25,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "database-entity-property-no-spread",
       "database-entity-property-opt",
       "database-no-entity-construction",
+      "database-no-filters",
       "database-no-raw-sql",
       "database-no-redundant-module-import",
       "database-no-repository-lookup",
@@ -59,6 +60,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/database-entity-property-no-spread": "error",
       "nest-boot/database-entity-property-opt": "error",
       "nest-boot/database-no-entity-construction": "error",
+      "nest-boot/database-no-filters": "error",
       "nest-boot/database-no-raw-sql": "error",
       "nest-boot/database-no-redundant-module-import": "error",
       "nest-boot/database-no-repository-lookup": "error",
@@ -96,6 +98,7 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(tsTestEntry.plugins).toEqual({ "nest-boot": nestBoot });
     expect(tsTestEntry.rules).toEqual({
       "nest-boot/database-no-entity-construction": "off",
+      "nest-boot/database-no-filters": "off",
       "nest-boot/database-no-raw-sql": "off",
       "nest-boot/database-prefer-unit-of-work": "off",
       "nest-boot/graphql-require-describe-enum-type": "off",

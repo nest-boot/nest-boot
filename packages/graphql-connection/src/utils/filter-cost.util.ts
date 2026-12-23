@@ -1,6 +1,6 @@
 import { isPlainObject } from "lodash-es";
 
-const logicalOperators = new Set(["$and", "$or", "$not"]);
+const logicalOperators = new Set<PropertyKey>(["$and", "$or", "$not"]);
 
 /**
  * Counts comparisons, logical groups, and the terms in comparison lists.
@@ -22,10 +22,11 @@ export function filterCost(filter: unknown): number {
   }
 
   let cost = 0;
-  for (const [key, value] of Object.entries(filter)) {
+  for (const key of Reflect.ownKeys(filter)) {
+    const value: unknown = Reflect.get(filter, key);
     if (logicalOperators.has(key)) {
       cost += 1 + filterCost(value);
-    } else if (key.startsWith("$")) {
+    } else if (typeof key === "string" && key.startsWith("$")) {
       cost += Array.isArray(value) ? Math.max(1, value.length) : 1;
     } else {
       cost += Math.max(1, filterCost(value));

@@ -1,9 +1,5 @@
 import { Args, ID, Mutation, Query, Resolver } from "@nest-boot/graphql";
-import {
-  type ConnectionArgsInterface,
-  Count,
-  type CountArgsInterface,
-} from "@nest-boot/graphql-connection";
+import { Count, type CountArgsInterface } from "@nest-boot/graphql-connection";
 
 import { UserConnection } from "../../core/dtos/user.connection.js";
 import { UserConnectionArgs } from "../../core/dtos/user-connection.args.js";
@@ -75,7 +71,7 @@ export class AdminUserResolver {
   })
   async users(
     @Args({ type: () => UserConnectionArgs })
-    args: ConnectionArgsInterface<User>,
+    args: UserConnectionArgs,
   ) {
     return await this.userService.getUserConnection(args);
   }

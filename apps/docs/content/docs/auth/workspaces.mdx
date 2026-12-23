@@ -153,15 +153,15 @@ Members can write only to the selected workspace. [Platform grants](/docs/auth/a
 
 ### `WorkspaceService`
 
-| Method                                        | Signature                                                                                        | Description                                                                             |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                                        | Verifies read access and returns the active workspace, or `null` when none is selected. |
-| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                                   | Finds a workspace where `user` holds an `ACTIVE` membership.                            |
-| `getWorkspaceConnectionByUser`                | `(user: User, args: ConnectionArgsInterface<Workspace>) => Promise<ConnectionResult<Workspace>>` | Paginates workspaces joined by the current session user.                                |
-| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                                 | Checks whether `slug` is already used (`workspace:create`).                             |
-| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                              | Atomically creates a `Workspace` and `ACTIVE` owner `WorkspaceMember`.                  |
-| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>`          | Updates the target workspace’s `name`, `slug`, `language` or `timezone`.                |
-| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                         | Permanently deletes the target workspace and cascades tenant data.                      |
+| Method                                        | Signature                                                                               | Description                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `getCurrentWorkspace`                         | `() => Workspace \| null`                                                               | Verifies read access and returns the active workspace, or `null` when none is selected. |
+| `getUserWorkspace` / `getUserWorkspaceBySlug` | `(idOrSlug: string, user: User) => Promise<Workspace \| null>`                          | Finds a workspace where `user` holds an `ACTIVE` membership.                            |
+| `getWorkspaceConnectionByUser`                | `(user: User, args: WorkspaceConnectionArgs) => Promise<ConnectionResult<Workspace>>`   | Paginates workspaces joined by the current session user.                                |
+| `slugExists`                                  | `(slug: string, user: User) => Promise<boolean>`                                        | Checks whether `slug` is already used (`workspace:create`).                             |
+| `createWorkspace`                             | `(user: User, input: CreateWorkspaceOptions) => Promise<Workspace>`                     | Atomically creates a `Workspace` and `ACTIVE` owner `WorkspaceMember`.                  |
+| `updateWorkspace`                             | `(workspace: Workspace \| string, input: UpdateWorkspaceOptions) => Promise<Workspace>` | Updates the target workspace’s `name`, `slug`, `language` or `timezone`.                |
+| `deleteWorkspace`                             | `(workspace: Workspace \| string) => Promise<Workspace>`                                | Permanently deletes the target workspace and cascades tenant data.                      |
 
 ### `WorkspaceMemberService`
 

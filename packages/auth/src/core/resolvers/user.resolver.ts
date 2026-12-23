@@ -1,5 +1,4 @@
 import { Args, Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 import type { GraphQLResolveInfo } from "graphql";
 
 import { Permission } from "../../common/enums/permission.enum.js";
@@ -8,8 +7,6 @@ import { AccountConnection } from "../dtos/account.connection.js";
 import { AccountConnectionArgs } from "../dtos/account-connection.args.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { SessionConnectionArgs } from "../dtos/session-connection.args.js";
-import type { Account } from "../entities/account.entity.js";
-import type { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import { AccountService } from "../services/account.service.js";
 import { SessionService } from "../services/session.service.js";
@@ -56,7 +53,7 @@ export class UserResolver {
   async sessions(
     @Parent() user: User,
     @Args({ type: () => SessionConnectionArgs })
-    args: ConnectionArgsInterface<Session>,
+    args: SessionConnectionArgs,
   ) {
     return await this.sessionService.getSessionConnectionByUser(user, args);
   }
@@ -74,7 +71,7 @@ export class UserResolver {
   async accounts(
     @Parent() user: User,
     @Args({ type: () => AccountConnectionArgs })
-    args: ConnectionArgsInterface<Account>,
+    args: AccountConnectionArgs,
   ) {
     return await this.accountService.getAccountConnectionByUser(user, args);
   }

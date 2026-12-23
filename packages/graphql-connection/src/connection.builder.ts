@@ -1,5 +1,6 @@
 import type { EntityClass } from "@mikro-orm/core";
 import type { BaseEntity } from "@nest-boot/database";
+import type { FieldType } from "mikro-orm-filter-query-schema";
 
 import {
   ConnectionBuilderOptions,
@@ -16,6 +17,19 @@ import {
   createOrder,
 } from "./utils/index.js";
 
+// A later declaration of the same public field replaces the previous one.
+type RegisterOrder<
+  Orders,
+  Name extends string,
+  Target extends string,
+  Sortable,
+  Rest = Omit<Orders, Uppercase<Name>>,
+> = Sortable extends true
+  ? Rest & Record<Uppercase<Name>, Target>
+  : [Name, Sortable] extends ["id", undefined]
+    ? Rest & { ID: "id" }
+    : Rest;
+
 /**
  * Builder class for creating GraphQL connection types following the Relay specification.
  *
@@ -26,6 +40,7 @@ import {
  * - Order input type for sorting
  * - Filter scalar type for MongoDB-style filtering
  * @template Entity - The MikroORM entity type for the connection
+ * @template Orders - Public order keys registered so far
  * @example Basic usage
  * ```typescript
  * import { ConnectionBuilder } from "@nest-boot/graphql-connection";
@@ -36,7 +51,7 @@ import {
  *   .addField({
  *     field: "created_at",
  *     replacement: "createdAt",
- *     type: "date",
+ *     type: "datetime",
  *     sortable: true,
  *   })
  *   .build();
@@ -56,7 +71,10 @@ import {
  *   .build();
  * ```
  */
-export class ConnectionBuilder<Entity extends BaseEntity> {
+export class ConnectionBuilder<
+  Entity extends BaseEntity,
+  Orders = { ID: "id" },
+> {
   /**
    * Entity name for the connection.
    * @internal
@@ -103,12 +121,15 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
 
   /**
    * Adds a field configuration to the connection builder.
+   * Only persisted, non-lazy scalar properties of this entity can be sortable.
    *
    * Fields can be configured for filtering, sorting, and searching.
    * The field type determines what filter operators are available.
-   * @template Type - The field type ("string", "number", "boolean", or "date")
+   * @template Type - The field type used for filtering and cursor validation
    * @template Field - The target entity path in the entity
    * @template FieldName - The `snake_case` connection field name
+   * @template Sortable - Whether the field is publicly sortable
+   * @template Target - The target property for sorting
    * @param options - The field configuration options
    * @returns The builder instance for method chaining
    * @example
@@ -125,18 +146,28 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
    *   .addField({
    *     field: "created_at",
    *     replacement: "createdAt",
-   *     type: "date",
+   *     type: "datetime",
    *     sortable: true,
    *   });
    * ```
    */
   addField<
-    Type extends "string" | "number" | "boolean" | "date" = never,
-    Field extends string = never,
+    Type extends FieldType = never,
+    const Field extends string = never,
     FieldName extends string = never,
-  >(options: FieldOptions<Entity, Type, Field, FieldName>): this {
+    Sortable extends boolean | undefined = undefined,
+    const Target extends string = FieldName,
+  >(
+    options: FieldOptions<Entity, Type, Field, FieldName, Target> & {
+      field: FieldName;
+      sortable?: Sortable;
+    },
+  ) {
     this.fieldOptionsMap.set(options.field, options);
-    return this;
+    return this as ConnectionBuilder<
+      Entity,
+      RegisterOrder<Orders, FieldName, Target, Sortable>
+    >;
   }
 
   /**
@@ -146,7 +177,7 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
    * entity-specific named types (e.g., UserConnection, UserEdge).
    * @returns An object containing all generated connection types
    */
-  build(): ConnectionBuildResult<Entity> {
+  build(): ConnectionBuildResult<Entity, { [K in keyof Orders]: Orders[K] }> {
     const Edge = createEdge(
       this.entityClass,
       this.entityName,
@@ -201,6 +232,6 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
       [`${this.entityName}Filter`]: Filter,
       [`${this.entityName}Order`]: Order,
       [`${this.entityName}OrderField`]: OrderField,
-    } as ConnectionBuildResult<Entity>;
+    } as ConnectionBuildResult<Entity, { [K in keyof Orders]: Orders[K] }>;
   }
 }

@@ -68,7 +68,7 @@ export class AttachmentService {
     authorize('read', issue);
     return await IssueAttachmentConnection.findByParent(
       issue,
-      'issue',
+      'attachments',
       { ...args, orderBy: args.orderBy ?? newestFirst },
       {
         where: {
@@ -89,7 +89,7 @@ export class AttachmentService {
     authorize('read', project);
     return await ProjectAttachmentConnection.findByParent(
       project,
-      'project',
+      'attachments',
       { ...args, orderBy: args.orderBy ?? newestFirst },
       {
         where: {

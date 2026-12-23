@@ -1,4 +1,4 @@
-import type { FilterQuery } from "@mikro-orm/core";
+import type { ObjectQuery } from "@mikro-orm/core";
 
 import type {
   ConnectionMetadata,
@@ -21,7 +21,7 @@ export function estimateConnectionFilterCost<Entity extends object>(
   >,
 ): number {
   const explicitCost = filterCost(args.filter);
-  let searchFilter: FilterQuery<Entity> | null;
+  let searchFilter: ObjectQuery<Entity> | null;
   try {
     searchFilter = parseConnectionQuery(args.query, metadata);
   } catch {

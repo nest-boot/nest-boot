@@ -1,1 +1,1 @@
-export type FilterObject = Record<string, unknown>;
+export type FilterObject = Record<PropertyKey, unknown>;

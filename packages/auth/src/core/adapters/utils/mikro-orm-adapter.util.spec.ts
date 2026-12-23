@@ -375,9 +375,13 @@ describe("mikroOrmAdapter", () => {
       email: "updated@example.com",
     });
     expect(em.assign).toHaveBeenLastCalledWith(entity, { attempts: 3 });
-    expect(em.findOne).toHaveBeenCalledWith(User, {
-      $and: [{ email: { $eq: "user@example.com" } }],
-    });
+    expect(em.findOne).toHaveBeenCalledWith(
+      User,
+      {
+        $and: [{ email: { $eq: "user@example.com" } }],
+      },
+      {},
+    );
     expect(em.findAll).toHaveBeenCalledWith(User, {
       limit: undefined,
       offset: 0,
@@ -442,15 +446,19 @@ describe("mikroOrmAdapter", () => {
         where: [makeWhere("id", "eq", "user-1")],
       }),
     ).resolves.toBe(entity);
-    expect(em.findOne).toHaveBeenCalledWith(User, {
-      $and: [
-        {
-          id: {
-            $eq: "user-1",
+    expect(em.findOne).toHaveBeenCalledWith(
+      User,
+      {
+        $and: [
+          {
+            id: {
+              $eq: "user-1",
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      {},
+    );
     expect(em.assign).toHaveBeenCalledWith(entity, {
       name: "New",
     });
@@ -642,6 +650,7 @@ describe("mikroOrmAdapter", () => {
       }),
     ).resolves.toBe(sessions);
     expect(em.findAll).toHaveBeenCalledWith(Session, {
+      populate: ["token"],
       limit: 10,
       offset: 0,
       orderBy: {
@@ -774,7 +783,12 @@ describe("Better Auth field mapping", () => {
           expect(created).toMatchObject({ userId: user.id });
           expect(created).not.toHaveProperty("user");
           const found = await adapter.findOne({ model, where });
-          expect(em.findOne).toHaveBeenCalledWith(entityClass, expectedWhere);
+          expect(em.findOne).toHaveBeenCalledWith(entityClass, expectedWhere, {
+            populate:
+              model === "account"
+                ? ["password", "accessToken", "refreshToken", "idToken"]
+                : ["token"],
+          });
           expect(found).toMatchObject({ userId: user.id });
           expect(found).not.toHaveProperty("user");
           expect(await adapter.findMany({ model, where })).toEqual([created]);
@@ -847,9 +861,13 @@ describe("Better Auth field mapping", () => {
         User,
         expect.objectContaining({ email: "user@example.com" }),
       );
-      expect(em.findOne).toHaveBeenCalledWith(User, {
-        $and: [{ email: { $eq: "user@example.com" } }],
-      });
+      expect(em.findOne).toHaveBeenCalledWith(
+        User,
+        {
+          $and: [{ email: { $eq: "user@example.com" } }],
+        },
+        {},
+      );
       expect(created).toMatchObject(persistedUser);
       expect(found).toMatchObject(persistedUser);
     });

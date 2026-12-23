@@ -37,11 +37,6 @@ apiKeyTest(
     });
     stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
     const before = getCurrentApiKey();
-    const condition = {
-      id: record.id,
-      name: "Original",
-    };
-    em.applyFilters.mockResolvedValueOnce(condition);
     writeQuery.execute.mockImplementationOnce(() => {
       expect(getCurrentApiKey()).toBe(before);
       expect(before?.name).toBe("Original");
@@ -60,13 +55,10 @@ apiKeyTest(
       lastModifiedAt: expect.any(Date),
       lastModifiedByUser: user.id,
     });
-    expect(em.applyFilters).toHaveBeenCalledWith(
-      UserApiKey,
-      { id: record.id, revokedAt: null },
-      {},
-      "update",
-    );
-    expect(writeQuery.where).toHaveBeenCalledWith(condition);
+    expect(writeQuery.where).toHaveBeenCalledWith({
+      id: record.id,
+      revokedAt: null,
+    });
     expect(writeQuery.returning).toHaveBeenCalledWith("updatedAt");
     expect(updated).toBeInstanceOf(UserApiKey);
     const identity = getCurrentApiKey();
@@ -268,6 +260,15 @@ apiKeyTest(
     );
     const concurrentlyRevoked =
       await createTestApiKeyService(em).revoke(memberKey);
+    expect(writeQuery.where).toHaveBeenLastCalledWith({
+      id: memberKey.id,
+      revokedAt: null,
+    });
+    expect(em.findOne).toHaveBeenCalledWith(
+      WorkspaceApiKey,
+      { id: memberKey.id },
+      { filters: false, refresh: true, disableIdentityMap: true },
+    );
     expect(concurrentlyRevoked.revokedAt).toEqual(firstRevokedAt);
     expect(concurrentlyRevoked.lastModifiedAt).toBeNull();
     expect(concurrentlyRevoked.revokedBy?.id).toBe(memberActor.id);

@@ -83,6 +83,7 @@ curl https://api.example.com/graphql \
 API keys have **no single-key delete mutation** and **no re-enable toggle**:
 
 - Calling `userApiKeyRevoke(id)`, `workspaceApiKeyRevoke(id)`, or `systemApiKeyRevoke(id)` idempotently sets `revokedAt`, `revokedBy`, `lastModifiedAt`, and `lastModifiedBy`.
+- API key management reads, updates and revocations ignore MikroORM filters on key entities. Authorization checks, explicit predicates and applicable RLS policies determine access.
 - Once revoked, authentication immediately fails (`API key is revoked`) without updating `lastUsedAt`, and any subsequent `*ApiKeyUpdate` call throws `BadRequestException("API key is revoked")`.
 - To temporarily suspend all unrevoked keys of a `SystemAccount` without permanently revoking individual keys, toggle `systemAccountUpdate(id, input: { enabled: false })` (re-enabling checks that the acting admin still holds every permission on the `SystemAccount`).
 - Revoked key metadata (`createdBy`, `lastModifiedBy`, `revokedBy`, `lastUsedAt`, `revokedAt`) remains queryable for security auditing and is physically deleted only via `ON DELETE CASCADE` when the owning `User`, `WorkspaceMember`, `Workspace`, or `SystemAccount` is deleted.

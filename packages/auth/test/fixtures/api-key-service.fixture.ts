@@ -137,7 +137,6 @@ export function createService(
     findOne: vi.fn(),
     populate: vi.fn().mockImplementation((entity) => Promise.resolve(entity)),
     refreshOrFail: vi.fn((entity) => Promise.resolve(entity)),
-    applyFilters: vi.fn((_entity, where) => Promise.resolve(where)),
     createQueryBuilder: vi.fn(() => ({
       ...writeQuery,
       select: vi.fn().mockReturnThis(),

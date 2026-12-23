@@ -411,7 +411,7 @@ describe("session transitions and profile reloads", () => {
         token: "invalid",
         expiresAt: { $gt: expect.any(Date) },
       },
-      undefined,
+      { populate: ["token"] },
     );
     invalidFindOne.mockResolvedValueOnce({ user: { id: "deleted" } });
     await expect(invalidService.adoptSession("deleted-user")).rejects.toThrow(
