@@ -98,7 +98,7 @@ OAuth access tokens for MCP expire after 15 minutes. Better Auth’s OAuth Provi
 
 ## Workspace MCP
 
-The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/mcp`. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
+The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/mcp`. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
 
 For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-slug>`. Browser session cookies alone cannot authorize MCP requests.
 
@@ -106,12 +106,12 @@ For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-sl
 
 `currentUser.workspaces` lists the signed-in user's active memberships. Top-level `workspaces` requires `admin.workspace:read`. Use `workspace:update` for the selected workspace’s metadata and `admin.workspace:update` for platform edits. Neither grant authorizes business operations.
 
-| Resource                                         | Member      | Workspace admin and owner |
-| ------------------------------------------------ | ----------- | ------------------------- |
-| `issue`, `project`, `comment`, `agent-skill`     | read, write | read, write, manage       |
-| `issue-label`, `project-label`, `workspace-file` | read, write | read, write               |
-| `issue-status`, `project-status`, `cycle`        | read        | read, write               |
-| `issue-history`, `project-history`               | read        | read                      |
+| Resource                                                              | Member      | Workspace admin and owner |
+| --------------------------------------------------------------------- | ----------- | ------------------------- |
+| `issue`, `project`, `issue-comment`, `project-comment`, `agent-skill` | read, write | read, write, manage       |
+| `issue-label`, `project-label`, `workspace-file`                      | read, write | read, write               |
+| `issue-status`, `project-status`, `cycle`                             | read        | read, write               |
+| `issue-history`, `project-history`                                    | read        | read                      |
 
 Each business `:write` grant includes `:read` for that resource. A key with only `issue-status:write` can list and edit issue statuses and enable triage. Editing projects, changing project statuses and enabling cycles require separate grants. Use `:manage` for additional operations on the same resource, including custom field definitions, permanent issue deletion, comment moderation and shared skills.
 
@@ -137,9 +137,9 @@ Wait for `currentWorkspace { file(id: $id) { status url } }` to return `READY` b
 
 ### Markdown images
 
-Insert the signed URL into an image in `Issue.description`, `Project.description` or `Comment.body`.
-Use `Issue.descriptionFiles`, `Project.descriptionFiles` or `Comment.bodyFiles` to page through the images.
-`FileMarkdownService` synchronizes `IssueDescriptionFile`, `ProjectDescriptionFile` and `CommentBodyFile` references
+Insert the signed URL into an image in `Issue.description`, `Project.description`, `IssueComment.body` or `ProjectComment.body`.
+Use `Issue.descriptionFiles`, `Project.descriptionFiles`, `IssueComment.bodyFiles` or `ProjectComment.bodyFiles` to page through the images.
+`FileMarkdownService` synchronizes `IssueDescriptionFile`, `ProjectDescriptionFile`, `IssueCommentBodyFile` and `ProjectCommentBodyFile` references
 in the same transaction as the Markdown write. Omitting a description preserves
 its references. Setting it to null clears them.
 
@@ -158,7 +158,7 @@ The same file can be both an attachment and a Markdown image. Editing Markdown o
 
 The file ID is the UUIDv7 in the permanent Storage key
 `files/YYYY/MM/DD/<id>.<ext>`. Markdown stores the download address without its query or fragment. GraphQL resolves
-`WorkspaceFile.url`, `Issue.description`, `Project.description` and `Comment.body` with 24-hour JWT download URLs at
+`WorkspaceFile.url`, `Issue.description`, `Project.description`, `IssueComment.body` and `ProjectComment.body` with 24-hour JWT download URLs at
 `/files/*?token=…` for authorized images.
 Nest serves `/files/` directly on the same origin as the web application.
 `FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
@@ -189,16 +189,30 @@ project permission. Project history records the leader. Membership links are sto
 
 ## Labels and comments
 
-Use `labels(first: ...)` and the label mutations to manage workspace labels.
+Manage **Issue labels** at `/workspaces/$workspaceSlug/issue-labels`. Use `issueLabel(id: ...)` and `issueLabels(first: ...)` to read the workspace catalog. Use `issueLabelCreate`, `issueLabelUpdate`, and `issueLabelDelete` to manage it. The create and update inputs are `IssueLabelCreateInput` and `IssueLabelUpdateInput`.
+
+Native many-to-many collections use `issue_label_assignment` (`issue_id`, `label_id`), `project_label_assignment` (`project_id`, `label_id`) and `project_member` (`project_id`, `member_id`). Each pair forms the primary key. The join tables have no workspace column or RLS. Services validate both endpoints against the authenticated workspace before linking them. Direct writes to these tables bypass that check.
+
+Read assignments through `Issue.labels` or `Project.labels`.
 Pass `labelIdsToAdd` to `issueCreate` or `projectCreate`. Both `issueUpdate`
 and `projectUpdate` accept `labelIdsToAdd` and `labelIdsToRemove` in one transaction.
-Omitted or empty lists preserve existing assignments. Repeated IDs are ignored.
+Omitting either list or passing `[]` skips that operation. To clear all assignments, pass their IDs in `labelIdsToRemove`. Repeated IDs are ignored.
 Conflicting changes or more than 100 resulting labels fail the whole mutation.
-Use `issue.labels` and `issue.comments` to page through each relation.
 
-`commentCreate`, `commentUpdate`, and `commentDelete` manage issue comments.
-Authors with `comment:write` can edit or delete their own comments. Deleting another member’s comment requires `comment:manage`. Comments can reference staged images in
-their Markdown body using the same upload flow as issue descriptions.
+Read root comments through `Issue.comments` or `Project.comments`. Use
+`hasChildren` to show the expand button and page through `children` on demand.
+Use `issueCommentCreate`, `issueCommentUpdate`, `issueCommentDelete` or the
+corresponding `projectComment*` mutations.
+
+Pass the target comment’s ID as `parentId` on creation. Replies must belong to
+the same issue or project in the current workspace. Replies to level three
+share the target’s `parent`. Deleting a comment promotes its children one
+level and preserves other authors’ replies.
+
+Grant `issue-comment:write` or `project-comment:write` to post comments and
+edit or delete your own. Deleting another member’s comment requires the
+corresponding `:manage` permission. Replace old `comment:*` grants on API keys
+and integrations with the specific resources they need.
 
 ## Custom fields
 
@@ -257,7 +271,7 @@ workspace and permissions as the GraphQL operations.
 - Projects can be listed, counted, fetched, created, moved to the trash, and
   restored.
 - Issue and project statuses can be listed for the current workspace.
-- Project labels can be listed for the workspace or a single project and assigned to active projects.
+- Use `list_issue_labels` or `list_project_labels` to find labels for the workspace or a single issue or project. Pass label IDs to `update_issue` or `update_project` to change assignments.
 
 The assistant defaults to `google/gemini-4-hydrogen`. To use another model,
 set `AGENT_MODEL` to a Mastra model ID such as `openai/gpt-4.1-mini` or
@@ -721,7 +735,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 
 ### P0: Issue filtering, search, and execution model
 
-- [x] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `status_id`, `status_type`, `assignee_id`, `project_id`, `label_id`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `created_by_id`, `created_at`, and `updated_at`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, and `Comment` (plus `#<number>` lookup).
+- [x] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `status_id`, `status_type`, `assignee_id`, `project_id`, `label_id`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `created_by_id`, `created_at`, and `updated_at`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, `IssueComment`, and `ProjectComment` (plus `#<number>` lookup).
 - [x] **Estimation and status lifecycle timestamps**: Add `estimate` on `Issue` and automatically maintain `startedAt`, `completedAt`, and `canceledAt` when transitioning across `IssueStatus.type` categories.
 - [x] **Sub-issues and issue relations**: Add self-referential `parent` / `children` hierarchy (with cycle detection and decoupled `subIssuePosition` ordering via `subIssueMove`) and typed issue relations (`BLOCKS`, `RELATED`, and `DUPLICATE` linked to `IssueStatusType.DUPLICATE`, exposed via `relations` / `inverseRelations` and supporting create, in-place update, and delete).
 
@@ -729,7 +743,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 
 - [ ] **Immutable activity timeline (`IssueHistory`)**: Record actor-attributed field transitions (status, assignee, priority, due date, labels, project, parent) to render alongside comments on issue details.
 - [ ] **Subscribers, `@mention` parsing, and `Inbox` notifications**: Auto-subscribe creators, assignees, commenters, and `@`-mentioned members; add workspace-scoped `Inbox` notifications (unread/read, archive, snooze) with asynchronous email delivery via `@nest-boot/queue` and `@nest-boot/mailer`.
-- [ ] **Threaded comments and reactions**: Add `parent` reply threads and emoji reactions on `Comment`.
+- [ ] **Reactions** — Add emoji reactions to issue and project comments.
 
 ### P2: Project planning, cycles, and documents
 

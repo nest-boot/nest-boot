@@ -11,7 +11,7 @@ Configure `FileModule` once. Pass `fileRedirectController` and `temporaryFileUpl
 
 Register concrete reference entities in the domain with `FileModule.forFeature([DocumentFile])`. This re-exports the scoped service. Service-only consumers import the static scope module.
 
-Define fields such as `Comment.bodyFiles` on the owning GraphQL type. Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` for both library and linked file fields. Authorize the parent and pass a file ID subquery to the scoped file service.
+Define fields such as `IssueComment.bodyFiles` and `ProjectComment.bodyFiles` on the owning GraphQL type. Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` for both library and linked file fields. Authorize the parent and pass a file ID subquery to the scoped file service.
 
 ## Upload and promote
 

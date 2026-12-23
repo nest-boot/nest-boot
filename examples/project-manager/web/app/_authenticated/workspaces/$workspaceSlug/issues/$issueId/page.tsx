@@ -17,7 +17,8 @@ import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-c
 import { useWorkspaceToday } from "../../hooks/use-workspace-today";
 import { TriageActions } from "../../triage/triage-actions";
 import { useIssueStatusName } from "../components/use-issue-status-name";
-import { IssueComments } from "./components/issue-comments";
+import { Comments } from "../../components/comments";
+
 import { IssueDescriptionFiles } from "./components/issue-description-files";
 import { IssueLabels } from "./components/issue-labels";
 import { IssueRelations } from "./components/issue-relations";
@@ -277,10 +278,12 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   canCreate={writable && ability.can("create", "Issue")}
                   onChanged={refreshIssue}
                 />
-                {(ability.can("read", "Comment") ||
-                  (writable && ability.can("create", "Comment"))) && (
-                  <IssueComments
-                    issueId={issueId}
+                {(ability.can("read", "IssueComment") ||
+                  (writable && ability.can("create", "IssueComment"))) && (
+                  <Comments
+                    subject="IssueComment"
+                    ownerId={issueId}
+                    key={issueId}
                     writable={writable}
                     onCreated={snoozed ? refreshIssue : undefined}
                   />

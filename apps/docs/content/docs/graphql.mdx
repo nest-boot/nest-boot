@@ -216,6 +216,8 @@ Name mutations with the resource first and the action second. For `projectUpdate
 
 Use the full resource name at the root. The project manager exposes `issueLabel`, `issueLabels` and `issueLabelCreate(input: IssueLabelCreateInput!)` alongside their `projectLabel` counterparts. Read assignments through `Issue.labels` and `Project.labels`. On update, omitting `labelIdsToAdd` or `labelIdsToRemove` or passing `[]` skips that operation.
 
+The project manager uses `issueCommentCreate` and `projectCommentCreate`. Pass the comment you are answering as `parentId`. Read root comments through `Issue.comments` or `Project.comments`, then page through `children`. At level three, replies share the target’s `parent`.
+
 Combine `@InputType()` and `@Field()` from `@nest-boot/graphql` with `@ZodField` and `ZodPartialType` from [`@nest-boot/validator`](/docs/validator):
 
 ```typescript title="src/app/issue/dtos/issue-create.input.ts"

@@ -21,7 +21,7 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 ## 模块配置与环境变量
 
 - 在 `AppModule` 中调用一次 `FileModule.forRoot()` 或 `FileModule.forRootAsync()`。业务模块可以直接导入 `FileModule` 来注入 `FileService`。
-- 在业务模块中调用 `FileModule.forFeature([CommentBodyFile])` 注册具体的关联实体，同时启用对应的作用域和服务。仅使用服务时直接导入 `UserFileModule` 或 `WorkspaceFileModule`。
+- 在业务模块中调用 `FileModule.forFeature([IssueCommentBodyFile])` 注册具体的关联实体，同时启用对应的作用域和服务。仅使用服务时直接导入 `UserFileModule` 或 `WorkspaceFileModule`。
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -31,7 +31,7 @@ import { GraphQLModule } from "@nest-boot/graphql";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
-import { CommentModule } from "@/app/comment/comment.module.js";
+import { IssueCommentModule } from "@/app/issue-comment/issue-comment.module.js";
 
 @Module({
   imports: [
@@ -47,7 +47,7 @@ import { CommentModule } from "@/app/comment/comment.module.js";
         },
       },
     }),
-    CommentModule,
+    IssueCommentModule,
   ],
 })
 export class AppModule {}
@@ -110,29 +110,33 @@ export function registerFileAbilities({
 
 例如，给工作区的评论注册文件引用：
 
-```typescript title="src/app/comment/comment.module.ts"
+```typescript title="src/app/issue-comment/issue-comment.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
 import { FileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
-import { CommentBodyFile } from "./entities/comment-body-file.entity.js";
-import { CommentRepository } from "./repositories/comment.repository.js";
-import { CommentResolver } from "./resolvers/comment.resolver.js";
-import { CommentService } from "./services/comment.service.js";
+import { IssueCommentBodyFile } from "./entities/issue-comment-body-file.entity.js";
+import { IssueCommentRepository } from "./repositories/issue-comment.repository.js";
+import { IssueCommentResolver } from "./resolvers/issue-comment.resolver.js";
+import { IssueCommentService } from "./services/issue-comment.service.js";
 
 @Module({
   imports: [
     DatabaseModule,
     FileModule,
-    FileModule.forFeature([CommentBodyFile]),
+    FileModule.forFeature([IssueCommentBodyFile]),
   ],
-  providers: [CommentRepository, CommentService, CommentResolver],
-  exports: [CommentService],
+  providers: [
+    IssueCommentRepository,
+    IssueCommentService,
+    IssueCommentResolver,
+  ],
+  exports: [IssueCommentService],
 })
-export class CommentModule {}
+export class IssueCommentModule {}
 ```
 
-注册 `CommentBodyFile` 后，检查文件是否被使用时会查询该表。业务模块负责定义 `CommentBodyFile.comment` 和查询附件的 GraphQL 字段。
+注册 `IssueCommentBodyFile` 后，检查文件是否被使用时会查询该表。业务模块负责定义 `IssueCommentBodyFile.comment` 和查询附件的 GraphQL 字段。
 
 ## 文件上传与导入流程
 
@@ -251,7 +255,7 @@ export const postFiles = FileModule.forFeature([PostCover, PostImage]);
 
 ### 查询 `files`、`used` 与删除文件
 
-- 在所属类型的解析器中定义文件字段。项目管理示例提供 `Issue.descriptionFiles`、`Project.descriptionFiles` 和 `Comment.bodyFiles`。业务服务校验父记录的访问权限，并将查询限定在该记录关联的文件 ID 范围内。
+- 在所属类型的解析器中定义文件字段。项目管理示例提供 `Issue.descriptionFiles`、`Project.descriptionFiles`、`IssueComment.bodyFiles` 和 `ProjectComment.bodyFiles`。业务服务校验父记录的访问权限，并将查询限定在该记录关联的文件 ID 范围内。
 - 文件库和关联文件字段统一使用 `WorkspaceFileConnectionArgs` 或 `UserFileConnectionArgs` 进行分页、筛选和排序。
 - 使用 `query: "release used:false"` 查找文件名中包含单词 `release` 的未使用文件，例如 `Project Release notes.txt`。全文搜索使用默认分词器，`release.txt` 可能被视为一个完整的词。搜索含标点的词时要加引号，例如 `query: "\"release.txt\""`。
 - 文件的 `used: Boolean!` 字段表示当前用户能否看到该文件的关联记录。使用 `files(first: 30, filter: { used: false })` 或 `files(first: 30, query: "used:false")` 查询未使用的文件。两种写法在仅返回已关联文件的字段上都会得到空页。将 `false` 改为 `true` 即可查询已使用的文件。
@@ -268,7 +272,7 @@ Project Manager 的 Nest 下载路由 `/files/` 与 [TanStack Start](/docs/tanst
 /files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
 ```
 
-**切勿**将具有 24 小时有效期的 `?token=...` 查询参数直接持久化进数据库的 Markdown 列（如 `Issue.description`、`Project.description`、`Comment.body`）。正确模式是在**写入时剥离签名、读取时按需动态重签**：
+**切勿**将具有 24 小时有效期的 `?token=...` 查询参数直接持久化进数据库的 Markdown 列（如 `Issue.description`、`Project.description`、`IssueComment.body`）。正确模式是在**写入时剥离签名、读取时按需动态重签**：
 
 1. **写入时（在 `em.transactional` 事务内）**：
    - 若 `await this.fileService.isTemporaryFile(imageUrl)` 为 `true`，拒绝尚未通过 `workspaceFileCreate` 转正的 `tmp/` 临时链接。
@@ -278,28 +282,28 @@ Project Manager 的 Nest 下载路由 `/files/` 与 [TanStack Start](/docs/tanst
    - 在 `@ResolveField` 中校验工作区和读取权限，调用示例项目的 `FileMarkdownService.sign`，根据存储键批量查找文件并重新签名。
    - 当浏览器请求 `<img src="/files/files/...?token=..." />` 时，`FileRedirectController`（`GET /files/*key`，默认 `@Public()`）会附加 `Cache-Control: no-store` 与 `X-Content-Type-Options: nosniff` 响应头，使用 `APP_SECRET` / `APP_URL` 校验 24 小时 JWT，并返回 `302 Found` 重定向至剩余有效期一致的 S3 预签名 `GetObject` URL（对于 HTML、SVG 等非安全内联预览 MIME 类型会自动强制设置 `Content-Disposition: attachment` 以防 XSS）。
 
-```typescript title="src/app/comment/resolvers/comment.resolver.ts"
+```typescript title="src/app/issue-comment/resolvers/issue-comment.resolver.ts"
 import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
 import { WorkspaceFile } from "@nest-boot/file";
 import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 
 import { FileMarkdownService } from "@/app/file-markdown/services/file-markdown.service.js";
 
-import { Comment } from "../entities/comment.entity.js";
+import { IssueComment } from "../entities/issue-comment.entity.js";
 
-@Resolver(() => Comment)
-export class CommentResolver {
+@Resolver(() => IssueComment)
+export class IssueCommentResolver {
   constructor(private readonly fileMarkdownService: FileMarkdownService) {}
 
   @ResolveField(() => String, {
     description: "Comment Markdown with signed image URLs.",
   })
   async body(
-    @Parent() comment: Comment,
+    @Parent() comment: IssueComment,
     @AuthWorkspace() workspace: Workspace | null,
   ): Promise<string> {
     return workspace?.id === comment.workspace.id &&
-      can("read", Comment) &&
+      can("read", IssueComment) &&
       can("read", WorkspaceFile)
       ? await this.fileMarkdownService.sign(comment.body)
       : comment.body;

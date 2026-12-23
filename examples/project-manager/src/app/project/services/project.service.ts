@@ -352,8 +352,13 @@ export class ProjectService {
     workspaceId: string,
     id: string,
   ): Promise<Project> {
-    const project = await this.findForWrite(workspaceId, id);
+    const project = await this.lockActiveProject(workspaceId, id);
     authorize('update', project);
+    return project;
+  }
+
+  async lockActiveProject(workspaceId: string, id: string): Promise<Project> {
+    const project = await this.findForWrite(workspaceId, id);
     if (project.archivedAt || project.trashedAt) {
       throw new ConflictException('Restore this project before editing it');
     }

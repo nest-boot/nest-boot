@@ -1849,478 +1849,6 @@
       "rlsEnabled": true
     },
     {
-      "name": "comment",
-      "schema": "public",
-      "columns": {
-        "body": {
-          "name": "body",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "issue_id": {
-          "name": "issue_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "last_modified_at": {
-          "name": "last_modified_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "last_modified_by_id": {
-          "name": "last_modified_by_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "searchable_body": {
-          "name": "searchable_body",
-          "type": "tsvector",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": []
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": true,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": ["issue_id", "workspace_id", "created_at"],
-          "composite": true,
-          "constraint": false,
-          "keyName": "comment_issue_id_workspace_id_created_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": ["id"],
-          "composite": false,
-          "constraint": true,
-          "keyName": "comment_pkey",
-          "primary": true,
-          "unique": true
-        },
-        {
-          "columnNames": ["searchable_body"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "comment_searchable_body_index",
-          "primary": false,
-          "unique": false,
-          "type": "fulltext"
-        },
-        {
-          "columnNames": ["workspace_id", "id"],
-          "composite": true,
-          "constraint": true,
-          "keyName": "comment_workspace_id_id_unique",
-          "primary": false,
-          "unique": true
-        }
-      ],
-      "checks": [],
-      "triggers": [
-        {
-          "name": "set_last_modified_by",
-          "timing": "before",
-          "events": ["insert", "update"],
-          "forEach": "row",
-          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
-        },
-        {
-          "name": "set_updated_at",
-          "timing": "before",
-          "events": ["update"],
-          "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        }
-      ],
-      "foreignKeys": {
-        "comment_created_by_id_foreign": {
-          "columnNames": ["created_by_id"],
-          "constraintName": "comment_created_by_id_foreign",
-          "localTableName": "public.comment",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.workspace_member",
-          "deleteRule": "set null"
-        },
-        "comment_last_modified_by_id_foreign": {
-          "columnNames": ["last_modified_by_id"],
-          "constraintName": "comment_last_modified_by_id_foreign",
-          "localTableName": "public.comment",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.workspace_member",
-          "deleteRule": "set null"
-        },
-        "comment_workspace_id_foreign": {
-          "columnNames": ["workspace_id"],
-          "constraintName": "comment_workspace_id_foreign",
-          "localTableName": "public.comment",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.workspace",
-          "deleteRule": "cascade"
-        },
-        "comment_workspace_issue_foreign": {
-          "columnNames": ["issue_id", "workspace_id"],
-          "constraintName": "comment_workspace_issue_foreign",
-          "localTableName": "public.comment",
-          "referencedColumnNames": ["id", "workspace_id"],
-          "referencedTableName": "public.issue",
-          "deleteRule": "cascade"
-        }
-      },
-      "comment": null,
-      "policies": [
-        {
-          "name": "comment_all_policy",
-          "command": "all",
-          "type": "permissive",
-          "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        }
-      ],
-      "rlsEnabled": true
-    },
-    {
-      "name": "comment_body_files",
-      "schema": "public",
-      "columns": {
-        "comment_id": {
-          "name": "comment_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": true,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamptz(3)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 3,
-          "precision": null,
-          "scale": null,
-          "default": "statement_timestamp()",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": true,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": ["comment_id", "workspace_id", "file_id"],
-          "composite": true,
-          "constraint": true,
-          "keyName": "comment_body_files_comment_id_workspace_id_file_id_unique",
-          "primary": false,
-          "unique": true
-        },
-        {
-          "columnNames": ["file_id", "workspace_id"],
-          "composite": true,
-          "constraint": false,
-          "keyName": "comment_body_files_file_id_workspace_id_index",
-          "primary": false,
-          "unique": false,
-          "type": "btree"
-        },
-        {
-          "columnNames": ["id"],
-          "composite": false,
-          "constraint": true,
-          "keyName": "comment_body_files_pkey",
-          "primary": true,
-          "unique": true
-        },
-        {
-          "columnNames": ["workspace_id", "id"],
-          "composite": true,
-          "constraint": true,
-          "keyName": "comment_body_files_workspace_id_id_unique",
-          "primary": false,
-          "unique": true
-        }
-      ],
-      "checks": [],
-      "triggers": [
-        {
-          "name": "set_updated_at",
-          "timing": "before",
-          "events": ["update"],
-          "forEach": "row",
-          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        }
-      ],
-      "foreignKeys": {
-        "comment_body_files_comment_id_workspace_id_foreign": {
-          "columnNames": ["comment_id", "workspace_id"],
-          "constraintName": "comment_body_files_comment_id_workspace_id_foreign",
-          "localTableName": "public.comment_body_files",
-          "referencedColumnNames": ["id", "workspace_id"],
-          "referencedTableName": "public.comment",
-          "deleteRule": "cascade"
-        },
-        "comment_body_files_file_id_workspace_id_foreign": {
-          "columnNames": ["file_id", "workspace_id"],
-          "constraintName": "comment_body_files_file_id_workspace_id_foreign",
-          "localTableName": "public.comment_body_files",
-          "referencedColumnNames": ["id", "workspace_id"],
-          "referencedTableName": "public.file",
-          "deleteRule": "cascade"
-        },
-        "comment_body_files_workspace_id_foreign": {
-          "columnNames": ["workspace_id"],
-          "constraintName": "comment_body_files_workspace_id_foreign",
-          "localTableName": "public.comment_body_files",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.workspace",
-          "deleteRule": "cascade"
-        }
-      },
-      "comment": null,
-      "policies": [
-        {
-          "name": "attachment_ready_file",
-          "command": "all",
-          "type": "restrictive",
-          "roles": ["authenticated"],
-          "using": "true",
-          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"comment_body_files\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
-        },
-        {
-          "name": "comment_body_files_all_policy",
-          "command": "all",
-          "type": "permissive",
-          "roles": ["authenticated"],
-          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
-          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
-        }
-      ],
-      "rlsEnabled": true
-    },
-    {
       "name": "custom_field_definition",
       "schema": "public",
       "columns": {
@@ -4271,6 +3799,507 @@
         },
         {
           "name": "issue_attachments_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "issue_comment",
+      "schema": "public",
+      "columns": {
+        "body": {
+          "name": "body",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "issue_id": {
+          "name": "issue_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "searchable_body": {
+          "name": "searchable_body",
+          "type": "tsvector",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": []
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "issue_id",
+            "workspace_id",
+            "parent_id",
+            "created_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_comment_issue_id_workspace_id_parent_id_created_at_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "issue_comment_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["searchable_body"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "issue_comment_searchable_body_index",
+          "primary": false,
+          "unique": false,
+          "type": "fulltext"
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_comment_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [
+        {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        }
+      ],
+      "foreignKeys": {
+        "issue_comment_created_by_id_foreign": {
+          "columnNames": ["created_by_id"],
+          "constraintName": "issue_comment_created_by_id_foreign",
+          "localTableName": "public.issue_comment",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "issue_comment_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "issue_comment_last_modified_by_id_foreign",
+          "localTableName": "public.issue_comment",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "issue_comment_parent_id_workspace_id_foreign": {
+          "columnNames": ["parent_id", "workspace_id"],
+          "constraintName": "issue_comment_parent_id_workspace_id_foreign",
+          "localTableName": "public.issue_comment",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue_comment"
+        },
+        "issue_comment_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "issue_comment_workspace_id_foreign",
+          "localTableName": "public.issue_comment",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        },
+        "issue_comment_workspace_issue_foreign": {
+          "columnNames": ["issue_id", "workspace_id"],
+          "constraintName": "issue_comment_workspace_issue_foreign",
+          "localTableName": "public.issue_comment",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "issue_comment_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "issue_comment_body_files",
+      "schema": "public",
+      "columns": {
+        "comment_id": {
+          "name": "comment_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": ["comment_id", "workspace_id", "file_id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_comment_body_files_comment_id_workspace_id_file_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": ["file_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "issue_comment_body_files_file_id_workspace_id_index",
+          "primary": false,
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "issue_comment_body_files_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "issue_comment_body_files_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        }
+      ],
+      "foreignKeys": {
+        "issue_comment_body_files_comment_id_workspace_id_foreign": {
+          "columnNames": ["comment_id", "workspace_id"],
+          "constraintName": "issue_comment_body_files_comment_id_workspace_id_foreign",
+          "localTableName": "public.issue_comment_body_files",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue_comment",
+          "deleteRule": "cascade"
+        },
+        "issue_comment_body_files_file_id_workspace_id_foreign": {
+          "columnNames": ["file_id", "workspace_id"],
+          "constraintName": "issue_comment_body_files_file_id_workspace_id_foreign",
+          "localTableName": "public.issue_comment_body_files",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.file",
+          "deleteRule": "cascade"
+        },
+        "issue_comment_body_files_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "issue_comment_body_files_workspace_id_foreign",
+          "localTableName": "public.issue_comment_body_files",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "attachment_ready_file",
+          "command": "all",
+          "type": "restrictive",
+          "roles": ["authenticated"],
+          "using": "true",
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"issue_comment_body_files\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+        },
+        {
+          "name": "issue_comment_body_files_all_policy",
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
@@ -9447,6 +9476,507 @@
         },
         {
           "name": "project_attachments_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "project_comment",
+      "schema": "public",
+      "columns": {
+        "body": {
+          "name": "body",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "last_modified_at": {
+          "name": "last_modified_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "last_modified_by_id": {
+          "name": "last_modified_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "searchable_body": {
+          "name": "searchable_body",
+          "type": "tsvector",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": []
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "project_comment_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "project_id",
+            "workspace_id",
+            "parent_id",
+            "created_at"
+          ],
+          "composite": true,
+          "constraint": false,
+          "keyName": "project_comment_project_id_workspace_id_parent_id__8c74c_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["searchable_body"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "project_comment_searchable_body_index",
+          "primary": false,
+          "unique": false,
+          "type": "fulltext"
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "project_comment_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [
+        {
+          "name": "set_last_modified_by",
+          "timing": "before",
+          "events": ["insert", "update"],
+          "forEach": "row",
+          "body": "if new.\"last_modified_at\" is not null and (tg_op = 'INSERT' or new.\"last_modified_at\" is distinct from old.\"last_modified_at\") and (tg_op = 'INSERT' and new.\"last_modified_by_id\" is null or tg_op = 'UPDATE' and new.\"last_modified_by_id\" is not distinct from old.\"last_modified_by_id\") then new.\"last_modified_by_id\" := coalesce(nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid, new.\"last_modified_by_id\"); end if; return new;"
+        },
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        }
+      ],
+      "foreignKeys": {
+        "project_comment_created_by_id_foreign": {
+          "columnNames": ["created_by_id"],
+          "constraintName": "project_comment_created_by_id_foreign",
+          "localTableName": "public.project_comment",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "project_comment_last_modified_by_id_foreign": {
+          "columnNames": ["last_modified_by_id"],
+          "constraintName": "project_comment_last_modified_by_id_foreign",
+          "localTableName": "public.project_comment",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
+        "project_comment_parent_id_workspace_id_foreign": {
+          "columnNames": ["parent_id", "workspace_id"],
+          "constraintName": "project_comment_parent_id_workspace_id_foreign",
+          "localTableName": "public.project_comment",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.project_comment"
+        },
+        "project_comment_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "project_comment_workspace_id_foreign",
+          "localTableName": "public.project_comment",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        },
+        "project_comment_workspace_project_foreign": {
+          "columnNames": ["project_id", "workspace_id"],
+          "constraintName": "project_comment_workspace_project_foreign",
+          "localTableName": "public.project_comment",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.project",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "project_comment_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "project_comment_body_files",
+      "schema": "public",
+      "columns": {
+        "comment_id": {
+          "name": "comment_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": ["comment_id", "workspace_id", "file_id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "project_comment_body_files_comment_id_workspace_i_9ea83_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": ["file_id", "workspace_id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "project_comment_body_files_file_id_workspace_id_index",
+          "primary": false,
+          "unique": false,
+          "type": "btree"
+        },
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "project_comment_body_files_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "project_comment_body_files_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "triggers": [
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        }
+      ],
+      "foreignKeys": {
+        "project_comment_body_files_comment_id_workspace_id_foreign": {
+          "columnNames": ["comment_id", "workspace_id"],
+          "constraintName": "project_comment_body_files_comment_id_workspace_id_foreign",
+          "localTableName": "public.project_comment_body_files",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.project_comment",
+          "deleteRule": "cascade"
+        },
+        "project_comment_body_files_file_id_workspace_id_foreign": {
+          "columnNames": ["file_id", "workspace_id"],
+          "constraintName": "project_comment_body_files_file_id_workspace_id_foreign",
+          "localTableName": "public.project_comment_body_files",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.file",
+          "deleteRule": "cascade"
+        },
+        "project_comment_body_files_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "project_comment_body_files_workspace_id_foreign",
+          "localTableName": "public.project_comment_body_files",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "attachment_ready_file",
+          "command": "all",
+          "type": "restrictive",
+          "roles": ["authenticated"],
+          "using": "true",
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"project_comment_body_files\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+        },
+        {
+          "name": "project_comment_body_files_all_policy",
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],

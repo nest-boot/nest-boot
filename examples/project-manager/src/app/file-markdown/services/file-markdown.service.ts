@@ -15,15 +15,18 @@ import { remark } from 'remark';
 import remarkGfm from 'remark-gfm';
 import { visit } from 'unist-util-visit';
 
-import type { Comment } from '@/app/comment/entities/comment.entity.js';
-import type { CommentBodyFile } from '@/app/comment/entities/comment-body-file.entity.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import type { IssueDescriptionFile } from '@/app/issue/entities/issue-description-file.entity.js';
+import { IssueComment } from '@/app/issue-comment/entities/issue-comment.entity.js';
+import type { IssueCommentBodyFile } from '@/app/issue-comment/entities/issue-comment-body-file.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import type { ProjectDescriptionFile } from '@/app/project/entities/project-description-file.entity.js';
+import type { ProjectComment } from '@/app/project-comment/entities/project-comment.entity.js';
+import type { ProjectCommentBodyFile } from '@/app/project-comment/entities/project-comment-body-file.entity.js';
 
-import { CommentBodyFileRepository } from '../repositories/comment-body-file.repository.js';
+import { IssueCommentBodyFileRepository } from '../repositories/issue-comment-body-file.repository.js';
 import { IssueDescriptionFileRepository } from '../repositories/issue-description-file.repository.js';
+import { ProjectCommentBodyFileRepository } from '../repositories/project-comment-body-file.repository.js';
 import { ProjectDescriptionFileRepository } from '../repositories/project-description-file.repository.js';
 import { planMarkdownLinks } from '../utils/plan-markdown-links.util.js';
 
@@ -40,7 +43,8 @@ const imageTypes = new Set([
 export class FileMarkdownService {
   constructor(
     private readonly issueDescriptionFileRepository: IssueDescriptionFileRepository,
-    private readonly commentBodyFileRepository: CommentBodyFileRepository,
+    private readonly issueCommentBodyFileRepository: IssueCommentBodyFileRepository,
+    private readonly projectCommentBodyFileRepository: ProjectCommentBodyFileRepository,
     private readonly projectDescriptionFileRepository: ProjectDescriptionFileRepository,
     private readonly em: EntityManager,
     private readonly fileService: FileService,
@@ -77,12 +81,15 @@ export class FileMarkdownService {
   }
 
   async sync(
-    owner: Issue | Comment | Project,
+    owner: Issue | IssueComment | ProjectComment | Project,
     fileIds: readonly string[],
   ): Promise<void> {
     const current = await this.links(owner).getResultList();
     const { remove, add } = planMarkdownLinks<
-      IssueDescriptionFile | CommentBodyFile | ProjectDescriptionFile
+      | IssueDescriptionFile
+      | IssueCommentBodyFile
+      | ProjectCommentBodyFile
+      | ProjectDescriptionFile
     >(current, fileIds);
     this.em.remove(remove);
     const workspace = owner.workspace.id;
@@ -97,8 +104,13 @@ export class FileMarkdownService {
           { workspace, project: owner, file },
           { persist: true },
         );
+      } else if (owner instanceof IssueComment) {
+        this.issueCommentBodyFileRepository.create(
+          { workspace, comment: owner, file },
+          { persist: true },
+        );
       } else {
-        this.commentBodyFileRepository.create(
+        this.projectCommentBodyFileRepository.create(
           { workspace, comment: owner, file },
           { persist: true },
         );
@@ -107,7 +119,7 @@ export class FileMarkdownService {
   }
 
   async listFiles(
-    owner: Issue | Comment | Project,
+    owner: Issue | IssueComment | ProjectComment | Project,
     args: WorkspaceFileConnectionArgs,
   ) {
     authorize('read', owner);
@@ -117,7 +129,10 @@ export class FileMarkdownService {
     });
   }
 
-  private links(owner: Issue | Comment | Project, field: '*' | 'file' = '*') {
+  private links(
+    owner: Issue | IssueComment | ProjectComment | Project,
+    field: '*' | 'file' = '*',
+  ) {
     const workspace = owner.workspace.id;
     if (owner instanceof Issue) {
       return this.issueDescriptionFileRepository
@@ -131,7 +146,13 @@ export class FileMarkdownService {
         .select([field])
         .where({ workspace, project: owner.id });
     }
-    return this.commentBodyFileRepository
+    if (owner instanceof IssueComment) {
+      return this.issueCommentBodyFileRepository
+        .createQueryBuilder()
+        .select([field])
+        .where({ workspace, comment: owner.id });
+    }
+    return this.projectCommentBodyFileRepository
       .createQueryBuilder()
       .select([field])
       .where({ workspace, comment: owner.id });

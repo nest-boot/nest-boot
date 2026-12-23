@@ -120,10 +120,18 @@ describe('Issues and comments (e2e)', () => {
     expect(linked.body.data.issue.labels.edges).toEqual([
       { node: { id: localId, color: '#112233' } },
     ]);
-    const foreignLookup = await gql(
-      'query ($id: ID!) { issueLabel(id: $id) { id } }',
-      { ...betaScope, variables: { id: localId } },
-    );
+    const lookup = (scope: typeof alphaScope) =>
+      gql('query ($id: ID!) { issueLabel(id: $id) { id color } }', {
+        ...scope,
+        variables: { id: localId },
+      });
+    const localLookup = await lookup(alphaScope);
+    expectNoGraphQLErrors(localLookup);
+    expect(localLookup.body.data.issueLabel).toEqual({
+      id: localId,
+      color: '#112233',
+    });
+    const foreignLookup = await lookup(betaScope);
     expectNoGraphQLErrors(foreignLookup);
     expect(foreignLookup.body.data.issueLabel).toBeNull();
 
@@ -174,7 +182,7 @@ describe('Issues and comments (e2e)', () => {
     const issueId = issue.body.data.issueCreate.id as string;
     const create = (scope: typeof ownerScope) =>
       gql(
-        'mutation ($input: CommentCreateInput!) { commentCreate(input: $input) { id body createdBy { id } issue { id status { id } } } }',
+        'mutation ($input: IssueCommentCreateInput!) { issueCommentCreate(input: $input) { id body createdBy { id } issue { id status { id } } } }',
         {
           ...scope,
           variables: { input: { issueId, body: '**Initial comment**' } },
@@ -185,15 +193,15 @@ describe('Issues and comments (e2e)', () => {
     );
     const created = await create(authorScope);
     expectNoGraphQLErrors(created);
-    expect(created.body.data.commentCreate).toMatchObject({
+    expect(created.body.data.issueCommentCreate).toMatchObject({
       body: '**Initial comment**',
       createdBy: { id: member.id },
       issue: { id: issueId, status: { id: status.id } },
     });
-    const id = created.body.data.commentCreate.id as string;
+    const id = created.body.data.issueCommentCreate.id as string;
     const edit = (scope: typeof ownerScope) =>
       gql(
-        'mutation ($id: ID!, $input: CommentUpdateInput!) { commentUpdate(id: $id, input: $input) { body } }',
+        'mutation ($id: ID!, $input: IssueCommentUpdateInput!) { issueCommentUpdate(id: $id, input: $input) { body } }',
         {
           ...scope,
           variables: {
@@ -212,7 +220,7 @@ describe('Issues and comments (e2e)', () => {
     );
     const edited = await edit(authorScope);
     expectNoGraphQLErrors(edited);
-    expect(edited.body.data.commentUpdate).toEqual({
+    expect(edited.body.data.issueCommentUpdate).toEqual({
       body: 'Edited comment',
     });
     const comments = await gql(
@@ -224,7 +232,7 @@ describe('Issues and comments (e2e)', () => {
       { node: { id, body: 'Edited comment' } },
     ]);
     const remove = (scope: typeof ownerScope) =>
-      gql('mutation ($id: ID!) { commentDelete(id: $id) }', {
+      gql('mutation ($id: ID!) { issueCommentDelete(id: $id) }', {
         ...scope,
         variables: { id },
       });
@@ -232,12 +240,15 @@ describe('Issues and comments (e2e)', () => {
       'FORBIDDEN',
     );
     expectNoGraphQLErrors(await remove(ownerScope));
-    const gone = await gql('query ($id: ID!) { comment(id: $id) { id } }', {
-      ...authorScope,
-      variables: { id },
-    });
+    const gone = await gql(
+      'query ($id: ID!) { issueComment(id: $id) { id } }',
+      {
+        ...authorScope,
+        variables: { id },
+      },
+    );
     expectNoGraphQLErrors(gone);
-    expect(gone.body.data.comment).toBeNull();
+    expect(gone.body.data.issueComment).toBeNull();
   });
 
   it('moves issues by workspace position without changing issue numbers', async () => {

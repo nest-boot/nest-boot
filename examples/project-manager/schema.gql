@@ -634,144 +634,6 @@ input AuthVerificationEmailSendInput {
   email: String!
 }
 
-"""A Markdown discussion message posted on an issue in a workspace."""
-type Comment {
-  """
-  The comment’s message body in Markdown, with embedded workspace file URLs signed on read.
-  """
-  body: String!
-
-  """Workspace files referenced by images in the comment body."""
-  bodyFiles(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Apply a visible saved view for this resource."""
-    customViewId: ID
-
-    """Filter workspace files using MongoDB query syntax."""
-    filter: WorkspaceFileFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned workspace files."""
-    orderBy: WorkspaceFileOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `filename`, `mime_type`, `created_at`, `used`
-    """
-    query: String
-  ): WorkspaceFileConnection!
-
-  """When the resource was created, in UTC."""
-  createdAt: DateTime!
-
-  """
-  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
-  """
-  createdBy: WorkspaceMember
-
-  """The resource's unique identifier, stable across updates and renames."""
-  id: ID!
-
-  """The issue that this comment belongs to."""
-  issue: Issue!
-
-  """
-  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
-  """
-  lastModifiedAt: DateTime
-
-  """
-  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
-  """
-  lastModifiedBy: WorkspaceMember
-
-  """When the resource record was last updated, in UTC."""
-  updatedAt: DateTime!
-}
-
-"""A paginated connection of comments and pagination metadata."""
-type CommentConnection {
-  """A list of edges."""
-  edges: [CommentEdge!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-"""The target issue and Markdown message body for creating a new comment."""
-input CommentCreateInput {
-  """
-  The comment message in Markdown, non-empty and up to 100,000 characters.
-  """
-  body: String!
-
-  """The UUID of the active issue to post the comment on."""
-  issueId: ID!
-}
-
-"""
-An auto-generated type which holds one Comment and a cursor during pagination.
-"""
-type CommentEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of CommentEdge."""
-  node: Comment!
-}
-
-"""
-A filter for Comment that accepts MongoDB query syntax.
-Supported fields: body, created_by_id, created_at, updated_at
-"""
-scalar CommentFilter
-
-"""Ordering options for comment connections."""
-input CommentOrder {
-  """The ordering direction."""
-  direction: OrderDirection!
-
-  """The field to order comments by."""
-  field: CommentOrderField!
-}
-
-"""Properties by which comment connections can be ordered."""
-enum CommentOrderField {
-  """Order comments by `created_at`."""
-  CREATED_AT
-
-  """Order comments by unique identifier."""
-  ID
-
-  """Order comments by `updated_at`."""
-  UPDATED_AT
-}
-
-"""
-The replacement Markdown body for an existing comment. Omit `body` to keep the current content.
-"""
-input CommentUpdateInput {
-  """
-  The comment message in Markdown, non-empty and up to 100,000 characters.
-  """
-  body: String
-}
-
 """
 A bounded count of records matching a query, along with whether the count is exact or a lower bound.
 """
@@ -1544,7 +1406,7 @@ type Issue implements HasCustomFields {
   ): IssueConnection!
 
   """
-  Comments posted on this issue, ordered chronologically by `createdAt` ascending by default.
+  Root comments posted on this issue, ordered chronologically by `createdAt` ascending by default.
   """
   comments(
     """Returns the elements that come after the specified cursor."""
@@ -1553,8 +1415,8 @@ type Issue implements HasCustomFields {
     """Returns the elements that come before the specified cursor."""
     before: String
 
-    """Filter comments using MongoDB query syntax."""
-    filter: CommentFilter
+    """Filter issue comments using MongoDB query syntax."""
+    filter: IssueCommentFilter
 
     """
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
@@ -1566,8 +1428,8 @@ type Issue implements HasCustomFields {
     """
     last: Int
 
-    """Ordering options for the returned comments."""
-    orderBy: CommentOrder
+    """Ordering options for the returned issue comments."""
+    orderBy: IssueCommentOrder
 
     """
     Apply one or multiple filters to the query.
@@ -1575,7 +1437,7 @@ type Issue implements HasCustomFields {
     `body`, `created_by_id`, `created_at`, `updated_at`
     """
     query: String
-  ): CommentConnection!
+  ): IssueCommentConnection!
 
   """
   When the issue entered a completed issue status, in UTC. Null when the issue is not in a completed status.
@@ -1932,6 +1794,187 @@ enum IssueAttachmentOrderField {
 
   """Order issue attachments by unique identifier."""
   ID
+}
+
+"""A Markdown discussion message posted on an issue in a workspace."""
+type IssueComment {
+  """
+  The comment’s message body in Markdown, with embedded workspace file URLs signed on read.
+  """
+  body: String!
+
+  """Workspace files referenced by images in the comment body."""
+  bodyFiles(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter workspace files using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workspace files."""
+    orderBy: WorkspaceFileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mime_type`, `created_at`, `used`
+    """
+    query: String
+  ): WorkspaceFileConnection!
+
+  """Direct replies in this thread, oldest first by default."""
+  children(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issue comments using MongoDB query syntax."""
+    filter: IssueCommentFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issue comments."""
+    orderBy: IssueCommentOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `body`, `created_by_id`, `created_at`, `updated_at`
+    """
+    query: String
+  ): IssueCommentConnection!
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
+  createdBy: WorkspaceMember
+
+  """Whether the comment has direct replies."""
+  hasChildren: Boolean!
+
+  """The resource's unique identifier, stable across updates and renames."""
+  id: ID!
+
+  """The issue that this comment belongs to."""
+  issue: Issue!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
+  lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
+  lastModifiedBy: WorkspaceMember
+
+  """The parent in the three-level discussion tree."""
+  parent: IssueComment
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""A paginated connection of comments and pagination metadata."""
+type IssueCommentConnection {
+  """A list of edges."""
+  edges: [IssueCommentEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""The target issue and Markdown message body for creating a new comment."""
+input IssueCommentCreateInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
+  body: String!
+
+  """The UUID of the active issue to post the comment on."""
+  issueId: ID!
+
+  """
+  The comment to reply to. Replies to a third-level comment share its parent. Omit to start a thread.
+  """
+  parentId: ID
+}
+
+"""
+An auto-generated type which holds one IssueComment and a cursor during pagination.
+"""
+type IssueCommentEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueCommentEdge."""
+  node: IssueComment!
+}
+
+"""
+A filter for IssueComment that accepts MongoDB query syntax.
+Supported fields: body, created_by_id, created_at, updated_at
+"""
+scalar IssueCommentFilter
+
+"""Ordering options for issue comment connections."""
+input IssueCommentOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issue comments by."""
+  field: IssueCommentOrderField!
+}
+
+"""Properties by which issue comment connections can be ordered."""
+enum IssueCommentOrderField {
+  """Order issue comments by `created_at`."""
+  CREATED_AT
+
+  """Order issue comments by unique identifier."""
+  ID
+
+  """Order issue comments by `updated_at`."""
+  UPDATED_AT
+}
+
+"""
+The replacement Markdown body for an existing comment. Omit `body` to keep the current content.
+"""
+input IssueCommentUpdateInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
+  body: String
 }
 
 """A paginated connection of issues and pagination metadata."""
@@ -2942,31 +2985,6 @@ type Mutation {
     input: AuthVerificationEmailSendInput!
   ): Boolean!
 
-  """Creates a new Markdown comment on an active issue."""
-  commentCreate(
-    """The target issue UUID and comment Markdown body."""
-    input: CommentCreateInput!
-  ): Comment!
-
-  """
-  Permanently deletes a comment on an active issue and returns its UUID. Authors need `comment:write`. Deleting another member’s comment requires `comment:manage`.
-  """
-  commentDelete(
-    """The UUID of the comment to delete."""
-    id: ID!
-  ): ID!
-
-  """
-  Updates the Markdown body of an existing comment on an active issue. Restricted to the comment’s original author.
-  """
-  commentUpdate(
-    """The UUID of the comment to update."""
-    id: ID!
-
-    """The replacement comment content."""
-    input: CommentUpdateInput!
-  ): Comment!
-
   """
   Initiates an OAuth flow to link an external social or OpenID Connect account to the current user.
   """
@@ -3102,6 +3120,31 @@ type Mutation {
     """UUID of the issue attachment to remove."""
     id: ID!
   ): ID!
+
+  """Creates a new Markdown comment on an active issue."""
+  issueCommentCreate(
+    """The target issue UUID and comment Markdown body."""
+    input: IssueCommentCreateInput!
+  ): IssueComment!
+
+  """
+  Permanently deletes a comment on an active issue and returns its UUID. Authors need `issue-comment:write`. Deleting another member’s comment requires `issue-comment:manage`.
+  """
+  issueCommentDelete(
+    """The UUID of the comment to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Updates the Markdown body of an existing comment on an active issue. Restricted to the comment’s original author.
+  """
+  issueCommentUpdate(
+    """The UUID of the comment to update."""
+    id: ID!
+
+    """The replacement comment content."""
+    input: IssueCommentUpdateInput!
+  ): IssueComment!
 
   """
   Creates a new issue in the current workspace and returns it with its assigned sequential `number`.
@@ -3270,6 +3313,31 @@ type Mutation {
     """UUID of the project attachment to remove."""
     id: ID!
   ): ID!
+
+  """Creates a new Markdown comment on an active project."""
+  projectCommentCreate(
+    """The target project UUID and comment Markdown body."""
+    input: ProjectCommentCreateInput!
+  ): ProjectComment!
+
+  """
+  Permanently deletes a comment on an active project and returns its UUID. Authors need `project-comment:write`. Deleting another member’s comment requires `project-comment:manage`.
+  """
+  projectCommentDelete(
+    """The UUID of the comment to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Updates the Markdown body of an existing comment on an active project. Restricted to the comment’s original author.
+  """
+  projectCommentUpdate(
+    """The UUID of the comment to update."""
+    id: ID!
+
+    """The replacement comment content."""
+    input: ProjectCommentUpdateInput!
+  ): ProjectComment!
 
   """Creates a new project in the current workspace."""
   projectCreate(
@@ -3782,14 +3850,14 @@ enum OAuthScope {
   """Grants the `agent-skill:write` permission."""
   AGENT_SKILL__WRITE
 
-  """Grants the `comment:read` permission."""
-  COMMENT__READ
-
-  """Grants the `comment:write` permission."""
-  COMMENT__WRITE
-
   """Grants the `cycle:read` permission."""
   CYCLE__READ
+
+  """Grants the `issue-comment:read` permission."""
+  ISSUE_COMMENT__READ
+
+  """Grants the `issue-comment:write` permission."""
+  ISSUE_COMMENT__WRITE
 
   """Grants the `issue-history:read` permission."""
   ISSUE_HISTORY__READ
@@ -3811,6 +3879,12 @@ enum OAuthScope {
 
   """Allows refreshing OAuth tokens without an active browser session."""
   OFFLINE_ACCESS
+
+  """Grants the `project-comment:read` permission."""
+  PROJECT_COMMENT__READ
+
+  """Grants the `project-comment:write` permission."""
+  PROJECT_COMMENT__WRITE
 
   """Grants the `project-history:read` permission."""
   PROJECT_HISTORY__READ
@@ -3966,20 +4040,20 @@ enum Permission {
   """Grants the `agent-skill:write` permission."""
   AGENT_SKILL__WRITE
 
-  """Grants the `comment:manage` permission."""
-  COMMENT__MANAGE
-
-  """Grants the `comment:read` permission."""
-  COMMENT__READ
-
-  """Grants the `comment:write` permission."""
-  COMMENT__WRITE
-
   """Grants the `cycle:read` permission."""
   CYCLE__READ
 
   """Grants the `cycle:write` permission."""
   CYCLE__WRITE
+
+  """Grants the `issue-comment:manage` permission."""
+  ISSUE_COMMENT__MANAGE
+
+  """Grants the `issue-comment:read` permission."""
+  ISSUE_COMMENT__READ
+
+  """Grants the `issue-comment:write` permission."""
+  ISSUE_COMMENT__WRITE
 
   """Grants the `issue-history:read` permission."""
   ISSUE_HISTORY__READ
@@ -4004,6 +4078,15 @@ enum Permission {
 
   """Grants the `issue:write` permission."""
   ISSUE__WRITE
+
+  """Grants the `project-comment:manage` permission."""
+  PROJECT_COMMENT__MANAGE
+
+  """Grants the `project-comment:read` permission."""
+  PROJECT_COMMENT__READ
+
+  """Grants the `project-comment:write` permission."""
+  PROJECT_COMMENT__WRITE
 
   """Grants the `project-history:read` permission."""
   PROJECT_HISTORY__READ
@@ -4132,6 +4215,40 @@ type Project implements HasCustomFields {
     """
     query: String
   ): ProjectAttachmentConnection!
+
+  """
+  Root comments posted on this project, ordered chronologically by `createdAt` ascending by default.
+  """
+  comments(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project comments using MongoDB query syntax."""
+    filter: ProjectCommentFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project comments."""
+    orderBy: ProjectCommentOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `body`, `created_by_id`, `created_at`, `updated_at`
+    """
+    query: String
+  ): ProjectCommentConnection!
 
   """When the resource was created, in UTC."""
   createdAt: DateTime!
@@ -4466,6 +4583,189 @@ enum ProjectAttachmentOrderField {
 
   """Order project attachments by unique identifier."""
   ID
+}
+
+"""A Markdown discussion message posted on a project in a workspace."""
+type ProjectComment {
+  """
+  The comment’s message body in Markdown, with embedded workspace file URLs signed on read.
+  """
+  body: String!
+
+  """Workspace files referenced by images in the comment body."""
+  bodyFiles(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter workspace files using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workspace files."""
+    orderBy: WorkspaceFileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mime_type`, `created_at`, `used`
+    """
+    query: String
+  ): WorkspaceFileConnection!
+
+  """Direct replies in this thread, oldest first by default."""
+  children(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project comments using MongoDB query syntax."""
+    filter: ProjectCommentFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project comments."""
+    orderBy: ProjectCommentOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `body`, `created_by_id`, `created_at`, `updated_at`
+    """
+    query: String
+  ): ProjectCommentConnection!
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
+  createdBy: WorkspaceMember
+
+  """Whether the comment has direct replies."""
+  hasChildren: Boolean!
+
+  """The resource's unique identifier, stable across updates and renames."""
+  id: ID!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
+  lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
+  lastModifiedBy: WorkspaceMember
+
+  """The parent in the three-level discussion tree."""
+  parent: ProjectComment
+
+  """The project that this comment belongs to."""
+  project: Project!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""A paginated connection of comments and pagination metadata."""
+type ProjectCommentConnection {
+  """A list of edges."""
+  edges: [ProjectCommentEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+The target project and Markdown message body for creating a new comment.
+"""
+input ProjectCommentCreateInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
+  body: String!
+
+  """
+  The comment to reply to. Replies to a third-level comment share its parent. Omit to start a thread.
+  """
+  parentId: ID
+
+  """The UUID of the active project to post the comment on."""
+  projectId: ID!
+}
+
+"""
+An auto-generated type which holds one ProjectComment and a cursor during pagination.
+"""
+type ProjectCommentEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of ProjectCommentEdge."""
+  node: ProjectComment!
+}
+
+"""
+A filter for ProjectComment that accepts MongoDB query syntax.
+Supported fields: body, created_by_id, created_at, updated_at
+"""
+scalar ProjectCommentFilter
+
+"""Ordering options for project comment connections."""
+input ProjectCommentOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order project comments by."""
+  field: ProjectCommentOrderField!
+}
+
+"""Properties by which project comment connections can be ordered."""
+enum ProjectCommentOrderField {
+  """Order project comments by `created_at`."""
+  CREATED_AT
+
+  """Order project comments by unique identifier."""
+  ID
+
+  """Order project comments by `updated_at`."""
+  UPDATED_AT
+}
+
+"""
+The replacement Markdown body for an existing comment. Omit `body` to keep the current content.
+"""
+input ProjectCommentUpdateInput {
+  """
+  The comment message in Markdown, non-empty and up to 100,000 characters.
+  """
+  body: String
 }
 
 """A paginated connection of projects and pagination metadata."""
@@ -5135,14 +5435,6 @@ type Query {
   ): AgentSkillConnection!
 
   """
-  Finds a comment in the current workspace by UUID, or returns null if it does not exist.
-  """
-  comment(
-    """The UUID of the comment to fetch."""
-    id: ID!
-  ): Comment
-
-  """
   Returns the effective CASL authorization rules evaluated for the current caller and active workspace context.
   """
   currentAbilityRules: [AuthAbilityRuleType!]!
@@ -5253,6 +5545,14 @@ type Query {
     """The UUID of the issue to fetch."""
     id: ID!
   ): Issue!
+
+  """
+  Finds a comment in the current workspace by UUID, or returns null if it does not exist.
+  """
+  issueComment(
+    """The UUID of the comment to fetch."""
+    id: ID!
+  ): IssueComment
 
   """
   Finds an issue label in the current workspace by UUID, or returns null if it does not exist.
@@ -5404,6 +5704,14 @@ type Query {
     """The UUID of the project to fetch."""
     id: ID!
   ): Project
+
+  """
+  Finds a comment in the current workspace by UUID, or returns null if it does not exist.
+  """
+  projectComment(
+    """The UUID of the comment to fetch."""
+    id: ID!
+  ): ProjectComment
 
   """
   Finds a project label in the current workspace by UUID, or returns null if it does not exist.

@@ -169,7 +169,7 @@ describe('Workspace issue triage (e2e)', () => {
     expectNoGraphQLErrors(await review(snooze));
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($id: ID!) { commentCreate(input: {issueId: $id, body: "More detail"}) { id } }',
+        'mutation ($id: ID!) { issueCommentCreate(input: {issueId: $id, body: "More detail"}) { id } }',
         { ...scope, variables: { id } },
       ),
     );
