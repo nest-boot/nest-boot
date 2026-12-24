@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 // Exercise the published ESM entry and TypeScript's constructor metadata.
 import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import {
@@ -38,6 +40,9 @@ type ExpressMiddleware = (
   next: (error?: unknown) => void,
 ) => void;
 
+const { version } = JSON.parse(
+  readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+) as { version: string };
 const PROBE_TOKEN = Symbol("PROBE_TOKEN");
 const HEADER_NAME = Symbol("HEADER_NAME");
 
@@ -157,6 +162,7 @@ describe("HealthCheckModule HTTP integration", () => {
       .expect(200);
     expect(response.body).toEqual({
       status: "ok",
+      version,
       info: { feature: { status: "up" } },
       error: {},
       details: { feature: { status: "up" } },
@@ -177,6 +183,7 @@ describe("HealthCheckModule HTTP integration", () => {
       .expect(503);
     expect(failed.body).toEqual({
       status: "error",
+      version,
       info: {},
       error: { feature: { status: "down" } },
       details: { feature: { status: "down" } },
@@ -255,6 +262,7 @@ describe("HealthCheckModule HTTP integration", () => {
         .expect(200);
       expect(response.body).toEqual({
         status: "ok",
+        version,
         info: {},
         error: {},
         details: {},
@@ -377,6 +385,7 @@ describe("HealthCheckModule HTTP integration", () => {
       if (!healthy) {
         throw new ServiceUnavailableException({
           status: "error",
+          version,
           error: { live: { status: "down" } },
           details: { live: { status: "down" } },
         });
@@ -443,6 +452,7 @@ describe("HealthCheckModule HTTP integration", () => {
     expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(1);
     expect(await app.get(HealthCheckService).check()).toEqual({
       status: "ok",
+      version,
       info: { feature: { status: "up" } },
       error: {},
       details: { feature: { status: "up" } },

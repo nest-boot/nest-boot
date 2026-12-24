@@ -79,7 +79,7 @@ export class AppModule {}
 
 | Option       | Type               | Default      | Description                                                                                                                                                                                                |
 | ------------ | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`       | `string`           | `"/health"`  | Route path for the probe controller (for example `"/readyz"`).                                                                                                                           |
+| `path`       | `string`           | `"/health"`  | Route path for the probe controller (for example `"/readyz"`).                                                                                                                                             |
 | `decorators` | `ClassDecorator[]` | `[Public()]` | Class decorators applied to the controller. Supports metadata decorators (`Public()`, `SkipThrottle()`) and Nest enhancers (`UseGuards(...)`, `UseInterceptors(...)`, `UsePipes(...)`, `UseFilters(...)`). |
 
 ### Global Prefix Exclusion & Graceful Shutdown Hooks
@@ -114,11 +114,14 @@ export async function createApp() {
 | `"error"`           | `503 Service Unavailable` | One or more indicators reported `"down"`. Failing entries appear under `error` and `details`.                                                                                                                                                                  |
 | `"shutting_down"`   | `503 Service Unavailable` | `HealthCheckService` implements `BeforeApplicationShutdown`. As soon as Nest begins shutting down (`SIGTERM` / `SIGINT`), subsequent probes immediately return `503` so Kubernetes and load balancers stop routing new requests while in-flight work finishes. |
 
+When the service starts, it reads `version` once from `package.json` in the process working directory. Both `200` and `503` results include this top-level field. If the file cannot be read or parsed, or the version is not a non-empty string, the service omits the field without affecting health status.
+
 Sample `200 OK` response payload:
 
 ```json
 {
   "status": "ok",
+  "version": "1.2.3",
   "info": {
     "database": {
       "responseTime": 2,

@@ -41,6 +41,7 @@ describe("HealthCheckController", () => {
     complete();
     await expect(pending).resolves.toEqual({
       status: "ok",
+      version: expect.any(String),
       info: { cache: { status: "up" } },
       error: {},
       details: { cache: { status: "up" } },

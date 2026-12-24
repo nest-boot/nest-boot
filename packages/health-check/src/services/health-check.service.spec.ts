@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 import { Logger, ServiceUnavailableException } from "@nestjs/common";
 
 import { HealthCheckRegistry } from "../health-check.registry.js";
@@ -19,9 +21,30 @@ describe("HealthCheckService", () => {
     vi.restoreAllMocks();
   });
 
+  it("reads the application version once across probes", async () => {
+    const read = vi
+      .spyOn(fs, "readFileSync")
+      .mockReturnValueOnce('{"version":"1.2.3-beta.1"}');
+    const app = new HealthCheckService();
+    expect((await app.check()).version).toBe("1.2.3-beta.1");
+    expect((await app.check()).version).toBe("1.2.3-beta.1");
+    expect(read).toHaveBeenCalledExactlyOnceWith("package.json", "utf8");
+  });
+
+  it.each(["{", "{}", '{"version":42}', '{"version":" "}'])(
+    "omits unavailable versions without failing the probe for %s",
+    async (manifest) => {
+      vi.spyOn(fs, "readFileSync").mockReturnValueOnce(manifest);
+      const result = await new HealthCheckService().check();
+      expect(result.status).toBe("ok");
+      expect(result).not.toHaveProperty("version");
+    },
+  );
+
   it("returns a healthy empty result when no indicators or registry are present", async () => {
     const empty = {
       status: "ok",
+      version: expect.any(String),
       info: {},
       error: {},
       details: {},
@@ -49,6 +72,7 @@ describe("HealthCheckService", () => {
 
     expect(await service.check()).toMatchObject({
       status: "ok",
+      version: expect.any(String),
       info: {
         database: { status: "up", connection: "primary" },
         cache: { status: "up" },
@@ -71,6 +95,7 @@ describe("HealthCheckService", () => {
 
     expect(await service.check()).toEqual({
       status: "degraded",
+      version: expect.any(String),
       info: {
         database: { status: "up" },
         search: { status: "degraded", message: "slow replica" },
@@ -93,6 +118,7 @@ describe("HealthCheckService", () => {
     expect(error).toBeInstanceOf(ServiceUnavailableException);
     expect((error as ServiceUnavailableException).getResponse()).toEqual({
       status: "error",
+      version: expect.any(String),
       info: { cache: { status: "up" } },
       error: { database: { status: "down", message: "unavailable" } },
       details: {
@@ -112,6 +138,7 @@ describe("HealthCheckService", () => {
     expect(error).toBeInstanceOf(ServiceUnavailableException);
     expect((error as ServiceUnavailableException).getResponse()).toEqual({
       status: "error",
+      version: expect.any(String),
       info: {},
       error: { redis: { status: "down", message: "primary down" } },
       details: { redis: { status: "down", message: "primary down" } },
@@ -150,6 +177,7 @@ describe("HealthCheckService", () => {
     expect(error).toBeInstanceOf(ServiceUnavailableException);
     expect((error as ServiceUnavailableException).getResponse()).toEqual({
       status: "shutting_down",
+      version: expect.any(String),
       info: { database: { status: "up" } },
       error: {},
       details: { database: { status: "up" } },
@@ -160,6 +188,7 @@ describe("HealthCheckService", () => {
     expect(await service.check([() => ({ direct: { status: "up" } })])).toEqual(
       {
         status: "ok",
+        version: expect.any(String),
         info: { direct: { status: "up" } },
         error: {},
         details: { direct: { status: "up" } },
