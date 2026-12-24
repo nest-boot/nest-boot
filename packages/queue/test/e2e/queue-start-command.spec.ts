@@ -11,7 +11,7 @@ let emails: InstanceType<typeof BullmqQueue>;
 const children: ChildProcessWithoutNullStreams[] = [];
 
 beforeEach(async () => {
-  fixture = await createRedisFixture();
+  fixture = await createRedisFixture({ multiProcess: true });
   reports = new BullmqQueue("reports", fixture.options);
   emails = new BullmqQueue("emails", fixture.options);
 });

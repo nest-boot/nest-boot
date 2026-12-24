@@ -1,4 +1,9 @@
-import { RedisModule } from "@nest-boot/redis";
+import { ConfigService } from "@nest-boot/config";
+import {
+  RedisModule,
+  type ResolvedRedisConnection,
+  resolveRedisUrl,
+} from "@nest-boot/redis";
 import { Test } from "@nestjs/testing";
 import { Redis } from "ioredis";
 
@@ -7,20 +12,17 @@ import { RedisGraphQLRateLimitDriver } from "../../src/drivers/redis-graphql-rat
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { GraphQLRateLimitPlugin } from "../../src/graphql-rate-limit.plugin.js";
 
-const redisUrl = process.env.REDIS_URL;
-const describeWithRedis = redisUrl ? describe : describe.skip;
+const redisUrl = ConfigService.get("REDIS_URL", "memory://");
 
-describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
+describe("RedisGraphQLRateLimitDriver integration", () => {
   const key = `graphql-rate-limit:test:${String(process.pid)}`;
+  let connection: ResolvedRedisConnection;
   let redis: Redis;
   let driver: RedisGraphQLRateLimitDriver;
 
-  beforeAll(() => {
-    if (!redisUrl) {
-      throw new Error("REDIS_URL is required for Redis integration tests");
-    }
-
-    redis = new Redis(redisUrl);
+  beforeAll(async () => {
+    connection = await resolveRedisUrl(redisUrl);
+    redis = new Redis(connection);
     driver = new RedisGraphQLRateLimitDriver(redis);
   });
 
@@ -31,6 +33,9 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
   afterAll(async () => {
     await redis.del(key);
     await driver.close();
+    if ("close" in connection && typeof connection.close === "function") {
+      await connection.close();
+    }
   });
 
   it("settles an existing fractional bucket at its last reported whole balance", async () => {
@@ -101,6 +106,7 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
   });
 
   it("shares RedisModule's connection and lets only RedisModule close it", async () => {
+    vi.stubEnv("REDIS_URL", redisUrl);
     const moduleRef = await Test.createTestingModule({
       imports: [RedisModule, GraphQLRateLimitModule],
     })
@@ -131,6 +137,7 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
     } finally {
       await sharedRedis.del(sharedKey);
       await moduleRef.close();
+      vi.unstubAllEnvs();
     }
 
     expect(quit).toHaveBeenCalledTimes(1);

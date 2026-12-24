@@ -9,7 +9,7 @@ pnpm add -D vite@^8.3.8
 
 ## Module Registration
 
-`QueueModule` reads `REDIS_URL` and `QUEUE_PREFIX` from configuration. Override shared options at startup.
+`QueueModule` reads `REDIS_URL` and `QUEUE_PREFIX` from configuration. Override shared options (including `url` or `connection`) at startup. For in-process tests without an external Redis server, install `js-redis-server` as a dev dependency, set `REDIS_URL=memory://` (or `QueueModule.forRoot({ url: "memory://" })`), and start consumers in-process via `await app.get(QueueManager).start()`. Separate OS worker processes (`nb queue start`) require a network `redis://` URL.
 
 ```ts
 // src/app/notification/notification.module.ts
