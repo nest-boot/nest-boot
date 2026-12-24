@@ -1,5 +1,5 @@
-import { expandIpv6Groups } from "./expand-ipv-6-groups.util.js";
-import { isDisallowedIpv4 } from "./is-disallowed-ipv-4.util.js";
+import { expandIpv6Groups } from "./expand-ipv6-groups.util.js";
+import { isDisallowedIpv4 } from "./is-disallowed-ipv4.util.js";
 
 /**
  * Checks whether an IPv6 address falls inside loopback, unique-local, link-local, site-local, multicast, NAT64, 6to4, Teredo, or mapped-private blocks.

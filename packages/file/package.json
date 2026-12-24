@@ -79,9 +79,12 @@
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "catalog:dev",
     "eslint": "catalog:dev",
-    "fast-check": "^5.0.1",
     "express": "^5.3.0",
+    "fast-check": "^5.0.1",
+    "fauxqs": "catalog:dev",
     "graphql": "catalog:dev",
+    "ioredis": "^5.8.0",
+    "js-redis-server": "catalog:dev",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "supertest": "^7.2.2",
@@ -104,8 +107,14 @@
     "@nest-boot/validator": "workspace:^",
     "@nestjs/common": "catalog:peer",
     "@nestjs/core": "catalog:peer",
+    "fauxqs": "catalog:peer",
     "reflect-metadata": "catalog:peer",
     "zod": "catalog:peer"
+  },
+  "peerDependenciesMeta": {
+    "fauxqs": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public"

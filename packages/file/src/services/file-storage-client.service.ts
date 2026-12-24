@@ -24,14 +24,14 @@ import {
 } from "../file-upload-limits.constants.js";
 import type { CompiledSsrfPolicy } from "../interfaces/compiled-ssrf-policy.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
-import type { FileS3Options } from "../interfaces/file-s-3-options.interface.js";
+import type { FileS3Options } from "../interfaces/file-s3-options.interface.js";
 import type { FileUploadLimit } from "../interfaces/file-upload-limit.interface.js";
 import type { PresignGetObjectOptions } from "../interfaces/presign-get-object-options.interface.js";
 import type { UploadFileOptions } from "../interfaces/upload-file-options.interface.js";
 import type { FileData } from "../types/file-data.type.js";
 import { asError } from "../utils/as-error.util.js";
 import { compileSsrfPolicy } from "../utils/compile-ssrf-policy.util.js";
-import { createS3ClientConfig } from "../utils/create-s-3-client-config.util.js";
+import { createS3ClientConfig } from "../utils/create-s3-client-config.util.js";
 import { destroyReadableSafely } from "../utils/destroy-readable-safely.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { linkedAbortController } from "../utils/linked-abort-controller.util.js";
@@ -40,7 +40,7 @@ import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { normalizeStoragePath } from "../utils/normalize-storage-path.util.js";
 import { parseFileSize } from "../utils/parse-file-size.util.js";
 import { raceWithAbortSignal } from "../utils/race-with-abort-signal.util.js";
-import { resolveS3PrefixBaseUrl } from "../utils/resolve-s-3-prefix-base-url.util.js";
+import { resolveS3PrefixBaseUrl } from "../utils/resolve-s3-prefix-base-url.util.js";
 import { resolveSafeContentDisposition } from "../utils/resolve-safe-content-disposition.util.js";
 import { uploadBody } from "../utils/upload-body.util.js";
 

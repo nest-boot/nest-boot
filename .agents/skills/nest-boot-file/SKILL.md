@@ -7,7 +7,7 @@ description: Manage database-backed user and workspace files, staged direct-to-S
 
 ## Configure ownership
 
-Configure `FileModule` once. Pass `fileRedirectController` and `temporaryFileUploadResolver` at registration time because Nest scans their decorators before `useFactory` runs. Resolve storage, redirect, upload and queue options in the factory.
+Configure `FileModule` once. Pass `fileRedirectController` and `temporaryFileUploadResolver` at registration time because Nest scans their decorators before `useFactory` runs. Resolve storage, redirect, upload and queue options in the factory. When `NODE_ENV=testing` (`ConfigService.isTesting`) and no S3 endpoint is configured, `FileModule` automatically starts an isolated loopback `fauxqs` S3 server (`pnpm add -D fauxqs`, defaulting `bucket`, `accessKeyId`, and `secretAccessKey` to `"testing"`) and closes it on shutdown.
 
 Register concrete reference entities in the domain with `FileModule.forFeature([DocumentFile])`. This re-exports the scoped service. Service-only consumers import the static scope module.
 

@@ -10,7 +10,7 @@ import type { MatchedTemporarySource } from "../interfaces/matched-temporary-sou
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
 import { formatUtcDate } from "../utils/format-utc-date.util.js";
-import { isS3NotFoundError } from "../utils/is-s-3-not-found-error.util.js";
+import { isS3NotFoundError } from "../utils/is-s3-not-found-error.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
 import { normalizeMimeType } from "../utils/normalize-mime-type.util.js";
 import { resolveExternalContentType } from "../utils/resolve-external-content-type.util.js";

@@ -13,6 +13,7 @@ import {
 import { EntityManager as CoreEntityManager } from "@mikro-orm/core";
 import { type EntityManager, MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { AuthAbility, User, Workspace } from "@nest-boot/auth";
+import { ConfigService } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
 import {
   BaseJob,
@@ -29,7 +30,11 @@ import { type INestApplication, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import { z } from "zod";
 
-import { STORAGE_TOKEN_META_KEY } from "../../src/file.constants.js";
+import {
+  MODULE_OPTIONS_TOKEN,
+  OWNED_TESTING_S3_SERVER,
+  STORAGE_TOKEN_META_KEY,
+} from "../../src/file.constants.js";
 import {
   File,
   FileModule,
@@ -39,32 +44,10 @@ import {
   WorkspaceFileService,
 } from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
+import { FileStorageClientService } from "../../src/services/file-storage-client.service.js";
 
-const requiredS3Env = [
-  "S3_ACCESS_KEY_ID",
-  "S3_BUCKET",
-  "S3_ENDPOINT_URL",
-  "S3_SECRET_ACCESS_KEY",
-];
-const describeIfS3Configured = requiredS3Env.every((name) => process.env[name])
-  ? describe
-  : describe.skip;
 const testRoot = `storage-e2e/${randomUUID()}`;
-const testBucket = process.env.S3_BUCKET ?? "test-bucket";
-
-/**
- * Returns bucket configured for storage integration tests.
- * @returns Bucket configured for storage integration tests.
- */
-function getS3Bucket(): string {
-  const bucket = process.env.S3_BUCKET;
-  if (!bucket) {
-    throw new Error(
-      "S3 environment variables are required for this test suite",
-    );
-  }
-  return bucket;
-}
+const testBucket = ConfigService.get("S3_BUCKET") ?? "test-bucket";
 
 @Queue("server-upload")
 class ServerUploadQueue extends BaseQueue {
@@ -124,13 +107,16 @@ class FeatureModule {}
 })
 class AppModule {}
 
-describeIfS3Configured("FileModule - e2e", () => {
+describe("FileModule - e2e", () => {
   let moduleRef: TestingModule | undefined;
   let app: INestApplication;
   let storage: FileStorageService;
   let files: WorkspaceFileService;
   let em: EntityManager;
   let workspace: Workspace;
+  let client: S3Client | undefined;
+  let activeBucket = testBucket;
+  let usesOwnedTestingS3 = false;
   const asFileCreator = <T>(
     run: () => Promise<T>,
     ability = new AuthAbility([{ action: "create", subject: WorkspaceFile }]),
@@ -155,14 +141,20 @@ describeIfS3Configured("FileModule - e2e", () => {
     );
   const importUrl = (originalSource: string) =>
     asFileCreator(() => files.importWorkspaceFile({ originalSource }));
-  const client = createSetupClient();
+  const requireClient = (): S3Client => {
+    if (!client) {
+      throw new Error("S3 client was not initialized");
+    }
+    return client;
+  };
   const object = (key: string) => ({
-    Bucket: getSetupBucket(),
+    Bucket: activeBucket,
     Key: `${testRoot}/${key}`,
   });
 
   beforeAll(async () => {
-    await ensureBucketExists(client, getSetupBucket());
+    vi.stubEnv("REDIS_URL", ConfigService.get("REDIS_URL", "memory://"));
+    vi.stubEnv("NODE_ENV", "testing");
 
     moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -171,6 +163,15 @@ describeIfS3Configured("FileModule - e2e", () => {
     try {
       app = moduleRef.createNestApplication();
       await app.init();
+      const resolvedOptions =
+        app.get<Record<PropertyKey, unknown>>(MODULE_OPTIONS_TOKEN);
+      usesOwnedTestingS3 = Boolean(resolvedOptions[OWNED_TESTING_S3_SERVER]);
+      const storageClient = app.get(FileStorageClientService);
+      client = storageClient.internalClient;
+      activeBucket = storageClient.internalClientBucket;
+      if (!usesOwnedTestingS3) {
+        await ensureBucketExists(client, activeBucket);
+      }
       storage = app.get(FileStorageService);
       files = app.get(WorkspaceFileService);
       const orm = app.get(MikroORM);
@@ -194,26 +195,28 @@ describeIfS3Configured("FileModule - e2e", () => {
 
   afterAll(async () => {
     try {
-      const { Contents } = await client.send(
-        new ListObjectsV2Command({
-          Bucket: getSetupBucket(),
-          Prefix: `${testRoot}/`,
-        }),
-      );
-      const keys = (Contents ?? []).flatMap(({ Key }) =>
-        Key ? [{ Key }] : [],
-      );
-      if (keys.length) {
-        await client.send(
-          new DeleteObjectsCommand({
-            Bucket: getSetupBucket(),
-            Delete: { Objects: keys },
+      if (client && !usesOwnedTestingS3) {
+        const { Contents } = await client.send(
+          new ListObjectsV2Command({
+            Bucket: activeBucket,
+            Prefix: `${testRoot}/`,
           }),
         );
+        const keys = (Contents ?? []).flatMap(({ Key }) =>
+          Key ? [{ Key }] : [],
+        );
+        if (keys.length) {
+          await client.send(
+            new DeleteObjectsCommand({
+              Bucket: activeBucket,
+              Delete: { Objects: keys },
+            }),
+          );
+        }
       }
     } finally {
-      client.destroy();
       await ((app as INestApplication | undefined) ?? moduleRef)?.close();
+      vi.unstubAllEnvs();
     }
   }, 60_000);
 
@@ -240,7 +243,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     expect(file.filename).toBe("report.txt");
     expect(permanentKey.endsWith(`/${file.id}.report.txt`)).toBe(true);
     expect(permanentKey).toMatch(/^files\/\d{4}\/\d{2}\/\d{2}\/.+\.txt$/);
-    const stored = await client.send(
+    const stored = await requireClient().send(
       new GetObjectCommand(object(permanentKey)),
     );
     expect(await stored.Body?.transformToString()).toBe("permanent report");
@@ -290,11 +293,11 @@ describeIfS3Configured("FileModule - e2e", () => {
     expect(permanentKey).toMatch(/^files\/\d{4}\/\d{2}\/\d{2}\/.+\.txt$/);
     expect(secondPermanentKey).not.toBe(permanentKey);
     await expect(
-      client.send(new HeadObjectCommand(object(relativeTmpKey))),
+      requireClient().send(new HeadObjectCommand(object(relativeTmpKey))),
     ).resolves.toMatchObject({
       ContentLength: 12,
     });
-    const permanentStat = await client.send(
+    const permanentStat = await requireClient().send(
       new HeadObjectCommand(object(permanentKey)),
     );
     expect(permanentStat).toMatchObject({
@@ -304,7 +307,7 @@ describeIfS3Configured("FileModule - e2e", () => {
     expect(permanentStat.Metadata).not.toHaveProperty(STORAGE_TOKEN_META_KEY);
     await expect(
       (
-        await client.send(new GetObjectCommand(object(permanentKey)))
+        await requireClient().send(new GetObjectCommand(object(permanentKey)))
       ).Body?.transformToString(),
     ).resolves.toBe("hello staged");
 
@@ -342,7 +345,7 @@ describeIfS3Configured("FileModule - e2e", () => {
       expect(key).toMatch(/^files\/\d{4}\/\d{2}\/\d{2}\/.+\.png$/);
       await expect(
         (
-          await client.send(new GetObjectCommand(object(key)))
+          await requireClient().send(new GetObjectCommand(object(key)))
         ).Body?.transformToString(),
       ).resolves.toBe("remote-png-data");
 
@@ -430,52 +433,4 @@ async function ensureBucketExists(
       throw error;
     }
   }
-}
-
-/**
- * Returns S3 client used to prepare integration test resources.
- * @returns S3 client used to prepare integration test resources.
- */
-function createSetupClient(): S3Client {
-  const bucketEndpoint =
-    process.env.S3_BUCKET_ENDPOINT?.toLowerCase() === "true";
-
-  return new S3Client({
-    ...(bucketEndpoint ? { bucketEndpoint: true } : {}),
-    credentials: {
-      accessKeyId: requiredStorageEnv("S3_ACCESS_KEY_ID"),
-      secretAccessKey: requiredStorageEnv("S3_SECRET_ACCESS_KEY"),
-    },
-    endpoint: process.env.S3_ENDPOINT_URL,
-    ...(bucketEndpoint
-      ? {}
-      : {
-          forcePathStyle:
-            process.env.S3_FORCE_PATH_STYLE?.toLowerCase() === "true",
-        }),
-    region: process.env.S3_REGION ?? "us-east-1",
-  });
-}
-
-/**
- * Returns bucket name or bucket endpoint used by setup operations.
- * @returns Bucket name or bucket endpoint used by setup operations.
- */
-function getSetupBucket(): string {
-  return process.env.S3_BUCKET_ENDPOINT?.toLowerCase() === "true"
-    ? requiredStorageEnv("S3_ENDPOINT_URL")
-    : getS3Bucket();
-}
-
-/**
- * Returns non-empty value of the required storage setting.
- * @param name - Name used to identify the resource.
- * @returns Non-empty value of the required storage setting.
- */
-function requiredStorageEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} is required for this test suite`);
-  }
-  return value;
 }

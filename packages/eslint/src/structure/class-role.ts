@@ -3,13 +3,14 @@ import {
   type TSESLint,
   type TSESTree,
 } from "@typescript-eslint/utils";
-import { kebabCase, upperFirst } from "lodash-es";
+import { upperFirst } from "lodash-es";
 
 import {
   hasImportedDecorator,
   importedReferenceName,
 } from "./imported-reference.js";
 import { mastraDirectories } from "./role-directories.js";
+import { toKebabCase } from "./to-kebab-case.js";
 
 const mastraRolesByBase = new Map(
   Object.keys(mastraDirectories).map((role) => [
@@ -111,7 +112,7 @@ export function classRole(
       return mastraRole;
     }
   }
-  if (fileRole === "entity" && filename === kebabCase(name) + ".entity.ts") {
+  if (fileRole === "entity" && filename === toKebabCase(name) + ".entity.ts") {
     return "entity";
   }
   if (decorated(graphql, "ArgsType")) {

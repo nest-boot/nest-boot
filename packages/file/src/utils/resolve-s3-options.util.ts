@@ -1,6 +1,6 @@
 import type { ConfigService } from "@nest-boot/config";
 
-import type { FileS3Options } from "../interfaces/file-s-3-options.interface.js";
+import type { FileS3Options } from "../interfaces/file-s3-options.interface.js";
 import { parseBoolean } from "./parse-boolean.util.js";
 
 /**

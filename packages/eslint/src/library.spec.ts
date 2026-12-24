@@ -79,6 +79,14 @@ describe("library source layout", () => {
       "const trim = (id: string) => id.trim(); export function formatId(id: string) { return trim(id); }",
     ],
     [
+      "src/domain/utils/start-testing-s3-server.util.ts",
+      "export function startTestingS3Server() {}",
+    ],
+    [
+      "src/domain/interfaces/file-s3-options.interface.ts",
+      "export interface FileS3Options {}",
+    ],
+    [
       "src/domain/decorators/object-type.decorator.ts",
       "export function ObjectType() { return (target: object) => target; }",
     ],
@@ -267,6 +275,11 @@ describe("library source layout", () => {
     [
       "src/domain/services/wrong.service.ts",
       "export class CatalogService {}",
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/utils/start-testing-s-3-server.util.ts",
+      "export function startTestingS3Server() {}",
       "library-structure/declarations",
     ],
     [

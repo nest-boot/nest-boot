@@ -1,7 +1,7 @@
 import type { QueueOptions } from "@nest-boot/queue";
 
 import type { FileRedirectOptions } from "./file-redirect-options.interface.js";
-import type { FileS3Options } from "./file-s-3-options.interface.js";
+import type { FileS3Options } from "./file-s3-options.interface.js";
 import type { FileUploadOptions } from "./file-upload-options.interface.js";
 
 /** Runtime configuration for database-backed files, uploads, and signed file redirects. */

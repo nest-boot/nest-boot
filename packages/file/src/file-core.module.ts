@@ -6,7 +6,12 @@ import { JwtModule } from "@nest-boot/jwt";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
-import { Module } from "@nestjs/common";
+import {
+  Inject,
+  Module,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import { FileStatus } from "./enums/file-status.enum.js";
@@ -15,6 +20,7 @@ import {
   FILE_ATTACHMENT_ENTITIES,
   MODULE_OPTIONS_TOKEN,
 } from "./file.constants.js";
+import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
 import { ImportFileJob } from "./jobs/import-file.job.js";
 import { ImportFileProcessor } from "./processors/import-file.processor.js";
 import { FileQueue } from "./queues/file.queue.js";
@@ -30,7 +36,9 @@ import { FileTemporaryUploadService } from "./services/file-temporary-upload.ser
 import { UserFileService } from "./services/user-file.service.js";
 import { WorkspaceFileService } from "./services/workspace-file.service.js";
 import type { FileAttachmentEntity } from "./types/file-attachment-entity.type.js";
+import { closeOwnedTestingS3Server } from "./utils/close-owned-testing-s3-server.util.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
+import { ensureOwnedTestingS3Server } from "./utils/ensure-owned-testing-s3-server.util.js";
 import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 
 /** Singleton core module hosting file storage, link signing, lifecycle, database mappings, and background workers. */
@@ -90,4 +98,23 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
   ],
   exports: [FileService, FileStorageService, FileLinkService],
 })
-export class FileCoreModule {}
+export class FileCoreModule implements OnModuleInit, OnApplicationShutdown {
+  /**
+   * Creates a FileCoreModule instance.
+   * @param options - Resolved file module options.
+   */
+  constructor(
+    @Inject(MODULE_OPTIONS_TOKEN)
+    private readonly options: FileModuleOptions,
+  ) {}
+
+  /** Starts any module-owned loopback testing S3 server after compilation succeeds. */
+  async onModuleInit(): Promise<void> {
+    await ensureOwnedTestingS3Server(this.options);
+  }
+
+  /** Stops any module-owned testing S3 server on shutdown. */
+  async onApplicationShutdown(): Promise<void> {
+    await closeOwnedTestingS3Server(this.options);
+  }
+}
