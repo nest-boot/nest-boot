@@ -690,7 +690,10 @@ Service results and GraphQL, but are no longer blocked by database column grants
 A full rollback drops the generated tables and their trigger functions. The
 initialization migration preserves the shared request roles and grants on rollback.
 Request roles are shared across the PostgreSQL cluster; existing role settings
-are preserved. If the application connects as a different role from the migration
+are preserved. For a migration account without `CREATEROLE` or `ADMIN OPTION`,
+have an administrator create any missing request roles with `NOLOGIN NOINHERIT`
+and grant both roles to the migration account before running `migration up`.
+If the application connects as a different role from the migration
 role, grant it membership in `anonymous` and `authenticated` separately.
 
 ```bash

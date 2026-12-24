@@ -26,7 +26,7 @@ description: Build and maintain NestJS persistence layers with @nest-boot/databa
 
 For [v8 migrations](references/migrations.md), inject repository classes in plain services. The public API dropped `EntityService`, `@InjectRepository`, `getRepositoryToken`, `getDatabaseConfig` and `withAuthDatabaseConfig`. Configure `AppModule` directly and remove `mikro-orm.config.ts`.
 
-Replace `@mikro-orm/cli` with `nb database migration` commands. Start with `CommandFactory.run(AppModule)` and run `nb database migration init` before importing the first index. Register the generated migration index via `DatabaseModule.forFeature({ migrations })` in the CLI only. Discovery uses registrations, so verify new entities appear in the generated migration.
+Replace `@mikro-orm/cli` with `nb database migration` commands. Start with `CommandFactory.run(AppModule)` and run `nb database migration init` before importing the first index. For a non-admin schema owner, provision both request roles and grant access to them before `migration up`. Register the generated migration index via `DatabaseModule.forFeature({ migrations })` in the CLI only. Discovery uses registrations, so verify new entities appear in the generated migration.
 
 ## References
 

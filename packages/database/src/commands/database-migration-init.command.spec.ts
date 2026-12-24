@@ -125,9 +125,8 @@ describe("DatabaseMigrationInitCommand", () => {
     expect(content).toContain(
       "grant usage on schema %I to anonymous, authenticated",
     );
-    expect(getOutput()).toContain(
-      "grant anonymous, authenticated to current_user;",
-    );
+    expect(getOutput()).toContain("grant anonymous to current_user;");
+    expect(getOutput()).toContain("grant authenticated to current_user;");
     expect(getOutput()).toContain("Created Migration00000000000000.ts\n");
   });
 

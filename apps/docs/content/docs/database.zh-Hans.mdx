@@ -469,7 +469,15 @@ MikroORM 7.2 与 `@nest-boot/database` 支持直接在实体上声明原生 Post
 pnpm exec nb database migration init
 ```
 
-该命令生成 `Migration00000000000000`，负责创建 `anonymous` 与 `authenticated` 两个 `NOLOGIN NOINHERIT` 角色、将其授予迁移连接账号，并为 `public` Schema 下的表和序列设置 `ALTER DEFAULT PRIVILEGES`。
+生成的 `Migration00000000000000` 会创建缺少的 `NOLOGIN NOINHERIT` 请求角色，补齐角色授权，并为目标 Schema 中今后创建的表、函数和序列设置默认权限。
+
+如果迁移账号没有 `CREATEROLE` 或无法授予角色，请让管理员在首次 `migration up` 前执行以下 SQL。已存在的角色跳过对应的 `CREATE ROLE`，并将 `app_migrator` 替换为执行迁移的 Schema 所有者。
+
+```sql
+CREATE ROLE anonymous NOLOGIN NOINHERIT;
+CREATE ROLE authenticated NOLOGIN NOINHERIT;
+GRANT anonymous, authenticated TO app_migrator;
+```
 
 ### 2. 初始数据库会话
 

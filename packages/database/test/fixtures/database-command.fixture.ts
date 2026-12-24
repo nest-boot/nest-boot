@@ -63,6 +63,7 @@ const protectedRecord = new EntitySchema({
 });
 
 interface FixtureOptions {
+  username?: string;
   includeTenantEntity?: boolean;
   includeProtectedEntity?: boolean;
 }
@@ -87,6 +88,7 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
     imports: [
       DatabaseModule.forRoot({
         driver: PgliteDriver,
+        driverOptions: { username: options.username },
         dbName,
         entities: [
           record,

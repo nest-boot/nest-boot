@@ -55,6 +55,30 @@ describe("database migration commands", { timeout: 30000 }, () => {
     );
   });
 
+  it("reuses pre-granted request roles as a non-admin schema owner", async () => {
+    await app.close();
+    app = await databaseCommandFixture({ username: "migrator" });
+    await app.query("create role migrator login noinherit nocreaterole");
+    await app.query("create role anonymous nologin noinherit");
+    await app.query("create role authenticated nologin noinherit");
+    await app.query("grant anonymous, authenticated to migrator");
+    await app.query("alter schema public owner to migrator");
+
+    await app.succeed("database", "migration", "init");
+    await app.generateMigration();
+    await app.succeed("database", "migration", "up");
+    expect(
+      await app.query(
+        "select tableowner from pg_tables where schemaname = 'public' and tablename = 'command_record'",
+      ),
+    ).toEqual([{ tableowner: "migrator" }]);
+    for (const role of ["anonymous", "authenticated"]) {
+      expect(await app.query("select * from command_record", [], role)).toEqual(
+        [],
+      );
+    }
+  });
+
   it("provisions request roles and default privileges before RLS entity migrations and rolls back cleanly", async () => {
     await app.close();
     app = await databaseCommandFixture({ includeProtectedEntity: true });
