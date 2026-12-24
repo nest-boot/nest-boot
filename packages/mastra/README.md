@@ -5,9 +5,13 @@ NestJS-native [Mastra](https://mastra.ai/) integration for Nest Boot with depend
 ## Installation
 
 ```bash
-pnpm add @nest-boot/mastra @mastra/core @nest-boot/auth express zod
-# Optional: install `mastra` to enable embedded Mastra Studio at `/api/mastra/studio`
-pnpm add mastra
+pnpm add @nest-boot/mastra @mastra/core @mastra/nestjs @mastra/observability @nest-boot/auth express zod
+```
+
+For default storage, add `@mastra/pg` when `MASTRA_DATABASE_URL` or the fallback `DATABASE_URL` selects PostgreSQL. Add `@mastra/clickhouse` for `MASTRA_CLICKHOUSE_URL`. Passing custom `storage` skips both adapters. For embedded Studio, install the CLI assets and HTML helpers together.
+
+```bash
+pnpm add mastra @mastra/deployer
 ```
 
 ## Quick Start
@@ -40,7 +44,7 @@ buildAbility: ({ builder, permissions }) => {
 
 ## Workspace MCP
 
-Install [`@nest-boot/mastra-mcp`](https://github.com/nest-boot/nest-boot/tree/main/packages/mastra-mcp) to expose workspace tools over Streamable HTTP. Pass `MastraMcpModuleOptions` to `MastraMcpModule.forRoot()` or use `forRootAsync()` to inject selected instances. Both the module and `BaseAgent` accept instance arrays or synchronous or asynchronous callbacks returning arrays for `tools`, `agents` and `workflows`. They share the same ID indexing and duplicate checks. The adapter uses `createAuthorizedMastraResolver` to require explicit authorization on every request.
+Install [`@nest-boot/mastra-mcp`](https://github.com/nest-boot/nest-boot/tree/main/packages/mastra-mcp) and its peer `@mastra/mcp` to expose workspace tools over Streamable HTTP. Pass `MastraMcpModuleOptions` to `MastraMcpModule.forRoot()` or use `forRootAsync()` to inject selected instances. Both the module and `BaseAgent` accept instance arrays or synchronous or asynchronous callbacks returning arrays for `tools`, `agents` and `workflows`. They share the same ID indexing and duplicate checks. The adapter uses `createAuthorizedMastraResolver` to require explicit authorization on every request.
 
 ## Base Classes
 

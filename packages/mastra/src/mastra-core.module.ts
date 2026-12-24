@@ -22,8 +22,8 @@ import { extractMastraCoreConfig } from "./utils/extract-mastra-core-config.util
     {
       provide: Mastra,
       inject: [MODULE_OPTIONS_TOKEN, ConfigService],
-      useFactory: (options: MastraModuleOptions, config: ConfigService) =>
-        new Mastra(extractMastraCoreConfig(options, config)),
+      useFactory: async (options: MastraModuleOptions, config: ConfigService) =>
+        new Mastra(await extractMastraCoreConfig(options, config)),
     },
     { provide: MASTRA, useExisting: Mastra },
     MastraManager,

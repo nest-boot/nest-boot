@@ -4,10 +4,10 @@ import { createConfigStub } from "../../../config/test/fixtures/create-config-st
 import { extractMastraCoreConfig } from "./extract-mastra-core-config.util.js";
 
 describe("extractMastraCoreConfig", () => {
-  it("initializes default observability and UUIDv7 IDs", () => {
+  it("initializes default observability and UUIDv7 IDs", async () => {
     const configService = createConfigStub({});
 
-    const coreConfig = extractMastraCoreConfig({}, configService);
+    const coreConfig = await extractMastraCoreConfig({}, configService);
 
     expect(coreConfig).not.toHaveProperty("storage");
     expect(coreConfig.observability).toBeDefined();
@@ -23,11 +23,11 @@ describe("extractMastraCoreConfig", () => {
     expect(firstId).not.toBe(secondId);
   });
 
-  it("preserves an explicit idGenerator option over the default UUIDv7 generator", () => {
+  it("preserves an explicit idGenerator option over the default UUIDv7 generator", async () => {
     const configService = createConfigStub({});
     const customIdGenerator = vi.fn(() => "custom-id");
 
-    const coreConfig = extractMastraCoreConfig(
+    const coreConfig = await extractMastraCoreConfig(
       { idGenerator: customIdGenerator },
       configService,
     );

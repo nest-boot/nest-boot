@@ -8,8 +8,16 @@ description: "NestJS-native Mastra agents, tools, workflows, CASL capability fil
 ## Installation
 
 ```bash
-pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-context @nest-boot/validator @mastra/core @mastra/ai-sdk ai express zod
+pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-context @nest-boot/validator @mastra/core @mastra/nestjs @mastra/observability @mastra/ai-sdk ai express zod
 ```
+
+When upgrading, install `@mastra/core`, `@mastra/nestjs` and `@mastra/observability` in the application, even for headless use. Default observability remains enabled. Add only the adapters you use.
+
+- Run `pnpm add @mastra/pg` if `MASTRA_DATABASE_URL` or the fallback `DATABASE_URL` selects PostgreSQL.
+- Run `pnpm add @mastra/clickhouse` if you configure `MASTRA_CLICKHOUSE_URL`.
+- Run `pnpm add mastra @mastra/deployer` for embedded Studio. The `mastra` CLI package provides its static assets.
+
+Supplying your own `storage` bypasses both automatic storage adapters.
 
 ## Configuring `MastraModule`
 
@@ -22,7 +30,7 @@ When `idGenerator`, `storage`, and `observability` are omitted from `MastraModul
 - **Default UUIDv7 `idGenerator`**: Generates time-ordered UUIDv7 identifiers (`() => uuidv7()`) by default unless overridden via `MastraModule.forRoot({ idGenerator })`.
 - **PostgreSQL Storage (`"mastra"` schema)**: Resolves `MASTRA_DATABASE_URL ?? DATABASE_URL` and initializes `@mastra/pg` `PostgresStore` under `schemaName: "mastra"` (`@nest-boot/database` ignores the `"mastra"` schema during MikroORM schema diffs so migrations never drop Mastra's internal tables).
 - **ClickHouse Observability**: When `MASTRA_CLICKHOUSE_URL` is configured, combines `PostgresStore` and `ObservabilityStorageClickhouseVNext` inside a `MastraCompositeStore`, exporting traces through `MastraStorageExporter` with `SensitiveDataFilter` redaction enabled by default.
-- **Mastra HTTP API and Studio** — Register `MastraServerModule.forRoot()` to expose the API at `/api/mastra` and the Studio UI at `/api/mastra/studio`. Both the API and Studio require `manage` on `Mastra` by default. Install the optional `mastra` package for the UI, or pass `studio: false` to serve only the API.
+- **Mastra HTTP API and Studio** — Register `MastraServerModule.forRoot()` to expose the API at `/api/mastra` and the Studio UI at `/api/mastra/studio`. Both the API and Studio require `manage` on `Mastra` by default. Pass `studio: false` to serve only the API.
 
 ```ts title="src/app/app.module.ts"
 import { MastraServerModule } from "@nest-boot/mastra";
@@ -36,10 +44,10 @@ export class AppModule {}
 
 ## Workspace MCP
 
-Install `@nest-boot/mastra-mcp` in the application. It includes `@mastra/mcp` and provides a singleton `MastraMcpServerFactory` that creates a native [MCPServer](https://mastra.ai/reference/tools/mcp-server) per authorized request.
+Install `@nest-boot/mastra-mcp` and its required peer `@mastra/mcp`. The adapter provides a singleton `MastraMcpServerFactory` that creates a native [MCPServer](https://mastra.ai/reference/tools/mcp-server) per authorized request.
 
 ```bash
-pnpm add @nest-boot/mastra-mcp
+pnpm add @nest-boot/mastra-mcp @mastra/mcp
 ```
 
 ```ts title="src/app/app.module.ts"
