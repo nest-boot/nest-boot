@@ -279,6 +279,7 @@ export class BillingService {
         customerEmail: member?.email ?? undefined,
         successUrl: input.successUrl ?? undefined,
         cancelUrl: input.cancelUrl ?? undefined,
+        promotionCode: input.promotionCode ?? undefined,
         allowPromotionCodes: input.allowPromotionCodes ?? undefined,
         createdBy: member ?? null,
       });
@@ -310,6 +311,7 @@ export class BillingService {
         customerEmail: member?.email ?? undefined,
         successUrl: input.successUrl ?? undefined,
         cancelUrl: input.cancelUrl ?? undefined,
+        promotionCode: input.promotionCode ?? undefined,
         allowPromotionCodes: input.allowPromotionCodes ?? undefined,
         createdBy: member ?? null,
       });
@@ -341,6 +343,7 @@ export class BillingService {
         customerEmail: member?.email ?? undefined,
         successUrl: input.successUrl ?? undefined,
         cancelUrl: input.cancelUrl ?? undefined,
+        promotionCode: input.promotionCode ?? undefined,
         allowPromotionCodes: input.allowPromotionCodes ?? undefined,
         createdBy: member ?? null,
       });
@@ -396,6 +399,8 @@ export class BillingService {
         name: input.name ?? undefined,
         customerEmail: member?.email ?? undefined,
         returnUrl: input.returnUrl ?? undefined,
+        promotionCode: input.promotionCode ?? undefined,
+        allowPromotionCodes: input.allowPromotionCodes ?? undefined,
       });
 
     return {

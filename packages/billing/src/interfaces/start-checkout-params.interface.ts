@@ -14,6 +14,10 @@ export interface StartCheckoutParams {
   readonly successUrl?: string;
   /** Redirect URL when checkout is canceled. */
   readonly cancelUrl?: string;
+  /** Optional trial period override in days (`0` suppresses trial on a trial-enabled plan; `undefined` uses `plan.trialDays`). */
+  readonly trialDays?: number;
+  /** Optional readable promotion code string (such as `"LAUNCH50"`) pre-applied to checkout. */
+  readonly promotionCode?: string;
   /** Whether to show promotion/coupon code input on checkout. */
   readonly allowPromotionCodes?: boolean;
   /** Optional initiating workspace member for audit attribution. */

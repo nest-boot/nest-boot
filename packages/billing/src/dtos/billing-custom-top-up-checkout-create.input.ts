@@ -38,6 +38,14 @@ export class BillingCustomTopUpCheckoutCreateInput {
   @ZodField((z) => z.url().nullish())
   cancelUrl?: string | null;
 
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Optional readable promotion code (such as `LAUNCH50`) to pre-apply on the hosted checkout session.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(128).nullish())
+  promotionCode?: string | null;
+
   @Field(() => Boolean, {
     nullable: true,
     description:

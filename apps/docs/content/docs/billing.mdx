@@ -316,10 +316,10 @@ When `resolver` is enabled (the default), `BillingModule` registers resource-fir
   - `billingSubscriptions`, `billingSubscriptionsCount`, `billingOrders`, `billingOrdersCount`, `billingCreditGrants`, `billingCreditGrantsCount`, `billingCreditTransactions`, `billingCreditTransactionsCount`
   - Nested `LATERAL`-batched (`findByParent` / `countByParent`) relations on `BillingOrder` (`creditGrants`, `creditGrantsCount`, `creditTransactions`, `creditTransactionsCount`), `BillingSubscription` (`creditGrants`, `creditGrantsCount`, `creditTransactions`, `creditTransactionsCount`), and `BillingCreditGrant` (`creditTransactions`, `creditTransactionsCount`)
 - **Mutations**:
-  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
+  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!` (supports `promotionCode` and `allowPromotionCodes` across drivers)
   - `billingTopUpCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
   - `billingCustomTopUpCheckoutCreate(input: BillingCustomTopUpCheckoutCreateInput!): BillingCheckoutSession!`
   - `billingPortalSessionCreate(input: BillingPortalSessionCreateInput): BillingPortalSession!`
-  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!`
+  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!` (supports `promotionCode` on plan upgrades/switches)
   - `billingSubscriptionCancel(input: BillingSubscriptionCancelInput): BillingSubscription!`
   - `billingSubscriptionResume(input: BillingSubscriptionResumeInput): BillingSubscription!`

@@ -638,10 +638,15 @@ describe("Billing HTTP Webhook & GraphQL CASL E2E", () => {
     ).toBe(true);
 
     const portalRes = await gql(
-      `mutation OpenPortal {
-        billingPortalSessionCreate { portalUrl }
+      `mutation OpenPortal($input: BillingPortalSessionCreateInput) {
+        billingPortalSessionCreate(input: $input) { portalUrl }
       }`,
-      {},
+      {
+        input: {
+          driver: "stripe",
+          returnUrl: "https://app.example.com/settings/billing",
+        },
+      },
       { cookies: ownerCookies, workspaceId },
     );
     expect(portalRes.body.errors).toBeUndefined();
@@ -650,10 +655,10 @@ describe("Billing HTTP Webhook & GraphQL CASL E2E", () => {
     );
 
     const cancelRes = await gql(
-      `mutation CancelSub {
-        billingSubscriptionCancel { id cancelAtPeriodEnd }
+      `mutation CancelSub($input: BillingSubscriptionCancelInput) {
+        billingSubscriptionCancel(input: $input) { id cancelAtPeriodEnd }
       }`,
-      {},
+      { input: { name: "default", immediate: false } },
       { cookies: ownerCookies, workspaceId },
     );
     expect(cancelRes.body.errors).toBeUndefined();
@@ -663,10 +668,10 @@ describe("Billing HTTP Webhook & GraphQL CASL E2E", () => {
     expect(driver.canceledIds).toContain("sub_http_1");
 
     const resumeRes = await gql(
-      `mutation ResumeSub {
-        billingSubscriptionResume { id cancelAtPeriodEnd }
+      `mutation ResumeSub($input: BillingSubscriptionResumeInput) {
+        billingSubscriptionResume(input: $input) { id cancelAtPeriodEnd }
       }`,
-      {},
+      { input: { name: "default" } },
       { cookies: ownerCookies, workspaceId },
     );
     expect(resumeRes.body.errors).toBeUndefined();
@@ -689,6 +694,8 @@ describe("Billing HTTP Webhook & GraphQL CASL E2E", () => {
         input: {
           targetPlanKey: "team_monthly",
           returnUrl: "https://app.example.com/settings/billing",
+          promotionCode: "UPGRADE20",
+          allowPromotionCodes: true,
         },
       },
       { cookies: ownerCookies, workspaceId },

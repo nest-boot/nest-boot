@@ -242,11 +242,11 @@ export class AiUsageService {
 
 - **Queries**: `billingPlans`, `billingTopUpPacks`, `billingWallet` (`creditBalance`, `availableBalance`, `formattedAvailableBalance`, `creditCode`, `creditScale`), `activeBillingSubscription(name)`, `billingSubscriptions`, `billingSubscriptionsCount`, `billingOrders`, `billingOrdersCount`, `billingCreditGrants`, `billingCreditGrantsCount`, `billingCreditTransactions`, `billingCreditTransactionsCount`, plus nested `findByParent` / `countByParent` connections on `BillingOrder` (`creditGrants*`, `creditTransactions*`), `BillingSubscription` (`creditGrants*`, `creditTransactions*`), and `BillingCreditGrant` (`creditTransactions*`).
 - **Mutations**:
-  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
+  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!` (pass readable `promotionCode`, such as `"LAUNCH50"`, or `allowPromotionCodes: true`; `StripeBillingDriver` resolves `promotionCode` to `promo_...` automatically and omits conflicting `allow_promotion_codes`)
   - `billingTopUpCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
   - `billingCustomTopUpCheckoutCreate(input: BillingCustomTopUpCheckoutCreateInput!): BillingCheckoutSession!`
   - `billingPortalSessionCreate(input: BillingPortalSessionCreateInput): BillingPortalSession!`
-  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!`
+  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!` (also supports `promotionCode`)
   - `billingSubscriptionCancel(input: BillingSubscriptionCancelInput): BillingSubscription!`
   - `billingSubscriptionResume(input: BillingSubscriptionResumeInput): BillingSubscription!`
 

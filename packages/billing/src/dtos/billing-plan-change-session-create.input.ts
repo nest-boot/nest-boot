@@ -37,4 +37,20 @@ export class BillingPlanChangeSessionCreateInput {
   })
   @ZodField((z) => z.url().nullish())
   returnUrl?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Optional readable promotion code (such as `UPGRADE20`) to apply to the target subscription plan.",
+  })
+  @ZodField((z) => z.string().trim().min(1).max(128).nullish())
+  promotionCode?: string | null;
+
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      "Optional flag enabling promotion code entry on the confirmation page (when supported by the driver).",
+  })
+  @ZodField((z) => z.boolean().nullish())
+  allowPromotionCodes?: boolean | null;
 }

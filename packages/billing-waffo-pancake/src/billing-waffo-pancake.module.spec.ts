@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 
 import { BillingDriver } from "@nest-boot/billing";
+import type { ConfigService } from "@nest-boot/config";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { WaffoPancake } from "@waffo/pancake-ts";
@@ -8,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { BillingWaffoPancakeModule } from "./billing-waffo-pancake.module.js";
 import { WaffoPancakeBillingDriver } from "./drivers/waffo-pancake-billing.driver.js";
+import { resolveBillingWaffoPancakeOptions } from "./utils/resolve-billing-waffo-pancake-options.util.js";
 
 const { privateKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -16,6 +18,12 @@ const { privateKey } = generateKeyPairSync("rsa", {
 });
 
 describe("BillingWaffoPancakeModule", () => {
+  it("validates missing merchant credentials in resolveBillingWaffoPancakeOptions", () => {
+    const emptyConfig = { get: () => undefined } as unknown as ConfigService;
+    expect(() =>
+      resolveBillingWaffoPancakeOptions(undefined, emptyConfig),
+    ).toThrow(/merchantId/);
+  });
   it("exposes a singleton BillingDriver discoverable via DiscoveryService when imported with forRoot({})", async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [

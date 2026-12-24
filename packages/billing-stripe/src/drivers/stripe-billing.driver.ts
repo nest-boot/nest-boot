@@ -23,6 +23,7 @@ import type { StripeBillingDriverOptions } from "../interfaces/stripe-billing-dr
 import type { StripeCustomAmountOptions } from "../interfaces/stripe-custom-amount-options.interface.js";
 import { normalizeStripeSubscription } from "../utils/normalize-stripe-subscription.util.js";
 import { normalizeStripeWebhookEvent } from "../utils/normalize-stripe-webhook-event.util.js";
+import { resolveStripePromotionCode } from "../utils/resolve-stripe-promotion-code.util.js";
 
 /**
  * Stripe payment gateway driver for `@nest-boot/billing`.
@@ -148,9 +149,20 @@ export class StripeBillingDriver extends BillingDriver {
           }),
       ...(params.successUrl ? { success_url: params.successUrl } : {}),
       ...(params.cancelUrl ? { cancel_url: params.cancelUrl } : {}),
-      ...(params.allowPromotionCodes !== undefined
-        ? { allow_promotion_codes: params.allowPromotionCodes }
-        : {}),
+      ...(params.promotionCode
+        ? {
+            discounts: [
+              {
+                promotion_code: await resolveStripePromotionCode(
+                  this.stripe,
+                  params.promotionCode,
+                ),
+              },
+            ],
+          }
+        : params.allowPromotionCodes !== undefined
+          ? { allow_promotion_codes: params.allowPromotionCodes }
+          : {}),
       ...(isSubscription
         ? {
             subscription_data: {
@@ -251,6 +263,10 @@ export class StripeBillingDriver extends BillingDriver {
       );
     }
 
+    const resolvedPromoId = params.promotionCode
+      ? await resolveStripePromotionCode(this.stripe, params.promotionCode)
+      : undefined;
+
     const session = await this.stripe.billingPortal.sessions.create({
       customer: customerId,
       ...(params.returnUrl ? { return_url: params.returnUrl } : {}),
@@ -264,6 +280,9 @@ export class StripeBillingDriver extends BillingDriver {
               price: params.targetExternalProductId,
             },
           ],
+          ...(resolvedPromoId
+            ? { discounts: [{ promotion_code: resolvedPromoId }] }
+            : {}),
         },
         ...(params.returnUrl
           ? {

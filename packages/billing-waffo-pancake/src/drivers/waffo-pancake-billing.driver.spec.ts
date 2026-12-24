@@ -122,6 +122,7 @@ describe("WaffoPancakeBillingDriver", () => {
       itemKey: "credits_1000",
       externalProductId: "PROD_credits1000",
       customerEmail: "founder@example.com",
+      promotionCode: "LAUNCH50",
       allowPromotionCodes: true,
       successUrl: "https://app.example.com/billing?done=1",
       metadata: {
@@ -138,6 +139,7 @@ describe("WaffoPancakeBillingDriver", () => {
         buyerIdentity: "ws_waffo_1",
         buyerEmail: "founder@example.com",
         orderMerchantExternalId: "ord_waffo_1",
+        promotionCode: "LAUNCH50",
         allowPromotionCodes: true,
       }),
     );
@@ -226,6 +228,8 @@ describe("WaffoPancakeBillingDriver", () => {
       targetExternalProductId: "PROD_team_monthly",
       currency: "usd",
       returnUrl: "https://app.example.com/settings/billing",
+      promotionCode: "UPGRADE20",
+      allowPromotionCodes: true,
       metadata: { workspaceId: "ws_waffo_1", itemKey: "team_monthly" },
     });
     expect(createAuthenticatedPlanChange).toHaveBeenCalledWith({
@@ -234,6 +238,8 @@ describe("WaffoPancakeBillingDriver", () => {
       currency: "USD",
       buyerIdentity: "ws_waffo_1",
       successUrl: "https://app.example.com/settings/billing",
+      promotionCode: "UPGRADE20",
+      allowPromotionCodes: true,
       metadata: { workspaceId: "ws_waffo_1", itemKey: "team_monthly" },
     });
     expect(planChange).toEqual({
@@ -297,6 +303,39 @@ describe("WaffoPancakeBillingDriver", () => {
       status: BillingSubscriptionStatus.ACTIVE,
       cancelAtPeriodEnd: true,
     });
+
+    graphqlQuery.mockResolvedValueOnce({ data: { subscriptionOrder: null } });
+    await expect(driver.fetchSubscription("ORD_missing")).resolves.toBeNull();
+
+    for (const [rawStatus, expectedStatus] of [
+      ["past_due", BillingSubscriptionStatus.PAST_DUE],
+      ["canceled", BillingSubscriptionStatus.CANCELED],
+      ["expired", BillingSubscriptionStatus.EXPIRED],
+    ] as const) {
+      graphqlQuery.mockResolvedValueOnce({
+        data: {
+          subscriptionOrder: {
+            id: `ORD_${rawStatus}`,
+            status: rawStatus,
+          },
+        },
+      });
+      const snap = await driver.fetchSubscription(`ORD_${rawStatus}`);
+      expect(snap?.status).toBe(expectedStatus);
+    }
+
+    const storeless = new WaffoPancakeBillingDriver({
+      client: driver.getClient(),
+    });
+    await expect(
+      storeless.createPortalSession({ workspaceId: "ws_1" }),
+    ).rejects.toThrow(/storeId/);
+    await expect(
+      storeless.resumeSubscription({
+        workspaceId: "ws_1",
+        externalSubscriptionId: "ORD_1",
+      }),
+    ).rejects.toThrow(/storeId/);
   });
 
   it("verifies RSA-SHA256 webhooks and normalizes one-time orders, subscriptions, plan changes, and refunds", async () => {
@@ -502,5 +541,54 @@ describe("WaffoPancakeBillingDriver", () => {
         isFullRefund: true,
       }),
     ]);
+
+    // 4. Unhandled event + canceled / past_due / expired subscription status mapping
+    const unhandledSigned = signWaffoPayload({
+      id: "STO_1",
+      eventId: "STO_1",
+      eventType: "store.domain_changed",
+      timestamp: "2026-12-18T00:00:00.000Z",
+      storeId: "STO_test123",
+      storeName: "Test Store",
+      mode: "test",
+      data: {},
+    });
+    await expect(
+      driver.parseWebhook(unhandledSigned.rawBody, {
+        "x-waffo-signature": unhandledSigned.header,
+      }),
+    ).resolves.toEqual([]);
+
+    for (const [eventType, orderStatus, expected] of [
+      ["subscription.canceled", "canceled", BillingSubscriptionStatus.CANCELED],
+      ["subscription.past_due", "past_due", BillingSubscriptionStatus.PAST_DUE],
+      ["subscription.renewed", "expired", BillingSubscriptionStatus.EXPIRED],
+    ] as const) {
+      const subSigned = signWaffoPayload({
+        id: "ORD_s",
+        eventId: `E_${eventType}_${orderStatus}`,
+        eventType,
+        timestamp: "2026-12-18T00:00:00.000Z",
+        storeId: "STO_test123",
+        storeName: "Test Store",
+        mode: "test",
+        data: {
+          orderId: "ORD_s",
+          orderStatus,
+          buyerEmail: "a@b.c",
+          currency: "USD",
+          amount: "10.00",
+          taxAmount: "0.00",
+          productName: "Pro",
+        },
+      });
+      const parsed = await driver.parseWebhook(subSigned.rawBody, {
+        "x-waffo-signature": subSigned.header,
+      });
+      expect(parsed[0]).toMatchObject({
+        kind: "subscription.upserted",
+        subscription: { status: expected },
+      });
+    }
   });
 });

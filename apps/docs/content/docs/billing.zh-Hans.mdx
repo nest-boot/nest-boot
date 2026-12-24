@@ -316,10 +316,10 @@ pnpm nb queue start --queue billing --queue schedule
   - `billingSubscriptions`、`billingSubscriptionsCount`、`billingOrders`、`billingOrdersCount`、`billingCreditGrants`、`billingCreditGrantsCount`、`billingCreditTransactions`、`billingCreditTransactionsCount`
   - 父子批量嵌套连接（基于 `findByParent` / `countByParent` `LATERAL` Join 消除 N+1）：`BillingOrder`（`creditGrants`、`creditGrantsCount`、`creditTransactions`、`creditTransactionsCount`）、`BillingSubscription`（`creditGrants`、`creditGrantsCount`、`creditTransactions`、`creditTransactionsCount`）与 `BillingCreditGrant`（`creditTransactions`、`creditTransactionsCount`）
 - **Mutations**：
-  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
+  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`（双驱动统一支持 `promotionCode` 预填优惠码与 `allowPromotionCodes`）
   - `billingTopUpCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
   - `billingCustomTopUpCheckoutCreate(input: BillingCustomTopUpCheckoutCreateInput!): BillingCheckoutSession!`
   - `billingPortalSessionCreate(input: BillingPortalSessionCreateInput): BillingPortalSession!`
-  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!`
+  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!`（套餐升级/切换同样支持 `promotionCode`）
   - `billingSubscriptionCancel(input: BillingSubscriptionCancelInput): BillingSubscription!`
   - `billingSubscriptionResume(input: BillingSubscriptionResumeInput): BillingSubscription!`

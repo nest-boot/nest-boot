@@ -28,6 +28,8 @@ export interface CreateCheckoutSessionParams {
   readonly cancelUrl?: string;
   /** Optional trial period override in days (when supported by the provider). */
   readonly trialDays?: number;
+  /** Optional readable promotion code string (such as `"LAUNCH50"`) pre-applied to the checkout session. */
+  readonly promotionCode?: string;
   /** Whether to display a promotion/coupon code input on the hosted checkout page. */
   readonly allowPromotionCodes?: boolean;
   /** Flat key-value metadata forwarded to the payment provider for webhook correlation. */

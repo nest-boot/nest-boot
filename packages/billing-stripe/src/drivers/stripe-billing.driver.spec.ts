@@ -1,8 +1,10 @@
 import {
   BillingOrderType,
   BillingSubscriptionStatus,
+  BillingUnsupportedOperationError,
   BillingWebhookSignatureError,
 } from "@nest-boot/billing";
+import { BadRequestException } from "@nestjs/common";
 import Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 
@@ -23,11 +25,13 @@ function createTestDriver(customProductId?: string) {
   const updateSubscription = vi.fn();
   const cancelSubscription = vi.fn();
   const retrieveSubscription = vi.fn();
+  const listPromotionCodes = vi.fn();
 
   const mockClient = {
     checkout: { sessions: { create: createCheckout } },
     billingPortal: { sessions: { create: createPortal } },
     customers: { create: createCustomer },
+    promotionCodes: { list: listPromotionCodes },
     subscriptions: {
       update: updateSubscription,
       cancel: cancelSubscription,
@@ -53,6 +57,7 @@ function createTestDriver(customProductId?: string) {
     updateSubscription,
     cancelSubscription,
     retrieveSubscription,
+    listPromotionCodes,
   };
 }
 
@@ -118,8 +123,8 @@ describe("StripeBillingDriver", () => {
     });
   });
 
-  it("creates a one-time top-up checkout session with customer_creation always", async () => {
-    const { driver, createCheckout } = createTestDriver();
+  it("creates a one-time top-up checkout session with customer_creation always and resolves promotionCode", async () => {
+    const { driver, createCheckout, listPromotionCodes } = createTestDriver();
     createCheckout.mockResolvedValue({
       id: "cs_test_topup_1",
       url: "https://checkout.stripe.com/c/pay/cs_test_topup_1",
@@ -127,6 +132,9 @@ describe("StripeBillingDriver", () => {
       expires_at: 1_800_000_000,
     });
 
+    listPromotionCodes.mockResolvedValueOnce({
+      data: [{ id: "promo_launch50" }],
+    });
     await driver.createCheckoutSession({
       mode: BillingOrderType.TOP_UP,
       workspaceId: "ws_1",
@@ -134,18 +142,54 @@ describe("StripeBillingDriver", () => {
       itemKey: "credits_1000",
       externalProductId: "price_credits_1000",
       customerEmail: "team@example.com",
+      promotionCode: "LAUNCH50",
+      allowPromotionCodes: true,
       metadata: { workspaceId: "ws_1", orderId: "ord_2" },
     });
 
-    expect(createCheckout).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mode: "payment",
-        customer_creation: "always",
-        payment_intent_data: {
-          metadata: { workspaceId: "ws_1", orderId: "ord_2" },
-        },
+    expect(listPromotionCodes).toHaveBeenCalledWith({
+      code: "LAUNCH50",
+      active: true,
+      limit: 1,
+    });
+    const sentCheckoutArg = createCheckout.mock.calls[0]?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(sentCheckoutArg).toMatchObject({
+      mode: "payment",
+      customer_creation: "always",
+      discounts: [{ promotion_code: "promo_launch50" }],
+      payment_intent_data: {
+        metadata: { workspaceId: "ws_1", orderId: "ord_2" },
+      },
+    });
+    expect(sentCheckoutArg.allow_promotion_codes).toBeUndefined();
+
+    listPromotionCodes.mockResolvedValueOnce({ data: [] });
+    await expect(
+      driver.createCheckoutSession({
+        mode: BillingOrderType.TOP_UP,
+        workspaceId: "ws_1",
+        orderId: "ord_bad_promo",
+        itemKey: "credits_1000",
+        externalProductId: "price_credits_1000",
+        promotionCode: "EXPIRED99",
+        metadata: {},
       }),
-    );
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      driver.createCheckoutSession({
+        mode: BillingOrderType.TOP_UP,
+        workspaceId: "ws_1",
+        orderId: "ord_empty_promo",
+        itemKey: "credits_1000",
+        externalProductId: "price_credits_1000",
+        promotionCode: "   ",
+        metadata: {},
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
 
     // Dynamic custom-amount checkout via inline price_data (and optional customAmountPayment.productId)
     await driver.createCheckoutSession({
@@ -173,6 +217,39 @@ describe("StripeBillingDriver", () => {
         ],
       }),
     );
+
+    await expect(
+      driver.createCheckoutSession({
+        mode: BillingOrderType.SUBSCRIPTION,
+        workspaceId: "ws_1",
+        orderId: "ord_bad_sub_custom",
+        itemKey: "$custom",
+        customAmount: 1000n,
+        metadata: {},
+      }),
+    ).rejects.toBeInstanceOf(BillingUnsupportedOperationError);
+
+    await expect(
+      driver.createCheckoutSession({
+        mode: BillingOrderType.TOP_UP,
+        workspaceId: "ws_1",
+        orderId: "ord_no_price",
+        itemKey: "pack",
+        metadata: {},
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    createCheckout.mockResolvedValueOnce({ id: "cs_no_url", url: null });
+    await expect(
+      driver.createCheckoutSession({
+        mode: BillingOrderType.TOP_UP,
+        workspaceId: "ws_1",
+        orderId: "ord_no_url",
+        itemKey: "pack",
+        externalProductId: "price_1",
+        metadata: {},
+      }),
+    ).rejects.toThrow(/did not return a hosted redirect URL/);
 
     const boundProduct = createTestDriver("prod_custom_credits");
     boundProduct.createCheckout.mockResolvedValue({
@@ -212,6 +289,7 @@ describe("StripeBillingDriver", () => {
       updateSubscription,
       cancelSubscription,
       retrieveSubscription,
+      listPromotionCodes,
     } = createTestDriver();
 
     createCustomer.mockResolvedValue({ id: "cus_lazy_99" });
@@ -262,6 +340,9 @@ describe("StripeBillingDriver", () => {
     });
 
     expect(driver.capabilities.planChangeSession).toBe(true);
+    listPromotionCodes.mockResolvedValueOnce({
+      data: [{ id: "promo_upgrade20" }],
+    });
     retrieveSubscription.mockResolvedValueOnce({
       id: "sub_123",
       customer: "cus_123",
@@ -273,6 +354,7 @@ describe("StripeBillingDriver", () => {
       targetPlanKey: "team_monthly",
       targetExternalProductId: "price_team_monthly",
       returnUrl: "https://app.example.com/settings/billing",
+      promotionCode: "UPGRADE20",
       metadata: { workspaceId: "ws_1", itemKey: "team_monthly" },
     });
     expect(createPortal).toHaveBeenLastCalledWith({
@@ -283,6 +365,7 @@ describe("StripeBillingDriver", () => {
         subscription_update_confirm: {
           subscription: "sub_123",
           items: [{ id: "si_item_1", price: "price_team_monthly" }],
+          discounts: [{ promotion_code: "promo_upgrade20" }],
         },
         after_completion: {
           type: "redirect",
@@ -297,6 +380,36 @@ describe("StripeBillingDriver", () => {
       url: "https://billing.stripe.com/p/session/test",
       externalCustomerId: "cus_123",
     });
+
+    retrieveSubscription.mockResolvedValueOnce({
+      id: "sub_empty",
+      customer: "cus_123",
+      items: { data: [] },
+    });
+    await expect(
+      driver.createPlanChangeSession({
+        workspaceId: "ws_1",
+        externalSubscriptionId: "sub_empty",
+        targetPlanKey: "team_monthly",
+        targetExternalProductId: "price_team_monthly",
+        metadata: {},
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    retrieveSubscription.mockResolvedValueOnce({
+      id: "sub_no_cus",
+      customer: null,
+      items: { data: [{ id: "si_1" }] },
+    });
+    await expect(
+      driver.createPlanChangeSession({
+        workspaceId: "ws_1",
+        externalSubscriptionId: "sub_no_cus",
+        targetPlanKey: "team_monthly",
+        targetExternalProductId: "price_team_monthly",
+        metadata: {},
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it("fetches remote subscriptions and normalizes customer.subscription.* lifecycle webhooks", async () => {

@@ -5,8 +5,8 @@ Official Waffo Pancake Merchant of Record (MoR) driver module (`WaffoPancakeBill
 ## Capabilities
 
 - Driver identifier: `"waffo-pancake"` (`POST /billing/webhooks/waffo-pancake`)
-- Authenticated Waffo Pancake Checkout Sessions bound to workspace identity (`buyerIdentity`) for recurring subscriptions, fixed Credits top-up packs, and dynamic custom-amount Credits top-ups (`customAmountPayment` + `priceSnapshot`)
-- Pre-authenticated Customer Portal links (`createCustomerPortalLink`) and direct subscription plan-change confirmation links (`createPlanChangeSession` via `checkout.authenticated.createPlanChange`)
+- Authenticated Waffo Pancake Checkout Sessions bound to workspace identity (`buyerIdentity`) for recurring subscriptions (`trialDays`), fixed Credits top-up packs, and dynamic custom-amount Credits top-ups (`customAmountPayment` + `priceSnapshot`), with unified `promotionCode` prefill
+- Pre-authenticated Customer Portal links (`createCustomerPortalLink`) and direct subscription plan-change confirmation links (`createPlanChangeSession` via `checkout.authenticated.createPlanChange`, including `promotionCode`)
 - Programmatic subscription cancellation (`orders.cancelSubscription`), reactivation (`auth.issueSessionToken` + `customer(token).reactivateSubscription`), and GraphQL subscription lookup (`fetchSubscription`)
 - Cryptographic RSA-SHA256 webhook verification (`x-waffo-signature`) with ISO 4217 minor-unit conversion (`parseCurrencyMinorUnits`) for `order.completed`, `refund.succeeded`, and `subscription.*` lifecycle events
 

@@ -29,11 +29,13 @@ import type { CreatePlanChangeSessionParams } from "../../src/interfaces/create-
 import type { CreatePortalSessionParams } from "../../src/interfaces/create-portal-session-params.interface.js";
 import type { ResumeSubscriptionParams } from "../../src/interfaces/resume-subscription-params.interface.js";
 import { ProcessBillingWebhookJob } from "../../src/jobs/process-billing-webhook.job.js";
+import { ProcessBillingWebhookProcessor } from "../../src/processors/process-billing-webhook.processor.js";
 import { BillingCreditGrantRepository } from "../../src/repositories/billing-credit-grant.repository.js";
 import { BillingCreditTransactionRepository } from "../../src/repositories/billing-credit-transaction.repository.js";
 import { BillingOrderRepository } from "../../src/repositories/billing-order.repository.js";
 import { BillingSubscriptionRepository } from "../../src/repositories/billing-subscription.repository.js";
 import { BillingWalletRepository } from "../../src/repositories/billing-wallet.repository.js";
+import { BillingCreditExpirationScheduler } from "../../src/schedulers/billing-credit-expiration.scheduler.js";
 import { BillingCatalogService } from "../../src/services/billing-catalog.service.js";
 import { BillingCheckoutService } from "../../src/services/billing-checkout.service.js";
 import { BillingCreditService } from "../../src/services/billing-credit.service.js";
@@ -815,5 +817,260 @@ describe("Workspace Billing, Credits Ledger, Multi-Driver Webhooks & RLS (PGlite
       .findOneOrFail(BillingCreditTransaction, { id: wsATxId });
     expect(verifyTx.description).toBeNull();
     expect(verifyTx.type).toBe(BillingCreditTransactionType.GRANT);
+  });
+
+  it("covers catalog/checkout validation guards, partial refunds, unmatched webhooks, processor, and scheduler", async () => {
+    const h = await createBillingHarness();
+    const scheduler = moduleRef.get(BillingCreditExpirationScheduler);
+    const processor = moduleRef.get(ProcessBillingWebhookProcessor);
+
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(EntityManager, h.em);
+        const wsId = h.workspaceA.id;
+
+        expect(() => h.catalogService.getPlanOrThrow("missing_plan")).toThrow(
+          /Unknown billing subscription plan/,
+        );
+        expect(() =>
+          h.catalogService.getTopUpPackOrThrow("missing_pack"),
+        ).toThrow(/Unknown billing top-up pack/);
+        expect(() => h.catalogService.quoteCustomTopUpOrThrow(0)).toThrow(
+          BadRequestException,
+        );
+        expect(() => h.catalogService.quoteCustomTopUpOrThrow(50)).toThrow(
+          /between/,
+        );
+        expect(() => h.catalogService.quoteCustomTopUpOrThrow(150)).toThrow(
+          /multiple/,
+        );
+
+        // Credit service input validation & priority defaults
+        await expect(h.creditService.check(wsId, -1n)).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(await h.creditService.check(wsId, 0n)).toBe(false);
+        await expect(
+          h.creditService.assertSufficientCredits(wsId, 10n),
+        ).rejects.toBeInstanceOf(BillingInsufficientCreditsError);
+        await expect(
+          h.creditService.grant({
+            workspaceId: wsId,
+            amount: 0n,
+            source: BillingCreditGrantSource.BONUS,
+            idempotencyKey: "zero_grant",
+          }),
+        ).rejects.toThrow(BadRequestException);
+        await expect(
+          h.creditService.grant({
+            workspaceId: wsId,
+            amount: 10n,
+            source: BillingCreditGrantSource.BONUS,
+            idempotencyKey: "   ",
+          }),
+        ).rejects.toThrow(BadRequestException);
+        await expect(
+          h.creditService.consume({ workspaceId: wsId, amount: 0n }),
+        ).rejects.toThrow(BadRequestException);
+
+        const bonusGrant = await h.creditService.grant({
+          workspaceId: wsId,
+          amount: 100n,
+          source: BillingCreditGrantSource.BONUS,
+          idempotencyKey: "default_prio_bonus",
+        });
+        expect(bonusGrant.priority).toBe(BILLING_GRANT_PRIORITY.BONUS);
+        expect(await h.creditService.check(wsId, 0n)).toBe(true);
+        expect(await h.creditService.check(wsId, 50n)).toBe(true);
+
+        // Custom top-up explicit atomic override & validation errors
+        await expect(
+          h.checkoutService.createCustomTopUpCheckout({
+            workspaceId: wsId,
+            driver: "stripe",
+            credits: 100,
+            amount: 0n,
+            currency: "USD",
+          }),
+        ).rejects.toThrow(BadRequestException);
+        await expect(
+          h.checkoutService.createCustomTopUpCheckout({
+            workspaceId: wsId,
+            driver: "stripe",
+            credits: 0,
+            creditsIsAtomic: true,
+            amount: 500n,
+            currency: "USD",
+          }),
+        ).rejects.toThrow(BadRequestException);
+        const explicitCustom =
+          await h.checkoutService.createCustomTopUpCheckout({
+            workspaceId: wsId,
+            driver: "stripe",
+            credits: 2_000_000n,
+            creditsIsAtomic: true,
+            amount: 500n,
+            currency: "USD",
+            expiresInDays: 90,
+            priority: 25,
+          });
+        expect(explicitCustom.order.amount).toBe(500n);
+
+        await expect(
+          h.checkoutService.createPlanChangeSession({
+            workspaceId: wsId,
+            targetPlanKey: "team_monthly",
+          }),
+        ).rejects.toThrow(/No active workspace subscription/);
+
+        await expect(
+          h.subscriptionService.cancelSubscription({ workspaceId: wsId }),
+        ).rejects.toThrow(/No active workspace subscription/);
+
+        await expect(
+          h.subscriptionService.resumeSubscription({ workspaceId: wsId }),
+        ).rejects.toThrow(/No active workspace subscription/);
+
+        // Partial refund marks order PARTIALLY_REFUNDED without revoking entire grant
+        const { order } = await h.checkoutService.createTopUpCheckout({
+          workspaceId: wsId,
+          itemKey: "pack_1000",
+          driver: "stripe",
+          promotionCode: "LAUNCH50",
+        });
+
+        await processor.process({
+          data: {
+            driver: "stripe",
+            event: {
+              kind: "payment.succeeded",
+              externalEventId: "evt_proc_1",
+              occurredAt: "2026-12-24T00:00:00.000Z",
+              externalSessionId: order.externalSessionId ?? undefined,
+              externalPaymentId: "pi_partial_1",
+              amount: "1000",
+              currency: "USD",
+              metadata: {},
+            },
+          },
+        } as Parameters<ProcessBillingWebhookProcessor["process"]>[0]);
+
+        await processor.process({
+          data: {
+            driver: "stripe",
+            event: {
+              kind: "payment.refunded",
+              externalEventId: "evt_proc_partial_ref",
+              occurredAt: "2026-12-24T01:00:00.000Z",
+              externalPaymentId: "pi_partial_1",
+              refundedAmount: "200",
+              currency: "USD",
+              isFullRefund: false,
+              metadata: {},
+            },
+          },
+        } as Parameters<ProcessBillingWebhookProcessor["process"]>[0]);
+
+        const refreshedOrder = await h.orderRepo.findOneOrFail({
+          id: order.id,
+        });
+        expect(refreshedOrder.status).toBe(
+          BillingOrderStatus.PARTIALLY_REFUNDED,
+        );
+
+        // Unmatched payment/refund/subscription webhooks safely return null without throwing
+        await expect(
+          h.checkoutService.applyPaymentSucceeded("stripe", {
+            kind: "payment.succeeded",
+            externalEventId: "evt_unmatched_pay",
+            occurredAt: "2026-12-24T01:00:00.000Z",
+            externalPaymentId: "pi_unknown",
+            metadata: {},
+          }),
+        ).resolves.toBeNull();
+        await expect(
+          h.checkoutService.applyPaymentRefunded("stripe", {
+            kind: "payment.refunded",
+            externalEventId: "evt_unmatched_ref",
+            occurredAt: "2026-12-24T01:00:00.000Z",
+            externalPaymentId: "pi_unknown",
+            isFullRefund: true,
+            metadata: {},
+          }),
+        ).resolves.toBeNull();
+        await expect(
+          h.subscriptionService.applySubscriptionUpserted("stripe", {
+            kind: "subscription.upserted",
+            externalEventId: "evt_unmatched_sub",
+            occurredAt: "2026-12-24T01:00:00.000Z",
+            grantCycleCredits: false,
+            subscription: {
+              externalSubscriptionId: "sub_unknown",
+              status: BillingSubscriptionStatus.ACTIVE,
+            },
+          }),
+        ).resolves.toBeNull();
+
+        await scheduler.expireDueCreditGrants();
+
+        // Subscription immediate cancel + terminated plan-change / resume guards
+        const sub = await h.subscriptionService.applySubscriptionUpserted(
+          "stripe",
+          {
+            kind: "subscription.upserted",
+            externalEventId: "evt_guard_sub_1",
+            occurredAt: "2026-12-24T02:00:00.000Z",
+            workspaceId: wsId,
+            planKey: "pro_monthly",
+            grantCycleCredits: false,
+            subscription: {
+              externalSubscriptionId: "sub_guard_1",
+              externalProductId: "price_pro_monthly",
+              status: BillingSubscriptionStatus.ACTIVE,
+            },
+          },
+        );
+        if (!sub) {
+          throw new Error("Expected synchronized subscription");
+        }
+        // No-op resume when cancelAtPeriodEnd is already false
+        const unchanged = await h.subscriptionService.resumeSubscription({
+          workspaceId: wsId,
+          subscriptionId: sub.id,
+        });
+        expect(unchanged.cancelAtPeriodEnd).toBe(false);
+
+        // Same-plan guard on createPlanChangeSession
+        await expect(
+          h.checkoutService.createPlanChangeSession({
+            workspaceId: wsId,
+            subscriptionId: sub.id,
+            targetPlanKey: "pro_monthly",
+          }),
+        ).rejects.toThrow(/already on plan/);
+
+        // Immediate cancel transitions status to CANCELED and blocks resume / plan change
+        const canceled = await h.subscriptionService.cancelSubscription({
+          workspaceId: wsId,
+          subscriptionId: sub.id,
+          immediate: true,
+        });
+        expect(canceled.status).toBe(BillingSubscriptionStatus.CANCELED);
+        await expect(
+          h.subscriptionService.resumeSubscription({
+            workspaceId: wsId,
+            subscriptionId: sub.id,
+          }),
+        ).rejects.toThrow(/cannot be resumed/);
+        await expect(
+          h.checkoutService.createPlanChangeSession({
+            workspaceId: wsId,
+            subscriptionId: sub.id,
+            targetPlanKey: "team_monthly",
+          }),
+        ).rejects.toThrow(/cannot change plans/);
+      },
+      { type: "test", moduleRef: h.moduleRef },
+    );
   });
 });

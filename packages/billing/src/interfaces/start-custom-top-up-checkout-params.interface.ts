@@ -32,6 +32,8 @@ export interface StartCustomTopUpCheckoutParams {
   readonly successUrl?: string;
   /** Redirect URL when checkout is canceled. */
   readonly cancelUrl?: string;
+  /** Optional readable promotion code string (such as `"LAUNCH50"`) pre-applied to checkout. */
+  readonly promotionCode?: string;
   /** Whether to show promotion/coupon code input on checkout. */
   readonly allowPromotionCodes?: boolean;
   /** Optional initiating workspace member for audit attribution. */

@@ -1,4 +1,5 @@
 import { BillingDriver } from "@nest-boot/billing";
+import type { ConfigService } from "@nest-boot/config";
 import { Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -7,8 +8,18 @@ import { describe, expect, it } from "vitest";
 
 import { BillingStripeModule } from "./billing-stripe.module.js";
 import { StripeBillingDriver } from "./drivers/stripe-billing.driver.js";
+import { resolveBillingStripeOptions } from "./utils/resolve-billing-stripe-options.util.js";
 
 describe("BillingStripeModule", () => {
+  it("validates missing webhookSecret and apiKey in resolveBillingStripeOptions", () => {
+    const emptyConfig = { get: () => undefined } as unknown as ConfigService;
+    expect(() => resolveBillingStripeOptions({}, emptyConfig)).toThrow(
+      /webhookSecret/,
+    );
+    expect(() =>
+      resolveBillingStripeOptions({ webhookSecret: "whsec_1" }, emptyConfig),
+    ).toThrow(/apiKey/);
+  });
   it("exposes a singleton BillingDriver discoverable via DiscoveryService when imported with forRoot({})", async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [

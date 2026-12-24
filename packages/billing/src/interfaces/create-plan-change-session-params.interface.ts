@@ -16,6 +16,10 @@ export interface CreatePlanChangeSessionParams {
   readonly customerEmail?: string;
   /** Optional URL to redirect the customer back to after confirming the plan change. */
   readonly returnUrl?: string;
+  /** Optional readable promotion code string (such as `"UPGRADE20"`) applied to the target plan. */
+  readonly promotionCode?: string;
+  /** Whether to display a promotion code input on the confirmation page (when supported by the provider). */
+  readonly allowPromotionCodes?: boolean;
   /** Flat key-value metadata forwarded to the payment provider when supported. */
   readonly metadata: Record<string, string>;
   /** Driver-specific escape-hatch options forwarded directly to the underlying SDK call. */

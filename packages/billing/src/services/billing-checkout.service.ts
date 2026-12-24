@@ -80,7 +80,7 @@ export class BillingCheckoutService {
       externalProductId: mapping.productId,
       currency: mapping.currency,
       mappingOptions: mapping.options,
-      trialDays: plan.trialDays,
+      trialDays: params.trialDays ?? plan.trialDays,
       subscriptionName: plan.subscriptionName ?? "default",
       params,
     });
@@ -187,6 +187,7 @@ export class BillingCheckoutService {
         customerEmail: params.customerEmail,
         successUrl: params.successUrl,
         cancelUrl: params.cancelUrl,
+        promotionCode: params.promotionCode,
         allowPromotionCodes: params.allowPromotionCodes,
         createdBy: params.createdBy,
         metadata: params.metadata,
@@ -321,6 +322,7 @@ export class BillingCheckoutService {
       externalProductId: mapping.productId,
     };
 
+    const promotionCode = params.promotionCode?.trim();
     const session = await driver.createPlanChangeSession({
       workspaceId: params.workspaceId,
       externalSubscriptionId: subscription.externalSubscriptionId,
@@ -330,6 +332,8 @@ export class BillingCheckoutService {
       externalCustomerId: customer?.externalCustomerId,
       customerEmail: params.customerEmail ?? customer?.email ?? undefined,
       returnUrl: params.returnUrl,
+      ...(promotionCode ? { promotionCode } : {}),
+      allowPromotionCodes: params.allowPromotionCodes,
       metadata,
       providerOptions: {
         ...(mapping.options ?? {}),
@@ -437,6 +441,7 @@ export class BillingCheckoutService {
         : {}),
     };
 
+    const promotionCode = params.promotionCode?.trim();
     const session = await driver.createCheckoutSession({
       mode: input.mode,
       workspaceId: params.workspaceId,
@@ -452,6 +457,7 @@ export class BillingCheckoutService {
       successUrl: params.successUrl,
       cancelUrl: params.cancelUrl,
       trialDays: input.trialDays,
+      ...(promotionCode ? { promotionCode } : {}),
       allowPromotionCodes: params.allowPromotionCodes,
       metadata,
       providerOptions: {

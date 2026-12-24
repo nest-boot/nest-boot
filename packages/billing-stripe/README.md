@@ -5,8 +5,8 @@ Official Stripe payment gateway driver module (`StripeBillingDriver`) for [`@nes
 ## Capabilities
 
 - Driver identifier: `"stripe"` (`POST /billing/webhooks/stripe`)
-- Hosted Stripe Checkout Sessions for recurring subscriptions (`mode: "subscription"`), fixed Credits top-up packs, and dynamic custom-amount Credits top-ups (`price_data`)
-- Hosted Stripe Customer Billing Portal sessions (`createPortalSession`, lazily provisioning a Stripe Customer when opened before the first purchase) and direct subscription plan-change confirmation sessions (`createPlanChangeSession` via `flow_data.type = "subscription_update_confirm"`)
+- Hosted Stripe Checkout Sessions for recurring subscriptions (`mode: "subscription"`, `trialDays`), fixed Credits top-up packs, and dynamic custom-amount Credits top-ups (`price_data`), with automatic human-readable `promotionCode` resolution (`promotionCodes.list` -> `promo_...`)
+- Hosted Stripe Customer Billing Portal sessions (`createPortalSession`, lazily provisioning a Stripe Customer when opened before the first purchase) and direct subscription plan-change confirmation sessions (`createPlanChangeSession` via `flow_data.type = "subscription_update_confirm"`, including `promotionCode` discounts)
 - Programmatic subscription cancellation (`cancel_at_period_end: true` or immediate `cancel`) and resumption (`cancel_at_period_end: false`)
 - Remote subscription snapshot lookup (`fetchSubscription`)
 - Cryptographic HMAC-SHA256 webhook verification (`stripe-signature`) normalizing `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.*`, and `charge.refunded`

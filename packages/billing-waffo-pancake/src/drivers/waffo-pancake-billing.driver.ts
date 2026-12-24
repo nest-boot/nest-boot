@@ -166,6 +166,9 @@ export class WaffoPancakeBillingDriver extends BillingDriver {
       ...(isSubscription && params.trialDays !== undefined
         ? { withTrial: params.trialDays > 0 }
         : {}),
+      ...(params.promotionCode
+        ? { promotionCode: params.promotionCode.trim() }
+        : {}),
       ...(params.allowPromotionCodes !== undefined
         ? { allowPromotionCodes: params.allowPromotionCodes }
         : {}),
@@ -236,6 +239,12 @@ export class WaffoPancakeBillingDriver extends BillingDriver {
       buyerIdentity,
       metadata: params.metadata,
       ...(params.returnUrl ? { successUrl: params.returnUrl } : {}),
+      ...(params.promotionCode
+        ? { promotionCode: params.promotionCode.trim() }
+        : {}),
+      ...(params.allowPromotionCodes !== undefined
+        ? { allowPromotionCodes: params.allowPromotionCodes }
+        : {}),
       ...(params.providerOptions as Partial<AuthenticatedPlanChangeParams>),
     };
 
