@@ -1,5 +1,11 @@
 # @nest-boot/eslint
 
+## 8.8.3
+
+### Patch Changes
+
+- f932424: Fix `graphql-field-config-from-types` to infer GraphQL ID lists for string and number arrays named `ids` or ending in `Ids` or `IDs`. This prevents autofix from changing `postIds` from `[ID]` to `[String]`.
+
 ## 8.8.2
 
 ### Patch Changes
