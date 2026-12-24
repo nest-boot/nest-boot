@@ -202,7 +202,7 @@ export default createRule<
             !typeInfo.isCustomType &&
             (typeInfo.typeName === "String" || typeInfo.typeName === "Float") &&
             member.key.type === AST_NODE_TYPES.Identifier &&
-            /IdsTo[A-Z]/.test(member.key.name)
+            /^ids$|I[Dd]s$|IdsTo[A-Z]/.test(member.key.name)
           ) {
             typeInfo.typeName = "ID";
           }

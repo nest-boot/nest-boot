@@ -12,7 +12,7 @@ Uses TypeScript property types as the single source of truth to generate and syn
 
 Internal properties that must not be exposed in the GraphQL schema (such as credentials or server-only persistence fields) must carry `@HideField()` (or a decorator configured as `"ignore"` / `"remove"` via the `decorators` option).
 
-String and number arrays named `*IdsTo<Action>`, such as `memberIdsToAdd` and `labelIdsToRemove`, use `[ID]`. The action starts with a capital letter.
+String and number arrays named `ids` or ending in `Ids` or `IDs` use `[ID]`, including `postIds` and `pageIDs`. Arrays named `*IdsTo<Action>`, such as `memberIdsToAdd` and `labelIdsToRemove`, use `[ID]`. The action starts with a capital letter.
 
 ## Options
 
