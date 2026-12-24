@@ -112,12 +112,35 @@ describe("@nest-boot/eslint/app", () => {
         'import { Module } from "@nestjs/common"; @Module({}) export class OAuthModule {}',
       ],
       [
+        "src/app/oauth/oauth.module.ts",
+        'import { Module } from "@nestjs/common"; @Module({}) export class OauthModule {}',
+      ],
+      [
         "src/app/graphql/graphql.module.ts",
         'import { Module } from "@nestjs/common"; @Module({}) export class GraphQLModule {}',
+      ],
+      [
+        "src/app/graphql/graphql.module.ts",
+        'import { Module } from "@nestjs/common"; @Module({}) export class GraphqlModule {}',
       ],
     ]) {
       const [result] = await moduleLint.lintText(source, { filePath });
       expect(result.messages).toEqual([]);
+    }
+    for (const source of [
+      'import { Module } from "@nestjs/common"; @Module({}) export class OtherModule {}',
+      'import { Module } from "@nestjs/common"; @Module({}) export default class {}',
+    ]) {
+      const [result] = await moduleLint.lintText(source, {
+        filePath: "src/app/oauth/oauth.module.ts",
+      });
+      expect(result.messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/module-definition",
+          messageId: "name",
+          message: "Name the Nest module class OAuthModule.",
+        }),
+      );
     }
   });
 
