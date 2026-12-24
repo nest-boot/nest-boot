@@ -20,6 +20,20 @@ ruleTester.run("graphql-field-config-from-types", rule, {
   valid: [
     /* typescript */ `
       import { Field, ID, InputType } from "@nest-boot/graphql";
+      @InputType()
+      class PostQueryInput {
+        @Field(() => [ID])
+        postIds!: string[];
+
+        @Field(() => [ID], { nullable: true })
+        ids?: readonly number[];
+
+        @Field(() => [ID], { nullable: "items" })
+        pageIDs!: (string | null)[];
+      }
+    `,
+    /* typescript */ `
+      import { Field, ID, InputType } from "@nest-boot/graphql";
       type Keys = readonly string[];
       @InputType()
       class Changes {
@@ -39,6 +53,12 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         @Field(() => [String])
         memberIdsToday!: string[];
 
+        @Field(() => [String])
+        grids!: string[];
+
+        @Field(() => [Boolean])
+        flagIds!: boolean[];
+
         @Field(() => String)
         memberIdsToAdd!: string;
 
@@ -51,6 +71,21 @@ ruleTester.run("graphql-field-config-from-types", rule, {
     `,
   ],
   invalid: [
+    {
+      code: /* typescript */ `import { Field, ID, InputType } from "@nest-boot/graphql";
+@InputType()
+class PostQueryInput {
+  @Field(() => [String])
+  postIds!: string[];
+}`,
+      output: /* typescript */ `import { Field, ID, InputType } from "@nest-boot/graphql";
+@InputType()
+class PostQueryInput {
+  @Field(() => [ID])
+  postIds!: string[];
+}`,
+      errors: [{ messageId: "alignFieldDecoratorWithTsType" }],
+    },
     {
       code: /* typescript */ `import { Field, ID, InputType } from "@nest-boot/graphql";
 @InputType()
