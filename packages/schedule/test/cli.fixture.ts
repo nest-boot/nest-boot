@@ -27,7 +27,7 @@ export function runCli(
         ...process.env,
         NODE_ENV: "development",
         NODE_OPTIONS: "",
-        REDIS_URL: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
+        REDIS_URL: connection.url,
         SCHEDULE_TEST_PREFIX: connection.prefix,
         ...env,
       },

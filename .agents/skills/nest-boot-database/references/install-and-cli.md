@@ -52,15 +52,15 @@ export class AppModule {}
 
 Use `CommandFactory.run([AppModule, DatabaseModule.forFeature({ migrations })])` in the CLI. See [migration indexes](migrations.md). Execute commands via `pnpm exec nb` (space-separated subcommands):
 
-| Command                                   | Purpose                                                                                                                    |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `nb database create`                      | Create the target database if it does not exist (`orm.schema.ensureDatabase()`).                                           |
-| `nb database migration init`              | Generate `Migration00000000000000` creating `anonymous` and `authenticated` roles and default privileges for RLS.          |
-| `nb database migration create`            | Diff entity/policy metadata against `.snapshot-*.json` and generate a timestamped migration (`-i/--initial`, `-d/--dump`). |
-| `nb database migration up`                | Apply pending migrations (`-t/--to`, `-f/--from`, `-o/--only`).                                                            |
-| `nb database migration down`              | Revert the latest migration (`--to 0` reverts all).                                                                        |
-| `nb database migration check`             | Exit `1` if entity metadata has unmigrated drift, `0` if up to date (run in CI).                                           |
-| `nb database migration list` / `pending`  | Inspect applied or pending migrations.                                                                                     |
-| `nb database migration fresh`             | Drop the schema and re-run all migrations.                                                                                 |
-| `nb database schema create\|update\|drop` | Preview DDL by default; pass `-r/--run` to execute (for disposable test harnesses only).                                   |
-| `nb database schema fresh --run`          | Recreate schema directly from metadata.                                                                                    |
+| Command                                   | Purpose                                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `nb database create`                      | Create the target database if it does not exist (`orm.schema.ensureDatabase()`).                                               |
+| `nb database migration init`              | Generate `Migration00000000000000` to provision or reuse `anonymous` and `authenticated` roles and default privileges for RLS. |
+| `nb database migration create`            | Diff entity/policy metadata against `.snapshot-*.json` and generate a timestamped migration (`-i/--initial`, `-d/--dump`).     |
+| `nb database migration up`                | Apply pending migrations (`-t/--to`, `-f/--from`, `-o/--only`).                                                                |
+| `nb database migration down`              | Revert the latest migration (`--to 0` reverts all).                                                                            |
+| `nb database migration check`             | Exit `1` if entity metadata has unmigrated drift, `0` if up to date (run in CI).                                               |
+| `nb database migration list` / `pending`  | Inspect applied or pending migrations.                                                                                         |
+| `nb database migration fresh`             | Drop the schema and re-run all migrations.                                                                                     |
+| `nb database schema create\|update\|drop` | Preview DDL by default; pass `-r/--run` to execute (for disposable test harnesses only).                                       |
+| `nb database schema fresh --run`          | Recreate schema directly from metadata.                                                                                        |

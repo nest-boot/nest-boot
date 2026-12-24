@@ -1,3 +1,9 @@
+## 8.13.1
+
+### Patch Changes
+
+- 63f0195: Reuse existing PostgreSQL request roles and grants in newly generated initialization migrations so a schema owner with both roles can migrate without CREATEROLE or ADMIN OPTION.
+
 ## 8.13.0
 
 ### Minor Changes

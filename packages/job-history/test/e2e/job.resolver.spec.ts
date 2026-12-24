@@ -1,5 +1,5 @@
-import { EntityManager } from "@mikro-orm/core";
-import { MikroORM, PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { EntityManager, MikroORM as CoreMikroORM } from "@mikro-orm/core";
+import type { MikroORM as SqlMikroORM } from "@mikro-orm/sql";
 import {
   ApiKey,
   AuthAbility,
@@ -56,7 +56,7 @@ const authOptions: AuthModuleOptions = {
 describe("scoped Job GraphQL API", () => {
   let app: INestApplication | undefined;
   let moduleRef: TestingModule | undefined;
-  let orm: MikroORM;
+  let orm: SqlMikroORM;
   let database: Awaited<ReturnType<typeof createPostgresFixture>> | undefined;
   let jobs: JobService;
   const visibility = {
@@ -72,9 +72,7 @@ describe("scoped Job GraphQL API", () => {
       moduleRef = await Test.createTestingModule({
         imports: [
           DatabaseModule.forRoot({
-            driver: PostgreSqlDriver,
-            clientUrl: database.connection.connectionString,
-            schema: database.connection.schema,
+            ...database.databaseOptions,
             entities: [JobEntity],
             healthCheck: false,
           }),
@@ -112,7 +110,7 @@ describe("scoped Job GraphQL API", () => {
           { provide: JobVisibilityService, useValue: visibility },
         ],
       }).compile();
-      orm = moduleRef.get(MikroORM);
+      orm = moduleRef.get(CoreMikroORM);
       await orm.schema.create();
       const fixtures = [
         {

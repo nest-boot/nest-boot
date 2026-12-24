@@ -44,9 +44,12 @@ export class DatabaseMigrationInitCommand extends DatabaseCommand {
       ...(schemaName === "public"
         ? []
         : [`create schema if not exists ${schemaSql};`]),
-      "do $$ begin create role anonymous nologin noinherit; exception when duplicate_object then null; end $$;",
-      "do $$ begin create role authenticated nologin noinherit; exception when duplicate_object then null; end $$;",
-      "grant anonymous, authenticated to current_user;",
+      // PostgreSQL checks CREATEROLE before detecting duplicate roles. Check
+      // SET separately because an existing member may lack ADMIN OPTION.
+      ...["anonymous", "authenticated"].flatMap((role) => [
+        `do $$ begin if not exists (select from pg_roles where rolname = '${role}') then create role ${role} nologin noinherit; end if; exception when duplicate_object then null; end $$;`,
+        `do $$ begin if current_setting('is_superuser') = 'on' or not pg_has_role(current_user, '${role}', case when current_setting('server_version_num')::int >= 160000 then 'SET' else 'MEMBER' end) then grant ${role} to current_user; end if; end $$;`,
+      ]),
       `do $$ declare target_schema text := ${schemaSelection}; begin execute format('grant usage on schema %I to anonymous, authenticated', target_schema); execute format('alter default privileges in schema %I grant all on tables to anonymous, authenticated', target_schema); execute format('alter default privileges in schema %I grant all on functions to anonymous, authenticated', target_schema); execute format('alter default privileges in schema %I grant all on sequences to anonymous, authenticated', target_schema); end $$;`,
     ];
 

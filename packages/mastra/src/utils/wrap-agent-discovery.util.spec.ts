@@ -413,6 +413,7 @@ describe("agent discovery authorization", () => {
         await internalAgent.listToolsets({
           toolsets: { setA: { publicTool, restrictedTool } },
           getModel: () => Promise.resolve(mockModel),
+          getMemory: () => Promise.resolve(undefined),
         }),
       ),
     ).toEqual(["publicTool"]);
@@ -420,6 +421,7 @@ describe("agent discovery authorization", () => {
       Object.keys(
         await internalAgent.listToolsets({
           getModel: () => Promise.resolve(mockModel),
+          getMemory: () => Promise.resolve(undefined),
         }),
       ),
     ).toEqual([]);
@@ -429,6 +431,7 @@ describe("agent discovery authorization", () => {
           clientTools: { publicTool, restrictedTool },
           model: mockModel,
           getModel: () => Promise.resolve(mockModel),
+          getMemory: () => Promise.resolve(undefined),
         }),
       ),
     ).toEqual(["publicTool"]);

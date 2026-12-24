@@ -14,14 +14,14 @@ import { createDefaultMastraStorage } from "./create-default-mastra-storage.util
  * @param configService - Nest Boot ConfigService instance
  * @returns Core `Mastra` constructor config
  */
-export function extractMastraCoreConfig(
+export async function extractMastraCoreConfig(
   options: MastraModuleOptions,
   configService: ConfigService,
-): MastraConfig {
+): Promise<MastraConfig> {
   const mastraConfig = omit(options, ["server", "studio"]);
   const idGenerator = mastraConfig.idGenerator ?? (() => uuidv7());
   const storage =
-    mastraConfig.storage ?? createDefaultMastraStorage(configService);
+    mastraConfig.storage ?? (await createDefaultMastraStorage(configService));
   const observability =
     mastraConfig.observability ?? createDefaultMastraObservability();
 

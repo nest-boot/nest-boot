@@ -23,3 +23,7 @@ Import `HealthCheckModule.forRoot()` in `AppModule` to expose the `/health`
 endpoint (omitting `HealthCheckModule.forRoot()` leaves `/health` unmounted).
 Pass `{ healthCheck: false }` to `RedisModule.forRoot` / `forRootAsync` to skip
 registering the Redis health indicator.
+
+## In-memory socketless testing (`memory://`)
+
+Install the optional `js-redis-server` peer dependency (`pnpm add -D js-redis-server`) to use `REDIS_URL=memory://` (or `RedisModule.forRoot({ url: "memory://" })`, `resolveRedisUrl("memory://")`, and `createMemoryRedisConnection()`). Unnamed `memory://` URLs are shared across modules within the same NestJS container and isolated across containers; `memory://<name>` shares an instance by name within the current Node.js process.

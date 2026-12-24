@@ -1,4 +1,4 @@
-import { MikroORM } from "@mikro-orm/postgresql";
+import { MikroORM } from "@mikro-orm/sql";
 
 import { entities } from "../../src/index.js";
 import { createPostgresFixture } from "../postgres.fixture.js";
@@ -10,9 +10,8 @@ describe("JobEntity PostgreSQL DDL and indexes", () => {
   beforeAll(async () => {
     fixture = await createPostgresFixture("public");
     orm = await MikroORM.init({
-      clientUrl: fixture.connection.connectionString,
+      ...fixture.databaseOptions,
       entities,
-      schema: fixture.connection.schema,
     });
     await orm.schema.create();
   });

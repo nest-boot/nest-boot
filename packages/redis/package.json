@@ -1,6 +1,6 @@
 {
   "name": "@nest-boot/redis",
-  "version": "8.3.0",
+  "version": "8.4.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/nest-boot/nest-boot.git",
@@ -55,6 +55,7 @@
     "@vitest/coverage-v8": "catalog:dev",
     "eslint": "catalog:dev",
     "ioredis": "^5.8.0",
+    "js-redis-server": "catalog:dev",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typescript": "^6.0.3",
@@ -65,8 +66,14 @@
     "@nestjs/common": "catalog:peer",
     "@nestjs/core": "catalog:peer",
     "ioredis": "catalog:peer",
+    "js-redis-server": "catalog:peer",
     "reflect-metadata": "catalog:peer",
     "rxjs": "catalog:peer"
+  },
+  "peerDependenciesMeta": {
+    "js-redis-server": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public"

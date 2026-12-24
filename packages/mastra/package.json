@@ -40,18 +40,18 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {
-    "@mastra/clickhouse": "^1.30.1",
-    "@mastra/deployer": "^1.85.0",
-    "@mastra/nestjs": "^0.3.2",
-    "@mastra/observability": "^1.24.2",
-    "@mastra/pg": "^1.37.0",
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
     "lodash-es": "^4.18.1",
     "uuid": "^11.1.1"
   },
   "peerDependencies": {
+    "@mastra/clickhouse": "catalog:peer",
     "@mastra/core": "catalog:peer",
+    "@mastra/deployer": "catalog:peer",
+    "@mastra/nestjs": "catalog:peer",
+    "@mastra/observability": "catalog:peer",
+    "@mastra/pg": "catalog:peer",
     "@nest-boot/auth": "workspace:^",
     "@nestjs/common": "catalog:peer",
     "@nestjs/core": "catalog:peer",
@@ -62,12 +62,26 @@
     "zod": "catalog:peer"
   },
   "peerDependenciesMeta": {
+    "@mastra/clickhouse": {
+      "optional": true
+    },
+    "@mastra/deployer": {
+      "optional": true
+    },
+    "@mastra/pg": {
+      "optional": true
+    },
     "mastra": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@mastra/clickhouse": "catalog:dev",
     "@mastra/core": "catalog:dev",
+    "@mastra/deployer": "catalog:dev",
+    "@mastra/nestjs": "catalog:dev",
+    "@mastra/observability": "catalog:dev",
+    "@mastra/pg": "catalog:dev",
     "@nest-boot/auth": "workspace:^",
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/request-context": "workspace:^",
@@ -82,7 +96,7 @@
     "@vitest/coverage-v8": "catalog:dev",
     "eslint": "catalog:dev",
     "express": "^5.3.0",
-    "mastra": "^1.40.1",
+    "mastra": "catalog:dev",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typescript": "^6.0.3",

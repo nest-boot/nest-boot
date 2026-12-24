@@ -4,11 +4,6 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 import {
-  escapeStudioHtmlValue,
-  injectStudioHtmlConfig,
-  normalizeStudioBase,
-} from "@mastra/deployer/build";
-import {
   MASTRA_OPTIONS,
   type MastraModuleOptions as AdapterOptions,
 } from "@mastra/nestjs";
@@ -26,6 +21,7 @@ import type { Response } from "express";
 import { concat, interval, map, type Observable, of } from "rxjs";
 
 import { isGlobalPrefixExcluded } from "../utils/is-global-prefix-excluded.util.js";
+import { loadMastraPeer } from "../utils/load-mastra-peer.util.js";
 import { looksLikeMissingAsset } from "../utils/looks-like-missing-asset.util.js";
 import { resolveMastraStudioDistDir } from "../utils/resolve-mastra-studio-dist-dir.util.js";
 
@@ -52,6 +48,14 @@ export class MastraStudioService implements OnApplicationBootstrap {
     if (!this.directory) {
       return;
     }
+    const {
+      escapeStudioHtmlValue,
+      injectStudioHtmlConfig,
+      normalizeStudioBase,
+    } = await loadMastraPeer(
+      "@mastra/deployer",
+      () => import("@mastra/deployer/build"),
+    );
     const indexPath = path.join(this.directory, "index.html");
     const prefix = normalizeStudioBase(
       this.applicationConfig.getGlobalPrefix(),

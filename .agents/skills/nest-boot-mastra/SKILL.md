@@ -7,6 +7,8 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
 
 ## Register providers
 
+Install `@mastra/core`, `@mastra/nestjs` and `@mastra/observability` even for headless use. For automatic storage, add `@mastra/pg` when either database URL selects PostgreSQL and `@mastra/clickhouse` for ClickHouse. Custom `storage` bypasses both loaders. Install `mastra` and `@mastra/deployer` together for Studio. Pair `@nest-boot/mastra-mcp` with `@mastra/mcp`.
+
 `MastraModule.forRoot()` runs headless. It discovers singleton tools, agents and workflows. Use `MASTRA_DATABASE_URL` or `DATABASE_URL` for PostgreSQL storage and optional `MASTRA_CLICKHOUSE_URL` for observability. Nest owns HTTP routing and authentication. The module options exclude `server` and `studio`. Register `MastraServerModule` for the API or Studio. Its types reject standalone Hono options such as `port`, `host`, `cors` and `auth`.
 
 Register each tool in its owning module. Export the singleton to other modules and inject it into agents. Pass arrays of instances or callbacks returning arrays for `tools`, `agents` and `workflows`. Mastra indexes them by ID.

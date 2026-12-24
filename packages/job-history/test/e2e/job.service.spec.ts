@@ -1,4 +1,4 @@
-import { MikroORM } from "@mikro-orm/postgresql";
+import { MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { BaseJob, BaseQueue, Job, Queue, QueueManager } from "@nest-boot/queue";

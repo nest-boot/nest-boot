@@ -6,7 +6,7 @@ are provided separately by [`@nest-boot/job-history`](../job-history/README.md).
 
 ## Usage
 
-Set `REDIS_URL`, register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) in `AppModule`, and import static `QueueModule` in each feature module that registers queue and processor providers:
+Set `REDIS_URL` (such as `redis://localhost:6379` in deployments, or `memory://` in single-process tests with `js-redis-server` installed), register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) in `AppModule`, and import static `QueueModule` in each feature module that registers queue and processor providers:
 
 ```ts
 // queues/email.queue.ts

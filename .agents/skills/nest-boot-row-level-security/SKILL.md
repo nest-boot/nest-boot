@@ -7,7 +7,7 @@ description: Design, migrate, audit, and verify PostgreSQL and PGlite native Row
 
 ## Establish the database scope
 
-- Run `nb database migration init` once to generate the initial role migration. Register the migration index in the CLI and apply it with `nb database migration up`. Verify the session switches to `anonymous` or `authenticated`. Table owners normally bypass RLS and roles with `BYPASSRLS` always do.
+- Run `nb database migration init` once to generate the initial role migration. Register the migration index in the CLI and apply it with `nb database migration up`. For a restricted migration account, [pre-provision both roles and grants](../nest-boot-database/references/migrations.md#migration-workflow) before applying it. Verify the session switches to `anonymous` or `authenticated`. Table owners normally bypass RLS and roles with `BYPASSRLS` always do.
 - Before the database fork, `AuthModule` seeds `DatabaseSession` with `anonymous` and empty identity settings for HTTP requests. Add variables with `DatabaseSession.setVariables()` before `next()` in [root middleware](references/policies-and-sessions.md) ordered `before: ["database"]`. Scope tenant work explicitly in workers.
 - Before changing identity, finish reads and commit writes. Auth replaces the request manager, so reload entities through injected repositories. For scoped tasks, bind `em.fork({ session })` inside a child `RequestContext.run()` before opening the transaction. This supplies database visibility only. CASL still needs its own identity.
 - If raw SQL is necessary, use `this.em.execute()` in the repository. Direct connection and driver calls can bypass the session.

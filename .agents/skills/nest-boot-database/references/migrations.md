@@ -11,6 +11,8 @@
 
 1. **One-time RLS role bootstrap**:
    Run `pnpm exec nb database migration init` on a new PostgreSQL project to create `Migration00000000000000` (`anonymous` and `authenticated` `NOLOGIN NOINHERIT` roles and default privileges). Keep role and grant changes separate from generated schema migrations.
+   For a schema owner without `CREATEROLE` or `ADMIN OPTION`, have an administrator create only missing roles with `NOLOGIN NOINHERIT` and grant both to the migration account before `migration up`. Verify the account can `SET ROLE` to each. The generated migration reuses those grants and configures default privileges for objects created by the migration account. Grant both roles separately to a different runtime account.
+   If an older, unapplied migration fails with `permission denied to create role` despite pre-provisioning, generate a fresh copy using `nb database migration init --path <empty-directory>` and compare its role checks with the pending file. Updating the package leaves existing files unchanged.
    When consolidating application schema migrations, keep `Migration00000000000000` separate and run it before the consolidated schema migration.
 2. **Schema evolution**:
    Edit entity/policy decorators, then run:

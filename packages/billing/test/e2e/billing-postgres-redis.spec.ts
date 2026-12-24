@@ -66,7 +66,8 @@ class LiveQueueStripeDriver extends BillingDriver {
 describe.skipIf(!hasExternalServices)(
   "Billing Real PostgreSQL Row-Lock Concurrency & BullMQ Redis Queue E2E",
   () => {
-    const schemaName = `billing_e2e_${randomUUID().replaceAll("-", "")}`;
+    const dbName = `billing_e2e_${randomUUID().replaceAll("-", "")}`;
+    let adminOrm: MikroORM | undefined;
     let moduleRef: TestingModule | undefined;
     let orm: MikroORM;
 
@@ -84,6 +85,25 @@ describe.skipIf(!hasExternalServices)(
     }
 
     beforeAll(async () => {
+      const baseUrl = process.env.DATABASE_URL ?? "";
+      adminOrm = await MikroORM.init({
+        driver: PostgreSqlDriver,
+        clientUrl: baseUrl,
+        entities: [Workspace],
+      });
+      await adminOrm.em.execute(`do $$ begin
+        create role authenticated nologin noinherit;
+      exception when duplicate_object or unique_violation then null;
+      end $$`);
+      await adminOrm.em.execute(`do $$ begin
+        create role anonymous nologin noinherit;
+      exception when duplicate_object or unique_violation then null;
+      end $$`);
+      await adminOrm.em.execute(`create database "${dbName}"`);
+
+      const isolatedDbUrl = new URL(baseUrl);
+      isolatedDbUrl.pathname = `/${dbName}`;
+
       const compiled = await Test.createTestingModule({
         imports: [
           LoggerModule.forRoot(),
@@ -95,8 +115,7 @@ describe.skipIf(!hasExternalServices)(
           }),
           DatabaseModule.forRoot({
             driver: PostgreSqlDriver,
-            clientUrl: process.env.DATABASE_URL,
-            schema: schemaName,
+            clientUrl: isolatedDbUrl.toString(),
             healthCheck: false,
           }),
           AuthModule.forRoot({
@@ -132,15 +151,6 @@ describe.skipIf(!hasExternalServices)(
       try {
         await compiled.init();
         orm = compiled.get(MikroORM);
-        await orm.em.execute(`do $$ begin
-          create role authenticated nologin noinherit;
-        exception when duplicate_object or unique_violation then null;
-        end $$`);
-        await orm.em.execute(`do $$ begin
-          create role anonymous nologin noinherit;
-        exception when duplicate_object or unique_violation then null;
-        end $$`);
-        await orm.em.execute(`create schema if not exists "${schemaName}"`);
         await orm.schema.create();
         await compiled.get(QueueManager).start();
         moduleRef = compiled;
@@ -152,11 +162,17 @@ describe.skipIf(!hasExternalServices)(
 
     afterAll(async () => {
       try {
-        if (orm) {
-          await orm.em.execute(`drop schema if exists "${schemaName}" cascade`);
-        }
-      } finally {
         await moduleRef?.close();
+      } finally {
+        if (adminOrm) {
+          try {
+            await adminOrm.em.execute(
+              `drop database if exists "${dbName}" with (force)`,
+            );
+          } finally {
+            await adminOrm.close();
+          }
+        }
       }
     });
 

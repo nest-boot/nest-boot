@@ -469,7 +469,15 @@ Run `nb database migration init` once when bootstrapping a project:
 pnpm exec nb database migration init
 ```
 
-This creates `Migration00000000000000`, which creates the `anonymous` and `authenticated` `NOLOGIN NOINHERIT` database roles, grants them to the migration connection role, and configures `ALTER DEFAULT PRIVILEGES` on `public` tables and sequences.
+The generated `Migration00000000000000` creates missing `NOLOGIN NOINHERIT` request roles, grants missing memberships, and sets default privileges for future tables, functions and sequences in the target schema.
+
+If the migration account lacks `CREATEROLE` or cannot grant memberships, have an administrator run the following once before `migration up`. Skip each `CREATE ROLE` for an existing role and replace `app_migrator` with the schema owner running migrations.
+
+```sql
+CREATE ROLE anonymous NOLOGIN NOINHERIT;
+CREATE ROLE authenticated NOLOGIN NOINHERIT;
+GRANT anonymous, authenticated TO app_migrator;
+```
 
 ### 2. Initial database session
 

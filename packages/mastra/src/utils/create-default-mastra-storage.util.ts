@@ -1,8 +1,7 @@
-import { ObservabilityStorageClickhouseVNext } from "@mastra/clickhouse";
 import { InMemoryStore, MastraCompositeStore } from "@mastra/core/storage";
-import { PostgresStore } from "@mastra/pg";
 import type { ConfigService } from "@nest-boot/config";
 
+import { loadMastraPeer } from "./load-mastra-peer.util.js";
 import { resolveClickhouseConfig } from "./resolve-clickhouse-config.util.js";
 import { resolvePostgresDatabaseUrl } from "./resolve-postgres-database-url.util.js";
 
@@ -13,29 +12,36 @@ import { resolvePostgresDatabaseUrl } from "./resolve-postgres-database-url.util
  * @param configService - Nest Boot ConfigService instance
  * @returns Default `MastraCompositeStore` instance or `undefined`
  */
-export function createDefaultMastraStorage(
+export async function createDefaultMastraStorage(
   configService: ConfigService,
-): MastraCompositeStore | undefined {
+): Promise<MastraCompositeStore | undefined> {
   const connectionString = resolvePostgresDatabaseUrl(configService);
-  const postgresStore = connectionString
-    ? new PostgresStore({
-        id: "mastra-storage",
-        connectionString,
-        schemaName: "mastra",
-      })
-    : undefined;
+  let postgresStore: MastraCompositeStore | undefined;
+  if (connectionString) {
+    const { PostgresStore } = await loadMastraPeer(
+      "@mastra/pg",
+      () => import("@mastra/pg"),
+    );
+    postgresStore = new PostgresStore({
+      id: "mastra-storage",
+      connectionString,
+      schemaName: "mastra",
+    });
+  }
 
   const clickhouseConfig = resolveClickhouseConfig(configService);
-  const clickhouseObservability = clickhouseConfig
-    ? new ObservabilityStorageClickhouseVNext(clickhouseConfig)
-    : undefined;
-
-  if (!clickhouseObservability) {
+  if (!clickhouseConfig) {
     return postgresStore;
   }
+  const { ObservabilityStorageClickhouseVNext } = await loadMastraPeer(
+    "@mastra/clickhouse",
+    () => import("@mastra/clickhouse"),
+  );
   return new MastraCompositeStore({
     id: "composite-storage",
     default: postgresStore ?? new InMemoryStore(),
-    domains: { observability: clickhouseObservability },
+    domains: {
+      observability: new ObservabilityStorageClickhouseVNext(clickhouseConfig),
+    },
   });
 }

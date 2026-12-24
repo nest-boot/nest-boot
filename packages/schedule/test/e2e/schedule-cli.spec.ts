@@ -9,7 +9,7 @@ let fixture: Awaited<ReturnType<typeof createRedisFixture>>;
 const children: ChildProcessWithoutNullStreams[] = [];
 
 beforeEach(async () => {
-  fixture = await createRedisFixture();
+  fixture = await createRedisFixture({ multiProcess: true });
 });
 
 afterEach(async () => {
