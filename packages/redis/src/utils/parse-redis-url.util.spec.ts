@@ -54,4 +54,10 @@ it("does not use or change REDIS_URL", () => {
 it("preserves invalid URL and credential decoding errors", () => {
   expect(() => parseRedisUrl("not a url")).toThrow(TypeError);
   expect(() => parseRedisUrl("redis://user:%ZZ@localhost")).toThrow(URIError);
+  expect(() => parseRedisUrl("memory://")).toThrow(
+    'parseRedisUrl does not support "memory:" URLs synchronously',
+  );
+  expect(() => parseRedisUrl("http://localhost:6379")).toThrow(
+    "Unsupported REDIS_URL protocol: http:",
+  );
 });

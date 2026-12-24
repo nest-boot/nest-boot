@@ -1,3 +1,4 @@
+import { ConfigService } from "@nest-boot/config";
 import {
   HealthCheckModule,
   HealthCheckRegistry,
@@ -15,10 +16,15 @@ describe("Queue health HTTP integration", () => {
   let fixture: Awaited<ReturnType<typeof createRedisFixture>> | undefined;
   let app: INestApplication;
 
+  beforeEach(() => {
+    vi.stubEnv("REDIS_URL", ConfigService.get("REDIS_URL", "memory://"));
+  });
+
   afterEach(async () => {
     await app?.close();
     await fixture?.close();
     fixture = undefined;
+    vi.unstubAllEnvs();
   });
 
   /**

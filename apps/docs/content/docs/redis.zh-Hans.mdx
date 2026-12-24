@@ -9,13 +9,15 @@ description: "托管 ioredis 客户端模块，内置 REDIS_URL 解析、自动 
 
 ```bash
 pnpm add @nest-boot/redis @nest-boot/config @nest-boot/health-check ioredis
+# 可选：在测试或单进程开发中使用无端口纯内存 Redis（REDIS_URL=memory://）
+pnpm add -D js-redis-server
 ```
 
 ## 模块配置
 
 ### 环境变量默认配置 (`REDIS_URL`)
 
-当完全通过环境变量默认配置连接 Redis 时，在 `AppModule` 中注册一次 `RedisModule.forRoot()`，并在需要注入 `Redis` 的业务模块中导入静态 `RedisModule` 类。`RedisModule` 会从 `ConfigService` 读取 `REDIS_URL` 并通过 `parseRedisUrl` 解析连接参数；当未设置 `REDIS_URL` 时，`ioredis` 默认连接 `redis://localhost:6379`。
+当完全通过环境变量默认配置连接 Redis 时，在 `AppModule` 中注册一次 `RedisModule.forRoot()`，并在需要注入 `Redis` 的业务模块中导入静态 `RedisModule` 类。`RedisModule` 会从 `ConfigService` 读取 `REDIS_URL` 并解析 `redis://`、`rediss://` 以及无端口 `memory://` 连接地址；当未设置 `REDIS_URL` 时，`ioredis` 默认连接 `redis://localhost:6379`。
 
 ```bash title=".env"
 REDIS_URL=redis://localhost:6379/0
@@ -36,7 +38,7 @@ export class AppModule {}
 
 ### 自定义配置 (`forRoot` / `forRootAsync`)
 
-如需自定义客户端选项，请在 `AppModule` 中至多调用一次 `RedisModule.forRoot(options)` 或 `RedisModule.forRootAsync(options)`。显式传入的 `RedisModuleOptions`（`RedisOptions & { healthCheck?: boolean }`）会覆盖从 `REDIS_URL` 解析出的对应默认字段：
+如需自定义客户端选项，请在 `AppModule` 中至多调用一次 `RedisModule.forRoot(options)` 或 `RedisModule.forRootAsync(options)`。显式传入的 `RedisModuleOptions`（`RedisOptions & { url?: string; healthCheck?: boolean }`）会覆盖从 `REDIS_URL` 解析出的对应默认字段（显式传入的 `url` 优先于环境变量 `REDIS_URL`）：
 
 ```ts title="src/app/app.module.ts"
 import { Module } from "@nestjs/common";
@@ -57,6 +59,29 @@ import { RedisModule } from "@nest-boot/redis";
   ],
 })
 export class AppModule {}
+```
+
+### 纯内存无端口模式 (`memory://`)
+
+在不想依赖外部 Redis 服务或 Docker 容器的集成测试与单进程本地开发场景下，可安装可选对等依赖 `js-redis-server`（通过 WebAssembly 运行真实 Redis Lua 5.1 脚本引擎，完整支持 `cmsgpack` 与 `cjson`）并配置 `memory://`：
+
+- **容器级共享（`memory://` 或 `memory:///2`）**：在同一个 NestJS 应用容器内自动被 `RedisModule`、[`QueueModule`](/docs/queue)、[`ScheduleModule`](/docs/schedule) 与 `GraphQLRateLimitModule` 共享；而并行创建的多个 `Test.createTestingModule()` 实例彼此天然隔离。
+- **进程内按名共享（`memory://<name>` 或 `memory://<name>/2`）**：在当前 Node.js 进程内按名称通过引用计数共享，最后一个句柄关闭时自动释放底层内存与 WASM 实例。
+- **单进程边界**：与 PGlite 的 `DATABASE_URL=memory://` 相同，无端口 `memory://` 仅存在于单个 Node.js 进程内存中，不会监听 TCP 端口；跨操作系统进程（如独立终端运行 `nb queue start`）仍需使用网络 `redis://` 地址。
+
+```ts title="test/e2e/cache.spec.ts"
+import { RedisModule } from "@nest-boot/redis";
+import { Test } from "@nestjs/testing";
+import { Redis } from "ioredis";
+
+const moduleRef = await Test.createTestingModule({
+  imports: [RedisModule.forRoot({ url: "memory://" })],
+}).compile();
+
+await moduleRef.init();
+const redis = moduleRef.get(Redis);
+await redis.set("greeting", "hello");
+await moduleRef.close();
 ```
 
 ## 注入 `Redis` 客户端
@@ -101,13 +126,13 @@ export class TokenBucketService {
 - **自动 `PING` 健康探针**：默认情况下（`healthCheck: true`），`RedisModule` 会向 `HealthCheckRegistry` 注册名为 `"redis"` 的健康指标（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可通过 `GET /health` 暴露）。每次探测都会检查 `redis.status === "ready"` 并在 `1000` 毫秒超时内校验 `PING === "PONG"`（在共享连接上自动复用尚未完成的并发 `PING` Promise）。在 `RedisModule.forRoot({ healthCheck: false })` 或 `forRootAsync` 中设置 `healthCheck: false` 即可禁用该指标。
 - **优雅关闭连接**：`RedisCoreModule` 实现了 `OnApplicationShutdown` 生命周期钩子，在 Nest 应用关闭时调用 `await this.redis.quit()`，确保执行中的命令响应处理完毕后再断开底层连接。
 
-## 解析连接字符串 (`parseRedisUrl`)
+## 解析与构造连接配置
 
-`@nest-boot/redis`（以及轻量级子路径 `@nest-boot/redis/connection-options`）导出了纯函数 `parseRedisUrl(connectionUrl)`，用于在不读取 `process.env` 且不建立网络连接的前提下，将 `redis://` 或 `rediss://` URL 转换为通用的 `RedisOptions` 对象：
+`@nest-boot/redis`（以及轻量级子路径 `@nest-boot/redis/connection-options`）同时提供面向标准 TCP/TLS 地址与无端口内存连接的辅助函数：
 
-- 自动对 URL 编码的 `username` 和 `password` 凭证执行解码。
-- 提取 `host`（自动剥离 IPv6 地址如 `[::1]` 两侧的方括号）、数字型 `port` 以及路径中的数字型 `db` 库索引。
-- 当协议为 `rediss:` 时自动启用 `tls: {}`。
+- **`parseRedisUrl(connectionUrl)`**：同步纯函数，在不读取 `process.env` 且不建立网络连接的前提下将 `redis://` 或 `rediss://` URL 转换为 `RedisOptions`（解码 URL 编码的 `username` / `password`、剥离 IPv6 方括号、解析数字型 `port` / `db`，并对 `rediss:` 自动附加 `tls: {}`）。
+- **`resolveRedisUrl(connectionUrl, options?)`**：异步解析器，支持 `redis://`、`rediss://` 与 `memory://`。当协议为 `memory:` 时按需懒加载 `js-redis-server/core`，返回带 `close()` 释放句柄的 `MemoryRedisConnection`。
+- **`createMemoryRedisConnection(options?)`**：以编程方式创建无端口内存 `RedisOptions`（支持 `{ name?, db?, databaseCount?, scope? }`），并通过不可枚举的 `close()` 方法管理生命周期。
 
 ```ts title="src/app/common/utils/build-subscriber-options.util.ts"
 import { parseRedisUrl } from "@nest-boot/redis";

@@ -1,5 +1,6 @@
 import { once } from "node:events";
 
+import { ConfigService } from "@nest-boot/config";
 import {
   HealthCheckModule,
   HealthCheckRegistry,
@@ -14,11 +15,16 @@ import { RedisHealthIndicator } from "../../src/redis.health-indicator.js";
 describe("Redis health HTTP integration", () => {
   let app: INestApplication | undefined;
 
+  beforeEach(() => {
+    vi.stubEnv("REDIS_URL", ConfigService.get("REDIS_URL", "memory://"));
+  });
+
   afterEach(async () => {
     try {
       await app?.close();
     } finally {
       app = undefined;
+      vi.unstubAllEnvs();
     }
   });
 

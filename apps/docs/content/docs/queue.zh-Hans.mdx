@@ -22,7 +22,8 @@ pnpm add -D vite@^8.3.8
 
 在 `AppModule` 中注册一次 `QueueModule.forRoot()`（或 `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`），并在声明 `@Queue()` 类或注入 `QueueManager` 的业务模块中导入静态 `QueueModule` 类：
 
-- **`REDIS_URL`**：未显式传入 `connection` 时，自动通过 [`ConfigService`](/docs/config) 读取并使用 `parseRedisUrl` 解析连接配置。
+- **`REDIS_URL`**：未显式传入 `connection` 与 `url` 时，自动通过 [`ConfigService`](/docs/config) 读取并使用 `resolveRedisUrl` 解析连接配置。支持 `redis://`、`rediss://` 以及无端口纯内存 `memory://` 地址（安装可选依赖 `js-redis-server` 后可用于单进程测试，详见 [Redis](/docs/redis#纯内存无端口模式-memory)）。
+- **`url`**：可选根连接地址（`redis://`、`rediss://` 或 `memory://`），在未传 `connection` 时优先于环境变量 `REDIS_URL`。
 - **`QUEUE_PREFIX`**：未显式传入 `prefix` 时，作为全局 Redis 键前缀应用到所有队列。
 - **自动健康检查**：默认情况下（`healthCheck: true`），`QueueModule` 会为每个已注册队列向 [`HealthCheckModule`](/docs/health-check) 的 `HealthCheckRegistry` 注册 `queue.<name>` 健康指标（检查 Redis 就绪状态并返回 `{ paused }`；在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可通过 `GET /health` 暴露）。传入 `healthCheck: false` 可关闭内置队列探针。
 
@@ -172,7 +173,6 @@ export class EmailSubmissionService {
       recipients.map((to) => ({ data: { to } })),
     );
   }
-
 }
 ```
 

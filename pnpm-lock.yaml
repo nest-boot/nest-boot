@@ -39,6 +39,9 @@ catalogs:
     graphql:
       specifier: ^17.1.0
       version: 17.1.0
+    js-redis-server:
+      specifier: ^0.5.0
+      version: 0.5.0
     pg:
       specifier: ^8.23.1
       version: 8.23.1
@@ -1974,6 +1977,9 @@ importers:
       '@graphql-tools/utils':
         specifier: ^12.1.0
         version: 12.1.0(graphql@17.1.0)
+      '@nest-boot/config':
+        specifier: workspace:^
+        version: link:../config
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
@@ -2025,6 +2031,9 @@ importers:
       ioredis:
         specifier: ^5.8.0
         version: 5.8.2
+      js-redis-server:
+        specifier: catalog:dev
+        version: 0.5.0(ioredis@5.8.2)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -2300,6 +2309,9 @@ importers:
       '@mikro-orm/decorators':
         specifier: 7.2.13
         version: 7.2.13(@mikro-orm/core@7.2.13(dataloader@2.2.3))(reflect-metadata@0.2.2)
+      '@mikro-orm/pglite':
+        specifier: 7.2.13
+        version: 7.2.13(@mikro-orm/core@7.2.13(dataloader@2.2.3))
       '@mikro-orm/postgresql':
         specifier: 7.2.13
         version: 7.2.13(@mikro-orm/core@7.2.13(dataloader@2.2.3))
@@ -2309,6 +2321,9 @@ importers:
       '@nest-boot/auth':
         specifier: workspace:^
         version: link:../auth
+      '@nest-boot/config':
+        specifier: workspace:^
+        version: link:../config
       '@nest-boot/database':
         specifier: workspace:^
         version: link:../database
@@ -2372,6 +2387,9 @@ importers:
       graphql:
         specifier: catalog:dev
         version: 17.1.0
+      js-redis-server:
+        specifier: catalog:dev
+        version: 0.5.0(ioredis@5.8.2)
       pg:
         specifier: catalog:dev
         version: 8.23.1
@@ -2929,6 +2947,12 @@ importers:
       eslint:
         specifier: catalog:dev
         version: 10.17.0(jiti@2.7.0)
+      ioredis:
+        specifier: ^5.8.0
+        version: 5.8.2
+      js-redis-server:
+        specifier: catalog:dev
+        version: 0.5.0(ioredis@5.8.2)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -2990,6 +3014,9 @@ importers:
       ioredis:
         specifier: ^5.8.0
         version: 5.8.2
+      js-redis-server:
+        specifier: catalog:dev
+        version: 0.5.0(ioredis@5.8.2)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -3157,6 +3184,9 @@ importers:
       eslint:
         specifier: catalog:dev
         version: 10.17.0(jiti@2.7.0)
+      js-redis-server:
+        specifier: catalog:dev
+        version: 0.5.0(ioredis@5.8.2)
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -10923,6 +10953,19 @@ packages:
   js-md4@0.3.2:
     resolution: {integrity: sha512-/GDnfQYsltsjRswQhN9fhv3EMw2sCpUdrdxyWDOUK7eyD++r3gRhzgiQgc/x4MAv2i1iuQ4lxO5mvqM3vj4bwA==}
 
+  js-redis-server@0.5.0:
+    resolution: {integrity: sha512-nngfZHgNGoRBTHd5b9x1Vdjohn0oGAg0kBrpdo7eXTKDlwNucU2vOMrqy6hvKSBXhLjXasMCpDU1nquaHdzP7A==}
+    engines: {node: '>=22.6'}
+    hasBin: true
+    peerDependencies:
+      ioredis: ^5.0.0 || ^6.0.0
+      redis: ^4.0.0 || ^5.0.0 || ^6.0.0
+    peerDependenciesMeta:
+      ioredis:
+        optional: true
+      redis:
+        optional: true
+
   js-tokens@10.0.0:
     resolution: {integrity: sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q==}
 
@@ -11211,6 +11254,10 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
+
+  lua-redis-wasm@2.2.0:
+    resolution: {integrity: sha512-fkFZB6EexzPnO/3wmpac6TCEMAn4XTX5LvRb6d2OhTo5KUE0RyhMdxgB3d3IfSBrupdlb3Fi4tUvsJaFIeLC0w==}
+    engines: {node: '>=22'}
 
   lucide-react@1.48.0:
     resolution: {integrity: sha512-R0CIKY/fXiC6y9xRBADgsK+VW2p/pcTJOMhLZf1T+uG+vJUvyUR02nGOgmIIC7MPkiNK4Ox8QDnbqF8rJYWPZQ==}
@@ -22075,6 +22122,12 @@ snapshots:
 
   js-md4@0.3.2: {}
 
+  js-redis-server@0.5.0(ioredis@5.8.2):
+    dependencies:
+      lua-redis-wasm: 2.2.0
+    optionalDependencies:
+      ioredis: 5.8.2
+
   js-tokens@10.0.0: {}
 
   js-tokens@4.0.0: {}
@@ -22351,6 +22404,8 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  lua-redis-wasm@2.2.0: {}
 
   lucide-react@1.48.0(react@19.3.1):
     dependencies:

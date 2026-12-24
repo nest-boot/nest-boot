@@ -1,5 +1,4 @@
-import { EntityManager } from "@mikro-orm/core";
-import { MikroORM } from "@mikro-orm/postgresql";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import {

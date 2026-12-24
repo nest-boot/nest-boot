@@ -34,7 +34,7 @@ The suites below live in `packages/graphql/test/e2e` and `packages/graphql-rate-
 | Backpressure              | Stall the HTTP writer and check bounded read-ahead, ordered resume and source cleanup on disconnect.                                                                                   | GraphQL `subscription-backpressure`                              |
 | Cancellation              | Disconnect during preparation, debit or resolution. Release the iterator and check which operations already started and which points remain charged.                                   | Rate limit `subscription-cancellation`                           |
 
-Run `pnpm --filter @nest-boot/graphql --filter @nest-boot/graphql-rate-limit test:cov` after building dependencies, with an isolated `REDIS_URL`. Keep cost properties and arithmetic boundaries in unit tests. The Stryker task runs unit tests only. Check surviving lifecycle mutations against the relevant E2E suite before adding another test.
+Run `pnpm --filter @nest-boot/graphql --filter @nest-boot/graphql-rate-limit test:cov` after building dependencies (defaults to socketless `memory://` via `ConfigService.get("REDIS_URL", "memory://")`, or pass an isolated `REDIS_URL` to test against a live Redis server). Keep cost properties and arithmetic boundaries in unit tests. The Stryker task runs unit tests only. Check surviving lifecycle mutations against the relevant E2E suite before adding another test.
 
 ## Targeted lifecycle checks
 
@@ -55,7 +55,7 @@ pnpm --filter @nest-boot/graphql-rate-limit exec stryker run --force --mutate 's
 Run `pnpm turbo run test:mutation --filter=@nest-boot/graphql` to build the runtime and run Stryker. The schema builder and Yoga integration live under `src` and use the same mutation scope as the rest of the package. Use the matrix above to check paths exercised only through integration and E2E suites. For property tests, see `prepare-query-schema.util.spec.ts` for aliases sharing a nested input and `to-graphql-request-error.util.spec.ts` for the boundary between client and server errors.
 
 - Run `pnpm --filter @nest-boot/auth test:integration` for schema contracts without starting the full service stack.
-- Run `pnpm --filter @nest-boot/graphql-rate-limit exec vitest run test/e2e/rate-limit-driver.contract.spec.ts` with an isolated `REDIS_URL`. Verify both memory and Redis cases ran. The memory case alone cannot prove Redis atomicity.
+- Run `pnpm --filter @nest-boot/graphql-rate-limit exec vitest run test/e2e/rate-limit-driver.contract.spec.ts` (uses `memory://` by default or an explicit `REDIS_URL`). Verify both memory and Redis cases ran. The memory case alone cannot prove Redis atomicity.
 - Run `pnpm --filter @nest-boot/vite exec vitest run test/e2e/graphql-hmr.spec.ts` for Vite reload behavior.
 
 Use `packages/graphql-rate-limit/src/drivers/memory-graphql-rate-limit.driver.spec.ts` for bounded stateful properties and `packages/graphql-rate-limit/test/e2e/prepared-arguments.spec.ts` for equivalent literal and variable requests. Keep service credentials outside fixtures.

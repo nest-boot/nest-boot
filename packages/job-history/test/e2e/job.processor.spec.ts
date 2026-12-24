@@ -1,4 +1,5 @@
-import { MikroORM, PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { MikroORM as CoreMikroORM, TransactionContext } from "@mikro-orm/core";
+import type { MikroORM as SqlMikroORM } from "@mikro-orm/sql";
 import { DatabaseModule } from "@nest-boot/database";
 import { type JobExecution } from "@nest-boot/queue";
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -14,7 +15,7 @@ import { createPostgresFixture } from "../postgres.fixture.js";
 describe("Job history persistence in PostgreSQL", () => {
   let fixture: Awaited<ReturnType<typeof createPostgresFixture>> | undefined;
   let moduleRef: TestingModule | undefined;
-  let orm: MikroORM;
+  let orm: SqlMikroORM;
   let processor: SyncProcessor;
   let cleanup: CleanupProcessor;
   beforeAll(async () => {
@@ -23,9 +24,7 @@ describe("Job history persistence in PostgreSQL", () => {
       moduleRef = await Test.createTestingModule({
         imports: [
           DatabaseModule.forRoot({
-            driver: PostgreSqlDriver,
-            clientUrl: fixture.connection.connectionString,
-            schema: fixture.connection.schema,
+            ...fixture.databaseOptions,
             entities: [JobEntity],
             healthCheck: false,
           }),
@@ -38,7 +37,7 @@ describe("Job history persistence in PostgreSQL", () => {
         ],
       }).compile();
       await moduleRef.init();
-      orm = moduleRef.get(MikroORM);
+      orm = moduleRef.get(CoreMikroORM);
       await orm.schema.create();
       processor = moduleRef.get(SyncProcessor);
       cleanup = moduleRef.get(CleanupProcessor);
@@ -79,23 +78,44 @@ describe("Job history persistence in PostgreSQL", () => {
     createdAt: 1000,
   });
   it("syncs and prunes history independently of a restricted caller that rolls back", async () => {
+    assert(fixture);
     await apply({ eventId: "1000-0", data: snapshot("expired", "old") });
     const scoped = orm.em.fork({ session: { role: "authenticated" } });
     const rollback = new Error("roll back caller");
-    await expect(
-      scoped.transactional(async (tx) => {
-        const role = () =>
-          tx.execute<{ role: string }[]>("select current_user as role");
-        expect(await role()).toEqual([{ role: "authenticated" }]);
+    if (fixture.isPglite) {
+      // PGlite uses a single backend connection, so independent autocommit queries
+      // cannot interleave while an uncommitted transaction holds the connection lock.
+      await TransactionContext.create(scoped, async () => {
         await apply({
           eventId: `${Date.now()}-0`,
           data: snapshot("independent", "saved"),
         });
-        expect(await role()).toEqual([{ role: "authenticated" }]);
         await cleanup.process();
-        throw rollback;
-      }),
-    ).rejects.toBe(rollback);
+      });
+      await expect(
+        scoped.transactional(async (tx) => {
+          const role = () =>
+            tx.execute<{ role: string }[]>("select current_user as role");
+          expect(await role()).toEqual([{ role: "authenticated" }]);
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
+    } else {
+      await expect(
+        scoped.transactional(async (tx) => {
+          const role = () =>
+            tx.execute<{ role: string }[]>("select current_user as role");
+          expect(await role()).toEqual([{ role: "authenticated" }]);
+          await apply({
+            eventId: `${Date.now()}-0`,
+            data: snapshot("independent", "saved"),
+          });
+          expect(await role()).toEqual([{ role: "authenticated" }]);
+          await cleanup.process();
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
+    }
     expect(await orm.em.fork().count(JobEntity, { jobId: "expired" })).toBe(0);
     expect(await orm.em.fork().count(JobEntity, { jobId: "independent" })).toBe(
       1,

@@ -4,14 +4,21 @@ import {
   HealthCheckRegistry,
 } from "@nest-boot/health-check";
 import { RequestContextModule } from "@nest-boot/request-context";
-import { Module, Scope } from "@nestjs/common";
-import { DiscoveryModule, INQUIRER } from "@nestjs/core";
+import {
+  Inject,
+  Module,
+  type OnApplicationShutdown,
+  Scope,
+} from "@nestjs/common";
+import { DiscoveryModule, INQUIRER, ModulesContainer } from "@nestjs/core";
 
 import { QueueStartCommand } from "./commands/queue-start.command.js";
 import type { QueueOptions } from "./interfaces/queue-options.interface.js";
 import {
   MODULE_OPTIONS_TOKEN,
+  OWNED_MEMORY_REDIS_CLOSE,
   QUEUE_OPTIONS_BINDER,
+  QUEUE_REF,
 } from "./queue.constants.js";
 import { QueueHealthIndicator } from "./queue.health-indicator.js";
 import { QueueManager } from "./queue.manager.js";
@@ -19,6 +26,10 @@ import { BASE_MODULE_OPTIONS_TOKEN } from "./queue.module-definition.js";
 import { BaseQueue } from "./queues/base.queue.js";
 import type { QueueModuleOptions } from "./types/queue-module-options.type.js";
 import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
+
+interface OwnedQueueOptions extends QueueOptions {
+  [OWNED_MEMORY_REDIS_CLOSE]?: () => Promise<void>;
+}
 
 /** Singleton core module hosting Redis queue configuration, discovery manager, and health indicator. */
 @Module({
@@ -52,11 +63,14 @@ import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
       inject: [
         { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
         ConfigService,
+        ModulesContainer,
       ],
       useFactory: (
         options: QueueModuleOptions | undefined,
         configService: ConfigService,
-      ): QueueOptions => resolveQueueOptions(options, configService),
+        modulesContainer: ModulesContainer,
+      ): Promise<QueueOptions> =>
+        resolveQueueOptions(options, configService, modulesContainer),
     },
     {
       provide: QUEUE_OPTIONS_BINDER,
@@ -75,4 +89,30 @@ import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
   ],
   exports: [QUEUE_OPTIONS_BINDER, QueueManager],
 })
-export class QueueCoreModule {}
+export class QueueCoreModule implements OnApplicationShutdown {
+  /**
+   * Creates a new QueueCoreModule instance.
+   * @param queueManager - Singleton queue manager tracking registered queues.
+   * @param moduleOptions - Resolved root queue options.
+   */
+  constructor(
+    private readonly queueManager: QueueManager,
+    @Inject(MODULE_OPTIONS_TOKEN)
+    private readonly moduleOptions: OwnedQueueOptions,
+  ) {}
+
+  /** Closes registered queues before releasing any module-owned in-memory Redis handle. */
+  async onApplicationShutdown(): Promise<void> {
+    const closeMemory = this.moduleOptions[OWNED_MEMORY_REDIS_CLOSE];
+    if (!closeMemory) {
+      return;
+    }
+    try {
+      await Promise.allSettled(
+        this.queueManager.getQueues().map((queue) => queue[QUEUE_REF].close()),
+      );
+    } finally {
+      await closeMemory();
+    }
+  }
+}

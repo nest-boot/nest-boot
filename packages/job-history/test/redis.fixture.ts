@@ -1,28 +1,31 @@
 import { randomUUID } from "node:crypto";
 
-import { MikroORM, PostgreSqlDriver } from "@mikro-orm/postgresql";
-import { parseRedisUrl } from "@nest-boot/redis/connection-options";
+import { MikroORM } from "@mikro-orm/sql";
+import { ConfigService } from "@nest-boot/config";
+import {
+  type ResolvedRedisConnection,
+  resolveRedisUrl,
+} from "@nest-boot/redis/connection-options";
 import { type ConnectionOptions, Queue as BullmqQueue } from "bullmq";
 
 import { Job as JobEntity } from "../src/entities/job.entity.js";
 import { createPostgresFixture } from "./postgres.fixture.js";
 
 /**
- * Creates a unique Redis prefix, leaving other applications untouched.
+ * Creates a unique Redis prefix and isolated database fixture, leaving other applications untouched.
  * @param initializeSchema - Create the default schema before the application starts.
- * @returns Connection, prefix and isolated cleanup.
+ * @returns Connection, prefix, database options, and isolated cleanup.
  */
 export async function createRedisFixture(initializeSchema = true) {
   const prefix = `queue-test-${randomUUID()}`;
-  const connection: ConnectionOptions = parseRedisUrl(
-    process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
+  const resolved: ResolvedRedisConnection = await resolveRedisUrl(
+    ConfigService.get("REDIS_URL", "memory://"),
   );
+  const connection: ConnectionOptions = resolved;
   const options = { connection, prefix };
   const database = await createPostgresFixture();
   const databaseOptions = {
-    driver: PostgreSqlDriver,
-    clientUrl: database.connection.connectionString,
-    schema: database.connection.schema,
+    ...database.databaseOptions,
     entities: [JobEntity],
   };
   if (initializeSchema) {
@@ -55,6 +58,9 @@ export async function createRedisFixture(initializeSchema = true) {
         }
       } while (cursor !== "0");
       await cleanup.close();
+      if ("close" in resolved && typeof resolved.close === "function") {
+        await resolved.close();
+      }
       await database.close();
     },
   };
