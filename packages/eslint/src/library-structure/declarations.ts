@@ -74,9 +74,7 @@ export const libraryDeclarations: TSESLint.RuleModule<
       const stem =
         suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
       // Keep the established spellings used by package and module names.
-      const base = toKebabCase(
-        stem.replaceAll("GraphQL", "Graphql").replaceAll("OAuth", "Oauth"),
-      );
+      const base = toKebabCase(stem);
       const expected = role ? `${base}.${role}.ts` : `${base}.ts`;
       if (filename !== expected) {
         context.report({

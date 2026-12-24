@@ -5,13 +5,14 @@ import {
   type TSESLint,
   type TSESTree,
 } from "@typescript-eslint/utils";
-import { camelCase, upperFirst } from "lodash-es";
+import { upperFirst } from "lodash-es";
 
 import { classRole } from "../structure/class-role.js";
 import {
   collectLocalExports,
   declarationBinding,
 } from "../structure/declaration-binding.js";
+import { fromKebabCase } from "../structure/from-kebab-case.js";
 import {
   entryDirectories,
   mastraDirectories,
@@ -261,7 +262,9 @@ export const classDefinition: TSESLint.RuleModule<
           context.report({
             node,
             messageId: "utilMissing",
-            data: { name: camelCase(filename.slice(0, -".util.ts".length)) },
+            data: {
+              name: fromKebabCase(filename.slice(0, -".util.ts".length)),
+            },
           });
         }
         const definition = roles.get(fileRole);
@@ -274,7 +277,7 @@ export const classDefinition: TSESLint.RuleModule<
           messageId: "missing",
           data: {
             role: fileRole,
-            name: upperFirst(camelCase(stem)) + definition.suffix,
+            name: fromKebabCase(stem, true) + definition.suffix,
           },
         });
       },

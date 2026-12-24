@@ -40,8 +40,12 @@ describe("@nest-boot/eslint/app", () => {
         'import { Queue } from "@nest-boot/queue"; @Queue() export class FileQueue {}',
       ],
       [
-        "services/o-auth.service.ts",
+        "services/oauth.service.ts",
         'import { Injectable } from "@nestjs/common"; @Injectable() export class OAuthService {}',
+      ],
+      [
+        "resolvers/graphql.resolver.ts",
+        'import { Resolver } from "@nest-boot/graphql"; @Resolver() export class GraphQLResolver {}',
       ],
       [
         "services/s3.service.ts",
@@ -59,6 +63,62 @@ describe("@nest-boot/eslint/app", () => {
     expect(wrong.messages).toContainEqual(
       expect.objectContaining({ messageId: "file" }),
     );
+    const [wrongOauth] = await lint.lintText(
+      'import { Injectable } from "@nestjs/common"; @Injectable() export class OAuthService {}',
+      { filePath: "src/app/auth/services/o-auth.service.ts" },
+    );
+    expect(wrongOauth.messages).toContainEqual(
+      expect.objectContaining({
+        messageId: "file",
+        message: "Declare OAuthService in services/oauth.service.ts.",
+      }),
+    );
+    const [missingOauthResolver] = await lint.lintText("export {};", {
+      filePath: "src/app/auth/resolvers/oauth.resolver.ts",
+    });
+    expect(missingOauthResolver.messages).toContainEqual(
+      expect.objectContaining({
+        messageId: "missing",
+        message: "Declare the resolver class OAuthResolver in this file.",
+      }),
+    );
+    const [missingOauthUtil] = await lint.lintText("export {};", {
+      filePath: "src/app/auth/utils/create-oauth-token.util.ts",
+    });
+    expect(missingOauthUtil.messages).toContainEqual(
+      expect.objectContaining({
+        messageId: "utilMissing",
+        message: "Declare the utility function createOAuthToken in this file.",
+      }),
+    );
+
+    const moduleLint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ["**/*.ts"],
+          languageOptions: { parser: tsParser },
+          plugins: { "app-structure": appStructure },
+          rules: {
+            "app-structure/class-definition": "error",
+            "app-structure/module-definition": "error",
+          },
+        },
+      ],
+    });
+    for (const [filePath, source] of [
+      [
+        "src/app/oauth/oauth.module.ts",
+        'import { Module } from "@nestjs/common"; @Module({}) export class OAuthModule {}',
+      ],
+      [
+        "src/app/graphql/graphql.module.ts",
+        'import { Module } from "@nestjs/common"; @Module({}) export class GraphQLModule {}',
+      ],
+    ]) {
+      const [result] = await moduleLint.lintText(source, { filePath });
+      expect(result.messages).toEqual([]);
+    }
   });
 
   it("ignores migration files while enforcing test-layout on app sources", async () => {
