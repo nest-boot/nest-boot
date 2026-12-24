@@ -1,5 +1,13 @@
 # @nest-boot/eslint
 
+## 8.8.2
+
+### Patch Changes
+
+- 4a66508: Unify `OAuth` -> `oauth` and `GraphQL` -> `graphql` filename derivation across `@nest-boot/eslint/app` and `@nest-boot/eslint/library` while preserving existing `OauthModule` and `GraphqlModule` class names.
+- fc0c1a1: - `@nest-boot/file`: Automatically start an isolated loopback `fauxqs` S3 server when `ConfigService.isTesting` (`NODE_ENV=testing`) is active and no S3 endpoint is configured.
+  - `@nest-boot/eslint`: Keep letters and digits attached within the same word when deriving expected kebab-case filenames (for example `S3` -> `s3` and `Ipv6` -> `ipv6`).
+
 ## 8.8.1
 
 ### Patch Changes

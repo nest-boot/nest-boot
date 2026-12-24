@@ -1,3 +1,9 @@
+## 8.3.0
+
+### Minor Changes
+
+- d75becf: Include the application version from the working directory's `package.json` in health check results when available.
+
 ## 8.2.0
 
 ### Minor Changes
