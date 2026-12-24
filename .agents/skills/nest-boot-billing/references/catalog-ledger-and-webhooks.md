@@ -240,7 +240,7 @@ export class AiUsageService {
 
 ## 3. GraphQL Operations (Resource-First)
 
-- **Queries**: `billingPlans`, `billingTopUpPacks`, `billingWallet` (`creditBalance`, `availableBalance`, `formattedAvailableBalance`, `creditCode`, `creditScale`), `activeBillingSubscription(name)`, `billingSubscriptions`, `billingOrders`, `billingOrdersCount`, `billingCreditGrants`, `billingCreditTransactions`, `billingCreditTransactionsCount`.
+- **Queries**: `billingPlans`, `billingTopUpPacks`, `billingWallet` (`creditBalance`, `availableBalance`, `formattedAvailableBalance`, `creditCode`, `creditScale`), `activeBillingSubscription(name)`, `billingSubscriptions`, `billingSubscriptionsCount`, `billingOrders`, `billingOrdersCount`, `billingCreditGrants`, `billingCreditGrantsCount`, `billingCreditTransactions`, `billingCreditTransactionsCount`, plus nested `findByParent` / `countByParent` connections on `BillingOrder` (`creditGrants*`, `creditTransactions*`), `BillingSubscription` (`creditGrants*`, `creditTransactions*`), and `BillingCreditGrant` (`creditTransactions*`).
 - **Mutations**:
   - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
   - `billingTopUpCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`

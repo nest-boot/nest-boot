@@ -313,7 +313,8 @@ pnpm nb queue start --queue billing --queue schedule
   - `billingPlans: [BillingPlan!]!` 与 `billingTopUpPacks: [BillingTopUpPack!]!`
   - `billingWallet: BillingWallet!`（含 `creditBalance`、`availableBalance`、`formattedAvailableBalance`、`creditCode`、`creditScale`）
   - `activeBillingSubscription(name: String): BillingSubscription`
-  - `billingSubscriptions`、`billingOrders`、`billingOrdersCount`、`billingCreditGrants`、`billingCreditTransactions`、`billingCreditTransactionsCount`
+  - `billingSubscriptions`、`billingSubscriptionsCount`、`billingOrders`、`billingOrdersCount`、`billingCreditGrants`、`billingCreditGrantsCount`、`billingCreditTransactions`、`billingCreditTransactionsCount`
+  - 父子批量嵌套连接（基于 `findByParent` / `countByParent` `LATERAL` Join 消除 N+1）：`BillingOrder`（`creditGrants`、`creditGrantsCount`、`creditTransactions`、`creditTransactionsCount`）、`BillingSubscription`（`creditGrants`、`creditGrantsCount`、`creditTransactions`、`creditTransactionsCount`）与 `BillingCreditGrant`（`creditTransactions`、`creditTransactionsCount`）
 - **Mutations**：
   - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
   - `billingTopUpCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`

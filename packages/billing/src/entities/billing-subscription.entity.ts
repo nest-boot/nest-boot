@@ -1,8 +1,9 @@
-import { type Opt, t } from "@mikro-orm/core";
+import { Collection, type Opt, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
   Index,
+  OneToMany,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
@@ -11,6 +12,8 @@ import { BaseEntity } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
 import { BillingSubscriptionStatus } from "../enums/billing-subscription-status.enum.js";
+import type { BillingCreditGrant } from "./billing-credit-grant.entity.js";
+import type { BillingCreditTransaction } from "./billing-credit-transaction.entity.js";
 
 /** Read-model projection of a provider-managed recurring subscription for a workspace. */
 @ObjectType({
@@ -134,4 +137,24 @@ export class BillingSubscription extends mixinWorkspace(BaseEntity) {
     description: "When the subscription record was last updated, in UTC.",
   })
   declare updatedAt: Opt<Date>;
+
+  /** Recurring cycle Credit grant buckets issued by this subscription. */
+  @OneToMany<BillingCreditGrant, BillingSubscription>({
+    type: "BillingCreditGrant",
+    mappedBy: "subscription",
+    hidden: true,
+  })
+  @HideField()
+  creditGrants: Collection<BillingCreditGrant> =
+    new Collection<BillingCreditGrant>(this);
+
+  /** Immutable credit ledger transactions linked to this subscription. */
+  @OneToMany<BillingCreditTransaction, BillingSubscription>({
+    type: "BillingCreditTransaction",
+    mappedBy: "subscription",
+    hidden: true,
+  })
+  @HideField()
+  creditTransactions: Collection<BillingCreditTransaction> =
+    new Collection<BillingCreditTransaction>(this);
 }

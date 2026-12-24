@@ -5,6 +5,7 @@ import { BillingCheckoutSession } from "../dtos/billing-checkout-session.object.
 import { BillingCheckoutSessionCreateInput } from "../dtos/billing-checkout-session-create.input.js";
 import { BillingCreditGrantConnection } from "../dtos/billing-credit-grant.connection.js";
 import { BillingCreditGrantConnectionArgs } from "../dtos/billing-credit-grant-connection.args.js";
+import { BillingCreditGrantCountArgs } from "../dtos/billing-credit-grant-count.args.js";
 import { BillingCreditTransactionConnection } from "../dtos/billing-credit-transaction.connection.js";
 import { BillingCreditTransactionConnectionArgs } from "../dtos/billing-credit-transaction-connection.args.js";
 import { BillingCreditTransactionCountArgs } from "../dtos/billing-credit-transaction-count.args.js";
@@ -20,6 +21,7 @@ import { BillingPortalSessionCreateInput } from "../dtos/billing-portal-session-
 import { BillingSubscriptionConnection } from "../dtos/billing-subscription.connection.js";
 import { BillingSubscriptionCancelInput } from "../dtos/billing-subscription-cancel.input.js";
 import { BillingSubscriptionConnectionArgs } from "../dtos/billing-subscription-connection.args.js";
+import { BillingSubscriptionCountArgs } from "../dtos/billing-subscription-count.args.js";
 import { BillingSubscriptionResumeInput } from "../dtos/billing-subscription-resume.input.js";
 import { BillingTopUpPack } from "../dtos/billing-top-up-pack.object.js";
 import { BillingSubscription } from "../entities/billing-subscription.entity.js";
@@ -86,6 +88,16 @@ export class BillingResolver {
     return await this.billingService.listWorkspaceSubscriptions(args);
   }
 
+  @Query(() => Count, {
+    description:
+      "Counts subscriptions matching the filter in the currently authenticated workspace.",
+  })
+  async billingSubscriptionsCount(
+    @Args() args: BillingSubscriptionCountArgs,
+  ): Promise<Count> {
+    return await this.billingService.countWorkspaceSubscriptions(args);
+  }
+
   @Query(() => BillingOrderConnection, {
     description:
       "Paginates billing orders belonging to the currently authenticated workspace.",
@@ -110,6 +122,16 @@ export class BillingResolver {
   })
   async billingCreditGrants(@Args() args: BillingCreditGrantConnectionArgs) {
     return await this.billingService.listWorkspaceCreditGrants(args);
+  }
+
+  @Query(() => Count, {
+    description:
+      "Counts Credits grant buckets matching the filter in the currently authenticated workspace.",
+  })
+  async billingCreditGrantsCount(
+    @Args() args: BillingCreditGrantCountArgs,
+  ): Promise<Count> {
+    return await this.billingService.countWorkspaceCreditGrants(args);
   }
 
   @Query(() => BillingCreditTransactionConnection, {

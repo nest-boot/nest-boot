@@ -5,13 +5,11 @@ import { ForbiddenException, Injectable } from "@nestjs/common";
 
 import type { BillingCheckoutSession } from "../dtos/billing-checkout-session.object.js";
 import type { BillingCheckoutSessionCreateInput } from "../dtos/billing-checkout-session-create.input.js";
-import { BillingCreditGrantConnection } from "../dtos/billing-credit-grant.connection.js";
 import type { BillingCreditGrantConnectionArgs } from "../dtos/billing-credit-grant-connection.args.js";
-import { BillingCreditTransactionConnection } from "../dtos/billing-credit-transaction.connection.js";
+import type { BillingCreditGrantCountArgs } from "../dtos/billing-credit-grant-count.args.js";
 import type { BillingCreditTransactionConnectionArgs } from "../dtos/billing-credit-transaction-connection.args.js";
 import type { BillingCreditTransactionCountArgs } from "../dtos/billing-credit-transaction-count.args.js";
 import type { BillingCustomTopUpCheckoutCreateInput } from "../dtos/billing-custom-top-up-checkout-create.input.js";
-import { BillingOrderConnection } from "../dtos/billing-order.connection.js";
 import type { BillingOrderConnectionArgs } from "../dtos/billing-order-connection.args.js";
 import type { BillingOrderCountArgs } from "../dtos/billing-order-count.args.js";
 import type { BillingPlan } from "../dtos/billing-plan.object.js";
@@ -19,18 +17,19 @@ import type { BillingPlanChangeSession } from "../dtos/billing-plan-change-sessi
 import type { BillingPlanChangeSessionCreateInput } from "../dtos/billing-plan-change-session-create.input.js";
 import type { BillingPortalSession } from "../dtos/billing-portal-session.object.js";
 import type { BillingPortalSessionCreateInput } from "../dtos/billing-portal-session-create.input.js";
-import { BillingSubscriptionConnection } from "../dtos/billing-subscription.connection.js";
 import type { BillingSubscriptionCancelInput } from "../dtos/billing-subscription-cancel.input.js";
 import type { BillingSubscriptionConnectionArgs } from "../dtos/billing-subscription-connection.args.js";
+import type { BillingSubscriptionCountArgs } from "../dtos/billing-subscription-count.args.js";
 import type { BillingSubscriptionResumeInput } from "../dtos/billing-subscription-resume.input.js";
 import type { BillingTopUpPack } from "../dtos/billing-top-up-pack.object.js";
-import { BillingCreditGrant } from "../entities/billing-credit-grant.entity.js";
-import { BillingCreditTransaction } from "../entities/billing-credit-transaction.entity.js";
+import type { BillingCreditGrant } from "../entities/billing-credit-grant.entity.js";
+import type { BillingCreditTransaction } from "../entities/billing-credit-transaction.entity.js";
 import { BillingOrder } from "../entities/billing-order.entity.js";
 import { BillingSubscription } from "../entities/billing-subscription.entity.js";
 import { BillingWallet } from "../entities/billing-wallet.entity.js";
 import { BillingCatalogService } from "./billing-catalog.service.js";
 import { BillingCheckoutService } from "./billing-checkout.service.js";
+import { BillingConnectionService } from "./billing-connection.service.js";
 import { BillingSubscriptionService } from "./billing-subscription.service.js";
 import { BillingWalletService } from "./billing-wallet.service.js";
 
@@ -45,12 +44,14 @@ export class BillingService {
    * @param billingWalletService - Workspace wallet service.
    * @param billingCheckoutService - Checkout and portal orchestration service.
    * @param billingSubscriptionService - Subscription projection service.
+   * @param billingConnectionService - Workspace and parent-batched connection query service.
    */
   constructor(
     private readonly billingCatalogService: BillingCatalogService,
     private readonly billingWalletService: BillingWalletService,
     private readonly billingCheckoutService: BillingCheckoutService,
     private readonly billingSubscriptionService: BillingSubscriptionService,
+    private readonly billingConnectionService: BillingConnectionService,
   ) {}
 
   /**
@@ -172,14 +173,10 @@ export class BillingService {
    * @param args - Cursor pagination and filter arguments.
    * @returns Paginated `BillingOrder` connection.
    */
-  @PreAuthorize("read", BillingOrder)
   async listWorkspaceOrders(
     args: BillingOrderConnectionArgs,
   ): Promise<ConnectionResult<BillingOrder>> {
-    const workspace = this.requireCurrentWorkspace();
-    return await BillingOrderConnection.find(args, {
-      where: { workspace: workspace.id },
-    });
+    return await this.billingConnectionService.listWorkspaceOrders(args);
   }
 
   /**
@@ -187,12 +184,8 @@ export class BillingService {
    * @param args - Filter arguments.
    * @returns Bounded count result.
    */
-  @PreAuthorize("read", BillingOrder)
   async countWorkspaceOrders(args: BillingOrderCountArgs): Promise<Count> {
-    const workspace = this.requireCurrentWorkspace();
-    return await BillingOrderConnection.count(args, {
-      where: { workspace: workspace.id },
-    });
+    return await this.billingConnectionService.countWorkspaceOrders(args);
   }
 
   /**
@@ -200,14 +193,23 @@ export class BillingService {
    * @param args - Cursor pagination and filter arguments.
    * @returns Paginated `BillingSubscription` connection.
    */
-  @PreAuthorize("read", BillingSubscription)
   async listWorkspaceSubscriptions(
     args: BillingSubscriptionConnectionArgs,
   ): Promise<ConnectionResult<BillingSubscription>> {
-    const workspace = this.requireCurrentWorkspace();
-    return await BillingSubscriptionConnection.find(args, {
-      where: { workspace: workspace.id },
-    });
+    return await this.billingConnectionService.listWorkspaceSubscriptions(args);
+  }
+
+  /**
+   * Counts subscriptions belonging to the current workspace.
+   * @param args - Filter arguments.
+   * @returns Bounded count result.
+   */
+  async countWorkspaceSubscriptions(
+    args: BillingSubscriptionCountArgs,
+  ): Promise<Count> {
+    return await this.billingConnectionService.countWorkspaceSubscriptions(
+      args,
+    );
   }
 
   /**
@@ -215,14 +217,21 @@ export class BillingService {
    * @param args - Cursor pagination and filter arguments.
    * @returns Paginated `BillingCreditGrant` connection.
    */
-  @PreAuthorize("read", BillingCreditGrant)
   async listWorkspaceCreditGrants(
     args: BillingCreditGrantConnectionArgs,
   ): Promise<ConnectionResult<BillingCreditGrant>> {
-    const workspace = this.requireCurrentWorkspace();
-    return await BillingCreditGrantConnection.find(args, {
-      where: { workspace: workspace.id },
-    });
+    return await this.billingConnectionService.listWorkspaceCreditGrants(args);
+  }
+
+  /**
+   * Counts Credits grant buckets belonging to the current workspace.
+   * @param args - Filter arguments.
+   * @returns Bounded count result.
+   */
+  async countWorkspaceCreditGrants(
+    args: BillingCreditGrantCountArgs,
+  ): Promise<Count> {
+    return await this.billingConnectionService.countWorkspaceCreditGrants(args);
   }
 
   /**
@@ -230,14 +239,12 @@ export class BillingService {
    * @param args - Cursor pagination and filter arguments.
    * @returns Paginated `BillingCreditTransaction` connection.
    */
-  @PreAuthorize("read", BillingCreditTransaction)
   async listWorkspaceCreditTransactions(
     args: BillingCreditTransactionConnectionArgs,
   ): Promise<ConnectionResult<BillingCreditTransaction>> {
-    const workspace = this.requireCurrentWorkspace();
-    return await BillingCreditTransactionConnection.find(args, {
-      where: { workspace: workspace.id },
-    });
+    return await this.billingConnectionService.listWorkspaceCreditTransactions(
+      args,
+    );
   }
 
   /**
@@ -245,14 +252,12 @@ export class BillingService {
    * @param args - Filter arguments.
    * @returns Bounded count result.
    */
-  @PreAuthorize("read", BillingCreditTransaction)
   async countWorkspaceCreditTransactions(
     args: BillingCreditTransactionCountArgs,
   ): Promise<Count> {
-    const workspace = this.requireCurrentWorkspace();
-    return await BillingCreditTransactionConnection.count(args, {
-      where: { workspace: workspace.id },
-    });
+    return await this.billingConnectionService.countWorkspaceCreditTransactions(
+      args,
+    );
   }
 
   /**

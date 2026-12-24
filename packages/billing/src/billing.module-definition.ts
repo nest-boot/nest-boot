@@ -22,6 +22,9 @@ import { BillingWebhookController } from "./controllers/billing-webhook.controll
 import type { BillingModuleExtrasOptions } from "./interfaces/billing-module-extras-options.interface.js";
 import type { BillingModuleOptions } from "./interfaces/billing-module-options.interface.js";
 import { BillingResolver } from "./resolvers/billing.resolver.js";
+import { BillingCreditGrantResolver } from "./resolvers/billing-credit-grant.resolver.js";
+import { BillingOrderResolver } from "./resolvers/billing-order.resolver.js";
+import { BillingSubscriptionResolver } from "./resolvers/billing-subscription.resolver.js";
 import { BillingWalletResolver } from "./resolvers/billing-wallet.resolver.js";
 
 export const {
@@ -79,6 +82,9 @@ export const {
           ...(definition.providers ?? []),
           createDynamicResolver(BillingResolver, resolver?.decorators),
           BillingWalletResolver,
+          BillingOrderResolver,
+          BillingSubscriptionResolver,
+          BillingCreditGrantResolver,
         ],
       };
     },

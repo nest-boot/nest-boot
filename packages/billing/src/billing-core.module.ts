@@ -36,6 +36,7 @@ import { BillingCreditExpirationScheduler } from "./schedulers/billing-credit-ex
 import { BillingService } from "./services/billing.service.js";
 import { BillingCatalogService } from "./services/billing-catalog.service.js";
 import { BillingCheckoutService } from "./services/billing-checkout.service.js";
+import { BillingConnectionService } from "./services/billing-connection.service.js";
 import { BillingCreditService } from "./services/billing-credit.service.js";
 import { BillingCreditSettlementService } from "./services/billing-credit-settlement.service.js";
 import { BillingCustomerService } from "./services/billing-customer.service.js";
@@ -98,6 +99,7 @@ import { resolveBillingOptions } from "./utils/resolve-billing-options.util.js";
     BillingSubscriptionService,
     BillingOrderFulfillmentService,
     BillingCheckoutService,
+    BillingConnectionService,
     BillingWebhookService,
     BillingService,
   ],
@@ -110,6 +112,7 @@ import { resolveBillingOptions } from "./utils/resolve-billing-options.util.js";
     BillingSubscriptionService,
     BillingOrderFulfillmentService,
     BillingCheckoutService,
+    BillingConnectionService,
     BillingWebhookService,
     BillingService,
   ],

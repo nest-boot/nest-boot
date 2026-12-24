@@ -1,8 +1,9 @@
-import { BigIntType, type Opt, type Ref, t } from "@mikro-orm/core";
+import { BigIntType, Collection, type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
   Index,
+  OneToMany,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
@@ -14,6 +15,7 @@ import { BILLING_GRANT_PRIORITY } from "../billing.constants.js";
 import { GraphQLBillingBigInt } from "../billing-big-int.constants.js";
 import { BillingCreditGrantSource } from "../enums/billing-credit-grant-source.enum.js";
 import { BillingCreditGrantStatus } from "../enums/billing-credit-grant-status.enum.js";
+import type { BillingCreditTransaction } from "./billing-credit-transaction.entity.js";
 import { BillingOrder } from "./billing-order.entity.js";
 import { BillingSubscription } from "./billing-subscription.entity.js";
 
@@ -119,4 +121,14 @@ export class BillingCreditGrant extends mixinWorkspace(BaseEntity) {
     description: "When the credit grant was last updated, in UTC.",
   })
   declare updatedAt: Opt<Date>;
+
+  /** Immutable credit ledger transactions directly referencing this grant bucket. */
+  @OneToMany<BillingCreditTransaction, BillingCreditGrant>({
+    type: "BillingCreditTransaction",
+    mappedBy: "grant",
+    hidden: true,
+  })
+  @HideField()
+  creditTransactions: Collection<BillingCreditTransaction> =
+    new Collection<BillingCreditTransaction>(this);
 }

@@ -1,9 +1,10 @@
-import { BigIntType, type Opt, type Ref, t } from "@mikro-orm/core";
+import { BigIntType, Collection, type Opt, type Ref, t } from "@mikro-orm/core";
 import {
   Entity,
   Enum,
   Index,
   ManyToOne,
+  OneToMany,
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
@@ -14,6 +15,8 @@ import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 import { GraphQLBillingBigInt } from "../billing-big-int.constants.js";
 import { BillingOrderStatus } from "../enums/billing-order-status.enum.js";
 import { BillingOrderType } from "../enums/billing-order-type.enum.js";
+import type { BillingCreditGrant } from "./billing-credit-grant.entity.js";
+import type { BillingCreditTransaction } from "./billing-credit-transaction.entity.js";
 
 /** Workspace checkout intent and completed payment record for subscriptions or top-up packs. */
 @ObjectType({
@@ -147,4 +150,24 @@ export class BillingOrder extends mixinWorkspace(BaseEntity) {
     description: "When the order record was last updated, in UTC.",
   })
   declare updatedAt: Opt<Date>;
+
+  /** Credit grant buckets issued by this order. */
+  @OneToMany<BillingCreditGrant, BillingOrder>({
+    type: "BillingCreditGrant",
+    mappedBy: "order",
+    hidden: true,
+  })
+  @HideField()
+  creditGrants: Collection<BillingCreditGrant> =
+    new Collection<BillingCreditGrant>(this);
+
+  /** Immutable credit ledger transactions linked to this order. */
+  @OneToMany<BillingCreditTransaction, BillingOrder>({
+    type: "BillingCreditTransaction",
+    mappedBy: "order",
+    hidden: true,
+  })
+  @HideField()
+  creditTransactions: Collection<BillingCreditTransaction> =
+    new Collection<BillingCreditTransaction>(this);
 }

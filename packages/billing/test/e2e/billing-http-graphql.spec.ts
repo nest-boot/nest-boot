@@ -546,10 +546,40 @@ describe("Billing HTTP Webhook & GraphQL CASL E2E", () => {
     const postFulfillRes = await gql(
       `query PostFulfill {
         billingWallet { formattedAvailableBalance }
-        activeBillingSubscription { id planKey status cancelAtPeriodEnd }
-        billingOrders(first: 10) { edges { node { id status } } }
+        activeBillingSubscription {
+          id
+          planKey
+          status
+          cancelAtPeriodEnd
+          creditGrants(first: 5) {
+            edges {
+              node {
+                source
+                creditTransactions(first: 5) { edges { node { type } } }
+                creditTransactionsCount { count }
+              }
+            }
+          }
+          creditGrantsCount { count }
+          creditTransactions(first: 5) { edges { node { type } } }
+          creditTransactionsCount { count }
+        }
+        billingSubscriptionsCount { count }
+        billingOrders(first: 10) {
+          edges {
+            node {
+              id
+              status
+              creditGrants(first: 5) { edges { node { source } } }
+              creditGrantsCount { count }
+              creditTransactions(first: 5) { edges { node { type } } }
+              creditTransactionsCount { count }
+            }
+          }
+        }
         billingOrdersCount { count }
         billingCreditGrants(first: 10) { edges { node { source status } } }
+        billingCreditGrantsCount { count }
         billingCreditTransactions(first: 10) { edges { node { type delta } } }
         billingCreditTransactionsCount { count }
       }`,
@@ -564,11 +594,48 @@ describe("Billing HTTP Webhook & GraphQL CASL E2E", () => {
       planKey: "pro_monthly",
       status: "ACTIVE",
       cancelAtPeriodEnd: false,
+      creditGrantsCount: { count: 1 },
+      creditTransactionsCount: { count: 1 },
+      creditGrants: {
+        edges: [
+          {
+            node: {
+              source: "SUBSCRIPTION",
+              creditTransactionsCount: { count: 1 },
+              creditTransactions: {
+                edges: [{ node: { type: "GRANT" } }],
+              },
+            },
+          },
+        ],
+      },
+      creditTransactions: {
+        edges: [{ node: { type: "GRANT" } }],
+      },
     });
+    expect(postFulfillRes.body.data.billingSubscriptionsCount.count).toBe(1);
     expect(postFulfillRes.body.data.billingOrdersCount.count).toBe(3);
+    expect(postFulfillRes.body.data.billingCreditGrantsCount.count).toBe(2);
     expect(postFulfillRes.body.data.billingCreditTransactionsCount.count).toBe(
       2,
     );
+    const paidOrdersWithGrants = (
+      postFulfillRes.body.data.billingOrders.edges as {
+        node: {
+          status: string;
+          creditGrantsCount: { count: number };
+          creditTransactionsCount: { count: number };
+        };
+      }[]
+    ).filter((edge) => edge.node.status === "PAID");
+    expect(paidOrdersWithGrants).toHaveLength(2);
+    expect(
+      paidOrdersWithGrants.every(
+        (edge) =>
+          edge.node.creditGrantsCount.count === 1 &&
+          edge.node.creditTransactionsCount.count === 1,
+      ),
+    ).toBe(true);
 
     const portalRes = await gql(
       `mutation OpenPortal {
