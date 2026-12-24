@@ -1,0 +1,324 @@
+---
+title: "Billing"
+description: "Configure workspace-scoped multi-driver subscription billing, raw-body BullMQ webhook fulfillment, and an atomic BIGINT FEFO Credits wallet ledger with @nest-boot/billing, @nest-boot/billing-stripe, and @nest-boot/billing-waffo-pancake."
+---
+
+`@nest-boot/billing` provides workspace-scoped subscription management and an atomic `BIGINT` Credits wallet ledger for Nest Boot v8 applications, paired with official gateway driver modules [`@nest-boot/billing-stripe`](https://github.com/nest-boot/nest-boot/tree/main/packages/billing-stripe) and [`@nest-boot/billing-waffo-pancake`](https://github.com/nest-boot/nest-boot/tree/main/packages/billing-waffo-pancake).
+
+The architecture enforces a strict one-way boundary between **provider-managed subscriptions** and **local metered Credits**:
+
+- **Subscriptions** are billed, retried, taxed, and renewed natively by Stripe or Waffo Pancake. Verified webhooks synchronize a local `BillingSubscription` read projection and automatically grant included cycle Credits into the workspace wallet.
+- **Prepaid Top-Up Packs** are one-time checkouts that grant independent `BillingCreditGrant` buckets (defaulting to a 365-day validity window, or `null` for non-expiring Credits).
+- **Credits** are consumed strictly in `(priority ASC, expiresAt ASC NULLS LAST, createdAt ASC)` FEFO order for metered usage and are never spent to purchase or renew subscriptions.
+
+## Installation
+
+Install `@nest-boot/billing` together with one or more gateway driver packages (`@nest-boot/billing-stripe`, `@nest-boot/billing-waffo-pancake`) and required peers:
+
+```bash
+pnpm add @nest-boot/billing @nest-boot/billing-stripe @nest-boot/billing-waffo-pancake \
+  @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection \
+  @nest-boot/middleware @nest-boot/queue @nest-boot/request-context @nest-boot/schedule \
+  @nest-boot/validator @mikro-orm/core @mikro-orm/decorators @mikro-orm/sql \
+  graphql graphql-type-json zod
+```
+
+## Bootstrap & Module Registration
+
+### 1. Enable `rawBody: true` for Webhook Verification
+
+Payment providers sign the exact unparsed HTTP payload bytes. Enable `rawBody: true` when creating your `NestExpressApplication` in `src/main.ts`:
+
+```typescript title="src/main.ts"
+import { Logger } from "@nest-boot/logger";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+
+import { AppModule } from "./app/app.module.js";
+
+export async function createApp(): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
+  app.useLogger(await app.resolve(Logger));
+  return app;
+}
+```
+
+### 2. Register Drivers, Catalog & CASL Rules (`src/app/app.module.ts`)
+
+Register driver modules (`BillingStripeModule`, `BillingWaffoPancakeModule`, or custom singleton `BillingDriver` providers) alongside `BillingModule.forRoot` / `forRootAsync` in `AppModule`. `BillingModule` discovers all `BillingDriver` singletons automatically via `DiscoveryService` and fails fast at startup if any driver uses `Scope.REQUEST` or `Scope.TRANSIENT`.
+
+```typescript title="src/app/app.module.ts"
+import { AuthModule } from "@nest-boot/auth";
+import {
+  BillingCreditGrant,
+  BillingCreditTransaction,
+  BillingModule,
+  BillingOrder,
+  BillingSubscription,
+  BillingWallet,
+} from "@nest-boot/billing";
+import { BillingStripeModule } from "@nest-boot/billing-stripe";
+import { BillingWaffoPancakeModule } from "@nest-boot/billing-waffo-pancake";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConfigModule,
+    DatabaseModule.forRoot(),
+    ValidatorModule.forRoot(),
+    QueueModule.forRoot(),
+    ScheduleModule.forRoot(),
+    GraphQLModule.forRoot(),
+    AuthModule.forRootAsync({
+      features: {
+        workspace: {
+          enabled: true,
+          permissions: ["billing:read", "billing:write"] as const,
+          roles: {
+            owner: ["billing:read", "billing:write"],
+            admin: ["billing:read", "billing:write"],
+            member: ["billing:read"],
+          },
+        },
+      },
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        baseURL: config.getOrThrow("APP_URL"),
+        buildAbility: ({ builder, workspacePermissions }) => {
+          if (workspacePermissions.includes("billing:read")) {
+            builder.can("read", BillingWallet);
+            builder.can("read", BillingOrder);
+            builder.can("read", BillingSubscription);
+            builder.can("read", BillingCreditGrant);
+            builder.can("read", BillingCreditTransaction);
+          }
+          if (workspacePermissions.includes("billing:write")) {
+            builder.can(
+              ["read", "write", "create", "update", "delete"],
+              BillingOrder,
+            );
+            builder.can(
+              ["read", "write", "create", "update", "delete"],
+              BillingSubscription,
+            );
+          }
+        },
+      }),
+    }),
+    BillingStripeModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        apiKey: config.getOrThrow("STRIPE_SECRET_KEY"),
+        webhookSecret: config.getOrThrow("STRIPE_WEBHOOK_SECRET"),
+      }),
+    }),
+    BillingWaffoPancakeModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        merchantId: config.getOrThrow("WAFFO_MERCHANT_ID"),
+        privateKey: config.getOrThrow("WAFFO_PRIVATE_KEY"),
+        storeId: config.getOrThrow("WAFFO_STORE_ID"),
+        defaultCurrency: "USD",
+        customAmountPayment: {
+          productId: config.getOrThrow("WAFFO_CUSTOM_AMOUNT_PRODUCT_ID"),
+        },
+      }),
+    }),
+    BillingModule.forRoot({
+      defaultDriver: "stripe",
+      webhookController: {
+        path: "billing/webhooks",
+        maxBodyBytes: 1_048_576,
+      },
+      credit: {
+        code: "credits",
+        scale: 6,
+        defaultTopUpExpiresInDays: 365,
+      },
+      catalog: {
+        plans: [
+          {
+            key: "pro_monthly",
+            name: "Pro Monthly",
+            includedCredits: 500,
+            trialDays: 14,
+            features: ["ai_agent", "advanced_export"],
+            providers: {
+              stripe: { productId: "price_pro_monthly" },
+              "waffo-pancake": {
+                productId: "PROD_pro_monthly",
+                currency: "USD",
+              },
+            },
+          },
+        ],
+        topUpPacks: [
+          {
+            key: "credits_1000",
+            name: "1,000 Credits Pack",
+            credits: 1000,
+            expiresInDays: 365,
+            providers: {
+              stripe: { productId: "price_credits_1000" },
+              "waffo-pancake": {
+                productId: "PROD_credits_1000",
+                currency: "USD",
+              },
+            },
+          },
+        ],
+        customTopUp: {
+          currency: "USD",
+          unitAmount: 100,
+          creditsPerUnit: 100,
+          minCredits: 100,
+          maxCredits: 100_000,
+          expiresInDays: 365,
+        },
+      },
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+## Persistence Model & PostgreSQL RLS
+
+All six entities extend `mixinWorkspace(BaseEntity)` and enforce tenant isolation via `app.auth.workspace.id` plus same-workspace composite foreign keys (`@WorkspaceManyToOne`):
+
+| Entity                     | Purpose                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `BillingWallet`            | 1:1 workspace Credits summary (`creditBalance`, `lifetimeGranted`, `lifetimeConsumed`), `PESSIMISTIC_WRITE` row lock, no-delete RLS. |
+| `BillingCustomer`          | Per-driver external customer mapping (`UNIQUE (workspace, driver)` and `UNIQUE (driver, externalCustomerId)`).                       |
+| `BillingOrder`             | Subscription initiation or top-up checkout order (`PENDING` -> `PAID` / `REFUNDED` / `PARTIALLY_REFUNDED`) with minor-unit amounts.  |
+| `BillingSubscription`      | Local read projection of provider subscriptions (`TRIALING`, `ACTIVE`, `PAST_DUE`, `PAUSED`, `CANCELED`, `EXPIRED`) and slot `name`. |
+| `BillingCreditGrant`       | Individual Credits bucket with `source`, `priority`, `initialAmount`, `remainingAmount`, `expiresAt`, and `UNIQUE (idempotencyKey)`. |
+| `BillingCreditTransaction` | Append-only immutable ledger entry (`GRANT`, `CONSUME`, `EXPIRE`, `REFUND`, `ADJUST`); restrictive RLS blocks `UPDATE` and `DELETE`. |
+
+Generate and apply a database migration after adding `BillingModule`:
+
+```bash
+pnpm nb database migration:create
+pnpm nb database migration:up
+```
+
+## Metered Credits & Entitlement Checks
+
+Import static `BillingModule` in domain modules to inject `BillingCreditService`, `BillingCatalogService`, and `BillingSubscriptionService`:
+
+```typescript title="src/app/ai/services/ai-usage.service.ts"
+import type { Workspace, WorkspaceMember } from "@nest-boot/auth";
+import {
+  BillingCatalogService,
+  BillingCreditGrantSource,
+  BillingCreditService,
+  BillingSubscriptionService,
+} from "@nest-boot/billing";
+import { ForbiddenException, Injectable } from "@nestjs/common";
+
+@Injectable()
+export class AiUsageService {
+  constructor(
+    private readonly billingCatalogService: BillingCatalogService,
+    private readonly billingCreditService: BillingCreditService,
+    private readonly billingSubscriptionService: BillingSubscriptionService,
+  ) {}
+
+  async executeMeteredRun(params: {
+    workspace: Workspace;
+    member: WorkspaceMember;
+    runId: string;
+    consumedCredits: string;
+  }): Promise<void> {
+    if (
+      !(await this.billingSubscriptionService.hasFeature(
+        params.workspace.id,
+        "ai_agent",
+      ))
+    ) {
+      throw new ForbiddenException("Active Pro plan required.");
+    }
+
+    await this.billingCreditService.assertSufficientCredits(
+      params.workspace.id,
+      this.billingCatalogService.toAtomic("0.01"),
+    );
+
+    await this.billingCreditService.consume({
+      workspaceId: params.workspace.id,
+      amount: this.billingCatalogService.toAtomic(params.consumedCredits),
+      idempotencyKey: `ai_run:${params.runId}`,
+      actor: params.member,
+      description: "AI agent run",
+    });
+  }
+
+  async applySupportAdjustment(
+    workspaceId: string,
+    ticketId: string,
+  ): Promise<void> {
+    await this.billingCreditService.adjust({
+      workspaceId,
+      delta: this.billingCatalogService.toAtomic(100),
+      idempotencyKey: `ticket:${ticketId}`,
+      description: "Support SLA credit",
+    });
+
+    await this.billingCreditService.grant({
+      workspaceId,
+      amount: this.billingCatalogService.toAtomic(25),
+      source: BillingCreditGrantSource.BONUS,
+      idempotencyKey: `promo:${ticketId}`,
+    });
+  }
+}
+```
+
+### Deduction Priority & Overdraft Semantics
+
+1. **Priority + FEFO Ordering**: Default priorities (`BILLING_GRANT_PRIORITY`) drain `SUBSCRIPTION` (`10`) before `BONUS` (`20`), `MANUAL` (`25`), and `TOP_UP` (`30`). Within the same priority, buckets with earlier `expiresAt` drain first (`NULLS LAST`).
+2. **Streaming Overdraft Absorption**: `consume()` defaults to `allowOverdraft: true` so post-stream settlement succeeds even if the final token chunk slightly exceeds remaining buckets; any negative balance is automatically absorbed by the next `grant()` or positive `adjust()`. Pass `allowOverdraft: false` for strict synchronous rejections (`BillingInsufficientCreditsError`).
+3. **Real-Time Expiration Filtering**: `getBalance()` and `BillingWallet.availableBalance` exclude expired grants immediately at query time, while `BillingCreditExpirationScheduler` writes immutable `EXPIRE` entries hourly.
+
+## Webhooks & Background Workers
+
+Point payment provider webhooks at `POST /billing/webhooks/:driver`:
+
+- Stripe: `POST /billing/webhooks/stripe` (`stripe-signature` HMAC-SHA256)
+- Waffo Pancake: `POST /billing/webhooks/waffo-pancake` (`x-waffo-signature` RSA-SHA256)
+
+`BillingWebhookController` enforces a `1 MiB` raw-body cap (`413 Payload Too Large` on overflow), verifies the signature (`401 Unauthorized` on failure), and enqueues normalized domain events onto the `billing` BullMQ queue. Run both the `billing` queue worker and the [`schedule`](/docs/schedule) worker:
+
+```bash
+pnpm nb queue start --queue billing --queue schedule
+```
+
+## GraphQL Schema Surface
+
+When `resolver` is enabled (the default), `BillingModule` registers resource-first operations:
+
+- **Queries**:
+  - `billingPlans: [BillingPlan!]!` and `billingTopUpPacks: [BillingTopUpPack!]!`
+  - `billingWallet: BillingWallet!` (`creditBalance`, `availableBalance`, `formattedAvailableBalance`, `creditCode`, `creditScale`)
+  - `activeBillingSubscription(name: String): BillingSubscription`
+  - `billingSubscriptions`, `billingOrders`, `billingOrdersCount`, `billingCreditGrants`, `billingCreditTransactions`, `billingCreditTransactionsCount`
+- **Mutations**:
+  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
+  - `billingTopUpCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
+  - `billingCustomTopUpCheckoutCreate(input: BillingCustomTopUpCheckoutCreateInput!): BillingCheckoutSession!`
+  - `billingPortalSessionCreate(input: BillingPortalSessionCreateInput): BillingPortalSession!`
+  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!`
+  - `billingSubscriptionCancel(input: BillingSubscriptionCancelInput): BillingSubscription!`
+  - `billingSubscriptionResume(input: BillingSubscriptionResumeInput): BillingSubscription!`

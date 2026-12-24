@@ -1,0 +1,324 @@
+---
+title: "订阅与储值计费"
+description: "使用 @nest-boot/billing、@nest-boot/billing-stripe 与 @nest-boot/billing-waffo-pancake 构建工作区级多网关订阅计费、BullMQ 异步 Webhook 履约与原子 BIGINT FEFO Credits 储值账本。"
+---
+
+`@nest-boot/billing` 为 Nest Boot v8 应用提供统一以 `Workspace`（工作区）为边界的多网关托管订阅管理与原子 `BIGINT` Credits 储值钱包账本，并配套官方支付驱动包 [`@nest-boot/billing-stripe`](https://github.com/nest-boot/nest-boot/tree/main/packages/billing-stripe) 与 [`@nest-boot/billing-waffo-pancake`](https://github.com/nest-boot/nest-boot/tree/main/packages/billing-waffo-pancake)。
+
+整体架构遵循 **订阅与储值单向解耦** 原则：
+
+- **托管订阅（Subscription）** 由 Stripe 或 Waffo Pancake 原生负责周期扣款、重试、税费发票与续期；验签后的 Webhook 同步本地 `BillingSubscription` 只读投影，并在激活或续费周期自动向工作区钱包发放附赠 Credits。
+- **储值充值包（Top-Up Pack）** 通过一次性托管结账发放独立 `BillingCreditGrant` 额度桶（默认有效期 365 天，也可设为 `null` 永不过期）。
+- **Credits 账本** 严格按 `(priority ASC, expiresAt ASC NULLS LAST, createdAt ASC)` 的优先级 + 先过期先扣（FEFO）顺序用于按量业务消费，绝不反向用于购买或续费订阅。
+
+## 安装依赖
+
+安装 `@nest-boot/billing`、所需网关驱动包（`@nest-boot/billing-stripe`、`@nest-boot/billing-waffo-pancake`）以及对应 Peer 依赖：
+
+```bash
+pnpm add @nest-boot/billing @nest-boot/billing-stripe @nest-boot/billing-waffo-pancake \
+  @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection \
+  @nest-boot/middleware @nest-boot/queue @nest-boot/request-context @nest-boot/schedule \
+  @nest-boot/validator @mikro-orm/core @mikro-orm/decorators @mikro-orm/sql \
+  graphql graphql-type-json zod
+```
+
+## 启动与模块注册
+
+### 1. 开启 `rawBody: true` 以支持 Webhook 验签
+
+支付平台对未解析的原始 HTTP 字节流进行签名。在 `src/main.ts` 创建 `NestExpressApplication` 时需开启 `rawBody: true`：
+
+```typescript title="src/main.ts"
+import { Logger } from "@nest-boot/logger";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+
+import { AppModule } from "./app/app.module.js";
+
+export async function createApp(): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
+  app.useLogger(await app.resolve(Logger));
+  return app;
+}
+```
+
+### 2. 注册支付驱动、Catalog 与 CASL 授权规则（`src/app/app.module.ts`）
+
+在 `AppModule` 中同时注册驱动模块（`BillingStripeModule`、`BillingWaffoPancakeModule` 或自定义单例 `BillingDriver`）与 `BillingModule.forRoot` / `forRootAsync`。`BillingModule` 会在启动阶段通过 `DiscoveryService` 自动发现所有 `BillingDriver` 单例，若检测到 `Scope.REQUEST` 或 `Scope.TRANSIENT` 驱动将立即 fail-fast 报错。
+
+```typescript title="src/app/app.module.ts"
+import { AuthModule } from "@nest-boot/auth";
+import {
+  BillingCreditGrant,
+  BillingCreditTransaction,
+  BillingModule,
+  BillingOrder,
+  BillingSubscription,
+  BillingWallet,
+} from "@nest-boot/billing";
+import { BillingStripeModule } from "@nest-boot/billing-stripe";
+import { BillingWaffoPancakeModule } from "@nest-boot/billing-waffo-pancake";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [
+    ConfigModule,
+    DatabaseModule.forRoot(),
+    ValidatorModule.forRoot(),
+    QueueModule.forRoot(),
+    ScheduleModule.forRoot(),
+    GraphQLModule.forRoot(),
+    AuthModule.forRootAsync({
+      features: {
+        workspace: {
+          enabled: true,
+          permissions: ["billing:read", "billing:write"] as const,
+          roles: {
+            owner: ["billing:read", "billing:write"],
+            admin: ["billing:read", "billing:write"],
+            member: ["billing:read"],
+          },
+        },
+      },
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        baseURL: config.getOrThrow("APP_URL"),
+        buildAbility: ({ builder, workspacePermissions }) => {
+          if (workspacePermissions.includes("billing:read")) {
+            builder.can("read", BillingWallet);
+            builder.can("read", BillingOrder);
+            builder.can("read", BillingSubscription);
+            builder.can("read", BillingCreditGrant);
+            builder.can("read", BillingCreditTransaction);
+          }
+          if (workspacePermissions.includes("billing:write")) {
+            builder.can(
+              ["read", "write", "create", "update", "delete"],
+              BillingOrder,
+            );
+            builder.can(
+              ["read", "write", "create", "update", "delete"],
+              BillingSubscription,
+            );
+          }
+        },
+      }),
+    }),
+    BillingStripeModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        apiKey: config.getOrThrow("STRIPE_SECRET_KEY"),
+        webhookSecret: config.getOrThrow("STRIPE_WEBHOOK_SECRET"),
+      }),
+    }),
+    BillingWaffoPancakeModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        merchantId: config.getOrThrow("WAFFO_MERCHANT_ID"),
+        privateKey: config.getOrThrow("WAFFO_PRIVATE_KEY"),
+        storeId: config.getOrThrow("WAFFO_STORE_ID"),
+        defaultCurrency: "USD",
+        customAmountPayment: {
+          productId: config.getOrThrow("WAFFO_CUSTOM_AMOUNT_PRODUCT_ID"),
+        },
+      }),
+    }),
+    BillingModule.forRoot({
+      defaultDriver: "stripe",
+      webhookController: {
+        path: "billing/webhooks",
+        maxBodyBytes: 1_048_576,
+      },
+      credit: {
+        code: "credits",
+        scale: 6,
+        defaultTopUpExpiresInDays: 365,
+      },
+      catalog: {
+        plans: [
+          {
+            key: "pro_monthly",
+            name: "Pro Monthly",
+            includedCredits: 500,
+            trialDays: 14,
+            features: ["ai_agent", "advanced_export"],
+            providers: {
+              stripe: { productId: "price_pro_monthly" },
+              "waffo-pancake": {
+                productId: "PROD_pro_monthly",
+                currency: "USD",
+              },
+            },
+          },
+        ],
+        topUpPacks: [
+          {
+            key: "credits_1000",
+            name: "1,000 Credits Pack",
+            credits: 1000,
+            expiresInDays: 365,
+            providers: {
+              stripe: { productId: "price_credits_1000" },
+              "waffo-pancake": {
+                productId: "PROD_credits_1000",
+                currency: "USD",
+              },
+            },
+          },
+        ],
+        customTopUp: {
+          currency: "USD",
+          unitAmount: 100,
+          creditsPerUnit: 100,
+          minCredits: 100,
+          maxCredits: 100_000,
+          expiresInDays: 365,
+        },
+      },
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+## 数据模型与 PostgreSQL RLS 策略
+
+全部 6 个核心实体均继承 `mixinWorkspace(BaseEntity)`，通过 `app.auth.workspace.id` 会话变量及同租户复合外键（`@WorkspaceManyToOne`）实现行级安全隔离：
+
+| 实体                       | 职责说明                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `BillingWallet`            | 工作区 1:1 Credits 钱包总览（`creditBalance`、`lifetimeGranted`、`lifetimeConsumed`）与 `PESSIMISTIC_WRITE` 行锁锚点，禁止直接删除。    |
+| `BillingCustomer`          | 各支付驱动的外部客户映射（`UNIQUE (workspace, driver)` 与 `UNIQUE (driver, externalCustomerId)`）。                                     |
+| `BillingOrder`             | 订阅首购与储值充值订单（`PENDING` -> `PAID` / `REFUNDED` / `PARTIALLY_REFUNDED`），以最小货币单位记录实付金额与税额。                   |
+| `BillingSubscription`      | 支付网关托管订阅的本地只读投影（`TRIALING`、`ACTIVE`、`PAST_DUE`、`PAUSED`、`CANCELED`、`EXPIRED`）及订阅槽位 `name`。                  |
+| `BillingCreditGrant`       | 独立 Credits 额度桶，记录来源 `source`、优先级 `priority`、`initialAmount`、`remainingAmount`、`expiresAt` 与全局唯一幂等键。           |
+| `BillingCreditTransaction` | 不可变（Append-only）收支流水（`GRANT`、`CONSUME`、`EXPIRE`、`REFUND`、`ADJUST`）；通过 restrictive RLS 禁止任何 `UPDATE` 与 `DELETE`。 |
+
+接入 `BillingModule` 后生成并执行数据库迁移：
+
+```bash
+pnpm nb database migration:create
+pnpm nb database migration:up
+```
+
+## 按量扣减 Credits 与订阅权益校验
+
+在业务特性模块中直接导入静态 `BillingModule`，即可注入 `BillingCreditService`、`BillingCatalogService` 与 `BillingSubscriptionService`：
+
+```typescript title="src/app/ai/services/ai-usage.service.ts"
+import type { Workspace, WorkspaceMember } from "@nest-boot/auth";
+import {
+  BillingCatalogService,
+  BillingCreditGrantSource,
+  BillingCreditService,
+  BillingSubscriptionService,
+} from "@nest-boot/billing";
+import { ForbiddenException, Injectable } from "@nestjs/common";
+
+@Injectable()
+export class AiUsageService {
+  constructor(
+    private readonly billingCatalogService: BillingCatalogService,
+    private readonly billingCreditService: BillingCreditService,
+    private readonly billingSubscriptionService: BillingSubscriptionService,
+  ) {}
+
+  async executeMeteredRun(params: {
+    workspace: Workspace;
+    member: WorkspaceMember;
+    runId: string;
+    consumedCredits: string;
+  }): Promise<void> {
+    if (
+      !(await this.billingSubscriptionService.hasFeature(
+        params.workspace.id,
+        "ai_agent",
+      ))
+    ) {
+      throw new ForbiddenException("Active Pro plan required.");
+    }
+
+    await this.billingCreditService.assertSufficientCredits(
+      params.workspace.id,
+      this.billingCatalogService.toAtomic("0.01"),
+    );
+
+    await this.billingCreditService.consume({
+      workspaceId: params.workspace.id,
+      amount: this.billingCatalogService.toAtomic(params.consumedCredits),
+      idempotencyKey: `ai_run:${params.runId}`,
+      actor: params.member,
+      description: "AI agent run",
+    });
+  }
+
+  async applySupportAdjustment(
+    workspaceId: string,
+    ticketId: string,
+  ): Promise<void> {
+    await this.billingCreditService.adjust({
+      workspaceId,
+      delta: this.billingCatalogService.toAtomic(100),
+      idempotencyKey: `ticket:${ticketId}`,
+      description: "Support SLA credit",
+    });
+
+    await this.billingCreditService.grant({
+      workspaceId,
+      amount: this.billingCatalogService.toAtomic(25),
+      source: BillingCreditGrantSource.BONUS,
+      idempotencyKey: `promo:${ticketId}`,
+    });
+  }
+}
+```
+
+### 扣费优先级与流式透支吸收机制
+
+1. **优先级 + FEFO 顺序**：默认优先级（`BILLING_GRANT_PRIORITY`）按 `SUBSCRIPTION`（`10`）-> `BONUS`（`20`）-> `MANUAL`（`25`）-> `TOP_UP`（`30`）依次扣减；同一优先级内按最早 `expiresAt` 优先扣减（永不过期桶排在最后）。
+2. **流式透支与自动抵扣**：`consume()` 默认开启 `allowOverdraft: true`，确保流式 AI 输出结束结算时不会因尾包略超余额而丢失账单；产生的负余额会在下一次 `grant()` 或正向 `adjust()` 入账时自动抵扣。对固定单价的同步扣费可传 `allowOverdraft: false` 严格拦截（抛 `BillingInsufficientCreditsError`）。
+3. **实时过期过滤**：`getBalance()` 与 `BillingWallet.availableBalance` 在查询时即实时剔除已到期额度桶；后台 `BillingCreditExpirationScheduler` 每小时批量写入 `EXPIRE` 不可变核销流水。
+
+## Webhook 接入与后台队列 Worker
+
+将支付网关的 Webhook 回调地址指向 `POST /billing/webhooks/:driver`：
+
+- Stripe：`POST /billing/webhooks/stripe`（校验 `stripe-signature` HMAC-SHA256）
+- Waffo Pancake：`POST /billing/webhooks/waffo-pancake`（校验 `x-waffo-signature` RSA-SHA256）
+
+`BillingWebhookController` 默认强制 `1 MiB` 原始请求体上限（超限返回 `413 Payload Too Large`），验签失败返回 `401 Unauthorized`，验签通过后投递至 `billing` BullMQ 队列异步幂等履约。生产环境需启动 `billing` 与 [`schedule`](/docs/schedule) 队列消费者：
+
+```bash
+pnpm nb queue start --queue billing --queue schedule
+```
+
+## GraphQL 接口概览
+
+默认启用 `resolver` 时，`BillingModule` 自动注册资源前置（Resource-First）的 GraphQL 查询与变更：
+
+- **Queries**：
+  - `billingPlans: [BillingPlan!]!` 与 `billingTopUpPacks: [BillingTopUpPack!]!`
+  - `billingWallet: BillingWallet!`（含 `creditBalance`、`availableBalance`、`formattedAvailableBalance`、`creditCode`、`creditScale`）
+  - `activeBillingSubscription(name: String): BillingSubscription`
+  - `billingSubscriptions`、`billingOrders`、`billingOrdersCount`、`billingCreditGrants`、`billingCreditTransactions`、`billingCreditTransactionsCount`
+- **Mutations**：
+  - `billingSubscriptionCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
+  - `billingTopUpCheckoutCreate(input: BillingCheckoutSessionCreateInput!): BillingCheckoutSession!`
+  - `billingCustomTopUpCheckoutCreate(input: BillingCustomTopUpCheckoutCreateInput!): BillingCheckoutSession!`
+  - `billingPortalSessionCreate(input: BillingPortalSessionCreateInput): BillingPortalSession!`
+  - `billingPlanChangeSessionCreate(input: BillingPlanChangeSessionCreateInput!): BillingPlanChangeSession!`
+  - `billingSubscriptionCancel(input: BillingSubscriptionCancelInput): BillingSubscription!`
+  - `billingSubscriptionResume(input: BillingSubscriptionResumeInput): BillingSubscription!`
