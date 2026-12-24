@@ -16,7 +16,7 @@ test("validates login fields and retries unchanged values after a server failure
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (!route.request().postData()?.includes("authSignInFromLoginForm"))
       return route.continue();
     attempts++;
@@ -59,7 +59,7 @@ test("validates matching passwords before submitting a reset and recovers from r
   page,
 }) => {
   let attempts = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (
       !route
         .request()
@@ -119,7 +119,7 @@ test("submits administrator forms with Enter and preserves drafts in other cards
   await expect(page).toHaveURL(/\/admin\/users(?:\?.*)?$/);
   await page.goto("/admin/users/create");
   let attempts = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (!route.request().postData()?.includes("userCreateFromCreateUserRoute"))
       return route.continue();
     attempts++;

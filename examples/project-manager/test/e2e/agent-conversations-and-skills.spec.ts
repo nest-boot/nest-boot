@@ -486,7 +486,7 @@ describe('Agent conversations and skills (e2e)', () => {
     try {
       await waitForServer(peerUrl, peer, () => peerOutput);
       const persisted = await request(peerUrl)
-        .post('/graphql')
+        .post('/api/graphql')
         .set(ownerHeaders)
         .send({ query: agentConversationHistory, variables: { id: firstId } })
         .expect(200);

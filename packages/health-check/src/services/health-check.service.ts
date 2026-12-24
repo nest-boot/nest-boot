@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 import {
   type BeforeApplicationShutdown,
   Injectable,
@@ -23,6 +25,7 @@ const STATUS_SEVERITY: Record<HealthIndicatorStatus, number> = {
 @Injectable()
 export class HealthCheckService implements BeforeApplicationShutdown {
   readonly #logger = new Logger(HealthCheckService.name);
+  readonly #version = readApplicationVersion();
   #isShuttingDown = false;
 
   /**
@@ -100,6 +103,7 @@ export class HealthCheckService implements BeforeApplicationShutdown {
 
     const result: HealthCheckResult = {
       status,
+      ...(this.#version && { version: this.#version }),
       info,
       error,
       details,
@@ -115,5 +119,24 @@ export class HealthCheckService implements BeforeApplicationShutdown {
     }
 
     return result;
+  }
+}
+
+/**
+ * Reads optional application metadata once per service instance.
+ * @returns The application version, or undefined when unavailable.
+ */
+function readApplicationVersion(): string | undefined {
+  try {
+    const manifest = JSON.parse(fs.readFileSync("package.json", "utf8")) as {
+      version?: unknown;
+    } | null;
+    const version = manifest?.version;
+    return typeof version === "string" && version.trim()
+      ? version.trim()
+      : undefined;
+  } catch {
+    // Deployments can omit package.json without affecting probe health.
+    return undefined;
   }
 }

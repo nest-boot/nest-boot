@@ -22,7 +22,7 @@ for (const scope of ["user", "workspace"] as const) {
     let identityReads = 0;
     let updated = false;
     let refreshedRoute = false;
-    await page.route("**/graphql", async (route) => {
+    await page.route("**/api/graphql", async (route) => {
       const query = route.request().postDataJSON().query as string;
       const response = await route.fetch();
       const body = await response.json();
@@ -128,7 +128,7 @@ test("leaves stale impersonation UI after the server revokes a failed restore", 
   ).toBeVisible();
   const errors: Array<string> = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (
       !route
         .request()

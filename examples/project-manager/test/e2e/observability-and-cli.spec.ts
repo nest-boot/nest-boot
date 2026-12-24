@@ -76,7 +76,7 @@ describe('Observability and CLI (e2e)', () => {
   );
 
   it('exposes database and schedule queue health without authentication', async () => {
-    const response = await request(ctx.baseUrl).get('/health').expect(200);
+    const response = await request(ctx.baseUrl).get('/api/health').expect(200);
     expect(response.body).toMatchObject({
       status: 'ok',
       details: {

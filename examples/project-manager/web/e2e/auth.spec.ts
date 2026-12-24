@@ -10,7 +10,7 @@ test.describe("email authentication", () => {
     page,
   }) => {
     let password: string | undefined;
-    await page.route("**/graphql", async (route) => {
+    await page.route("**/api/graphql", async (route) => {
       const request = route.request().postDataJSON();
       if (request.operationName === "authSignInFromLoginForm") {
         password = request.variables.input.password;
@@ -33,7 +33,7 @@ test.describe("email authentication", () => {
     page,
   }) => {
     let submissions = 0;
-    await page.route("**/graphql", async (route) => {
+    await page.route("**/api/graphql", async (route) => {
       const request = route.request().postDataJSON();
       if (request.operationName === "getPasswordPolicy") {
         await route.fulfill({
@@ -318,7 +318,7 @@ test.describe("email authentication", () => {
     page,
     baseURL,
   }) => {
-    await page.route("**/graphql", async (route) => {
+    await page.route("**/api/graphql", async (route) => {
       const request = route.request();
       const body = request.postDataJSON() as {
         operationName?: string;

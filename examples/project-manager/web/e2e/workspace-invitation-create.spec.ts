@@ -43,7 +43,7 @@ test("validates and retries invitations on their own page with recoverable copy 
   ).toBe(true);
 
   let attempts = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (
       !route
         .request()

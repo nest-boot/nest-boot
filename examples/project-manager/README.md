@@ -68,10 +68,10 @@ docker build -f examples/project-manager/Dockerfile -t nest-boot-project-manager
 | Service            | Path                     |
 | ------------------ | ------------------------ |
 | Better Auth        | `/api/auth`              |
-| GraphQL            | `/graphql`               |
+| GraphQL            | `/api/graphql`           |
 | Workspace MCP      | `/mcp`                   |
 | Agent chat         | `/agent/chat`            |
-| Health check       | `/health`                |
+| Health check       | `/api/health`            |
 | Prometheus metrics | `/metrics`               |
 | File links         | `/files/*`               |
 | JWKS               | `/.well-known/jwks.json` |
@@ -547,10 +547,11 @@ recovery period are omitted from lists while they await cleanup.
 
 ## Health checks
 
-`DatabaseModule` and `ScheduleModule` (via `QueueModule`) automatically mount
-`HealthCheckModule` and expose `GET /health` without requiring a manual
-`HealthCheckModule` import in `AppModule`. `DatabaseModule` registers the
-existing ORM connection as `database` and initializes MikroORM's lazy
+`AppModule` sets the paths for `GET /api/health` and `/api/graphql` through
+`HealthCheckModule.forRoot()` and `GraphQLModule.forRoot()`. The health response
+includes the application version from `package.json` in the working directory.
+
+`DatabaseModule` registers the existing ORM connection as `database` and initializes MikroORM's lazy
 connection during startup. Runtime probes report a closed connection as unhealthy
 until the application restores it; the example needs no custom indicator code.
 Healthy checks return HTTP 200; a failed or timed-out check returns HTTP 503.

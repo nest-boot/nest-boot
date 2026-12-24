@@ -309,7 +309,7 @@ test("keeps a committed profile save successful when refresh fails and retries o
   await page.getByLabel("Name", { exact: true }).fill("Committed profile");
   let mutations = 0;
   let reads = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const request = route.request().postDataJSON();
     if (request.operationName === "userUpdateFromUserRoute") mutations++;
     if (request.operationName === "getUserFromUserRoute") {

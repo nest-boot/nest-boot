@@ -50,7 +50,7 @@ test("creates issues and projects with required workspace field values", async (
   );
 
   let failedSecondPage = false;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const body = route.request().postDataJSON();
     if (body?.operationName !== "CreateFormCustomFields")
       return route.continue();

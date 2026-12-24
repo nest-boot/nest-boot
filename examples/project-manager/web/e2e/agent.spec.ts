@@ -34,7 +34,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
       messages: Array<StoredMessage>;
     }
   >();
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const request = route.request();
     const workspace = request.headers()["x-workspace"];
     const { operationName, variables } = request.postDataJSON() as {

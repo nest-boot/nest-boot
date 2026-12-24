@@ -8,6 +8,9 @@ export interface HealthCheckResult<
   /** Overall health check status. */
   status: HealthCheckStatus;
 
+  /** Application version from the working directory's package.json, when available. */
+  version?: string;
+
   /** Healthy (`up` or `degraded`) indicator entries. */
   info?: Partial<TDetails>;
 

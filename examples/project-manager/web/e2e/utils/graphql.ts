@@ -7,7 +7,7 @@ export async function graphqlRequest<TData = Record<string, unknown>>(
   variables: Record<string, unknown> = {},
   headers?: Record<string, string>,
 ) {
-  const response = await request.post("/graphql", {
+  const response = await request.post("/api/graphql", {
     data: {
       query,
       variables,

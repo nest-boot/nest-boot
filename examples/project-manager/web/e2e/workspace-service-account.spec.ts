@@ -22,7 +22,7 @@ test("validates service account names and preserves grants when creation is retr
     `/workspaces/${workspace.slug}/members/create-service-account`,
   );
   let attempts = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (
       !route
         .request()

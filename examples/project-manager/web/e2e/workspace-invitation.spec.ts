@@ -773,7 +773,7 @@ test.describe("workspace invitations", () => {
       await expect(
         page.getByRole("checkbox", { name: "Update Workspace", exact: true }),
       ).toBeChecked();
-      await page.route("**/graphql", async (route) => {
+      await page.route("**/api/graphql", async (route) => {
         if (
           !route
             .request()

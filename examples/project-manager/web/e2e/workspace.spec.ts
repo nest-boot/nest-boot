@@ -75,7 +75,7 @@ test.describe("workspace management", () => {
     await expect(
       page.getByRole("button", { name: "More actions", exact: true }),
     ).toHaveCount(0);
-    const response = await page.request.post("/graphql", {
+    const response = await page.request.post("/api/graphql", {
       headers,
       data: {
         query:
@@ -157,7 +157,7 @@ test.describe("workspace management", () => {
       const [updatedRoles] = await Promise.all([
         page.waitForResponse(
           (response) =>
-            response.url().endsWith("/graphql") &&
+            response.url().endsWith("/api/graphql") &&
             response.request().postDataJSON()?.operationName ===
               "workspaceMemberRolesSetFromWorkspaceMemberRoute",
         ),
@@ -220,7 +220,7 @@ test.describe("workspace management", () => {
         .click();
       const leaveResponse = page.waitForResponse(
         (response) =>
-          response.url().includes("/graphql") &&
+          response.url().includes("/api/graphql") &&
           response
             .request()
             .postData()

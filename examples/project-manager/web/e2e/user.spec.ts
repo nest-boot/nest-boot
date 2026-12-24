@@ -218,7 +218,7 @@ test.describe("user pages", () => {
     const { currentUser } = await graphqlRequest<{
       currentUser: { id: string };
     }>(page.request, `query { currentUser { id } }`);
-    await page.route("**/graphql", async (route) => {
+    await page.route("**/api/graphql", async (route) => {
       const request = route.request().postDataJSON();
       if (request.operationName !== "getAccountsFromUserSecurity") {
         await route.continue();

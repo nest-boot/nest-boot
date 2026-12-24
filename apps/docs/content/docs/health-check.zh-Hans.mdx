@@ -78,7 +78,7 @@ export class AppModule {}
 
 | 选项         | 类型               | 默认值       | 说明                                                                                                                                                                             |
 | ------------ | ------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`       | `string`           | `"/health"`  | 探测路由路径（例如 `"/readyz"`）。                                                                                                                             |
+| `path`       | `string`           | `"/health"`  | 探测路由路径（例如 `"/readyz"`）。                                                                                                                                               |
 | `decorators` | `ClassDecorator[]` | `[Public()]` | 应用于控制器的类装饰器列表。同时支持元数据装饰器（`Public()`、`SkipThrottle()`）与 Nest 增强器（`UseGuards(...)`、`UseInterceptors(...)`、`UsePipes(...)`、`UseFilters(...)`）。 |
 
 ### 全局路由前缀排除与优雅停机钩子
@@ -113,11 +113,14 @@ export async function createApp() {
 | `"error"`         | `503 Service Unavailable` | 一个或多个指标返回 `"down"`。失败项会同时出现在 `error` 与 `details` 中。                                                                                                                                             |
 | `"shutting_down"` | `503 Service Unavailable` | `HealthCheckService` 实现了 `BeforeApplicationShutdown`。一旦 Nest 开始执行停机流程（`SIGTERM` / `SIGINT`），后续探测立即返回 `503`，使 Kubernetes 与负载均衡器在底层连接关闭前提前摘除新流量，等待在途请求安全排空。 |
 
+服务初始化时会从进程工作目录下的 `package.json` 读取一次 `version`。`200` 和 `503` 响应都会在顶层展示该字段。如果文件无法读取或解析，或版本号不是非空字符串，服务会省略该字段，不影响健康状态。
+
 `200 OK` 响应负载示例：
 
 ```json
 {
   "status": "ok",
+  "version": "1.2.3",
   "info": {
     "database": {
       "responseTime": 2,
