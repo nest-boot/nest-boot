@@ -2,6 +2,7 @@ import { basename } from "node:path";
 
 import type { TSESLint } from "@typescript-eslint/utils";
 
+import { fromKebabCase } from "../structure/from-kebab-case.js";
 import { hasImportedDecorator } from "../structure/imported-reference.js";
 
 export const moduleDefinition: TSESLint.RuleModule<
@@ -37,10 +38,7 @@ export const moduleDefinition: TSESLint.RuleModule<
     }
 
     const domain = filename.slice(0, -".module.ts".length);
-    const expected =
-      domain.replace(/(?:^|-)(\w)/g, (_match, letter: string) =>
-        letter.toUpperCase(),
-      ) + "Module";
+    const expected = `${fromKebabCase(domain, true)}Module`;
     let foundModule = false;
 
     return {
