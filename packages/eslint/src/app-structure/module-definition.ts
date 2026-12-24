@@ -4,6 +4,7 @@ import type { TSESLint } from "@typescript-eslint/utils";
 
 import { fromKebabCase } from "../structure/from-kebab-case.js";
 import { hasImportedDecorator } from "../structure/imported-reference.js";
+import { toKebabCase } from "../structure/to-kebab-case.js";
 
 export const moduleDefinition: TSESLint.RuleModule<
   "location" | "name" | "missing"
@@ -54,7 +55,8 @@ export const moduleDefinition: TSESLint.RuleModule<
           return;
         }
         foundModule = true;
-        if (node.id?.name !== expected) {
+        const match = /^([A-Z][a-zA-Z0-9]*)Module$/.exec(node.id?.name ?? "");
+        if (!match || toKebabCase(match[1]) !== domain) {
           context.report({
             node: node.id ?? node,
             messageId: "name",
