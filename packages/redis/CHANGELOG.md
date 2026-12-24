@@ -1,3 +1,9 @@
+## 8.4.0
+
+### Minor Changes
+
+- c86ff59: Add socketless in-memory Redis support (`REDIS_URL=memory://`, `memory://<name>`, `url` module option, `resolveRedisUrl`, and `createMemoryRedisConnection`) powered by the optional `js-redis-server` peer dependency, sharing unnamed `memory://` instances across modules within the same NestJS container while isolating distinct containers.
+
 ## 8.3.0
 
 ### Minor Changes
