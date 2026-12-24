@@ -108,4 +108,136 @@ describe("createMemoryRedisConnection", () => {
       createMemoryRedisConnection({ databaseCount: 4, db: 4 }),
     ).rejects.toThrow(RangeError);
   });
+
+  it("closes active virtual sockets on disposal and rejects subsequent connect attempts", async () => {
+    const conn = await createMemoryRedisConnection();
+    const activeClient = new Redis(conn);
+    expect(await activeClient.ping()).toBe("PONG");
+
+    // Dispose the store while `activeClient` still holds an open virtual socket.
+    await conn.close();
+    activeClient.disconnect();
+
+    const lazyClient = new Redis({ ...conn, lazyConnect: true });
+    lazyClient.on("error", () => undefined);
+    await expect(lazyClient.connect()).rejects.toThrow(
+      "In-memory Redis instance has been closed.",
+    );
+    lazyClient.disconnect();
+
+    const Connector = conn.Connector as unknown as new (options: unknown) => {
+      connect(): Promise<unknown>;
+    };
+    const rawConnector = new Connector(null);
+    await expect(rawConnector.connect()).rejects.toThrow(
+      "In-memory Redis instance has been closed.",
+    );
+  });
+
+  it("evicts unreferenced named and scoped stores on invalid db without disturbing active shared stores", async () => {
+    const concurrentNamedFailures = await Promise.allSettled([
+      createMemoryRedisConnection({
+        name: "evict-on-bad-db",
+        databaseCount: 4,
+        db: 99,
+      }),
+      createMemoryRedisConnection({
+        name: "evict-on-bad-db",
+        databaseCount: 4,
+        db: 99,
+      }),
+    ]);
+    expect(concurrentNamedFailures).toEqual([
+      expect.objectContaining({
+        status: "rejected",
+        reason: expect.any(RangeError),
+      }),
+      expect.objectContaining({
+        status: "rejected",
+        reason: expect.any(RangeError),
+      }),
+    ]);
+
+    const recoveredNamed = await createMemoryRedisConnection({
+      name: "evict-on-bad-db",
+      databaseCount: 8,
+      db: 6,
+    });
+    await recoveredNamed.close();
+
+    const scope = {};
+    await expect(
+      createMemoryRedisConnection({ scope, databaseCount: 4, db: 99 }),
+    ).rejects.toThrow(RangeError);
+    const recoveredScoped = await createMemoryRedisConnection({
+      scope,
+      databaseCount: 8,
+      db: 6,
+    });
+    await recoveredScoped.close();
+
+    const liveShared = await createMemoryRedisConnection({
+      name: "active-shared-store",
+      databaseCount: 4,
+      db: 0,
+    });
+    const liveClient = new Redis(liveShared);
+    try {
+      await liveClient.set("alive", "yes");
+      await expect(
+        createMemoryRedisConnection({
+          name: "active-shared-store",
+          db: 99,
+        }),
+      ).rejects.toThrow(RangeError);
+      expect(await liveClient.get("alive")).toBe("yes");
+    } finally {
+      await liveClient.quit();
+      await liveShared.close();
+    }
+  });
+
+  describe("dynamic module loading failure modes", () => {
+    afterEach(() => {
+      vi.doUnmock("./load-js-redis-server-core.util.js");
+      vi.doUnmock("ioredis");
+      vi.resetModules();
+    });
+
+    it("cleans failed named and scoped cache entries when core loading rejects", async () => {
+      vi.resetModules();
+      vi.doMock("./load-js-redis-server-core.util.js", () => ({
+        loadJsRedisServerCore: () =>
+          Promise.reject(
+            new Error(
+              'In-memory Redis requires the optional "js-redis-server" peer dependency.',
+            ),
+          ),
+      }));
+
+      const { createMemoryRedisConnection: createIsolated } =
+        await import("./create-memory-redis-connection.util.js");
+      const scope = {};
+
+      await expect(createIsolated({ name: "missing-peer" })).rejects.toThrow(
+        'In-memory Redis requires the optional "js-redis-server" peer dependency.',
+      );
+      await expect(createIsolated({ scope })).rejects.toThrow(
+        'In-memory Redis requires the optional "js-redis-server" peer dependency.',
+      );
+    });
+
+    it("throws TypeError when ioredis does not expose AbstractConnector", async () => {
+      vi.resetModules();
+      vi.doMock("ioredis", () => ({ AbstractConnector: undefined }));
+
+      const { createMemoryRedisConnection: createWithoutConnector } =
+        await import("./create-memory-redis-connection.util.js");
+      await expect(createWithoutConnector()).rejects.toThrow(
+        new TypeError(
+          'Unable to resolve "AbstractConnector" from "ioredis" for in-memory Redis connections.',
+        ),
+      );
+    });
+  });
 });

@@ -10,6 +10,7 @@ import type {
 
 import type { MemoryRedisConnectionOptions } from "../interfaces/memory-redis-connection-options.interface.js";
 import type { MemoryRedisConnection } from "../types/memory-redis-connection.type.js";
+import { loadJsRedisServerCore } from "./load-js-redis-server-core.util.js";
 
 const DEFAULT_DATABASE_COUNT = 16;
 const SYNTHETIC_HOST = "127.0.0.1";
@@ -31,31 +32,6 @@ interface MemoryStoreEntry {
 
 const namedStores = new Map<string, Promise<MemoryStoreEntry>>();
 const scopedStores = new WeakMap<object, Promise<MemoryStoreEntry>>();
-
-/**
- * Dynamically loads `js-redis-server/core` with an actionable error when absent.
- * @returns Loaded `js-redis-server/core` module namespace.
- */
-async function loadJsRedisServerCore(): Promise<
-  typeof import("js-redis-server/core")
-> {
-  try {
-    return await import("js-redis-server/core");
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "ERR_MODULE_NOT_FOUND" &&
-      error.message.includes("js-redis-server")
-    ) {
-      throw new Error(
-        'In-memory Redis requires the optional "js-redis-server" peer dependency. Install it with: pnpm add -D js-redis-server',
-        { cause: error },
-      );
-    }
-    throw error;
-  }
-}
 
 /**
  * Validates a positive safe integer database count.
@@ -101,17 +77,10 @@ function assertDatabaseIndex(
 async function buildMemoryStoreEntry(
   databaseCount: number,
 ): Promise<MemoryStoreEntry> {
-  const [core, ioredis] = await Promise.all([
+  const [core, { AbstractConnector }] = await Promise.all([
     loadJsRedisServerCore(),
     import("ioredis"),
   ]);
-  const AbstractConnector =
-    ioredis.AbstractConnector ??
-    (
-      ioredis as unknown as {
-        default?: { AbstractConnector?: typeof IoredisAbstractConnector };
-      }
-    ).default?.AbstractConnector;
   if (typeof AbstractConnector !== "function") {
     throw new TypeError(
       'Unable to resolve "AbstractConnector" from "ioredis" for in-memory Redis connections.',
@@ -212,9 +181,7 @@ export async function createMemoryRedisConnection(
       entryPromise = created;
       namedStores.set(name, created);
       void created.catch(() => {
-        if (namedStores.get(name) === created) {
-          namedStores.delete(name);
-        }
+        namedStores.delete(name);
       });
     }
   } else if (scope !== undefined) {
@@ -224,9 +191,7 @@ export async function createMemoryRedisConnection(
       entryPromise = created;
       scopedStores.set(scope, created);
       void created.catch(() => {
-        if (scopedStores.get(scope) === created) {
-          scopedStores.delete(scope);
-        }
+        scopedStores.delete(scope);
       });
     }
   } else {
