@@ -7,7 +7,7 @@ Publish explicitly configured Mastra tools over Streamable HTTP.
 In an application that already uses `@nest-boot/auth` and `@nest-boot/mastra`, install the MCP adapter.
 
 ```bash
-pnpm add @nest-boot/mastra-mcp
+pnpm add @nest-boot/mastra-mcp @mastra/mcp
 ```
 
 ## Registration

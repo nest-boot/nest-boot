@@ -90,10 +90,12 @@ describe("createDefaultMastraStorage", () => {
     });
   });
 
-  it("builds undefined, PostgresStore, ClickHouse-backed composite, or combined storage from ConfigService", () => {
-    expect(createDefaultMastraStorage(createConfigStub())).toBeUndefined();
+  it("builds undefined, PostgresStore, ClickHouse-backed composite, or combined storage from ConfigService", async () => {
+    expect(
+      await createDefaultMastraStorage(createConfigStub()),
+    ).toBeUndefined();
 
-    const pgOnly = createDefaultMastraStorage(
+    const pgOnly = await createDefaultMastraStorage(
       createConfigStub({
         MASTRA_DATABASE_URL:
           "postgresql://postgres:secret@localhost:5432/mastra_dedicated",
@@ -105,7 +107,7 @@ describe("createDefaultMastraStorage", () => {
       ObservabilityPG,
     );
 
-    const pgAndCh = createDefaultMastraStorage(
+    const pgAndCh = await createDefaultMastraStorage(
       createConfigStub({
         MASTRA_DATABASE_URL:
           "postgresql://postgres:secret@localhost:5432/mastra_dedicated",
@@ -120,7 +122,7 @@ describe("createDefaultMastraStorage", () => {
     );
     expect(pgAndCh?.stores?.memory).toBeDefined();
 
-    const chOnly = createDefaultMastraStorage(
+    const chOnly = await createDefaultMastraStorage(
       createConfigStub({
         DATABASE_URL: "memory://",
         MASTRA_CLICKHOUSE_URL:
