@@ -38,7 +38,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     const [request] = await Promise.all([
       page.waitForRequest(
         (target) =>
-          target.url().endsWith("/graphql") &&
+          target.url().endsWith("/api/graphql") &&
           target.postDataJSON()?.operationName === "IssueCreate",
       ),
       page.getByRole("button", { name: "Save", exact: true }).click(),

@@ -16,7 +16,7 @@ test("formats table dates in the browser time zone and updates them with the UI 
   });
   await createWorkspaceByApi(page, name);
 
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (
       route.request().postDataJSON()?.operationName !==
       "getWorkspacesFromUserWorkspacesRoute"

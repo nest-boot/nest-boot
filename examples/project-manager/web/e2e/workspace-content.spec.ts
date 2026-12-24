@@ -172,7 +172,7 @@ test("submits a workspace file with the staged upload URL", async ({
   const url = new URL("/test-upload", page.url()).href;
   const resourceUrl = url + "/preview";
   await page.route(url, (route) => route.fulfill({ status: 204 }));
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const operation = route.request().postDataJSON()?.operationName;
     if (operation === "TemporaryFileUploadCreate") {
       await route.fulfill({
@@ -207,7 +207,7 @@ test("submits a workspace file with the staged upload URL", async ({
   const request = page.waitForRequest(
     (r) =>
       r.method() === "POST" &&
-      r.url().endsWith("/graphql") &&
+      r.url().endsWith("/api/graphql") &&
       r.postDataJSON()?.operationName === "WorkspaceFileCreate",
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();

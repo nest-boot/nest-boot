@@ -201,7 +201,7 @@ test("ignores a delayed lazy-query result after browser back to another record",
     releaseOldQuery = resolve;
   });
   let pendingQueries = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const body = route.request().postDataJSON() as {
       operationName?: string;
       variables?: { cursor: string };
@@ -352,7 +352,7 @@ test("handles invalid storage, direct detail entry and failed neighbor queries",
   ).toBeVisible();
   const original = readSearch(page);
   expect(original.after).not.toBeNull();
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const body = route.request().postDataJSON() as { operationName?: string };
     if (body.operationName === "getUserApiKeyNeighbors") {
       await route.fulfill({
@@ -362,7 +362,7 @@ test("handles invalid storage, direct detail entry and failed neighbor queries",
   });
   const failedResponse = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/graphql") &&
+      response.url().endsWith("/api/graphql") &&
       response.request().postDataJSON()?.operationName ===
         "getUserApiKeyNeighbors",
   );
@@ -440,7 +440,7 @@ test("shows a retryable read error before displaying an empty key list", async (
     email: `${seed}@example.com`,
   });
   let failed = false;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (
       !failed &&
       route.request().postDataJSON()?.operationName === "getUserApiKeys"

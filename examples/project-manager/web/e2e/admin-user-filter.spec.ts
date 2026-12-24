@@ -89,7 +89,7 @@ test("filters administrator users and preserves filters across pagination and re
   );
   const dateResponse = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/graphql") &&
+      response.url().endsWith("/api/graphql") &&
       response.request().postDataJSON()?.operationName ===
         "getUsersFromUsersRoute",
   );
@@ -115,7 +115,7 @@ test("distinguishes a failed user detail query from a missing user", async ({
     { input: { name, email: `${name}@example.com`, password: testPassword } },
   );
   let fail = true;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const request = route.request().postDataJSON();
     if (
       fail &&

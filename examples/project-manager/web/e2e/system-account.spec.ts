@@ -69,7 +69,7 @@ test("manages system identities and credentials under admin, with one-time secre
   await getPermissionCheckbox(page, "ADMIN__USER__READ").check();
   let attempts = 0;
   let accountsCreated = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const operation = route.request().postDataJSON().operationName;
     if (operation === "systemAccountCreate") accountsCreated++;
     if (operation === "systemApiKeyCreate" && ++attempts === 1) {
@@ -139,7 +139,7 @@ test("manages system identities and credentials under admin, with one-time secre
   });
   try {
     const read = (credential = secret) =>
-      machine.post("/graphql", {
+      machine.post("/api/graphql", {
         headers: { authorization: `Bearer ${credential}` },
         data: { query: "{ users(first: 1) { edges { node { id } } } }" },
       });
@@ -252,7 +252,7 @@ test("read-only system-account abilities hide writes and reject direct create ro
     'mutation { systemAccountCreate(input: {name: "Read-only system account"}) { id } }',
   );
   try {
-    await page.route("**/graphql", async (route) => {
+    await page.route("**/api/graphql", async (route) => {
       if (
         route.request().postDataJSON().operationName !==
         "getCurrentUserFromAuthenticatedRoute"
@@ -310,7 +310,7 @@ test("respects permission-field restrictions and sends only edited account field
     'mutation { systemAccountCreate(input: {name: "Field restricted", permissions: [ADMIN__USER__READ]}) { id } }',
   );
   try {
-    await page.route("**/graphql", async (route) => {
+    await page.route("**/api/graphql", async (route) => {
       if (
         route.request().postDataJSON().operationName !==
         "getCurrentUserFromAuthenticatedRoute"
@@ -333,7 +333,7 @@ test("respects permission-field restrictions and sends only edited account field
     await page.getByLabel("Name", { exact: true }).fill("Updated name only");
     const request = page.waitForRequest(
       (request) =>
-        request.url().endsWith("/graphql") &&
+        request.url().endsWith("/api/graphql") &&
         request.postData()?.includes("systemAccountUpdate") === true,
     );
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -387,7 +387,7 @@ test("selects an existing system account and refreshes its key permission ceilin
     let createdAccounts = 0;
     page.on("request", (request) => {
       if (
-        request.url().endsWith("/graphql") &&
+        request.url().endsWith("/api/graphql") &&
         request.postData()?.includes('"operationName":"systemAccountCreate"')
       )
         createdAccounts++;

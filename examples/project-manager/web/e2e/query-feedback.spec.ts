@@ -46,7 +46,7 @@ test("retries a failed session list read and restores the current session", asyn
   const name = uniqueSeed("session-list");
   await registerUserByApi(page.request, { name, email: `${name}@example.com` });
   let failRead = true;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     if (
       failRead &&
       route.request().postDataJSON()?.operationName ===

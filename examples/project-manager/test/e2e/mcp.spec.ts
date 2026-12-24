@@ -83,7 +83,7 @@ describe('Workspace MCP', () => {
     const claims = decodeJwt(accessToken);
     expect(claims.aud).toBe('http://127.0.0.1/mcp');
     expect(Number(claims.exp) - Number(claims.iat)).toBe(900);
-    for (const path of ['/graphql', '/agent/chat']) {
+    for (const path of ['/api/graphql', '/agent/chat']) {
       await request(ctx.baseUrl)
         .post(path)
         .set('Authorization', bearer)

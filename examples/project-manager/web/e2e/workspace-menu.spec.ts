@@ -90,7 +90,7 @@ test("retries menu requests and keeps pagination within the current opening", as
   }));
   let initialRequests = 0;
   let moreRequests = 0;
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const request = route.request().postDataJSON();
     if (request.operationName !== "getWorkspacesFromWorkspaceSwitcher")
       return route.continue();
@@ -170,7 +170,7 @@ test("ignores a late page from a closed workspace menu", async ({ page }) => {
   const requestStarted = new Promise<void>((resolve) => {
     pageRequested = resolve;
   });
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const request = route.request().postDataJSON();
     if (request.operationName !== "getWorkspacesFromWorkspaceSwitcher")
       return route.continue();

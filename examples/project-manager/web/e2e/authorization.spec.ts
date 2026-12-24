@@ -82,7 +82,7 @@ test("limits user detail queries and actions to the administrator's abilities", 
       .fill("Updated through ability");
     const updateResponse = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/graphql") &&
+        response.url().endsWith("/api/graphql") &&
         response.request().postData()?.includes("userUpdateFromUserRoute") ===
           true,
     );
@@ -214,7 +214,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
     await expect(
       page.getByRole("button", { name: "Delete Workspace", exact: true }),
     ).toHaveCount(0);
-    const denied = await page.request.post("/graphql", {
+    const denied = await page.request.post("/api/graphql", {
       headers,
       data: {
         query: "mutation ($id: ID!) { workspaceDelete(id: $id) { id } }",
@@ -301,7 +301,7 @@ test("uses personal API-key abilities for navigation and instance actions", asyn
   // Exercise custom serialized rules; Service authorization is tested separately.
   let allowRead = true;
   let allowedId = "another-key";
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const response = await route.fetch();
     const body = await response.json();
     if (body.data?.currentAbilityRules) {

@@ -13,7 +13,7 @@ test("uses the selected language for missing projects in the UI and GraphQL", as
   await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh"));
   const query = page.waitForRequest(
     (request) =>
-      request.url().endsWith("/graphql") &&
+      request.url().endsWith("/api/graphql") &&
       request.postDataJSON()?.operationName === "WorkspaceProject",
   );
   await page.goto(`/workspaces/${workspace.slug}/projects/${id}`);
@@ -22,7 +22,7 @@ test("uses the selected language for missing projects in the UI and GraphQL", as
   await expect(page.locator("html")).toHaveAttribute("lang", "zh");
   await expect(page.getByText("找不到项目。", { exact: true })).toBeVisible();
 
-  const response = await page.request.post("/graphql", {
+  const response = await page.request.post("/api/graphql", {
     headers: { "x-workspace": workspace.slug, "accept-language": language },
     data: {
       query: "mutation ($id: ID!) { projectArchive(id: $id) { id } }",
@@ -210,7 +210,7 @@ test("issue and project pagination only requests the list", async ({
     );
   }
   const operations: Array<{ name: string; after?: string }> = [];
-  await page.route("**/graphql", async (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const request = route.request().postDataJSON();
     operations.push({
       name: request.operationName,

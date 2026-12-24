@@ -97,11 +97,9 @@ import { languages } from '../../i18n.js';
     }),
     FileModule.forRoot(),
     CustomViewModule.forFeature([WorkspaceFileConnection]),
-    GraphQLModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) =>
-        config.get('NODE_ENV') === 'production' ? { autoSchemaFile: true } : {},
+    GraphQLModule.forRoot({
+      path: '/api/graphql',
+      autoSchemaFile: ConfigService.isProduction ? true : 'schema.gql',
     }),
     GraphQLLoggerModule.forRoot(),
     GraphQLRateLimitModule.forRootAsync({
@@ -112,7 +110,7 @@ import { languages } from '../../i18n.js';
           ? { maximumAvailable: 100_000 }
           : {},
     }),
-    HealthCheckModule.forRoot(),
+    HealthCheckModule.forRoot({ path: '/api/health' }),
     I18nModule.forRoot({
       languages,
       namespaces: ['common', 'project'],
