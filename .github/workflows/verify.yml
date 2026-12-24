@@ -59,7 +59,7 @@ jobs:
         run: pnpm format:check
 
       - name: Lint
-        run: pnpm lint --concurrency=2
+        run: pnpm lint
 
       - name: Validate agent skills
         run: pnpm skills:check
