@@ -5,7 +5,7 @@ export type { FileModuleExtrasOptions } from "./file-module-extras-options.inter
 export * from "./file-module-options.interface.js";
 export type { FileRedirectControllerOptions } from "./file-redirect-controller-options.interface.js";
 export * from "./file-redirect-options.interface.js";
-export type { FileS3Options } from "./file-s-3-options.interface.js";
+export type { FileS3Options } from "./file-s3-options.interface.js";
 export * from "./file-ssrf-options.interface.js";
 export type { FileUploadLimit } from "./file-upload-limit.interface.js";
 export * from "./file-upload-options.interface.js";

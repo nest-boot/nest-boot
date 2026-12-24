@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 
-import { isDisallowedIpv4 } from "./is-disallowed-ipv-4.util.js";
-import { isDisallowedIpv6 } from "./is-disallowed-ipv-6.util.js";
+import { isDisallowedIpv4 } from "./is-disallowed-ipv4.util.js";
+import { isDisallowedIpv6 } from "./is-disallowed-ipv6.util.js";
 
 /**
  * Checks whether an IPv4 or IPv6 literal belongs to a loopback, private, link-local, or reserved range.

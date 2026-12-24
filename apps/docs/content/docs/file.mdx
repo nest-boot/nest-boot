@@ -74,6 +74,8 @@ When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resol
 | `APP_SECRET`                  | Secret key used by `@nest-boot/jwt` to sign and verify file download tokens (minimum 32 characters).          |
 | `APP_URL`                     | Application base URL used as the JWT `iss` (issuer) claim for download tokens.                                |
 
+When `configService.isTesting` is true (`NODE_ENV=testing`) and no S3 endpoint is configured (through `s3` options, `S3_ENDPOINT_URL`, `S3_INTERNAL_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_ENDPOINT_URL`, or an active AWS shared config profile `endpoint_url`), `FileModule` loads the optional [`fauxqs`](https://github.com/kibertoad/fauxqs) peer dependency (`pnpm add -D fauxqs`), starts an isolated in-memory loopback S3 server (`http://127.0.0.1:<port>`) on module initialization, pre-creates the target bucket (defaulting `bucket`, `accessKeyId`, and `secretAccessKey` to `"testing"` with `region: "us-east-1"` and `forcePathStyle: true` when omitted), and automatically closes the server on application shutdown. Explicit or profile-configured S3 endpoints still take precedence.
+
 > **S3 Lifecycle Rule**: Configure a 1-day object expiration lifecycle policy on the `tmp/` prefix of your S3 bucket (or `<S3_ROOT_PATH>/tmp/` when `S3_ROOT_PATH` is set) so abandoned browser uploads that are never submitted to `workspaceFileCreate` / `userFileCreate` expire automatically.
 
 ### Options

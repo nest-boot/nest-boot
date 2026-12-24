@@ -36,3 +36,9 @@ export const isSafeInlinePreviewMimeType = picomatch(
 );
 
 export const FILE_ATTACHMENT_ENTITIES = Symbol("FILE_ATTACHMENT_ENTITIES");
+
+export const OWNED_TESTING_S3_SERVER = Symbol("OWNED_TESTING_S3_SERVER");
+
+export const DEFAULT_TESTING_S3_VALUE = "testing";
+
+export const DEFAULT_TESTING_S3_REGION = "us-east-1";

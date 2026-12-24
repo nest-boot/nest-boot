@@ -5,7 +5,7 @@ import {
   type TSESLint,
   type TSESTree,
 } from "@typescript-eslint/utils";
-import { kebabCase, upperFirst } from "lodash-es";
+import { upperFirst } from "lodash-es";
 
 import { classRole } from "../structure/class-role.js";
 import {
@@ -18,6 +18,7 @@ import {
   mastraDirectories,
   queueDirectories,
 } from "../structure/role-directories.js";
+import { toKebabCase } from "../structure/to-kebab-case.js";
 
 const providerDirectories = {
   ...entryDirectories,
@@ -73,9 +74,9 @@ export const libraryDeclarations: TSESLint.RuleModule<
       const stem =
         suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
       // Keep the established spellings used by package and module names.
-      const base = kebabCase(
+      const base = toKebabCase(
         stem.replaceAll("GraphQL", "Graphql").replaceAll("OAuth", "Oauth"),
-      ).replace(/\bi-18-n\b/g, "i18n");
+      );
       const expected = role ? `${base}.${role}.ts` : `${base}.ts`;
       if (filename !== expected) {
         context.report({

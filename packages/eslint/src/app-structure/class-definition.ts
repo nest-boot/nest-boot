@@ -5,7 +5,7 @@ import {
   type TSESLint,
   type TSESTree,
 } from "@typescript-eslint/utils";
-import { camelCase, kebabCase, upperFirst } from "lodash-es";
+import { camelCase, upperFirst } from "lodash-es";
 
 import { classRole } from "../structure/class-role.js";
 import {
@@ -17,6 +17,7 @@ import {
   mastraDirectories,
   queueDirectories,
 } from "../structure/role-directories.js";
+import { toKebabCase } from "../structure/to-kebab-case.js";
 
 // check-file validates the directory. This rule connects the filename to
 // the class declaration, including decorators imported under a local alias.
@@ -99,7 +100,7 @@ export const classDefinition: TSESLint.RuleModule<
         context.report({ node, messageId: "utilName" });
         return;
       }
-      const expected = kebabCase(name) + ".util.ts";
+      const expected = toKebabCase(name) + ".util.ts";
       if (filename !== expected) {
         context.report({
           node,
@@ -167,8 +168,11 @@ export const classDefinition: TSESLint.RuleModule<
             : "";
         const expected =
           suffix && name.endsWith(suffix)
-            ? kebabCase(name.slice(0, -suffix.length)) + "." + fileRole + ".ts"
-            : kebabCase(name) + ".ts";
+            ? toKebabCase(name.slice(0, -suffix.length)) +
+              "." +
+              fileRole +
+              ".ts"
+            : toKebabCase(name) + ".ts";
         if (!/^[A-Z][a-zA-Z0-9]*$/.test(name)) {
           context.report({
             node,
@@ -223,7 +227,7 @@ export const classDefinition: TSESLint.RuleModule<
         return;
       }
       const stem = name.slice(0, name.length - suffix.length);
-      const expected = `${kebabCase(stem)}.${role}.ts`;
+      const expected = `${toKebabCase(stem)}.${role}.ts`;
       if (filename !== expected) {
         context.report({
           node: node.id ?? node,

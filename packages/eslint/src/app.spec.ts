@@ -39,6 +39,14 @@ describe("@nest-boot/eslint/app", () => {
         "queues/file.queue.ts",
         'import { Queue } from "@nest-boot/queue"; @Queue() export class FileQueue {}',
       ],
+      [
+        "services/o-auth.service.ts",
+        'import { Injectable } from "@nestjs/common"; @Injectable() export class OAuthService {}',
+      ],
+      [
+        "services/s3.service.ts",
+        'import { Injectable } from "@nestjs/common"; @Injectable() export class S3Service {}',
+      ],
     ]) {
       const [result] = await lint.lintText(source, {
         filePath: "src/app/file/" + file,
