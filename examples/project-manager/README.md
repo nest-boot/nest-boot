@@ -100,6 +100,10 @@ OAuth access tokens for MCP expire after 15 minutes. Better Auth’s OAuth Provi
 
 The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/mcp`. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
 
+The bundled [project-manager skill](mastra/skills/project-manager/SKILL.md) covers issue triage, project planning, progress reports, and file imports.
+
+Place each static MCP skill in `mastra/skills/<name>/SKILL.md` under the application root. Start the server from that root so the read-only filesystem resolves `./mastra/skills`. The Docker image includes this directory. All authenticated MCP callers across workspaces can read published skills and their supporting files. Keep workspace-specific data and secrets out of this directory.
+
 For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-slug>`. Browser session cookies alone cannot authorize MCP requests.
 
 ## Workspace resource permissions
