@@ -26,7 +26,7 @@ describe('Workspace attachments (e2e)', () => {
    */
   async function seedFile(
     workspaceId: string,
-    { status = 'ready', image = false } = {},
+    { status = 'READY', image = false } = {},
   ) {
     const id = uuidv7();
     const key = `files/2026/12/21/${id}.${image ? 'png' : 'txt'}`;
@@ -38,7 +38,7 @@ describe('Workspace attachments (e2e)', () => {
         status,
         image ? 'photo.png' : 'note.txt',
         image ? 'image/png' : 'text/plain',
-        status === 'ready' ? key : null,
+        status === 'READY' ? key : null,
       ],
     );
     return { id, url: '/files/' + key };
@@ -167,7 +167,7 @@ describe('Workspace attachments (e2e)', () => {
     const projectId = created.body.data.projectCreate.id as string;
     const file = await seedFile(workspaceId);
     const foreign = await seedFile(other.id);
-    const pending = await seedFile(workspaceId, { status: 'pending' });
+    const pending = await seedFile(workspaceId, { status: 'PENDING' });
     const attach =
       'mutation ($issueId: ID!, $fileId: ID!) { issueAttachmentCreate(input: {issueId: $issueId, fileId: $fileId}) { id createdAt file { id filename used } } }';
     for (const fileId of [foreign.id, pending.id]) {

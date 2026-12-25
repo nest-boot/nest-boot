@@ -28,7 +28,7 @@ describe('Files (e2e)', () => {
 
       const fileId = uuidv7();
       await ctx.migrationOrm.em.execute(
-        "insert into file (kind, id, workspace_id, status, filename, mime_type, size, storage_key) values ('workspace', ?, ?, 'ready', 'note.txt', 'text/plain', 1, ?)",
+        "insert into file (kind, id, workspace_id, status, filename, mime_type, size, storage_key) values ('workspace', ?, ?, 'READY', 'note.txt', 'text/plain', 1, ?)",
         [fileId, workspace.id, fileId],
       );
       const attach = {
@@ -41,7 +41,7 @@ describe('Files (e2e)', () => {
         ],
       };
       const mark = {
-        text: "update file set status = 'deleting' where id = $1",
+        text: "update file set status = 'DELETING' where id = $1",
         values: [fileId],
       };
       const referenceFirst = firstWrite === 'reference';
@@ -87,7 +87,7 @@ describe('Files (e2e)', () => {
         ]);
         await second.query(referenceFirst ? 'commit' : 'rollback');
         const restore = await first.query(
-          "update file set status = 'ready' where id = $1",
+          "update file set status = 'READY' where id = $1",
           [fileId],
         );
         expect(restore.rowCount).toBe(0);
@@ -96,7 +96,7 @@ describe('Files (e2e)', () => {
         ]);
         expect(hardDelete.rowCount).toBe(0);
         const { rows } = await first.query(
-          "select status = 'deleting' as pending, exists (select 1 from issue_description_files where file_id = $1) as used from file where id = $1",
+          "select status = 'DELETING' as pending, exists (select 1 from issue_description_files where file_id = $1) as used from file where id = $1",
           [fileId],
         );
         expect(rows).toEqual([{ pending: true, used: referenceFirst }]);

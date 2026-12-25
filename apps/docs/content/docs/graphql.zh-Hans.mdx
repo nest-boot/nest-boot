@@ -130,6 +130,8 @@ Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器�
 
 在 `enums/<stem>.enum.ts` 中用 TypeScript 的 `enum` 声明枚举，只导出枚举本身，并在同一文件中调用一次 `describeEnumType`，将元数据附加到枚举对象上。TypeScript 会根据枚举成员名检查 `valuesMap` 的键。
 
+TypeScript 枚举成员名使用 `UPPER_SNAKE_CASE`，并显式赋予完全相同的字符串字面量，例如 `IN_PROGRESS = "IN_PROGRESS"`。推荐规则 `nest-boot/enum-member-naming` 会拒绝隐式值、数字、计算表达式和与成员名不一致的值。
+
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
 import { describeEnumType } from "@nest-boot/graphql";
 

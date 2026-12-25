@@ -2,11 +2,11 @@ import { describeEnumType } from "@nest-boot/graphql";
 
 /** Lifecycle of a managed object. Only ready files have a downloadable URL. */
 export enum FileStatus {
-  PENDING = "pending",
-  PROCESSING = "processing",
-  FAILED = "failed",
-  READY = "ready",
-  DELETING = "deleting",
+  PENDING = "PENDING",
+  PROCESSING = "PROCESSING",
+  FAILED = "FAILED",
+  READY = "READY",
+  DELETING = "DELETING",
 }
 
 describeEnumType(FileStatus, {

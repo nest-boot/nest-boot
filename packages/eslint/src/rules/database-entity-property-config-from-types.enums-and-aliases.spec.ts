@@ -23,8 +23,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
       import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 
       enum Role {
-        ADMIN = "admin",
-        USER = "user",
+        ADMIN = "ADMIN",
+        USER = "USER",
       }
       const sharedEnumOptions = { array: true, nativeEnumName: "role_enum" };
 
@@ -150,8 +150,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
       import { Entity, Property } from "@mikro-orm/decorators/legacy";
 
       enum Status {
-        OPEN = "open",
-        CLOSED = "closed",
+        OPEN = "OPEN",
+        CLOSED = "CLOSED",
       }
       type ReadonlyTags = readonly string[];
       type LiteralTags = readonly ("a" | "b")[];
@@ -199,8 +199,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
       import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
 
       enum Role {
-        ADMIN = "admin",
-        USER = "user",
+        ADMIN = "ADMIN",
+        USER = "USER",
       }
       type Tag = string;
       type Score = number;
@@ -332,8 +332,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
         import { Entity, Property } from "@mikro-orm/decorators/legacy";
 
         enum Role {
-          Admin,
-          User
+          ADMIN = "ADMIN",
+          USER = "USER"
         }
 
         @Entity()
@@ -346,8 +346,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
         import { Entity, Property, Enum } from "@mikro-orm/decorators/legacy";
 
         enum Role {
-          Admin,
-          User
+          ADMIN = "ADMIN",
+          USER = "USER"
         }
 
         @Entity()
@@ -364,8 +364,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
         import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 
         enum Role {
-          Admin,
-          User
+          ADMIN = "ADMIN",
+          USER = "USER"
         }
 
         @Entity()
@@ -378,8 +378,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
         import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 
         enum Role {
-          Admin,
-          User
+          ADMIN = "ADMIN",
+          USER = "USER"
         }
 
         @Entity()
@@ -394,8 +394,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
     {
       code: /* typescript */ `import { Entity } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -403,8 +403,8 @@ class User {
 }`,
       output: /* typescript */ `import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -417,8 +417,8 @@ class User {
     {
       code: /* typescript */ `import { Entity, Enum as MikroEnum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -426,8 +426,8 @@ class User {
 }`,
       output: /* typescript */ `import { Entity, Enum as MikroEnum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -441,8 +441,8 @@ class User {
       code: /* typescript */ `import type { Ref } from "@mikro-orm/core";
 import { Entity } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -451,8 +451,8 @@ class User {
       output: /* typescript */ `import type { Ref } from "@mikro-orm/core";
 import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -465,8 +465,8 @@ class User {
     {
       code: /* typescript */ `import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -475,8 +475,8 @@ class User {
 }`,
       output: /* typescript */ `import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -489,8 +489,8 @@ class User {
     {
       code: /* typescript */ `import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -499,8 +499,8 @@ class User {
 }`,
       output: /* typescript */ `import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 enum Role {
-  Admin,
-  User
+  ADMIN = "ADMIN",
+  USER = "USER"
 }
 @Entity()
 class User {
@@ -531,8 +531,8 @@ class User {
       code: /* typescript */ `import { t } from "@mikro-orm/core";
 import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
 enum Role {
-  ADMIN = "admin",
-  USER = "user",
+  ADMIN = "ADMIN",
+  USER = "USER",
 }
 type Tag = string;
 @Entity()
@@ -554,8 +554,8 @@ class ElementAliasFixes {
       output: /* typescript */ `import { t } from "@mikro-orm/core";
 import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
 enum Role {
-  ADMIN = "admin",
-  USER = "user",
+  ADMIN = "ADMIN",
+  USER = "USER",
 }
 type Tag = string;
 @Entity()
@@ -622,12 +622,12 @@ class Item {
       code: /* typescript */ `import { BigIntType, t } from "@mikro-orm/core";
 import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
 const enum ConstStatus {
-  OPEN = "open",
-  CLOSED = "closed",
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
 }
 enum LocalRole {
-  ADMIN = "admin",
-  USER = "user",
+  ADMIN = "ADMIN",
+  USER = "USER",
 }
 @Entity()
 class DecoratorPreservation {
@@ -648,12 +648,12 @@ class DecoratorPreservation {
       output: /* typescript */ `import { BigIntType, t } from "@mikro-orm/core";
 import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
 const enum ConstStatus {
-  OPEN = "open",
-  CLOSED = "closed",
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
 }
 enum LocalRole {
-  ADMIN = "admin",
-  USER = "user",
+  ADMIN = "ADMIN",
+  USER = "USER",
 }
 @Entity()
 class DecoratorPreservation {

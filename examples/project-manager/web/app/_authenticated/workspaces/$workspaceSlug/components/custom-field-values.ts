@@ -11,8 +11,7 @@ export function parseCustomFieldValue(
   const text = Array.isArray(input)
     ? JSON.stringify(input)
     : formText(type, input);
-  const name = type.toLowerCase() as Lowercase<CustomFieldType>;
-  return { text, value: customFieldValueSchemas[name].parse(text) };
+  return { text, value: customFieldValueSchemas[type].parse(text) };
 }
 
 function formText(type: CustomFieldType, input: string) {
@@ -31,8 +30,8 @@ function formText(type: CustomFieldType, input: string) {
     if (type === "INTEGER_LIST" || type === "DECIMAL_LIST") {
       const item =
         type === "INTEGER_LIST"
-          ? customFieldValueSchemas.integer
-          : customFieldValueSchemas.decimal;
+          ? customFieldValueSchemas.INTEGER
+          : customFieldValueSchemas.DECIMAL;
       return JSON.stringify(lines.map((line) => item.parse(line.trim())));
     }
     return JSON.stringify(lines);

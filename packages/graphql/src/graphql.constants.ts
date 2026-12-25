@@ -1,3 +1,21 @@
+import { GqlParamtype } from "./enums/gql-paramtype.enum.js";
+import { Resolver } from "./enums/resolver.enum.js";
+
+/** Numeric parameter keys consumed by Nest's ExternalContextCreator. */
+export const GQL_PARAM_INDEX = {
+  [GqlParamtype.ROOT]: 0,
+  [GqlParamtype.CONTEXT]: 1,
+  [GqlParamtype.INFO]: 2,
+  [GqlParamtype.ARGS]: 3,
+} as const satisfies Record<GqlParamtype, number>;
+
+/** Root object names used in GraphQL resolver metadata. */
+export const ROOT_TYPE_NAMES = {
+  [Resolver.QUERY]: "Query",
+  [Resolver.MUTATION]: "Mutation",
+  [Resolver.SUBSCRIPTION]: "Subscription",
+} as const satisfies Record<Resolver, string>;
+
 export const PREPARED_ARGS_EXTENSION = "nestBootPreparedArgs";
 
 export const DYNAMIC_ENUM_TYPE_METADATA = Symbol("graphql:dynamicEnumType");

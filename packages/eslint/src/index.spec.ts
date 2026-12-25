@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import parser from "@typescript-eslint/parser";
 import { type ESLint, ESLint as ESLintClass } from "eslint";
 
 import base from "./base.js";
@@ -34,6 +35,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "database-prefer-unit-of-work",
       "database-repository-definition",
       "dependency-injection-parameter-name",
+      "enum-member-naming",
       "graphql-field-config-from-types",
       "graphql-field-definite-assignment",
       "graphql-no-direct-nestjs-import",
@@ -77,6 +79,7 @@ describe("@nest-boot/eslint public plugin API", () => {
           },
         },
       ],
+      "nest-boot/enum-member-naming": "error",
       "nest-boot/graphql-field-config-from-types": "error",
       "nest-boot/graphql-field-definite-assignment": "error",
       "nest-boot/graphql-no-direct-nestjs-import": "error",
@@ -114,6 +117,32 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(jsTestLayoutEntry.rules).toEqual({
       "nest-boot/test-layout": "error",
     });
+  });
+
+  it("limits the BullMQ enum exception to the annotated declaration", async () => {
+    const eslint = new ESLintClass({
+      overrideConfigFile: true,
+      overrideConfig: {
+        files: ["**/*.ts"],
+        languageOptions: { parser },
+        plugins: { "nest-boot": nestBoot },
+        rules: { "nest-boot/enum-member-naming": "error" },
+      },
+    });
+    const [result] = await eslint.lintText(
+      `/* eslint-disable nest-boot/enum-member-naming -- Preserve BullMQ tokens. */
+       enum JobStatus { WAITING_CHILDREN = "waiting-children" }
+       /* eslint-enable nest-boot/enum-member-naming */
+       enum State { READY = "ready" }`,
+      { filePath: "src/status.enum.ts" },
+    );
+    expect(result?.messages).toMatchObject([
+      {
+        ruleId: "nest-boot/enum-member-naming",
+        messageId: "invalidValue",
+        line: 4,
+      },
+    ]);
   });
 
   it("enforces nest-boot/test-layout for JSX tests and misnamed JS test modules alongside base", async () => {

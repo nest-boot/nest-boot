@@ -107,6 +107,7 @@ export class BillingModule {}
 
 - **`nest-boot/database-entity-property-config-from-types`**：从 TS 属性类型（`string`、`string | null = null`、`Opt<boolean> = true`、枚举）自动推导并同步 MikroORM `@Property` 与 `@Enum` 配置。
 - **`nest-boot/graphql-field-config-from-types`**：从 TS 属性类型同步 `@Field(() => Type, { nullable })`，并强制移除 `@ManyToOne` / `@OneToMany` 关联属性上的 `@Field`（关联字段统一在 `@ResolveField` 中通过 `await entity.relation.load({ dataloader: true })` 批量解析，杜绝隐式 N+1 查询）。
+- **`nest-boot/enum-member-naming`** 要求枚举成员名与字符串值完全一致，统一使用 `UPPER_SNAKE_CASE`。修改持久化值时，同步迁移数据、检查约束、默认值、部分索引和行级安全策略。
 - **`nest-boot/graphql-require-description`**：强制所有暴露至 GraphQL Schema 的类型、字段、查询、变更、参数与枚举值均提供非空 `description`，确保 SDL 100% 自文档化。
 
 ## 6. Vitest 三层测试规范

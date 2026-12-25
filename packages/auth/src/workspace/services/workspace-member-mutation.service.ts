@@ -29,6 +29,7 @@ import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permis
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import type { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
+import { WorkspaceInvitationStatus } from "../enums/workspace-invitation-status.enum.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
@@ -120,7 +121,7 @@ export class WorkspaceMemberMutationService {
         await tx.persist(member).flush();
         await this.workspaceInvitationRepository.closePending(
           { workspace, email: user.email.trim().toLowerCase() },
-          "canceled",
+          WorkspaceInvitationStatus.CANCELED,
         );
         return member;
       },

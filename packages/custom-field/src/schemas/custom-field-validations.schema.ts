@@ -11,7 +11,7 @@ export const rules = z.strictObject({
   options: z
     .array(
       z.strictObject({
-        id: z.string().min(1).max(100).pipe(scalarSchemas.text),
+        id: z.string().min(1).max(100).pipe(scalarSchemas.TEXT),
         label: postgresStringSchema.min(1).max(200),
         color: postgresStringSchema.max(80).optional(),
       }),

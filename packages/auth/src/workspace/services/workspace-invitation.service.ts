@@ -20,6 +20,7 @@ import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.conn
 import type { WorkspaceInvitationConnectionArgs } from "../dtos/workspace-invitation-connection.args.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
+import { WorkspaceInvitationStatus } from "../enums/workspace-invitation-status.enum.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
 import { WorkspaceRepository } from "../repositories/workspace.repository.js";
@@ -266,7 +267,7 @@ export class WorkspaceInvitationService {
       where: {
         email: user.email.toLowerCase(),
         expiresAt: { $gt: now },
-        status: "pending",
+        status: WorkspaceInvitationStatus.PENDING,
       },
     });
   }

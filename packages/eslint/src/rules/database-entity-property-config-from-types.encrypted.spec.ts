@@ -31,8 +31,8 @@ ruleTester.run("database-entity-property-config-from-types", rule, {
       import * as crypt from "@nest-boot/database-crypt";
 
       enum SecretKind {
-        ApiKey = "api_key",
-        OAuth = "oauth",
+        API_KEY = "API_KEY",
+        OAUTH = "OAUTH",
       }
       type SecretAlias = string;
       const sharedOptions = { context: "user:shared" };
@@ -298,8 +298,8 @@ class User {
       code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { EncryptedType } from "@nest-boot/database-crypt";
 enum SecretKind {
-  ApiKey = "api_key",
-  Token = "token",
+  API_KEY = "API_KEY",
+  TOKEN = "TOKEN",
 }
 @Entity()
 class User {
@@ -312,8 +312,8 @@ class User {
       output: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { EncryptedType } from "@nest-boot/database-crypt";
 enum SecretKind {
-  ApiKey = "api_key",
-  Token = "token",
+  API_KEY = "API_KEY",
+  TOKEN = "TOKEN",
 }
 @Entity()
 class User {

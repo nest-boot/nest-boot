@@ -572,7 +572,7 @@ describe("explicit permission catalog", () => {
         withAuthTestFeatures({
           features: { workspace: { enabled: true } },
           buildAbility({ builder: { cannot } }) {
-            cannot("write", WorkspaceInvitation, { status: "accepted" });
+            cannot("write", WorkspaceInvitation, { status: "ACCEPTED" });
           },
         }),
       );
@@ -580,7 +580,7 @@ describe("explicit permission catalog", () => {
         ability.can(
           "write",
           Object.assign(new WorkspaceInvitation(), {
-            status: "pending",
+            status: "PENDING",
             workspace,
           }),
         ),
@@ -589,7 +589,7 @@ describe("explicit permission catalog", () => {
         ability.can(
           "write",
           Object.assign(new WorkspaceInvitation(), {
-            status: "accepted",
+            status: "ACCEPTED",
             workspace,
           }),
         ),
@@ -598,7 +598,7 @@ describe("explicit permission catalog", () => {
         ability.can(
           "read",
           Object.assign(new WorkspaceInvitation(), {
-            status: "accepted",
+            status: "ACCEPTED",
             workspace,
           }),
         ),

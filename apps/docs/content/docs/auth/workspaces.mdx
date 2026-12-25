@@ -56,7 +56,7 @@ Configure `workspace.sendWorkspaceInvitationEmail` in `AuthModule` to deliver in
 | `roles`      | `string[]`                            | Normalized workspace roles that will be granted upon acceptance.                        |
 | `email`      | `string`                              | Normalized lowercase recipient email address.                                           |
 | `workspace`  | `Workspace`                           | Target `Workspace` entity.                                                              |
-| `invitation` | `WorkspaceInvitation`                 | Persisted `WorkspaceInvitation` entity (`status: "pending"`, `expiresAt`).              |
+| `invitation` | `WorkspaceInvitation`                 | Persisted `WorkspaceInvitation` entity (`status: "PENDING"`, `expiresAt`).              |
 | `inviter`    | `AuthWorkspaceInvitationEmailInviter` | Active `WorkspaceMember` of the sender with `inviter.user` hydrated.                    |
 
 ```ts title="src/app/common/utils/workspace-invitation-mail.util.ts"
@@ -86,7 +86,7 @@ export async function deliverWorkspaceInvitationEmail(
 
 ### Automatic Cancel Compensation & Inviter Identity Rules
 
-1. **Automatic compensation on delivery failure**: `workspaceInvitationCreate` first commits the `"pending"` `WorkspaceInvitation` row (default `expiresIn`: `172800` seconds / 48 hours; expired pending invitations for the same email are automatically canceled first), then invokes `sendWorkspaceInvitationEmail`. If `sendWorkspaceInvitationEmail` throws an error, `@nest-boot/auth` automatically updates the invitation's `status` to `"canceled"` before rethrowing—preventing stuck `"pending"` rows from blocking retries.
+1. **Automatic compensation on delivery failure**: `workspaceInvitationCreate` first commits the `"PENDING"` `WorkspaceInvitation` row (default `expiresIn`: `172800` seconds / 48 hours; expired pending invitations for the same email are automatically canceled first), then invokes `sendWorkspaceInvitationEmail`. If `sendWorkspaceInvitationEmail` throws an error, `@nest-boot/auth` automatically updates the invitation's `status` to `"CANCELED"` before rethrowing—preventing stuck `"PENDING"` rows from blocking retries.
 2. **Call outside outer transactions**: Because email delivery runs after the invitation commit, calling `workspaceInvitationCreate` inside an active `em.transactional(...)` throws `BadRequestException`.
 3. **Who can send invitations (`USER` vs `SERVICE_ACCOUNT` keys)**: `WorkspaceInvitation.inviter` is a required foreign key to `User` (`@AuthUser()`). Consequently:
    - Cookie sessions, `UserApiKey`, and **`USER`-owned `WorkspaceApiKey`** credentials granted `workspace-member:invite` **can** create invitations.
@@ -186,7 +186,7 @@ Members can write only to the selected workspace. [Platform grants](/docs/auth/a
 | `createWorkspaceInvitation`                   | `(workspace: Workspace, inviter: User, input: CreateWorkspaceInvitationOptions, req?: Request) => Promise<WorkspaceInvitation>` | Commits a pending invitation and invokes `sendWorkspaceInvitationEmail` with cancel compensation. |
 | `getWorkspaceInvitation`                      | `(id: string) => Promise<WorkspaceInvitation \| null>`                                                                          | Loads an invitation accessible to either the recipient session or workspace admin.                |
 | `getWorkspaceInvitationConnectionByWorkspace` | `(workspace: Workspace, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                | Paginates invitations issued in `workspace` (`workspace-member:invite`).                          |
-| `getWorkspaceInvitationConnectionByUser`      | `(user: User, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                          | Paginates unexpired `pending` invitations addressed to the session user's email.                  |
+| `getWorkspaceInvitationConnectionByUser`      | `(user: User, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                          | Paginates unexpired `PENDING` invitations addressed to the session user's email.                  |
 | `acceptWorkspaceInvitation`                   | `(user: User, invitationId: string) => Promise<AcceptWorkspaceInvitationResult \| null>`                                        | Atomically accepts an invitation and creates `{ invitation, member }`.                            |
-| `rejectWorkspaceInvitation`                   | `(user: User, invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                       | Marks a recipient's pending invitation `"rejected"`.                                              |
-| `cancelWorkspaceInvitation`                   | `(invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                                   | Marks a workspace's pending invitation `"canceled"`.                                              |
+| `rejectWorkspaceInvitation`                   | `(user: User, invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                       | Marks a recipient's pending invitation `"REJECTED"`.                                              |
+| `cancelWorkspaceInvitation`                   | `(invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                                   | Marks a workspace's pending invitation `"CANCELED"`.                                              |

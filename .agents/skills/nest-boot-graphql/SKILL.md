@@ -7,6 +7,7 @@ description: Design, expose, query, and review GraphQL schemas, resolvers, curso
 
 ## Build the schema
 
+- Use identical `UPPER_SNAKE_CASE` names and string values for static enum members.
 - Call `describeEnumType` once beside each static enum and pass the enum directly to `GraphQLModule.forFeature`. Create each dynamic enum once with `createDynamicEnumType`. Share the returned reference across features and contribute only `{ type, values }` per feature. Member descriptions are optional for dynamic enums. Schema construction rejects conflicting member definitions.
 - Register the original resolver class. Keep type callbacks pure because registration and schema construction both evaluate them. Inject workspace policy into a fixed guard for request-time checks.
 - Name mutations resource first. Pair `projectUpdate` with `ProjectUpdateInput` in `project-update.input.ts` and use `ProjectUpdatePayload` for a dedicated payload.

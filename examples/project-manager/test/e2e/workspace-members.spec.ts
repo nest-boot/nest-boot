@@ -405,7 +405,7 @@ describe('Workspace members (e2e)', () => {
         .execute('select status from workspace_invitation where id = ?', [
           invite.id,
         ]),
-    ).toEqual([{ status: 'pending' }]);
+    ).toEqual([{ status: 'PENDING' }]);
     expect(
       await ctx.migrationOrm.em
         .getConnection()
@@ -447,7 +447,7 @@ describe('Workspace members (e2e)', () => {
         .execute('select status from workspace_invitation where id = ?', [
           invite.id,
         ]),
-    ).toEqual([{ status: 'accepted' }]);
+    ).toEqual([{ status: 'ACCEPTED' }]);
     expect(
       await ctx.migrationOrm.em
         .getConnection()

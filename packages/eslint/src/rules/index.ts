@@ -16,6 +16,7 @@ import databasePreferRepository from "./database-prefer-repository.js";
 import databasePreferUnitOfWork from "./database-prefer-unit-of-work.js";
 import databaseRepositoryDefinition from "./database-repository-definition.js";
 import dependencyInjectionParameterName from "./dependency-injection-parameter-name.js";
+import enumMemberNaming from "./enum-member-naming.js";
 import graphqlFieldConfigFromTypes from "./graphql-field-config-from-types.js";
 import graphqlFieldDefiniteAssignment from "./graphql-field-definite-assignment.js";
 import graphqlNoDirectNestjsImport from "./graphql-no-direct-nestjs-import.js";
@@ -49,6 +50,7 @@ export const rules: Record<
   "database-prefer-unit-of-work": databasePreferUnitOfWork,
   "database-repository-definition": databaseRepositoryDefinition,
   "dependency-injection-parameter-name": dependencyInjectionParameterName,
+  "enum-member-naming": enumMemberNaming,
   "graphql-field-config-from-types": graphqlFieldConfigFromTypes,
   "graphql-field-definite-assignment": graphqlFieldDefiniteAssignment,
   "graphql-no-direct-nestjs-import": graphqlNoDirectNestjsImport,

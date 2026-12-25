@@ -12,10 +12,12 @@ import {
   Resolver,
 } from "../../src/index.js";
 
+/* eslint-disable nest-boot/enum-member-naming -- Exercise numeric reverse mappings supplied by external TypeScript enums. */
 enum Priority {
   LOW = 1,
   HIGH = 2,
 }
+/* eslint-enable nest-boot/enum-member-naming */
 
 const options = {
   name: "Priority",

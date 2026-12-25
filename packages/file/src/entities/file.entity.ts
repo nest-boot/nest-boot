@@ -24,7 +24,7 @@ import type { FileMappingOptions } from "../interfaces/file-mapping-options.inte
       type: "restrictive",
       roles: ["authenticated"],
       using: (columns) =>
-        `"${columns.status.replaceAll('"', '""')}" <> 'deleting'`,
+        `"${columns.status.replaceAll('"', '""')}" <> '${FileStatus.DELETING}'`,
       check: "true",
     },
     {

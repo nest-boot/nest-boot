@@ -2020,22 +2020,22 @@
           "comment": null,
           "collation": null,
           "enumItems": [
-            "text",
-            "text_list",
-            "textarea",
-            "integer",
-            "integer_list",
-            "decimal",
-            "decimal_list",
-            "boolean",
-            "date",
-            "date_list",
-            "datetime",
-            "datetime_list",
-            "url",
-            "url_list",
-            "money",
-            "json"
+            "TEXT",
+            "TEXT_LIST",
+            "TEXTAREA",
+            "INTEGER",
+            "INTEGER_LIST",
+            "DECIMAL",
+            "DECIMAL_LIST",
+            "BOOLEAN",
+            "DATE",
+            "DATE_LIST",
+            "DATETIME",
+            "DATETIME_LIST",
+            "URL",
+            "URL_LIST",
+            "MONEY",
+            "JSON"
           ],
           "mappedType": "enum"
         },
@@ -2153,8 +2153,8 @@
         },
         {
           "name": "custom_field_definition_type_check",
-          "expression": "\"type\" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json')",
-          "definition": "check (\"type\" in ('text', 'text_list', 'textarea', 'integer', 'integer_list', 'decimal', 'decimal_list', 'boolean', 'date', 'date_list', 'datetime', 'datetime_list', 'url', 'url_list', 'money', 'json'))",
+          "expression": "\"type\" in ('TEXT', 'TEXT_LIST', 'TEXTAREA', 'INTEGER', 'INTEGER_LIST', 'DECIMAL', 'DECIMAL_LIST', 'BOOLEAN', 'DATE', 'DATE_LIST', 'DATETIME', 'DATETIME_LIST', 'URL', 'URL_LIST', 'MONEY', 'JSON')",
+          "definition": "check (\"type\" in ('TEXT', 'TEXT_LIST', 'TEXTAREA', 'INTEGER', 'INTEGER_LIST', 'DECIMAL', 'DECIMAL_LIST', 'BOOLEAN', 'DATE', 'DATE_LIST', 'DATETIME', 'DATETIME_LIST', 'URL', 'URL_LIST', 'MONEY', 'JSON'))",
           "columnName": "type"
         }
       ],
@@ -2639,10 +2639,10 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "'pending'",
+          "default": "'PENDING'",
           "comment": null,
           "collation": null,
-          "enumItems": ["pending", "processing", "failed", "ready", "deleting"],
+          "enumItems": ["PENDING", "PROCESSING", "FAILED", "READY", "DELETING"],
           "mappedType": "enum"
         },
         "storage_key": {
@@ -2705,7 +2705,7 @@
           "keyName": "file_id_index",
           "primary": false,
           "unique": false,
-          "where": "(\"workspace_id\" is null or \"status\" != 'ready')"
+          "where": "(\"workspace_id\" is null or \"status\" != 'READY')"
         },
         {
           "columnNames": ["kind"],
@@ -2766,8 +2766,8 @@
         },
         {
           "name": "file_status_check",
-          "expression": "\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting')",
-          "definition": "check (\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting'))",
+          "expression": "\"status\" in ('PENDING', 'PROCESSING', 'FAILED', 'READY', 'DELETING')",
+          "definition": "check (\"status\" in ('PENDING', 'PROCESSING', 'FAILED', 'READY', 'DELETING'))",
           "columnName": "status"
         }
       ],
@@ -2842,7 +2842,7 @@
           "command": "update",
           "type": "restrictive",
           "roles": ["authenticated"],
-          "using": "\"status\" <> 'deleting'",
+          "using": "\"status\" <> 'DELETING'",
           "check": "true"
         }
       ],
@@ -3795,7 +3795,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"issue_attachments\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"issue_attachments\".\"file_id\" and asset.\"status\" = 'READY' for share of asset)"
         },
         {
           "name": "issue_attachments_all_policy",
@@ -4296,7 +4296,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"issue_comment_body_files\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"issue_comment_body_files\".\"file_id\" and asset.\"status\" = 'READY' for share of asset)"
         },
         {
           "name": "issue_comment_body_files_all_policy",
@@ -4495,7 +4495,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"issue_description_files\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"issue_description_files\".\"file_id\" and asset.\"status\" = 'READY' for share of asset)"
         },
         {
           "name": "issue_description_files_all_policy",
@@ -9363,7 +9363,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"project_attachments\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"project_attachments\".\"file_id\" and asset.\"status\" = 'READY' for share of asset)"
         },
         {
           "name": "project_attachments_all_policy",
@@ -9864,7 +9864,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"project_comment_body_files\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"project_comment_body_files\".\"file_id\" and asset.\"status\" = 'READY' for share of asset)"
         },
         {
           "name": "project_comment_body_files_all_policy",
@@ -10063,7 +10063,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"project_description_files\".\"file_id\" and asset.\"status\" = 'ready' for share of asset)"
+          "check": "exists (select 1 from \"public\".\"file\" as asset where asset.\"id\" = \"project_description_files\".\"file_id\" and asset.\"status\" = 'READY' for share of asset)"
         },
         {
           "name": "project_description_files_all_policy",
@@ -12689,10 +12689,10 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "'pending'",
+          "default": "'PENDING'",
           "comment": null,
           "collation": null,
-          "enumItems": ["accepted", "canceled", "pending", "rejected"],
+          "enumItems": ["ACCEPTED", "CANCELED", "PENDING", "REJECTED"],
           "mappedType": "enum"
         },
         "updated_at": {
@@ -12754,7 +12754,7 @@
           "keyName": "workspace_invitation_email_workspace_id_unique",
           "primary": false,
           "unique": true,
-          "where": "\"status\" = 'pending'"
+          "where": "\"status\" = 'PENDING'"
         },
         {
           "columnNames": ["id"],
@@ -12784,8 +12784,8 @@
       "checks": [
         {
           "name": "workspace_invitation_status_check",
-          "expression": "\"status\" in ('accepted', 'canceled', 'pending', 'rejected')",
-          "definition": "check (\"status\" in ('accepted', 'canceled', 'pending', 'rejected'))",
+          "expression": "\"status\" in ('ACCEPTED', 'CANCELED', 'PENDING', 'REJECTED')",
+          "definition": "check (\"status\" in ('ACCEPTED', 'CANCELED', 'PENDING', 'REJECTED'))",
           "columnName": "status"
         }
       ],

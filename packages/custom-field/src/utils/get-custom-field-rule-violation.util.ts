@@ -15,11 +15,11 @@ export function getCustomFieldRuleViolation(
   rules: CustomFieldValidations,
   value: JsonValue | undefined,
 ) {
-  const list = type.endsWith("_list") && Array.isArray(value);
+  const list = type.endsWith("_LIST") && Array.isArray(value);
   if (
     rules.required &&
     (value == null ||
-      ((type === "text" || type === "textarea") && value === "") ||
+      ((type === "TEXT" || type === "TEXTAREA") && value === "") ||
       (list && value.length === 0))
   ) {
     return "required";

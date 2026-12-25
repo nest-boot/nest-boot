@@ -303,7 +303,7 @@ describe('File Markdown (e2e)', () => {
     const notesKey = notesStoragePath.replace('/example-uploads/', '');
     expect(
       await ctx.migrationOrm.em.execute(
-        "select 1 from file where storage_key = ? and status = 'deleting'",
+        "select 1 from file where storage_key = ? and status = 'DELETING'",
         [notesKey],
       ),
     ).toHaveLength(1);
@@ -772,7 +772,7 @@ describe('File Markdown (e2e)', () => {
         'select workspace_id, status from file where storage_key = ?',
         [workspaceFileKey],
       ),
-    ).toEqual([{ workspace_id: null, status: 'ready' }]);
+    ).toEqual([{ workspace_id: null, status: 'READY' }]);
     expect(
       await scopedEm.execute('select id from file where storage_key = ?', [
         workspaceFileKey,

@@ -3,13 +3,13 @@ import { describeEnumType } from "@nest-boot/graphql";
 /** Workspace invitation status. */
 export enum WorkspaceInvitationStatus {
   /** Accepted. */
-  ACCEPTED = "accepted",
+  ACCEPTED = "ACCEPTED",
   /** Canceled. */
-  CANCELED = "canceled",
+  CANCELED = "CANCELED",
   /** Pending. */
-  PENDING = "pending",
+  PENDING = "PENDING",
   /** Rejected. */
-  REJECTED = "rejected",
+  REJECTED = "REJECTED",
 }
 
 describeEnumType(WorkspaceInvitationStatus, {

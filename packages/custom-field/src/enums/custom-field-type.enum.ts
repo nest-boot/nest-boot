@@ -1,22 +1,22 @@
 import { describeEnumType } from "@nest-boot/graphql";
 
 export enum CustomFieldType {
-  TEXT = "text",
-  TEXT_LIST = "text_list",
-  TEXTAREA = "textarea",
-  INTEGER = "integer",
-  INTEGER_LIST = "integer_list",
-  DECIMAL = "decimal",
-  DECIMAL_LIST = "decimal_list",
-  BOOLEAN = "boolean",
-  DATE = "date",
-  DATE_LIST = "date_list",
-  DATETIME = "datetime",
-  DATETIME_LIST = "datetime_list",
-  URL = "url",
-  URL_LIST = "url_list",
-  MONEY = "money",
-  JSON = "json",
+  TEXT = "TEXT",
+  TEXT_LIST = "TEXT_LIST",
+  TEXTAREA = "TEXTAREA",
+  INTEGER = "INTEGER",
+  INTEGER_LIST = "INTEGER_LIST",
+  DECIMAL = "DECIMAL",
+  DECIMAL_LIST = "DECIMAL_LIST",
+  BOOLEAN = "BOOLEAN",
+  DATE = "DATE",
+  DATE_LIST = "DATE_LIST",
+  DATETIME = "DATETIME",
+  DATETIME_LIST = "DATETIME_LIST",
+  URL = "URL",
+  URL_LIST = "URL_LIST",
+  MONEY = "MONEY",
+  JSON = "JSON",
 }
 
 describeEnumType(CustomFieldType, {

@@ -32,16 +32,16 @@ const AuditResult = createUnionType({
   directives: ["@internal"],
 });
 enum Level {
-  Info,
-  Warning,
+  INFO = "INFO",
+  WARNING = "WARNING",
 }
 
 describeEnumType(Level, {
   name: "Level",
   description: "Audit severity.",
   valuesMap: {
-    Info: { description: "Informational event." },
-    Warning: { description: "Potential issue." },
+    INFO: { description: "Informational event." },
+    WARNING: { description: "Potential issue." },
   },
 });
 
@@ -91,8 +91,8 @@ it.each([false, true])(
         const level = schema.getType("Level");
         assert(isEnumType(level));
         expect(level.getValues().map((item) => item.name)).toEqual([
-          "Info",
-          "Warning",
+          "INFO",
+          "WARNING",
         ]);
         expect(
           schema.getType("AuditResult")?.astNode?.directives?.[0].name.value,

@@ -4,7 +4,7 @@ import { describeEnumType } from "./describe-enum-type.util.js";
 
 it("rejects incomplete documentation before attaching metadata", () => {
   enum Status {
-    OPEN = "open",
+    OPEN = "OPEN",
   }
   const options = { name: "Status", description: "Issue status." };
   const declareStatus = (description: string) => {

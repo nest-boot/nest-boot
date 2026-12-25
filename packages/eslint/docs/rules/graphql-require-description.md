@@ -34,8 +34,8 @@ import {
 } from "@nest-boot/graphql";
 
 enum IssueStatus {
-  OPEN = "open",
-  CLOSED = "closed",
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
 }
 
 describeEnumType(IssueStatus, {
@@ -94,8 +94,8 @@ import {
 } from "@nest-boot/graphql";
 
 enum IssueStatus {
-  OPEN = "open",
-  CLOSED = "closed",
+  OPEN = "OPEN",
+  CLOSED = "CLOSED",
 }
 
 describeEnumType(IssueStatus, {

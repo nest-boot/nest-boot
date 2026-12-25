@@ -338,7 +338,7 @@ describe("WorkspaceInvitationService", () => {
       where: {
         email: "alice@example.com",
         expiresAt: { $gt: expect.any(Date) },
-        status: "pending",
+        status: "PENDING",
       },
     });
     find.mockRestore();
@@ -775,7 +775,7 @@ describe("conditional authorization", () => {
                 expect.objectContaining({
                   where: expect.objectContaining({
                     email: user.email.toLowerCase(),
-                    status: "pending",
+                    status: "PENDING",
                   }),
                 }),
               );

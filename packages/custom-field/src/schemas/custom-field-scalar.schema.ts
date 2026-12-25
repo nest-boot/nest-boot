@@ -11,25 +11,25 @@ const text = postgresStringSchema.refine(
 );
 
 export const scalarSchemas = {
-  text: text.refine((value) => !/[\r\n]/.test(value)),
-  textarea: text,
-  integer: z.int(),
-  decimal: z
+  TEXT: text.refine((value) => !/[\r\n]/.test(value)),
+  TEXTAREA: text,
+  INTEGER: z.int(),
+  DECIMAL: z
     .number()
     .gt(-1e13)
     .lt(1e13)
     .refine((value) => Number(value.toFixed(9)) === value),
-  boolean: z.boolean(),
-  date: z.iso.date(),
-  datetime: z.iso.datetime({ offset: true }).pipe(text),
-  url: postgresStringSchema
+  BOOLEAN: z.boolean(),
+  DATE: z.iso.date(),
+  DATETIME: z.iso.datetime({ offset: true }).pipe(text),
+  URL: postgresStringSchema
     .refine((value) => utf8.encode(value).length <= 2048)
     .pipe(z.url({ protocol: /^(https?|mailto|sms|tel)$/ })),
-  money: z.strictObject({
+  MONEY: z.strictObject({
     amount: z.string().regex(/^-?\d+(?:\.\d+)?$/),
     currency: z.string().regex(/^[A-Z]{3}$/),
   }),
-  json: z.custom<JsonValue>().refine((value) => value !== null, {
+  JSON: z.custom<JsonValue>().refine((value) => value !== null, {
     error: "Use null to clear a field",
   }),
 };
@@ -38,25 +38,25 @@ const integerText = z
   .string()
   .refine((value) => (getDecimalParts(value)?.exponent ?? -Infinity) >= 0)
   .transform(Number)
-  .pipe(scalarSchemas.integer);
+  .pipe(scalarSchemas.INTEGER);
 
 const decimalText = z
   .string()
   .refine((value) => (getDecimalParts(value)?.exponent ?? -Infinity) >= -9)
   .transform(Number)
-  .pipe(scalarSchemas.decimal);
+  .pipe(scalarSchemas.DECIMAL);
 
 export const customFieldValueSchemas = {
   ...scalarSchemas,
-  integer: integerText,
-  decimal: decimalText,
-  boolean: z.enum(["true", "false"]).transform((value) => value === "true"),
-  money: jsonText(64 * 1024, scalarSchemas.money),
-  json: jsonText(128 * 1024, scalarSchemas.json),
-  text_list: list(scalarSchemas.text),
-  integer_list: list(integerText, "number"),
-  decimal_list: list(decimalText, "number"),
-  date_list: list(scalarSchemas.date),
-  datetime_list: list(scalarSchemas.datetime),
-  url_list: list(scalarSchemas.url),
+  INTEGER: integerText,
+  DECIMAL: decimalText,
+  BOOLEAN: z.enum(["true", "false"]).transform((value) => value === "true"),
+  MONEY: jsonText(64 * 1024, scalarSchemas.MONEY),
+  JSON: jsonText(128 * 1024, scalarSchemas.JSON),
+  TEXT_LIST: list(scalarSchemas.TEXT),
+  INTEGER_LIST: list(integerText, "number"),
+  DECIMAL_LIST: list(decimalText, "number"),
+  DATE_LIST: list(scalarSchemas.DATE),
+  DATETIME_LIST: list(scalarSchemas.DATETIME),
+  URL_LIST: list(scalarSchemas.URL),
 };

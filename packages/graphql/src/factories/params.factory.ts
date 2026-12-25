@@ -1,15 +1,11 @@
 import { ParamData } from "@nestjs/common";
 import { ParamsFactory } from "@nestjs/core/helpers/external-context-creator.js";
 
-import { GqlParamtype } from "../enums/gql-paramtype.enum.js";
+import { GQL_PARAM_INDEX } from "../graphql.constants.js";
 import { normalizeResolverArgs } from "../utils/normalize-resolver-args.util.js";
 
 export class GqlParamsFactory implements ParamsFactory {
-  exchangeKeyForValue(
-    type: GqlParamtype,
-    data: ParamData | undefined,
-    args: any,
-  ) {
+  exchangeKeyForValue(type: number, data: ParamData | undefined, args: any) {
     if (!args) {
       return null;
     }
@@ -17,9 +13,9 @@ export class GqlParamsFactory implements ParamsFactory {
     args = normalizeResolverArgs(args);
 
     switch (type) {
-      case GqlParamtype.ROOT:
+      case GQL_PARAM_INDEX.ROOT:
         return args[0];
-      case GqlParamtype.ARGS:
+      case GQL_PARAM_INDEX.ARGS:
         if (!data || !args[1]) {
           return args[1];
         }
@@ -30,9 +26,9 @@ export class GqlParamsFactory implements ParamsFactory {
           (data as string) in Object.prototype
           ? undefined
           : args[1][data as string];
-      case GqlParamtype.CONTEXT:
+      case GQL_PARAM_INDEX.CONTEXT:
         return data && args[2] ? args[2][data as string] : args[2];
-      case GqlParamtype.INFO:
+      case GQL_PARAM_INDEX.INFO:
         return data && args[3] ? args[3][data as string] : args[3];
       default:
         return null;

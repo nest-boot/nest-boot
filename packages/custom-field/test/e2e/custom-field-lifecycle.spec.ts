@@ -254,7 +254,7 @@ it("pages definitions in position and ID order and combines key filters with sea
         await service.listDefinitions("Issue", {
           first: 2,
           filter: { key: "second" },
-          query: "name:Estimate AND type:integer",
+          query: "name:Estimate AND type:INTEGER",
         })
       ).edges.map(({ node }) => node.key),
     ).toEqual(["second"]);
@@ -626,7 +626,7 @@ it("rejects invalid database strings before storing a definition or owner value"
     ).rejects.toMatchObject({
       status: 400,
       message:
-        'Invalid json value at ["nested",0]: JSON strings must contain valid Unicode and cannot include U+0000',
+        'Invalid JSON value at ["nested",0]: JSON strings must contain valid Unicode and cannot include U+0000',
     });
   });
 });

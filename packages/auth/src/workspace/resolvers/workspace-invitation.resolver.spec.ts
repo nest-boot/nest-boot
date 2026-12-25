@@ -98,7 +98,7 @@ describe("WorkspaceInvitationResolver", () => {
     const invitation = { id: "invitation_1" } as WorkspaceInvitation;
     const rejectedWorkspaceInvitation = {
       ...invitation,
-      status: "rejected",
+      status: "REJECTED",
     } as WorkspaceInvitation;
     const { resolver, workspaceInvitationService } = createResolver({
       rejectWorkspaceInvitation: vi.fn(async () => rejectedWorkspaceInvitation),

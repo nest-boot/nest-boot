@@ -27,7 +27,7 @@ GraphQLModule.forFeature({
 import { describeEnumType } from "@nest-boot/graphql";
 
 export enum Status {
-  READY = "ready",
+  READY = "READY",
 }
 
 describeEnumType(Status, {

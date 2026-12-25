@@ -56,7 +56,7 @@ description: "多租户工作区请求解析、已验证与未验证工作区作
 | `roles`      | `string[]`                            | 受邀者接受邀请后将被授予的工作区角色列表。                                     |
 | `email`      | `string`                              | 规范化后的小写受邀者邮箱地址。                                                 |
 | `workspace`  | `Workspace`                           | 目标 `Workspace` 实体。                                                        |
-| `invitation` | `WorkspaceInvitation`                 | 已持久化的 `WorkspaceInvitation` 实体（`status: "pending"`，含 `expiresAt`）。 |
+| `invitation` | `WorkspaceInvitation`                 | 已持久化的 `WorkspaceInvitation` 实体（`status: "PENDING"`，含 `expiresAt`）。 |
 | `inviter`    | `AuthWorkspaceInvitationEmailInviter` | 发起邀请的活跃 `WorkspaceMember`（已填充 `inviter.user`）。                    |
 
 ```ts title="src/app/common/utils/workspace-invitation-mail.util.ts"
@@ -86,7 +86,7 @@ export async function deliverWorkspaceInvitationEmail(
 
 ### 发送失败自动补偿取消与邀请人身份要求
 
-1. **邮件发送失败自动取消补偿**：`workspaceInvitationCreate` 会先在独立事务中提交 `status: "pending"` 的邀请记录（默认 `expiresIn` 为 `172800` 秒 / 48 小时；同一邮箱下已过期的旧 `pending` 邀请会自动先置为 `canceled`），随后调用 `sendWorkspaceInvitationEmail`。若邮件发送抛出异常，`@nest-boot/auth` 会在向上重新抛出异常前**自动执行补偿更新，将该邀请的 `status` 置为 `"canceled"`**，确保后续对同一邮箱重试邀请时不会因残留的 `pending` 唯一索引冲突而受阻。
+1. **邮件发送失败自动取消补偿**：`workspaceInvitationCreate` 会先在独立事务中提交 `status: "PENDING"` 的邀请记录（默认 `expiresIn` 为 `172800` 秒 / 48 小时；同一邮箱下已过期的旧 `PENDING` 邀请会自动先置为 `CANCELED`），随后调用 `sendWorkspaceInvitationEmail`。若邮件发送抛出异常，`@nest-boot/auth` 会在向上重新抛出异常前**自动执行补偿更新，将该邀请的 `status` 置为 `"CANCELED"`**，确保后续对同一邮箱重试邀请时不会因残留的 `PENDING` 唯一索引冲突而受阻。
 2. **禁止在外层事务内调用**：由于邮件发送在邀请落库后执行，若在已开启的 `em.transactional(...)` 内部调用带邮件发送的 `workspaceInvitationCreate`，会直接抛出 `BadRequestException`。
 3. **谁可以发起邀请（`USER` 与 `SERVICE_ACCOUNT` API Key 差异）**：`WorkspaceInvitation.inviter` 外键必须关联一个真实 `User`（`@AuthUser()`）。因此：
    - 具备 `workspace-member:invite` 权限的 Cookie 会话、`UserApiKey` 以及**归属 `USER` 成员的 `WorkspaceApiKey`** 均**可以**创建并发送邀请。
@@ -183,10 +183,10 @@ mutation WorkspaceInvitationAccept($id: ID!) {
 
 | 方法                                          | 签名                                                                                                                            | 说明                                                                                   |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `createWorkspaceInvitation`                   | `(workspace: Workspace, inviter: User, input: CreateWorkspaceInvitationOptions, req?: Request) => Promise<WorkspaceInvitation>` | 落库待处理邀请并调用 `sendWorkspaceInvitationEmail`（发送失败自动补偿为 `canceled`）。 |
+| `createWorkspaceInvitation`                   | `(workspace: Workspace, inviter: User, input: CreateWorkspaceInvitationOptions, req?: Request) => Promise<WorkspaceInvitation>` | 落库待处理邀请并调用 `sendWorkspaceInvitationEmail`（发送失败自动补偿为 `CANCELED`）。 |
 | `getWorkspaceInvitation`                      | `(id: string) => Promise<WorkspaceInvitation \| null>`                                                                          | 读取受邀者会话或工作区管理员有权访问的邀请记录。                                       |
 | `getWorkspaceInvitationConnectionByWorkspace` | `(workspace: Workspace, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                | 分页查询指定工作区发出的邀请记录（需 `workspace-member:invite`）。                     |
-| `getWorkspaceInvitationConnectionByUser`      | `(user: User, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                          | 分页查询发给当前会话用户邮箱且未过期的 `pending` 邀请。                                |
+| `getWorkspaceInvitationConnectionByUser`      | `(user: User, args) => Promise<ConnectionResult<WorkspaceInvitation>>`                                                          | 分页查询发给当前会话用户邮箱且未过期的 `PENDING` 邀请。                                |
 | `acceptWorkspaceInvitation`                   | `(user: User, invitationId: string) => Promise<AcceptWorkspaceInvitationResult \| null>`                                        | 原子接受邀请并创建成员，返回 `{ invitation, member }`。                                |
-| `rejectWorkspaceInvitation`                   | `(user: User, invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                       | 受邀者拒绝待处理邀请，状态置为 `"rejected"`。                                          |
-| `cancelWorkspaceInvitation`                   | `(invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                                   | 工作区管理员撤回待处理邀请，状态置为 `"canceled"`。                                    |
+| `rejectWorkspaceInvitation`                   | `(user: User, invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                       | 受邀者拒绝待处理邀请，状态置为 `"REJECTED"`。                                          |
+| `cancelWorkspaceInvitation`                   | `(invitation: WorkspaceInvitation \| string) => Promise<WorkspaceInvitation>`                                                   | 工作区管理员撤回待处理邀请，状态置为 `"CANCELED"`。                                    |

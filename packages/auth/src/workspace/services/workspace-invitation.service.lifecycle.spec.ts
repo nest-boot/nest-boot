@@ -45,7 +45,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
       } else {
         await expect(create).resolves.toMatchObject({
           email: "invited@example.com",
-          status: "pending",
+          status: "PENDING",
         });
         expect(em.transactional).toHaveBeenCalledOnce();
       }
@@ -87,7 +87,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
   it.each([
     [
       "cancellation",
-      { status: "canceled" },
+      { status: "CANCELED" },
       "Workspace invitation is not pending",
     ],
     [
@@ -111,7 +111,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
       const invitation = Object.assign(createTestWorkspaceInvitation(), {
         email: user.email,
         workspace,
-        status: "pending",
+        status: "PENDING",
         expiresAt: new Date(Date.now() + 60000),
       });
       em.findOne.mockResolvedValueOnce(invitation);
@@ -191,7 +191,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
           roles: ["member"],
         },
       );
-    expect(invitation.status).toBe("pending");
+    expect(invitation.status).toBe("PENDING");
     expect(invitation.inviter).toBe(inviter);
     expect(invitation.expiresAt).toBeInstanceOf(Date);
     em.findOne.mockResolvedValueOnce(invitation).mockResolvedValueOnce(null);
@@ -205,7 +205,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
         user,
       }),
     });
-    expect(invitation.status).toBe("accepted");
+    expect(invitation.status).toBe("ACCEPTED");
   });
   it.each(["different@example.com", null])(
     "checks login identity when the member contact email is %s",
@@ -297,7 +297,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
           inviter,
           { email },
         ),
-      ).resolves.toMatchObject({ email, status: "pending" });
+      ).resolves.toMatchObject({ email, status: "PENDING" });
       expect(em.findOne).toHaveBeenCalledWith(
         User,
         { email },
@@ -332,7 +332,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
       {
         email: "alice@example.com",
         expiresAt: new Date(Date.now() + 60000),
-        status: "pending" as const,
+        status: "PENDING" as const,
         workspace,
       },
     );
@@ -480,8 +480,8 @@ describe("WorkspaceInvitationService lifecycle", () => {
       ?.value as WorkspaceInvitation;
     expect(em.nativeUpdate).toHaveBeenCalledWith(
       WorkspaceInvitation,
-      { id: invitation.id, status: "pending" },
-      { status: "canceled" },
+      { id: invitation.id, status: "PENDING" },
+      { status: "CANCELED" },
       undefined,
     );
   });
@@ -495,7 +495,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
     const expired = Object.assign(createTestWorkspaceInvitation(), {
       email: "alice@example.com",
       expiresAt: new Date(Date.now() - 60000),
-      status: "pending" as const,
+      status: "PENDING" as const,
       workspace,
     });
     em.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(expired);
@@ -509,44 +509,44 @@ describe("WorkspaceInvitationService lifecycle", () => {
       WorkspaceInvitation,
       {
         email: "alice@example.com",
-        status: "pending",
+        status: "PENDING",
         workspace,
       },
       { filters: false },
     );
-    expect(expired.status).toBe("canceled");
+    expect(expired.status).toBe("CANCELED");
     expect(em.flush).toHaveBeenCalledTimes(2);
   });
   it("cancels a pending invitation while retaining its lifecycle record", async () => {
     const { em, workspaceInvitationService } = createWorkspaceServices();
     const invitation = Object.assign(createTestWorkspaceInvitation(), {
-      status: "pending" as const,
+      status: "PENDING" as const,
     });
     await expect(
       workspaceInvitationService.cancelWorkspaceInvitation(invitation),
     ).resolves.toBe(invitation);
-    expect(invitation.status).toBe("canceled");
+    expect(invitation.status).toBe("CANCELED");
     expect(em.remove).not.toHaveBeenCalled();
     expect(em.nativeUpdate).toHaveBeenCalledWith(
       WorkspaceInvitation,
       expect.objectContaining({
         id: invitation.id,
-        status: "pending",
+        status: "PENDING",
       }),
-      { status: "canceled" },
+      { status: "CANCELED" },
       undefined,
     );
   });
   it("rejects a concurrent invitation cancellation", async () => {
     const { em, workspaceInvitationService } = createWorkspaceServices();
     const invitation = Object.assign(createTestWorkspaceInvitation(), {
-      status: "pending" as const,
+      status: "PENDING" as const,
     });
     em.nativeUpdate.mockResolvedValueOnce(0);
     await expect(
       workspaceInvitationService.cancelWorkspaceInvitation(invitation),
     ).rejects.toThrow("Workspace invitation is not pending");
-    expect(invitation.status).toBe("pending");
+    expect(invitation.status).toBe("PENDING");
   });
   it.each(["entity", "id", "missing"] as const)(
     "rejects an invitation supplied as %s without deleting its audit record",
@@ -557,7 +557,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
       });
       const invitation = Object.assign(createTestWorkspaceInvitation(), {
         email: "alice@example.com",
-        status: "pending" as const,
+        status: "PENDING" as const,
       });
       em.findOne.mockResolvedValue(input === "missing" ? null : invitation);
       const result = workspaceInvitationService.rejectWorkspaceInvitation(
@@ -581,16 +581,16 @@ describe("WorkspaceInvitationService lifecycle", () => {
         expect(em.remove).not.toHaveBeenCalled();
         return;
       }
-      expect(invitation.status).toBe("rejected");
+      expect(invitation.status).toBe("REJECTED");
       expect(em.remove).not.toHaveBeenCalled();
       expect(em.nativeUpdate).toHaveBeenCalledWith(
         WorkspaceInvitation,
         {
           email: "alice@example.com",
           id: invitation.id,
-          status: "pending",
+          status: "PENDING",
         },
-        { status: "rejected" },
+        { status: "REJECTED" },
         undefined,
       );
     },
@@ -602,13 +602,13 @@ describe("WorkspaceInvitationService lifecycle", () => {
     });
     const invitation = Object.assign(createTestWorkspaceInvitation(), {
       email: user.email,
-      status: "pending" as const,
+      status: "PENDING" as const,
     });
     em.nativeUpdate.mockResolvedValueOnce(0);
     await expect(
       workspaceInvitationService.rejectWorkspaceInvitation(user, invitation),
     ).rejects.toThrow("Workspace invitation is not pending");
-    expect(invitation.status).toBe("pending");
+    expect(invitation.status).toBe("PENDING");
   });
   it("does not accept expired or already completed invitations", async () => {
     const { em, workspaceInvitationService } = createWorkspaceServices();
@@ -618,18 +618,18 @@ describe("WorkspaceInvitationService lifecycle", () => {
     const expired = Object.assign(createTestWorkspaceInvitation(), {
       email: user.email,
       expiresAt: new Date(Date.now() - 1),
-      status: "pending" as const,
+      status: "PENDING" as const,
     });
     em.findOne.mockResolvedValueOnce(expired);
     await expect(
       workspaceInvitationService.acceptWorkspaceInvitation(user, expired.id),
     ).rejects.toThrow("Workspace invitation has expired");
-    expect(expired.status).toBe("pending");
+    expect(expired.status).toBe("PENDING");
     expect(em.persist).not.toHaveBeenCalled();
     const accepted = Object.assign(createTestWorkspaceInvitation(), {
       email: user.email,
       expiresAt: new Date(Date.now() + 60000),
-      status: "accepted" as const,
+      status: "ACCEPTED" as const,
     });
     em.findOne.mockResolvedValueOnce(accepted);
     await expect(
@@ -649,7 +649,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
     const invitation = Object.assign(createTestWorkspaceInvitation(), {
       email: user.email,
       expiresAt: new Date(Date.now() + 60000),
-      status: "pending" as const,
+      status: "PENDING" as const,
       workspace,
     });
     em.findOne.mockResolvedValueOnce(invitation);
@@ -670,7 +670,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
     const invitation = Object.assign(createTestWorkspaceInvitation(), {
       email: "other@example.com",
       expiresAt: new Date(Date.now() + 60000),
-      status: "pending" as const,
+      status: "PENDING" as const,
       workspace: createTestWorkspace(),
     });
     em.findOne.mockResolvedValueOnce(invitation);
@@ -688,7 +688,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
 });
 
 describe("recipient authorization", () => {
-  it.each(["pending", "accepted", "canceled", "rejected"] as const)(
+  it.each(["PENDING", "ACCEPTED", "CANCELED", "REJECTED"] as const)(
     "does not reveal a foreign invitation's %s status",
     async (status) => {
       const { em, workspaceInvitationService } = createWorkspaceServices();
@@ -722,7 +722,7 @@ describe("conditional lifecycle authorization", () => {
               id: "blocked",
               workspace,
               email: "another-recipient@example.com",
-              status: "pending",
+              status: "PENDING",
               expiresAt: new Date(Date.now() + 60000),
               roles: ["member"],
             },
@@ -741,7 +741,7 @@ describe("conditional lifecycle authorization", () => {
                   invitation.id,
                 ),
           ).rejects.toThrow(ForbiddenException);
-          expect(invitation.status).toBe("pending");
+          expect(invitation.status).toBe("PENDING");
           expect(em.persist).not.toHaveBeenCalled();
           expect(em.nativeUpdate).not.toHaveBeenCalled();
         });

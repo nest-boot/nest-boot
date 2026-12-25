@@ -27,13 +27,13 @@ export function parseValidations(
     [v.min, v.max].some(
       (bound) =>
         bound !== undefined &&
-        ((base !== "integer" && base !== "decimal") ||
+        ((base !== "INTEGER" && base !== "DECIMAL") ||
           !scalarSchemas[base].safeParse(bound).success),
     ) ||
     (v.min !== undefined && v.max !== undefined && v.min > v.max) ||
-    (v.regex !== undefined && !["text", "textarea"].includes(base)) ||
+    (v.regex !== undefined && !["TEXT", "TEXTAREA"].includes(base)) ||
     (v.options &&
-      (base !== "text" ||
+      (base !== "TEXT" ||
         new Set(v.options.map((o) => o.id)).size !== v.options.length))
   ) {
     throw new BadRequestException(

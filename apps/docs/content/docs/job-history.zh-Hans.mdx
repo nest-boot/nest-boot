@@ -88,7 +88,10 @@ await this.generateReportJob.add({ workspaceId: workspace.id });
 
 ```graphql
 query WorkspaceReports {
-  workspaceJobs(first: 10, filter: { queue: "report", name: "generate-report" }) {
+  workspaceJobs(
+    first: 10
+    filter: { queue: "report", name: "generate-report" }
+  ) {
     edges {
       node {
         id
@@ -114,6 +117,8 @@ query WorkspaceReports {
 列表支持游标分页，以及按 `queue`、`name`、`status`、`created_at` 筛选。默认按创建时间降序排列。
 
 ### `JobStatus` 状态枚举
+
+为保留 BullMQ 的原始状态值，`JobStatus` 仅在枚举声明处禁用 `nest-boot/enum-member-naming`。例如，GraphQL 成员 `WAITING_CHILDREN` 对应的存储值是 `waiting-children`。
 
 | GraphQL 枚举值     | 数据库存储值         | 说明                                          |
 | ------------------ | -------------------- | --------------------------------------------- |

@@ -550,7 +550,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
       email: user.email,
       expiresAt: new Date(Date.now() + 60000),
       roles: ["owner"],
-      status: "pending" as const,
+      status: "PENDING" as const,
       workspace,
     });
     em.findOne.mockReset();
@@ -569,7 +569,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
     });
     const completed = Object.assign(createTestWorkspaceInvitation(), {
       email: user.email,
-      status: "accepted" as const,
+      status: "ACCEPTED" as const,
       workspace,
     });
     await expect(
@@ -582,7 +582,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
       createTestWorkspaceInvitation(),
       {
         email: "other@example.com",
-        status: "pending" as const,
+        status: "PENDING" as const,
         workspace,
       },
     );

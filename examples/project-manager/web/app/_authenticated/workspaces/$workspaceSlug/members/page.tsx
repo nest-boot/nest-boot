@@ -218,7 +218,7 @@ function WorkspaceMembersComponent() {
         invitationLast: invitationPage.last,
         invitationAfter: invitationPage.after,
         invitationBefore: invitationPage.before,
-        invitationFilter: { status: { $eq: "pending" } },
+        invitationFilter: { status: { $eq: "PENDING" } },
         ...search,
       },
     },

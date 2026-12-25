@@ -130,6 +130,8 @@ Use `getObjectTypeName(Book)` during `forFeature()` registration to read the cla
 
 Declare a TypeScript `enum` in `enums/<stem>.enum.ts` and export only the enum. Call `describeEnumType` once in that file to attach metadata to the enum object. TypeScript checks the keys in `valuesMap` against the member names.
 
+Use `UPPER_SNAKE_CASE` for each TypeScript enum member and assign the identical string literal, for example `IN_PROGRESS = "IN_PROGRESS"`. The recommended `nest-boot/enum-member-naming` rule rejects implicit, numeric, computed and mismatched values.
+
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
 import { describeEnumType } from "@nest-boot/graphql";
 

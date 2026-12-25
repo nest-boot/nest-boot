@@ -1,4 +1,5 @@
 import { Resolver } from "../enums/resolver.enum.js";
+import { ROOT_TYPE_NAMES } from "../graphql.constants.js";
 import type { ResolverTypeMetadata } from "../schema-builder/interfaces/resolver-type-metadata.interface.js";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
@@ -21,7 +22,13 @@ export function createRootResolverDecorator(
 ): MethodDecorator {
   return (target, propertyKey, descriptor) => {
     const key = String(propertyKey);
-    addResolverMetadata(operation, options.name, target, key, descriptor);
+    addResolverMetadata(
+      ROOT_TYPE_NAMES[operation],
+      options.name,
+      target,
+      key,
+      descriptor,
+    );
     LazyMetadataStorage.store(target.constructor, () => {
       const { typeFn, options: returnTypeOptions } = reflectTypeFromMetadata({
         metadataKey: "design:returntype",

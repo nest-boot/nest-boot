@@ -2,6 +2,8 @@
 
 ## 1. Enum Registration (`enums/*.enum.ts`)
 
+Use `UPPER_SNAKE_CASE` for each TypeScript enum member and assign the identical string literal, for example `IN_PROGRESS = "IN_PROGRESS"`. The recommended `nest-boot/enum-member-naming` rule rejects implicit, numeric, computed and mismatched values. This rule applies to TypeScript enum declarations. Dynamic registrations can still map schema names to domain values.
+
 Declare and describe the enum in `enums/issue-status-type.enum.ts` so Vite reloads them together. Register it with `GraphQLModule.forFeature({ enums: [IssueStatusType] })` in the owning module.
 
 ```ts

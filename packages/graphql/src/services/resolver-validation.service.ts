@@ -10,20 +10,16 @@ import { ApplicationConfig, MetadataScanner, ModuleRef } from "@nestjs/core";
 import { InstanceWrapper } from "@nestjs/core/injector/instance-wrapper.js";
 import { Module } from "@nestjs/core/injector/module.js";
 
-import { Resolver } from "../enums/resolver.enum.js";
 import {
   GRAPHQL_MODULE_OPTIONS,
   PARAM_ARGS_METADATA,
+  ROOT_TYPE_NAMES,
 } from "../graphql.constants.js";
 import type { ExtractedResolverMetadata } from "../interfaces/extracted-resolver-metadata.interface.js";
 import type { GraphQLModuleOptions } from "../interfaces/graphql-module-options.interface.js";
 import { extractMetadata } from "../utils/extract-metadata.util.js";
 
-const ROOT_RESOLVER_TYPES = new Set<string>([
-  Resolver.MUTATION,
-  Resolver.QUERY,
-  Resolver.SUBSCRIPTION,
-]);
+const ROOT_RESOLVER_TYPES = new Set<string>(Object.values(ROOT_TYPE_NAMES));
 
 @Injectable()
 export class ResolverValidationService {

@@ -28,8 +28,8 @@ MikroORM 7 hydrates `t.date` and `t.time` columns as `string` values. When stori
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 
 enum Role {
-  Admin = "admin",
-  User = "user",
+  ADMIN = "ADMIN",
+  USER = "USER",
 }
 
 @Entity()
@@ -51,8 +51,8 @@ import { t } from "@mikro-orm/core";
 import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
 
 enum Role {
-  Admin = "admin",
-  User = "user",
+  ADMIN = "ADMIN",
+  USER = "USER",
 }
 
 @Entity()

@@ -107,6 +107,7 @@ Multi-tenant applications combine two complementary enforcement layers (see [Aut
 
 - **`nest-boot/database-entity-property-config-from-types`** synchronizes TypeScript types (`string`, `string | null = null`, `Opt<boolean> = true`, enums) with MikroORM `@Property` and `@Enum` options.
 - **`nest-boot/graphql-field-config-from-types`** synchronizes TypeScript types with `@Field(() => Type, { nullable })` options and strips `@Field` from `@ManyToOne` / `@OneToMany` relations (which are resolved explicitly via `@ResolveField` + DataLoader `ref.load({ dataloader: true })`).
+- **`nest-boot/enum-member-naming`** requires identical `UPPER_SNAKE_CASE` member names and string values. When changing persisted values, migrate rows, check constraints, defaults, partial indexes and row-level security policies together.
 - **`nest-boot/graphql-require-description`** ensures every GraphQL type, field, query, mutation, argument, and enum value carries a non-empty `description` for 100% documented SDL schemas.
 
 ## 6. Three-Tier Vitest Layout

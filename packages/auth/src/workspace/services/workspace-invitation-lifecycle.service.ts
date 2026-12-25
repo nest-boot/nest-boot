@@ -30,11 +30,13 @@ import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import type { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import type { WorkspaceMember } from "../entities/workspace-member.entity.js";
+import { WorkspaceInvitationStatus } from "../enums/workspace-invitation-status.enum.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
 import { WorkspaceRepository } from "../repositories/workspace.repository.js";
 import { WorkspaceInvitationRepository } from "../repositories/workspace-invitation.repository.js";
 import { WorkspaceMemberRepository } from "../repositories/workspace-member.repository.js";
+import type { AuthWorkspaceInvitationStatus } from "../types/auth-workspace-invitation-status.type.js";
 import { normalizeWorkspaceGrantedRoles } from "../utils/normalize-workspace-granted-roles.util.js";
 
 /** Internal collaborator managing workspace invitation creation, delivery, and transitions. */
@@ -122,7 +124,7 @@ export class WorkspaceInvitationLifecycleService {
               this.workspaceInvitationRepository.findOne(
                 {
                   email,
-                  status: "pending",
+                  status: WorkspaceInvitationStatus.PENDING,
                   workspace,
                 },
                 { filters: false },
@@ -153,7 +155,7 @@ export class WorkspaceInvitationLifecycleService {
             );
           }
           if (invitation) {
-            invitation.status = "canceled";
+            invitation.status = WorkspaceInvitationStatus.CANCELED;
             await tx.flush();
           }
 
@@ -162,7 +164,7 @@ export class WorkspaceInvitationLifecycleService {
             expiresAt: new Date(now.getTime() + expiresIn * 1000),
             inviter,
             roles,
-            status: "pending",
+            status: WorkspaceInvitationStatus.PENDING,
             workspace,
           });
           authorize("write", created);
@@ -203,7 +205,7 @@ export class WorkspaceInvitationLifecycleService {
       } catch (error) {
         await this.workspaceInvitationRepository.closePending(
           { id: created.id },
-          "canceled",
+          WorkspaceInvitationStatus.CANCELED,
         );
         throw error;
       }
@@ -269,11 +271,7 @@ export class WorkspaceInvitationLifecycleService {
             lockMode: LockMode.PESSIMISTIC_WRITE,
             populate: [],
           });
-          if (invitation.status !== "pending") {
-            throw new BadRequestException(
-              "Workspace invitation is not pending",
-            );
-          }
+          assertPending(invitation.status);
           if (invitation.expiresAt.getTime() <= Date.now()) {
             throw new BadRequestException("Workspace invitation has expired");
           }
@@ -301,7 +299,7 @@ export class WorkspaceInvitationLifecycleService {
             user,
             workspace,
           });
-          invitation.status = "accepted";
+          invitation.status = WorkspaceInvitationStatus.ACCEPTED;
           await tx.persist(member).flush();
           return { invitation, member };
         },
@@ -322,17 +320,15 @@ export class WorkspaceInvitationLifecycleService {
     const workspace = Reference.unwrapReference(resolved.workspace);
     assertCurrentWorkspace(workspace);
     authorize("write", resolved);
-    if (resolved.status !== "pending") {
-      throw new BadRequestException("Workspace invitation is not pending");
-    }
+    assertPending(resolved.status);
     const updated = await this.workspaceInvitationRepository.closePending(
       { id: resolved.id, workspace },
-      "canceled",
+      WorkspaceInvitationStatus.CANCELED,
     );
     if (updated !== 1) {
       throw new BadRequestException("Workspace invitation is not pending");
     }
-    resolved.status = "canceled";
+    resolved.status = WorkspaceInvitationStatus.CANCELED;
     return resolved;
   }
 
@@ -354,17 +350,15 @@ export class WorkspaceInvitationLifecycleService {
           "Workspace invitation belongs to another email address",
         );
       }
-      if (resolved.status !== "pending") {
-        throw new BadRequestException("Workspace invitation is not pending");
-      }
+      assertPending(resolved.status);
       const updated = await this.workspaceInvitationRepository.closePending(
         { id: resolved.id, email: user.email.trim().toLowerCase() },
-        "rejected",
+        WorkspaceInvitationStatus.REJECTED,
       );
       if (updated !== 1) {
         throw new BadRequestException("Workspace invitation is not pending");
       }
-      resolved.status = "rejected";
+      resolved.status = WorkspaceInvitationStatus.REJECTED;
       return resolved;
     });
   }
@@ -383,5 +377,16 @@ export class WorkspaceInvitationLifecycleService {
       throw new NotFoundException("Workspace invitation not found");
     }
     return entity;
+  }
+}
+
+/**
+ * Checks the invitation state before an accept, cancel or reject operation.
+ * @param status - Current invitation status.
+ * @throws {BadRequestException} If the invitation has already been resolved.
+ */
+function assertPending(status: AuthWorkspaceInvitationStatus): void {
+  if (status !== "PENDING") {
+    throw new BadRequestException("Workspace invitation is not pending");
   }
 }

@@ -11,7 +11,6 @@ import { workspaceRequest } from "../components/workspace-form";
 import type {
   CreateFormCustomFieldsQuery,
   CustomFieldOwnerType,
-  CustomFieldType,
   CustomFieldValueInput,
 } from "@/gql/graphql";
 
@@ -76,11 +75,7 @@ function readField(
       type,
       type === "TEXT_LIST" && validations.options ? inputs : (inputs[0] ?? ""),
     );
-    const error = getCustomFieldRuleViolation(
-      type.toLowerCase() as Lowercase<CustomFieldType>,
-      validations,
-      parsed?.value,
-    );
+    const error = getCustomFieldRuleViolation(type, validations, parsed?.value);
     return { value: parsed?.text, error };
   } catch {
     return { value: undefined, error: "invalid" as const };

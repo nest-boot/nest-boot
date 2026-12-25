@@ -24,8 +24,8 @@ import {
 } from "graphql";
 
 enum Status {
-  DRAFT = "draft",
-  PUBLIC = "public",
+  DRAFT = "DRAFT",
+  PUBLIC = "PUBLIC",
 }
 
 describeEnumType(Status, {
@@ -107,7 +107,7 @@ it("writes the transformed schema once and preserves enum defaults and inherited
     expect(sdl).toContain("status: Status! = DRAFT");
     expect(sdl).toContain("status: Status! = PUBLIC");
     expect(await graphql({ schema, source: "{ article { label } }" })).toEqual({
-      data: { article: { label: "draft/public" } },
+      data: { article: { label: "DRAFT/PUBLIC" } },
     });
     const article = schema.getType("Article");
     const status = schema.getType("Status");

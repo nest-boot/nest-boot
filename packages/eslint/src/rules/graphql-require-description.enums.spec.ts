@@ -8,7 +8,7 @@ ruleTester.run("graphql-require-description", rule, {
   valid: [
     /* typescript */ `
       import { describeEnumType, GraphQLModule } from "@nest-boot/graphql";
-      enum Status { ACTIVE = "active" }
+      enum Status { ACTIVE = "ACTIVE" }
       describeEnumType(Status, {
         name: "Status",
         description: "Lifecycle status.",
@@ -42,7 +42,7 @@ ruleTester.run("graphql-require-description", rule, {
     {
       code: /* typescript */ `
         import { describeEnumType as describeStatus } from "@nest-boot/graphql";
-        enum Status { ACTIVE, ARCHIVED }
+        enum Status { ACTIVE = "ACTIVE", ARCHIVED = "ARCHIVED" }
         describeStatus(Status, {
           name: "Status",
           description: " ",
@@ -63,9 +63,9 @@ ruleTester.run("graphql-require-description", rule, {
         import { describeEnumType, createDynamicEnumType, GraphQLModule, type GraphQLEnumOptions } from "@nest-boot/graphql";
 
         enum Role {
-          ADMIN = "admin",
-          MEMBER = "member",
-          GUEST = "guest",
+          ADMIN = "ADMIN",
+          MEMBER = "MEMBER",
+          GUEST = "GUEST",
         }
 
         const type = createDynamicEnumType({name:"Access"});

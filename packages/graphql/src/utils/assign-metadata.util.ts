@@ -1,6 +1,7 @@
 import { PipeTransform, Type } from "@nestjs/common";
 
-import { GqlParamtype } from "../enums/gql-paramtype.enum.js";
+import type { GqlParamtype } from "../enums/gql-paramtype.enum.js";
+import { GQL_PARAM_INDEX } from "../graphql.constants.js";
 import type { ParamData } from "../types/param-data.type.js";
 import type { ParamsMetadata } from "../types/params-metadata.type.js";
 
@@ -21,7 +22,7 @@ export function assignMetadata(
 ) {
   return {
     ...args,
-    [`${paramtype}:${index}`]: {
+    [`${GQL_PARAM_INDEX[paramtype]}:${index}`]: {
       index,
       data,
       pipes,

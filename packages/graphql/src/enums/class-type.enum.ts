@@ -1,6 +1,6 @@
 export enum ClassType {
-  ARGS = "args",
-  OBJECT = "objectType",
-  INPUT = "inputType",
-  INTERFACE = "interface",
+  ARGS = "ARGS",
+  OBJECT = "OBJECT",
+  INPUT = "INPUT",
+  INTERFACE = "INTERFACE",
 }

@@ -39,7 +39,7 @@ const access = createDynamicEnumType({
   description: "Available permissions.",
 });
 enum Unused {
-  OTHER = "other",
+  OTHER = "OTHER",
 }
 describeEnumType(Unused, {
   name: "Unused",

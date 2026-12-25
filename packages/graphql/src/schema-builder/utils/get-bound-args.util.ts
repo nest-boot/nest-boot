@@ -1,6 +1,6 @@
 import type { Abstract } from "@nestjs/common";
 
-import { GqlParamtype } from "../../enums/gql-paramtype.enum.js";
+import { GQL_PARAM_INDEX } from "../../graphql.constants.js";
 import { PARAM_ARGS_METADATA } from "../../graphql.constants.js";
 
 /**
@@ -52,7 +52,7 @@ export function getBoundArgs<T extends { index: number }>(
     const inherited = getOwnArgs(classRef).filter(
       ({ index }) =>
         !indexes.has(index) &&
-        `${GqlParamtype.ARGS}:${index}` in params &&
+        `${GQL_PARAM_INDEX.ARGS}:${index}` in params &&
         (!paramtypes || index < paramtypes.length),
     );
     inherited.forEach(({ index }) => indexes.add(index));

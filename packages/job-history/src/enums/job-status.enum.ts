@@ -1,5 +1,6 @@
 import { describeEnumType } from "@nest-boot/graphql";
 
+/* eslint-disable nest-boot/enum-member-naming -- BullMQ state tokens must round-trip through Redis and persisted job history unchanged. */
 /** BullMQ job state values, shared by the entity and GraphQL API. */
 export enum JobStatus {
   /** Job is waiting in the Redis prioritized set. */
@@ -19,6 +20,7 @@ export enum JobStatus {
   /** Job is waiting for its child jobs to complete. */
   WAITING_CHILDREN = "waiting-children",
 }
+/* eslint-enable nest-boot/enum-member-naming */
 
 describeEnumType(JobStatus, {
   name: "JobStatus",

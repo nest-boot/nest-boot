@@ -14,6 +14,7 @@ Check the host's package versions, TypeScript and ESLint presets before scaffold
 - Give each domain a module under `src/app/`. Register shared infrastructure once in `AppModule`. Import static modules where their providers are needed. Use `forFeature` for domain contributions and a typed `useFactory` when root options depend on injected services.
 - Keep transport mapping at the entry point. Split oversized services by workflow into `@Injectable()` providers in `services/`. Each owns authorization, transactions and ordinary ORM calls. Put raw SQL and locks on an `EntityRepository<T>` subclass. Keep `utils/*.util.ts` pure.
 - Co-locate unit `*.spec.ts` beside implementations, put in-process `TestingModule` and PGlite suites in `test/integration/*.spec.ts`, and put transport or real-service suites in `test/e2e/*.spec.ts`. Load [testing](../nest-boot-testing/SKILL.md) whenever writing or refactoring tests.
+- Give every enum member an identical `UPPER_SNAKE_CASE` string value, such as `IN_PROGRESS = "IN_PROGRESS"`.
 - Use a runtime class for decorated inputs and a shared domain enum for persisted and public values.
 - For a configurable package, let a singleton core own shared state. Use `ConfigurableModuleBuilder` with `.build({})` only when empty options are valid. Register middleware in the module constructor.
 - Order HTTP middleware by class and request-context middleware by unique name using `before` and `after`. Import the target modules because missing targets are ignored.

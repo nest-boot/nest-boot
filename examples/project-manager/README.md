@@ -135,7 +135,7 @@ Select `WorkspaceFile.used` to check for references. List unused files with `fil
 
 The agent tool `list_files({ query: "release", mimeType: "text/plain", used: false })` lists unused plain text files in the current workspace whose filenames contain the word `release`, such as `Project Release notes.txt`. It passes `query` directly to the connection for full-text search. A name like `release.txt` can form a single token. Quote it as `query: '"release.txt"'`. The MIME type must match exactly. Omit `used` to include both linked and unlinked files. Pass `nextCursor` as `after` with the same filters for the next page.
 
-`workspaceFileUpdate` changes the filename or alternative text. `workspaceFileDelete` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
+`workspaceFileUpdate` changes the filename or alternative text. `workspaceFileDelete` sets the file status to `DELETING` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
 Wait for `currentWorkspace { file(id: $id) { status url } }` to return `READY` before using the file.
 
@@ -223,7 +223,7 @@ and integrations with the specific resources they need.
 Each workspace can define fields for `ISSUE` and `PROJECT` with
 `customFieldDefinitionCreate`. Keys are scoped to the workspace and owner type.
 List definitions with `customFieldDefinitions(ownerType: ISSUE, first: 50)`. Use the required `ownerType` argument to select the resource type within the current workspace.
-Pass optional conditions on `key`, `name`, `type`, `created_at`, and `updated_at` together in `filter`, for example `filter: { key: "estimate", type: "integer" }`. The standard connection `query` argument also supports text search by key or name.
+Pass optional conditions on `key`, `name`, `type`, `created_at`, and `updated_at` together in `filter`, for example `filter: { key: "estimate", type: "INTEGER" }`. The standard connection `query` argument also supports text search by key or name.
 Read definitions from `edges.node` and pass `pageInfo.endCursor` as `after` for the next page. The default order is position, then ID.
 Creating, updating, and deleting a definition requires `manage` on its owner
 resource type in the selected workspace. The grant must cover all records and fields

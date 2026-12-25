@@ -13,7 +13,7 @@ const createGraphQLProject = async () => {
       join(root, "priority.enum.ts"),
       `
       import { describeEnumType } from "@nest-boot/graphql";
-      export enum Priority { ${member} = "current" }
+      export enum Priority { ${member} = "${member}" }
       describeEnumType(Priority, {
         name: "Priority",
         description: "Widget priority.",
@@ -51,7 +51,7 @@ const createGraphQLProject = async () => {
         status = "current";
 
         @Field(() => Priority, { description: "Widget priority." })
-        priority = "current";
+        priority = Object.values(Priority)[0];
       }
     `,
     );

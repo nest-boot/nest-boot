@@ -57,7 +57,7 @@ import { Workspace } from "./workspace.entity.js";
 @Index({ properties: ["workspace"] })
 @Unique({
   properties: ["email", "workspace"],
-  where: { status: "pending" },
+  where: { status: WorkspaceInvitationStatus.PENDING },
 })
 export class WorkspaceInvitation extends BaseEntity {
   /** Primary key (auto-generated). */

@@ -142,8 +142,8 @@ class Book {
       import { Entity, Enum } from "@mikro-orm/decorators/legacy";
 
       enum Role {
-        Admin,
-        User
+        ADMIN = "ADMIN",
+        USER = "USER"
       }
 
       @Entity()

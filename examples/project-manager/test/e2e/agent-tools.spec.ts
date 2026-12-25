@@ -488,7 +488,7 @@ describe('Agent tools (e2e)', () => {
       [randomUUID(), foreign.id, 'Project Release notes.txt', 'text/plain'],
     ]) {
       await ctx.migrationOrm.em.execute(
-        "insert into file (kind, id, workspace_id, status, filename, mime_type, storage_key, searchable_text) values ('workspace', ?, ?, 'ready', ?, ?, ?, to_tsvector('simple', ?))",
+        "insert into file (kind, id, workspace_id, status, filename, mime_type, storage_key, searchable_text) values ('workspace', ?, ?, 'READY', ?, ?, ?, to_tsvector('simple', ?))",
         [id, workspaceId, filename, mimeType, `files/${id}`, filename],
       );
     }

@@ -5,6 +5,7 @@ import type {
 } from "@mikro-orm/core";
 
 import { File } from "../entities/file.entity.js";
+import { FileStatus } from "../enums/file-status.enum.js";
 import type { FileAttachmentEntity } from "../types/file-attachment-entity.type.js";
 
 /**
@@ -38,7 +39,7 @@ export function configureFileMapping(
       type: "restrictive",
       roles: ["authenticated"],
       using: "true",
-      check: `exists (select 1 from ${table(file)} as asset where asset.${column(file, "id")} = ${quote(link.tableName)}.${fileColumn} and asset.${column(file, "status")} = 'ready' for share of asset)`,
+      check: `exists (select 1 from ${table(file)} as asset where asset.${column(file, "id")} = ${quote(link.tableName)}.${fileColumn} and asset.${column(file, "status")} = '${FileStatus.READY}' for share of asset)`,
     });
     parts.push(`select ${fileColumn} as file_id from ${table(link)}`);
   }

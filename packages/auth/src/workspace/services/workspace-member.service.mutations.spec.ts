@@ -354,8 +354,8 @@ describe("WorkspaceMemberService", () => {
     );
     expect(em.nativeUpdate).toHaveBeenCalledWith(
       WorkspaceInvitation,
-      { workspace, email: "alice@example.com", status: "pending" },
-      { status: "canceled" },
+      { workspace, email: "alice@example.com", status: "PENDING" },
+      { status: "CANCELED" },
       undefined,
     );
   });

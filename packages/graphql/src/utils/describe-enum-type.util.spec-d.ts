@@ -1,14 +1,14 @@
 import { describeEnumType, GraphQLModule } from "../index.js";
 
 enum Status {
-  READY = "ready",
-  DONE = "done",
+  READY = "READY",
+  DONE = "DONE",
 }
 
 const options = { name: "Status", description: "Lifecycle status." };
 const member = { description: "Documented state." };
 
-it("checks member names against the enum keys, not its runtime values", () => {
+it("checks member names against the enum keys", () => {
   describeEnumType(Status, {
     ...options,
     valuesMap: { READY: member, DONE: member },
@@ -28,7 +28,7 @@ it("checks member names against the enum keys, not its runtime values", () => {
   });
   describeEnumType(Status, {
     ...options,
-    // @ts-expect-error The runtime value is not a member name.
+    // @ts-expect-error Member names are case sensitive.
     valuesMap: { READY: member, DONE: member, ready: member },
   });
   describeEnumType(Status, {

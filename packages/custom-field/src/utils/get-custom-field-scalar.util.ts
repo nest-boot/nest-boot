@@ -6,5 +6,5 @@ import type { scalarSchemas } from "../schemas/custom-field-scalar.schema.js";
  * @returns The scalar type used to validate each value.
  */
 export function getCustomFieldScalar(type: CustomFieldType) {
-  return type.replace(/_list$/, "") as keyof typeof scalarSchemas;
+  return type.replace(/_LIST$/, "") as keyof typeof scalarSchemas;
 }

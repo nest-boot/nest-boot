@@ -88,7 +88,10 @@ After submitting the job through the application, run this query as a member wit
 
 ```graphql
 query WorkspaceReports {
-  workspaceJobs(first: 10, filter: { queue: "report", name: "generate-report" }) {
+  workspaceJobs(
+    first: 10
+    filter: { queue: "report", name: "generate-report" }
+  ) {
     edges {
       node {
         id
@@ -114,6 +117,8 @@ Pass the returned `node.id` (the history ID) to `workspaceJob(id: …)` for a su
 Connections support cursor pagination and filtering by `queue`, `name`, `status`, and `created_at`. Rows are ordered by creation time, newest first by default.
 
 ### `JobStatus` Enum
+
+`JobStatus` disables `nest-boot/enum-member-naming` only around its declaration to preserve BullMQ state tokens. For example, the GraphQL member `WAITING_CHILDREN` maps to the stored value `waiting-children`.
 
 | GraphQL Enum       | Stored Value         | Description                                                                  |
 | ------------------ | -------------------- | ---------------------------------------------------------------------------- |

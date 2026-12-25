@@ -340,7 +340,7 @@ describe("FileModule GraphQL registration", () => {
       ).toBeUndefined();
       const status = schema.getType("FileStatus");
       assert(isEnumType(status));
-      expect(status.coerceOutputValue("ready")).toBe("READY");
+      expect(status.coerceOutputValue("READY")).toBe("READY");
       expect(schema.getType("WorkspaceFile")).toBeUndefined();
       const userNoteFields = (
         schema.getType("EnabledUserNote") as {

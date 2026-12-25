@@ -135,7 +135,7 @@ it("requires values when registering a dynamic enum", () => {
 
 it("points static configuration objects to direct enum registration", () => {
   enum Status {
-    OPEN = "open",
+    OPEN = "OPEN",
   }
   const config = { type: Status, name: "Status", valuesMap: {} };
   // @ts-expect-error Static registrations take the enum itself.

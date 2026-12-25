@@ -294,7 +294,7 @@ describe('Custom fields (e2e)', () => {
     values.push('extra');
     const rejected = await create();
     expect(rejected.body.errors?.[0].message).toContain(
-      'Invalid text_list value',
+      'Invalid TEXT_LIST value',
     );
   });
 
@@ -396,7 +396,7 @@ describe('Custom fields (e2e)', () => {
     const listed = await run(listDefinitions, {
       filter: {
         key: 'estimate',
-        type: 'integer',
+        type: 'INTEGER',
         created_at: { $gte: since },
         updated_at: { $gte: since },
       },
@@ -477,7 +477,7 @@ describe('Custom fields (e2e)', () => {
       },
     });
     expect(rejectedEdit.body.errors?.[0].message).toContain(
-      'Invalid text value',
+      'Invalid TEXT value',
     );
     expectNoGraphQLErrors(
       await run(updateProject, {

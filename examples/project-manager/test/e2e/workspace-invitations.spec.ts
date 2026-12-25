@@ -75,7 +75,7 @@ describe('Workspace invitations (e2e)', () => {
           'select status from workspace_invitation where id = ?',
           [invitation.id],
         ),
-      ).toEqual([{ status: action === 'reject' ? 'rejected' : 'canceled' }]);
+      ).toEqual([{ status: action === 'reject' ? 'REJECTED' : 'CANCELED' }]);
     }
   });
 
@@ -277,7 +277,7 @@ describe('Workspace invitations (e2e)', () => {
           'select status from workspace_invitation where id = ?',
           [invitation.id],
         ),
-      ).toEqual([{ status: first === 'add' ? 'canceled' : 'accepted' }]);
+      ).toEqual([{ status: first === 'add' ? 'CANCELED' : 'ACCEPTED' }]);
       const pending = await gql(
         'query { currentUser { invitations(first: 20) { edges { node { id } } } } }',
         { cookies: invitee.cookies },
@@ -360,7 +360,7 @@ describe('Workspace invitations (e2e)', () => {
       {
         cookies: owner.cookies,
         workspaceId: workspaces[0].id,
-        variables: { filter: { status: { $eq: 'pending' } } },
+        variables: { filter: { status: { $eq: 'PENDING' } } },
       },
     );
     expectNoGraphQLErrors(scoped);
@@ -592,7 +592,7 @@ describe('Workspace invitations (e2e)', () => {
           'select status from workspace_invitation where id = ?',
           [invitation.id],
         ),
-      ).toEqual([{ status: 'accepted' }]);
+      ).toEqual([{ status: 'ACCEPTED' }]);
       // Editing a contact address must allow sharing another member's email too.
       for (const contactEmail of [null, email.toUpperCase()]) {
         const updated = await gql(

@@ -4,7 +4,7 @@ import rule from "./graphql-require-describe-enum-type.js";
 
 const imports = `
   import { createDynamicEnumType, GraphQLModule as Gql, describeEnumType as describeStatus } from "@nest-boot/graphql";
-  enum Status { READY = "ready" }
+  enum Status { READY = "READY" }
 `;
 
 new RuleTester().run("graphql-require-describe-enum-type", rule, {
@@ -23,7 +23,7 @@ new RuleTester().run("graphql-require-describe-enum-type", rule, {
       Gql.forFeature({ enums: [Priority, { ...feature }, ...getEnums()] });
     `,
     `import * as gql from "@nest-boot/graphql";
-      enum Role { ADMIN = "admin" }
+      enum Role { ADMIN = "ADMIN" }
       gql.describeEnumType(Role, metadata);
       gql.GraphQLModule.forFeature({ enums: [Role] });
     `,
@@ -36,8 +36,8 @@ new RuleTester().run("graphql-require-describe-enum-type", rule, {
   invalid: [
     {
       code: `${imports}
-        const enum Inlined { READY }
-        declare enum Ambient { READY }
+        const enum Inlined { READY = "READY" }
+        declare enum Ambient { READY = "READY" }
         describeStatus(Inlined, metadata);
         describeStatus(Ambient, metadata);
       `,

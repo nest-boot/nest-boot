@@ -8,7 +8,7 @@ describe("entity defaults", () => {
     expect(entity.id).toBeUndefined();
     expect(entity.createdAt).toBeUndefined();
     expect(entity.updatedAt).toBeUndefined();
-    expect(entity.status).toBe("pending");
+    expect(entity.status).toBe("PENDING");
   });
 
   it("keeps role and permission columns as arrays, independent of GraphQL enums", () => {

@@ -23,8 +23,8 @@ import { SerializedGraph } from "@nestjs/core/inspector/serialized-graph.js";
 import { GraphQLError, GraphQLResolveInfo } from "graphql";
 import { isObservable } from "rxjs";
 
-import { GqlParamtype } from "../enums/gql-paramtype.enum.js";
 import { GqlParamsFactory } from "../factories/params.factory.js";
+import { GQL_PARAM_INDEX } from "../graphql.constants.js";
 import {
   PARAM_ARGS_METADATA,
   SUBSCRIPTION_OPTIONS_METADATA,
@@ -174,7 +174,7 @@ export class ResolversExplorerService extends BaseExplorerService {
         let contextId: ContextId | undefined;
         try {
           const gqlContext = paramsFactory.exchangeKeyForValue(
-            GqlParamtype.CONTEXT,
+            GQL_PARAM_INDEX.CONTEXT,
             undefined,
             args,
           );
