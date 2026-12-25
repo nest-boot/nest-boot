@@ -1,3 +1,4 @@
+import { LocalFilesystem } from '@mastra/core/workspace';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { AuthModule } from '@nest-boot/auth';
 import { ConfigModule, ConfigService } from '@nest-boot/config';
@@ -179,6 +180,12 @@ import { languages } from '../../i18n.js';
         version: '1.0.0',
         legacy: 'stateless',
         tools,
+        skills: {
+          files: new LocalFilesystem({
+            basePath: './mastra/skills',
+            readOnly: true,
+          }),
+        },
       }),
     }),
     QueueModule.forRoot(),
