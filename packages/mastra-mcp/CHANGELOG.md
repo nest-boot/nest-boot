@@ -1,5 +1,13 @@
 # @nest-boot/mastra-mcp
 
+## 8.3.1
+
+### Patch Changes
+
+- Updated dependencies [a3e2638]
+  - @nest-boot/auth@9.0.0
+  - @nest-boot/mastra@8.6.1
+
 ## 8.3.0
 
 ### Minor Changes

@@ -1,3 +1,16 @@
+## 9.0.0
+
+### Major Changes
+
+- a3e2638: Enable the recommended `nest-boot/enum-member-naming` rule and align TypeScript enum values with their uppercase member names. GraphQL schema names, Nest parameter positions and BullMQ state tokens stay unchanged.
+  
+  Breaking change for `WorkspaceInvitationStatus`, `CustomFieldType` and `FileStatus` consumers. Update raw filters and payloads and migrate stored values, defaults, check constraints, partial indexes and row-level security policies to uppercase before deploying. Review generated migrations for missing case-only changes.
+
+### Patch Changes
+
+- Updated dependencies [a3e2638]
+  - @nest-boot/graphql@8.6.1
+
 ## 8.17.0
 
 ### Minor Changes
