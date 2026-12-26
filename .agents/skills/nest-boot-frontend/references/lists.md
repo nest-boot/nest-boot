@@ -1,6 +1,6 @@
 # Lists and detail navigation
 
-Paths below start at `examples/project-manager/web`. Workspace examples live under `app/_authenticated/workspaces/$workspaceSlug/`.
+Paths below start at `apps/project-manager/web`. Workspace examples live under `app/_authenticated/workspaces/$workspaceSlug/`.
 
 ## Trace a list change
 

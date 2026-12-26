@@ -1,5 +1,5 @@
 # Build from the repository root.
-ARG APP_DIR=examples/project-manager
+ARG APP_DIR=apps/project-manager
 
 FROM node:24.21.0-bookworm-slim AS build
 WORKDIR /workspace
@@ -11,12 +11,12 @@ COPY packages/ ./packages/
 ARG APP_DIR
 COPY ${APP_DIR}/package.json ./${APP_DIR}/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm --filter @nest-boot/workspace --filter @nest-boot/example-project-manager... install --frozen-lockfile
+    pnpm --filter @nest-boot/workspace --filter @nest-boot/project-manager... install --frozen-lockfile
 
 COPY ${APP_DIR}/ ./${APP_DIR}/
-RUN pnpm turbo run build --filter=@nest-boot/example-project-manager
+RUN pnpm turbo run build --filter=@nest-boot/project-manager
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm --filter @nest-boot/example-project-manager --config.inject-workspace-packages=true deploy --prod /out
+    pnpm --filter @nest-boot/project-manager --config.inject-workspace-packages=true deploy --prod /out
 
 FROM node:24.21.0-bookworm-slim
 WORKDIR /app

@@ -5,7 +5,7 @@ description: Build or review React frontends for Nest Boot apps based on Project
 
 # Nest Boot frontends
 
-Start with a user action and the nearest working screen in the target app. Trace the route, variables, workspace, permission and visible result. For a GraphQL change, trace the server field through the generated client to the screen. For a translation, check the loaded namespace and supported locales. Check installed component exports and generated GraphQL types. The [Project Manager client](https://github.com/nest-boot/nest-boot/tree/main/examples/project-manager/web) illustrates these choices. Adapt paths, provider names and API capabilities to the consuming project.
+Start with a user action and the nearest working screen in the target app. Trace the route, variables, workspace, permission and visible result. For a GraphQL change, trace the server field through the generated client to the screen. For a translation, check the loaded namespace and supported locales. Check installed component exports and generated GraphQL types. The [Project Manager client](https://github.com/nest-boot/nest-boot/tree/main/apps/project-manager/web) illustrates these choices. Adapt paths, provider names and API capabilities to the consuming project.
 
 - [Lists and details](references/lists.md) covers controlled filters, paginated options, cursor changes, views and return links.
 - [Forms and writes](references/writes.md) covers permissions, polling during edits, pending dialogs, uploads and recovery after a successful write.
@@ -18,4 +18,4 @@ For component selection, slots or shadcn installation, use the companion [thread
 2. Let the route own shareable state, the query own server results and the editor own the draft. Reuse existing helpers where the contracts match.
 3. Exercise the failure or transition that motivated the change. Assert the visible result and the outgoing request. Check localized labels, keyboard access and the narrow layout for changed controls.
 
-In this repository work from `examples/project-manager`. Run `pnpm codegen` after editing GraphQL documents, then `pnpm typecheck`, `pnpm lint` and `pnpm test:web`. Run the relevant browser cases with `pnpm exec playwright test web/e2e/workspace-interactions.spec.ts` or the corresponding feature spec. In another application use its own commands and fixtures.
+In this repository work from `apps/project-manager`. Run `pnpm codegen` after editing GraphQL documents, then `pnpm typecheck`, `pnpm lint` and `pnpm test:web`. Run the relevant browser cases with `pnpm exec playwright test web/e2e/workspace-interactions.spec.ts` or the corresponding feature spec. In another application use its own commands and fixtures.

@@ -1,6 +1,6 @@
 # Edits, polling and recovery
 
-Workspace paths below start at `examples/project-manager/web/app/_authenticated/workspaces/$workspaceSlug/`.
+Workspace paths below start at `apps/project-manager/web/app/_authenticated/workspaces/$workspaceSlug/`.
 
 ## Open an editor
 

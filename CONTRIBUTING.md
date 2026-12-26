@@ -73,7 +73,7 @@ Do not run both test commands unless useful. Not every package defines every tar
 - The primary key suites in `database`, `auth`, `graphql-connection`, `custom-field` and `file` include fast-check properties in the normal unit tests. To reproduce a failure, pass the reported `{ seed, path }` as the second argument to `fc.assert`, keep the minimal counterexample as a regression test and remove the replay settings.
 - For these packages, `mutationSuite` selects the unit specs in the Stryker sandbox so that module-level schemas and regular expressions are mutated before import. For example, `pnpm --filter @nest-boot/graphql-connection test:mutation --force` checks cursor encoding and decoding. Use `--mutate` to narrow the source files within a suite.
 
-`pnpm lint` enforces these test layout rules through `@nest-boot/eslint` (and `examples/project-manager/web`'s ESLint configuration for the client), matching unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files) and verifying that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`.
+`pnpm lint` enforces these test layout rules through `@nest-boot/eslint` (and `apps/project-manager/web`'s ESLint configuration for the client), matching unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files) and verifying that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`.
 
 ## Match pull request CI
 
@@ -82,6 +82,8 @@ The pull request workflow runs:
 ```bash
 pnpm typecheck
 pnpm build:packages --force
+pnpm build:apps
+pnpm build:examples
 pnpm format:check
 pnpm lint
 pnpm skills:check
@@ -104,14 +106,14 @@ type peers: `typescript@^6`, `@types/node@^24`, and `vitest@^5.1.1`.
 
 Run `git diff --check` and inspect `git status --short` before committing. Do not include `.env` files, caches, build artifacts, coverage output, production data, or unrelated lockfile changes.
 
-## Example end-to-end tests
+## Project Manager end-to-end tests
 
-CI also runs the complete example server E2E suite and the Chromium browser suite:
+CI also runs the Project Manager server E2E suite and the Chromium browser suite:
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager test:server:e2e
-pnpm --filter @nest-boot/example-project-manager exec playwright install --with-deps chromium
-pnpm --filter @nest-boot/example-project-manager test:e2e
+pnpm --filter @nest-boot/project-manager test:server:e2e
+pnpm --filter @nest-boot/project-manager exec playwright install --with-deps chromium
+pnpm --filter @nest-boot/project-manager test:e2e
 ```
 
 Both suites require PostgreSQL and Redis. The authentication flows also use Mailpit for SMTP delivery and reading verification messages. Configure `SERVER_E2E_DATABASE_URL`, `SERVER_E2E_REDIS_URL`, and `SERVER_E2E_SMTP_URL`; set `SERVER_E2E_MAILPIT_URL` for the server suite and `CLIENT_E2E_MAILPIT_URL` for the browser suite. The PostgreSQL account must be able to create and drop the temporary databases used by the suites.

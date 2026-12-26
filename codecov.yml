@@ -12,11 +12,11 @@ coverage:
         threshold: 1%
         paths:
           - "packages/"
-      examples:
+      project-manager:
         target: auto
         threshold: 1%
         paths:
-          - "examples/"
+          - "apps/project-manager/"
     patch:
       default: false
       packages:
@@ -24,20 +24,20 @@ coverage:
         threshold: 0%
         paths:
           - "packages/"
-      examples:
+      project-manager:
         target: auto
         informational: true
         paths:
-          - "examples/"
+          - "apps/project-manager/"
 
 flags:
   packages:
     paths:
       - "packages/"
     carryforward: true
-  examples:
+  project-manager:
     paths:
-      - "examples/"
+      - "apps/project-manager/"
     carryforward: true
 
 component_management:
@@ -50,10 +50,10 @@ component_management:
         - type: project
           target: auto
           informational: true
-    - component_id: examples
-      name: Examples
+    - component_id: project-manager
+      name: Project Manager
       paths:
-        - "examples/**"
+        - "apps/project-manager/**"
       statuses:
         - type: project
           target: auto
@@ -64,7 +64,7 @@ ignore:
   - "**/*.spec.tsx"
   - "**/test/**"
   - "**/e2e/**"
-  - "examples/project-manager/web/components/ui/**"
-  - "examples/project-manager/web/components/thread-ui/**"
-  - "examples/project-manager/web/gql/**"
-  - "examples/project-manager/web/routeTree.gen.ts"
+  - "apps/project-manager/web/components/ui/**"
+  - "apps/project-manager/web/components/thread-ui/**"
+  - "apps/project-manager/web/gql/**"
+  - "apps/project-manager/web/routeTree.gen.ts"

@@ -75,7 +75,7 @@ Keep automatic cleanup enabled. In `i18next.config.ts`, use `extract.preservePat
 
 The same configuration covers invitation statuses and member profile fields. Keep direct `t()` calls in mappings that choose messages according to application logic, such as translating only the default project status names.
 
-Preservation protects existing entries. Add new translations in each language. From `examples/project-manager`, preview the changes and check that active keys survive before applying cleanup.
+Preservation protects existing entries. Add new translations in each language. From `apps/project-manager`, preview the changes and check that active keys survive before applying cleanup.
 
 ```bash
 pnpm exec i18next-cli status --unused

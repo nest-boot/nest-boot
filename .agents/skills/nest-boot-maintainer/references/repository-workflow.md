@@ -19,12 +19,13 @@ Use `.github/workflows/verify.yml` for the current service setup and sharding. R
 
 ```bash
 pnpm build:packages --force
+pnpm build:apps
 pnpm build:examples
 pnpm typecheck
 pnpm format:check
 pnpm lint
 pnpm skills:check
-pnpm --filter @nest-boot/example-project-manager test:e2e:coverage
+pnpm --filter @nest-boot/project-manager test:e2e:coverage
 pnpm test:cov
 ```
 
@@ -36,13 +37,13 @@ pnpm --filter @nest-boot/docs lint
 pnpm build:docs
 ```
 
-When `examples/` or shared packages used by examples change, also run:
+When `apps/project-manager/`, `examples/` or their shared dependencies change, also run:
 
 ```bash
 pnpm --filter @nest-boot/example-tanstack-start test:e2e
-pnpm --filter @nest-boot/example-project-manager test:server:cov --maxWorkers=1
-pnpm --filter @nest-boot/example-project-manager test:web:cov
-pnpm --filter @nest-boot/example-project-manager test:e2e
+pnpm --filter @nest-boot/project-manager test:server:cov --maxWorkers=1
+pnpm --filter @nest-boot/project-manager test:web:cov
+pnpm --filter @nest-boot/project-manager test:e2e
 ```
 
 ## 3. Skills and docs
