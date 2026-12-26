@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { Link } from "@/components/link";
 import { Button } from "@/components/thread-ui/button";
@@ -151,7 +152,7 @@ export function IssueRelations({
       if (editing?.id === id) {
         setEditing(undefined);
       }
-      await Promise.all([refetch(), onChanged()]);
+      await refreshAfterMutation(() => Promise.all([refetch(), onChanged()]));
     } catch {
       setActionFailed(true);
     }
@@ -178,7 +179,9 @@ export function IssueRelations({
           onCancel={() => setEditing(undefined)}
           onSaved={async () => {
             setEditing(undefined);
-            await Promise.all([refetch(), onChanged()]);
+            await refreshAfterMutation(() =>
+              Promise.all([refetch(), onChanged()]),
+            );
           }}
         />
       )}

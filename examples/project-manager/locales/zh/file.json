@@ -5,6 +5,8 @@
   "loading": "正在加载文件…",
   "load_failed": "无法加载文件。",
   "empty": "此视图中没有文件。",
+  "mime_type": "媒体类型",
+  "size": "大小",
   "usage": "使用状态",
   "in_use": "引用中",
   "unused": "未引用",

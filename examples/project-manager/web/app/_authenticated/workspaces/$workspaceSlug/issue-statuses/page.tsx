@@ -3,6 +3,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { GripVertical } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
+import { QueryReadError } from "@/components/query-feedback.js";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
@@ -128,6 +134,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
   ];
   const statuses =
     data?.selectedWorkspace?.issueStatuses.edges.map(({ node }) => node) ?? [];
+  const busy = moving || editing !== undefined;
   const editedStatus = statuses.find((status) => status.id === editing);
 
   async function move(id: string, input: IssueStatusMoveInput) {
@@ -135,7 +142,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
     setReorderFailed(false);
     try {
       await issueStatusMove({ variables: { id, input } });
-      await refetch();
+      await refreshAfterMutation(refetch, { retryInPage: true });
     } catch {
       setReorderFailed(true);
     } finally {
@@ -150,7 +157,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
         canEdit && data && editing === undefined
           ? {
               label: t("status_settings.new_status"),
-              disabled: statuses.length >= 50,
+              disabled: moving || statuses.length >= 50,
               onAction: () => setEditing(null),
             }
           : undefined
@@ -160,7 +167,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
         <PageLayoutSection>
           <div className="max-w-3xl space-y-4">
             {loading && <p role="status">{t("loading")}</p>}
-            {error && <p role="alert">{t("status_settings.load_failed")}</p>}
+            {error && <QueryReadError retry={refetch} />}
             {reorderFailed && (
               <p role="alert">{t("status_settings.save_failed")}</p>
             )}
@@ -185,43 +192,55 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
                         variables: { input: { ...input, type: category } },
                       });
                     setEditing(undefined);
-                    await refetch();
+                    await refreshAfterMutation(refetch, {
+                      retryInPage: true,
+                    });
                   })
                 }
               >
                 <FieldSet disabled={pending}>
-                  <Input
-                    name="name"
-                    label={t("status_settings.name")}
-                    defaultValue={editedStatus?.name}
-                    maxLength={120}
-                    required
-                  />
-                  <Input
-                    name="color"
-                    label={t("status_settings.color")}
-                    type="color"
-                    className="w-24"
-                    defaultValue={editedStatus?.color ?? "#64748b"}
-                  />
-                  <Textarea
-                    name="description"
-                    label={t("status_settings.description")}
-                    defaultValue={editedStatus?.description ?? ""}
-                    maxLength={5000}
-                  />
-                  {!editedStatus && (
-                    <Select<IssueStatusType>
-                      label={t("status_settings.category")}
-                      items={categories.filter(
-                        ({ value }) => value !== IssueStatusType.DUPLICATE,
-                      )}
-                      value={category}
-                      onValueChange={(value) => {
-                        if (value) setCategory(value);
-                      }}
-                    />
-                  )}
+                  <FormLayout>
+                    <FormLayoutItem span="1/2">
+                      <Input
+                        name="name"
+                        label={t("status_settings.name")}
+                        defaultValue={editedStatus?.name}
+                        maxLength={120}
+                        required
+                      />
+                    </FormLayoutItem>
+                    <FormLayoutItem span="1/2">
+                      <Input
+                        name="color"
+                        label={t("status_settings.color")}
+                        type="color"
+                        className="w-24"
+                        defaultValue={editedStatus?.color ?? "#64748b"}
+                      />
+                    </FormLayoutItem>
+                    <FormLayoutItem>
+                      <Textarea
+                        name="description"
+                        label={t("status_settings.description")}
+                        defaultValue={editedStatus?.description ?? ""}
+                        maxLength={5000}
+                      />
+                    </FormLayoutItem>
+                    {!editedStatus && (
+                      <FormLayoutItem>
+                        <Select<IssueStatusType>
+                          label={t("status_settings.category")}
+                          items={categories.filter(
+                            ({ value }) => value !== IssueStatusType.DUPLICATE,
+                          )}
+                          value={category}
+                          onValueChange={(value) => {
+                            if (value) setCategory(value);
+                          }}
+                        />
+                      </FormLayoutItem>
+                    )}
+                  </FormLayout>
                   {failed && (
                     <p role="alert">{t("status_settings.save_failed")}</p>
                   )}
@@ -285,7 +304,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
                             <span className="flex items-center gap-2">
                               {canEdit && group.length > 1 && (
                                 <span
-                                  draggable={!moving && !pending}
+                                  draggable={!busy}
                                   className="cursor-grab active:cursor-grabbing"
                                   title={t("status_settings.drag_to_reorder")}
                                   onDragStart={(event) => {
@@ -329,7 +348,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                disabled={moving || pending}
+                                disabled={busy}
                                 onClick={() => setEditing(status.id)}
                               >
                                 {t("common:action.edit")}
@@ -337,7 +356,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                disabled={index === 0 || moving || pending}
+                                disabled={index === 0 || busy}
                                 onClick={() =>
                                   void move(status.id, {
                                     beforeId: group[index - 1].id,
@@ -349,11 +368,7 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                disabled={
-                                  index === group.length - 1 ||
-                                  moving ||
-                                  pending
-                                }
+                                disabled={index === group.length - 1 || busy}
                                 onClick={() =>
                                   void move(status.id, {
                                     afterId: group[index + 1].id,

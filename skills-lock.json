@@ -1,4 +1,13 @@
 {
-  "version": 1,
-  "skills": {}
+  "skills": {
+    "thread-ui": {
+      "commit": "4f629a4490fe9f625ea22359f2ed4368b7446b5c",
+      "computedHash": "431f368f9534749acc26c9a5b6f3a35cf738e6e1e912d131b0db4b3de64f1b04",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/thread-ui/SKILL.md",
+      "source": "xudongcc/thread-ui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
 }

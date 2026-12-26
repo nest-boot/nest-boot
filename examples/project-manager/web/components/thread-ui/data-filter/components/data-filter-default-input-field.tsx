@@ -60,6 +60,7 @@ export const DataFilterDefaultInputField: FC<
     <Input
       aria-label={item.label}
       placeholder={item.placeholder}
+      maxLength={item.maxLength}
       value={draftValue}
       onBlur={commitValue}
       onChange={(event) => {

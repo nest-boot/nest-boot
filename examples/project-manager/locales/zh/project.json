@@ -1,4 +1,6 @@
 {
+  "project_view": "项目视图",
+  "active_projects": "未归档项目",
   "start_date": "开始日期",
   "target_date": "目标日期",
   "result_count_other": "{{formatted}} 个项目",

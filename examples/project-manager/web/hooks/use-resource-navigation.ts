@@ -105,7 +105,7 @@ function parse<Schema extends z.ZodType>(
 }
 
 /** Remembers validated list search, scoped to the caller-provided resource key. */
-function useStoredResourceSearch<Schema extends z.ZodType>(
+export function useStoredResourceSearch<Schema extends z.ZodType>(
   options: ResourceSearchOptions<Schema>,
 ): {
   search: z.output<Schema> | undefined;

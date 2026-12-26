@@ -1,0 +1,21 @@
+---
+name: nest-boot-frontend
+description: Build or review React frontends for Nest Boot apps based on Project Manager. Use for TanStack Start and Router navigation, Apollo GraphQL connections, workspace permissions, Thread UI integration, polling, draft preservation and mutation recovery. For standalone component composition or registry installation use thread-ui.
+---
+
+# Nest Boot frontends
+
+Start with a user action and the nearest working screen in the target app. Trace the route, variables, workspace, permission and visible result. For a GraphQL change, trace the server field through the generated client to the screen. For a translation, check the loaded namespace and supported locales. Check installed component exports and generated GraphQL types. The [Project Manager client](https://github.com/nest-boot/nest-boot/tree/main/examples/project-manager/web) illustrates these choices. Adapt paths, provider names and API capabilities to the consuming project.
+
+- [Lists and details](references/lists.md) covers controlled filters, paginated options, cursor changes, views and return links.
+- [Forms and writes](references/writes.md) covers permissions, polling during edits, pending dialogs, uploads and recovery after a successful write.
+
+For component selection, slots or shadcn installation, use the companion [thread-ui skill](https://github.com/xudongcc/thread-ui/tree/main/.agents/skills/thread-ui) when available. It can be installed separately. For a change to server connection fields or authorization, follow the app's GraphQL and auth guidance as well.
+
+## Check the integration
+
+1. Identify the current actor and workspace before running queries, including counts, option lookups and retries. Use the app's ability checks for interactive controls. Verify server authorization separately.
+2. Let the route own shareable state, the query own server results and the editor own the draft. Reuse existing helpers where the contracts match.
+3. Exercise the failure or transition that motivated the change. Assert the visible result and the outgoing request. Check localized labels, keyboard access and the narrow layout for changed controls.
+
+In this repository work from `examples/project-manager`. Run `pnpm codegen` after editing GraphQL documents, then `pnpm typecheck`, `pnpm lint` and `pnpm test:web`. Run the relevant browser cases with `pnpm exec playwright test web/e2e/workspace-interactions.spec.ts` or the corresponding feature spec. In another application use its own commands and fixtures.

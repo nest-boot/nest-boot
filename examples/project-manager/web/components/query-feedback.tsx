@@ -8,11 +8,17 @@ export function QueryLoading() {
   return <p role="status">{t("common:query.loading")}</p>;
 }
 
-export function QueryReadError({ retry }: { retry: () => Promise<unknown> }) {
+export function QueryReadError({
+  retry,
+  title,
+}: {
+  title?: string;
+  retry: () => Promise<unknown>;
+}) {
   const { t } = useTranslation();
   return (
     <Alert variant="destructive">
-      <AlertTitle>{t("common:query.failed")}</AlertTitle>
+      <AlertTitle>{title ?? t("common:query.failed")}</AlertTitle>
       <AlertDescription>
         <Button
           variant="outline"

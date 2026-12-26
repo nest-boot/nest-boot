@@ -6,5 +6,6 @@ export interface DataFilterItemInputProps extends DataFilterItemBaseProps<
   DataFilterInputOperator
 > {
   type: "input";
+  maxLength?: number;
   placeholder?: string;
 }

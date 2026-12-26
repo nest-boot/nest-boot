@@ -2,6 +2,12 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
+import { QueryReadError } from "@/components/query-feedback.js";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
@@ -161,7 +167,7 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
     setActionError(undefined);
     try {
       await action();
-      await refetch();
+      await refreshAfterMutation(refetch, { retryInPage: true });
     } catch {
       setActionError(error);
     } finally {
@@ -189,7 +195,7 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
         <PageLayoutSection>
           <div className="max-w-3xl space-y-4">
             {loading && <p role="status">{t("loading")}</p>}
-            {error && <p role="alert">{t("status_settings.load_failed")}</p>}
+            {error && <QueryReadError retry={refetch} />}
             {actionError && (
               <p role="alert">
                 {actionError === "archive"
@@ -219,52 +225,66 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
                         variables: { input: { ...input, type: category } },
                       });
                     }
-                    await refetch();
+                    await refreshAfterMutation(refetch, {
+                      retryInPage: true,
+                    });
                     setEditing(undefined);
                   })
                 }
               >
                 <FieldSet disabled={pending}>
-                  <Input
-                    name="name"
-                    label={t("status_settings.name")}
-                    defaultValue={edited?.name}
-                    maxLength={120}
-                    required
-                  />
-                  <Input
-                    name="color"
-                    label={t("status_settings.color")}
-                    type="color"
-                    className="w-24"
-                    defaultValue={edited?.color ?? "#64748b"}
-                  />
-                  <Textarea
-                    name="description"
-                    label={t("description")}
-                    defaultValue={edited?.description ?? ""}
-                    maxLength={5000}
-                  />
-                  {!edited && (
-                    <Select<ProjectStatusType>
-                      label={t("status_settings.category")}
-                      items={categoryOptions}
-                      value={category}
-                      onValueChange={(value) => {
-                        if (value) setCategory(value);
-                      }}
-                    />
-                  )}
-                  <Field orientation="horizontal">
-                    <Checkbox
-                      id="project-status-indefinite"
-                      name="indefinite"
-                      defaultChecked={edited?.indefinite}
-                    />
-                    <FieldLabel htmlFor="project-status-indefinite">
-                      {t("status_settings.indefinite")}
-                    </FieldLabel>
-                  </Field>
+                  <FormLayout>
+                    <FormLayoutItem span="1/2">
+                      <Input
+                        name="name"
+                        label={t("status_settings.name")}
+                        defaultValue={edited?.name}
+                        maxLength={120}
+                        required
+                      />
+                    </FormLayoutItem>
+                    <FormLayoutItem span="1/2">
+                      <Input
+                        name="color"
+                        label={t("status_settings.color")}
+                        type="color"
+                        className="w-24"
+                        defaultValue={edited?.color ?? "#64748b"}
+                      />
+                    </FormLayoutItem>
+                    <FormLayoutItem>
+                      <Textarea
+                        name="description"
+                        label={t("description")}
+                        defaultValue={edited?.description ?? ""}
+                        maxLength={5000}
+                      />
+                    </FormLayoutItem>
+                    {!edited && (
+                      <FormLayoutItem>
+                        <Select<ProjectStatusType>
+                          label={t("status_settings.category")}
+                          items={categoryOptions}
+                          value={category}
+                          onValueChange={(value) => {
+                            if (value) setCategory(value);
+                          }}
+                        />
+                      </FormLayoutItem>
+                    )}
+                    <FormLayoutItem>
+                      <Field orientation="horizontal">
+                        <Checkbox
+                          id="project-status-indefinite"
+                          name="indefinite"
+                          defaultChecked={edited?.indefinite}
+                        />
+                        <FieldLabel htmlFor="project-status-indefinite">
+                          {t("status_settings.indefinite")}
+                        </FieldLabel>
+                      </Field>
+                    </FormLayoutItem>
+                  </FormLayout>
                   {failed && (
                     <p role="alert">{t("status_settings.save_failed")}</p>
                   )}

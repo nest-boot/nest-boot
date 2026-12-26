@@ -1,6 +1,13 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
+import { Empty } from "@/components/thread-ui/empty/index.js";
+import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
@@ -99,7 +106,9 @@ function WorkspaceLabels({
 
   async function refresh() {
     setCursors([null]);
-    await refetch({ after: null });
+    await refreshAfterMutation(() => refetch({ after: null }), {
+      retryInPage: true,
+    });
   }
 
   async function removeLabel(label: Label) {
@@ -126,7 +135,11 @@ function WorkspaceLabels({
       title={title}
       primaryAction={
         ability.can("create", subject)
-          ? { label: t("new_label"), onAction: () => setEditing(null) }
+          ? {
+              label: t("new_label"),
+              disabled: editing !== undefined || removing,
+              onAction: () => setEditing(null),
+            }
           : undefined
       }
     >
@@ -145,12 +158,12 @@ function WorkspaceLabels({
                 }}
               />
             )}
-            {loading && <p role="status">{t("loading")}</p>}
-            {error && <p role="alert">{t("load_failed")}</p>}
+            {loading && <QueryLoading />}
+            {error && <ListReadError error={error} retry={refetch} />}
             {failed && <p role="alert">{t("delete_failed")}</p>}
             {data && (
               <>
-                {data.labels.edges.length === 0 && <p>{t("empty")}</p>}
+                {data.labels.edges.length === 0 && <Empty title={t("empty")} />}
                 <ul className="divide-y rounded-md border empty:hidden">
                   {data.labels.edges.map(({ node }) => (
                     <li
@@ -169,6 +182,7 @@ function WorkspaceLabels({
                         {ability.can("update", subject) && (
                           <Button
                             variant="ghost"
+                            disabled={editing !== undefined || removing}
                             onClick={() => setEditing(node)}
                           >
                             {t("common:action.edit")}
@@ -177,7 +191,7 @@ function WorkspaceLabels({
                         {ability.can("delete", subject) && (
                           <Button
                             variant="ghost"
-                            disabled={removing}
+                            disabled={removing || editing !== undefined}
                             onClick={() => void removeLabel(node)}
                           >
                             {t("common:action.delete")}
@@ -235,26 +249,34 @@ function LabelForm({
       }
     >
       <FieldSet disabled={pending}>
-        <Input
-          name="name"
-          label={t("name")}
-          defaultValue={label?.name}
-          maxLength={120}
-          required
-        />
-        <Input
-          name="color"
-          label={t("color")}
-          className="w-24"
-          type="color"
-          defaultValue={label?.color ?? "#64748b"}
-        />
-        <Textarea
-          name="description"
-          label={t("description")}
-          defaultValue={label?.description ?? ""}
-          maxLength={5000}
-        />
+        <FormLayout>
+          <FormLayoutItem span="1/2">
+            <Input
+              name="name"
+              label={t("name")}
+              defaultValue={label?.name}
+              maxLength={120}
+              required
+            />
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <Input
+              name="color"
+              label={t("color")}
+              className="w-24"
+              type="color"
+              defaultValue={label?.color ?? "#64748b"}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Textarea
+              name="description"
+              label={t("description")}
+              defaultValue={label?.description ?? ""}
+              maxLength={5000}
+            />
+          </FormLayoutItem>
+        </FormLayout>
         {failed && <p role="alert">{t("save_failed")}</p>}
         <div className="flex gap-2">
           <Button type="submit">{t("common:action.save")}</Button>

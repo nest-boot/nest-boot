@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { Link } from "@/components/link";
 import { Button } from "@/components/thread-ui/button";
@@ -114,7 +115,7 @@ export function IssueSubIssues({
       await subIssueUnlink({
         variables: { id: subIssueId, input: { parentId: null } },
       });
-      await Promise.all([refetch(), onChanged()]);
+      await refreshAfterMutation(() => Promise.all([refetch(), onChanged()]));
     } catch {
       setActionFailed(true);
     }
@@ -125,7 +126,7 @@ export function IssueSubIssues({
     setActionFailed(false);
     try {
       await subIssueMove({ variables: { id: subIssueId, input } });
-      await refetch();
+      await refreshAfterMutation(refetch);
     } catch {
       setActionFailed(true);
     } finally {
@@ -164,7 +165,9 @@ export function IssueSubIssues({
           onCreated={async () => {
             setRevision((previous) => previous + 1);
             setAdding(false);
-            await Promise.all([refetch(), onChanged()]);
+            await refreshAfterMutation(() =>
+              Promise.all([refetch(), onChanged()]),
+            );
           }}
         />
       )}

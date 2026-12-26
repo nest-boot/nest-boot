@@ -4,6 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ListReadError, QueryReadError } from "@/components/query-feedback.js";
+import { Empty } from "@/components/thread-ui/empty/index.js";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
 import { getListSearch } from "@/lib/graphql-connection.js";
@@ -168,31 +171,22 @@ function WorkspaceTriage() {
     setCursors([null]);
   }
 
-  if (error) {
+  const inbox = data ?? previousData;
+  const enabled = inbox?.selectedWorkspace?.issueStatuses.edges.some(
+    ({ node }) => node.type === "TRIAGE" && !node.archivedAt,
+  );
+  if (error && !enabled)
     return (
-      <Page title={t("status_triage")} description={t("triage.description")}>
-        <div role="alert">
-          <p>{t("load_failed")}</p>
-          <Button
-            variant="outline"
-            onClick={() => void refresh().catch(() => undefined)}
-          >
-            {t("retry")}
-          </Button>
-        </div>
+      <Page title={t("status_triage")}>
+        <QueryReadError retry={refresh} />
       </Page>
     );
-  }
-  const inbox = data ?? previousData;
   if (!inbox)
     return (
       <Page title={t("status_triage")} description={t("triage.description")}>
         <p role="status">{t("loading")}</p>
       </Page>
     );
-  const enabled = inbox.selectedWorkspace?.issueStatuses.edges.some(
-    ({ node }) => node.type === "TRIAGE" && !node.archivedAt,
-  );
   if (!enabled) {
     return (
       <Page title={t("status_triage")} description={t("triage.description")}>
@@ -203,7 +197,9 @@ function WorkspaceTriage() {
               loading={enabling.loading}
               onClick={() =>
                 void workspaceTriageEnable()
-                  .then(refresh)
+                  .then(() =>
+                    refreshAfterMutation(refresh, { retryInPage: true }),
+                  )
                   .catch(() => undefined)
               }
             >
@@ -264,7 +260,7 @@ function WorkspaceTriage() {
               </Button>
             </div>
             <DataFilter
-              loading={!data}
+              loading={!data && !error}
               filters={[]}
               sort={sort}
               value={{
@@ -295,7 +291,9 @@ function WorkspaceTriage() {
                     });
                     setCreating(false);
                     if (view === "READY" && cursors.length === 1)
-                      await refresh();
+                      await refreshAfterMutation(refresh, {
+                        retryInPage: true,
+                      });
                     else selectView("READY");
                   })
                 }
@@ -323,15 +321,19 @@ function WorkspaceTriage() {
                 </div>
               </form>
             )}
-            {!data ? (
+            {error ? (
+              <ListReadError error={error} retry={refresh} />
+            ) : !data ? (
               <p role="status">{t("loading")}</p>
             ) : edges.length === 0 ? (
-              <div className="text-muted-foreground flex items-center gap-2 rounded-md border p-4 text-sm">
-                <Inbox className="size-4" />
-                {view === "READY"
-                  ? t("triage.empty")
-                  : t("triage.none_snoozed")}
-              </div>
+              <Empty
+                icon={<Inbox />}
+                title={
+                  view === "READY"
+                    ? t("triage.empty")
+                    : t("triage.none_snoozed")
+                }
+              />
             ) : (
               <ul className="divide-y rounded-md border">
                 {edges.map(({ node }) => (

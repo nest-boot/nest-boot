@@ -166,11 +166,14 @@ test("edits and archives a project, and restores it from archive and trash", asy
     .filter({ hasText: "Edited project" });
   await project.getByRole("button", { name: "Archive project" }).click();
   await expect(project).toHaveCount(0);
-  const archive = page.getByRole("button", { name: "Archived projects" });
-  await archive.click();
+  async function selectView(name: string) {
+    await page.getByRole("combobox", { name: "Project view" }).click();
+    await page.getByRole("option", { name, exact: true }).click();
+  }
+  await selectView("Archived projects");
   await project.getByRole("button", { name: "Restore project" }).click();
   await expect(project).toHaveCount(0);
-  await archive.click();
+  await selectView("Active projects");
   await expect(project).toBeVisible();
   await project.getByRole("button", { name: "Delete project" }).click();
   await page
@@ -178,11 +181,10 @@ test("edits and archives a project, and restores it from archive and trash", asy
     .getByRole("button", { name: "Delete project" })
     .click();
   await expect(project).toHaveCount(0);
-  const trash = page.getByRole("button", { name: "Recently deleted projects" });
-  await trash.click();
+  await selectView("Recently deleted projects");
   await project.getByRole("button", { name: "Restore project" }).click();
   await expect(project).toHaveCount(0);
-  await trash.click();
+  await selectView("Active projects");
   await expect(project).toContainText("Edited project");
 });
 

@@ -1,6 +1,11 @@
 import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
 import { Button } from "@/components/thread-ui/button";
 import { Select } from "@/components/thread-ui/select";
 import { toast } from "@/components/thread-ui/toast";
@@ -97,60 +102,79 @@ function EstimationForm({
               },
             },
           });
-          await refresh();
           toast.add({ type: "success", title: t("estimation_saved") });
+          await refreshAfterMutation(refresh);
         })
       }
     >
-      <Select<IssueEstimationType>
-        label={t("estimation_scale")}
-        value={type}
-        disabled={disabled}
-        onValueChange={(value) => {
-          if (value) setType(value);
-        }}
-        items={[
-          { value: IssueEstimationType.NOT_USED, label: t("estimation_off") },
-          { value: IssueEstimationType.LINEAR, label: t("estimation_linear") },
-          {
-            value: IssueEstimationType.FIBONACCI,
-            label: t("estimation_fibonacci"),
-          },
-          {
-            value: IssueEstimationType.EXPONENTIAL,
-            label: t("estimation_exponential"),
-          },
-          { value: IssueEstimationType.T_SHIRT, label: t("estimation_tshirt") },
-        ]}
-      />
-      {type !== IssueEstimationType.NOT_USED && (
-        <>
-          <FieldLabel className="w-full justify-between">
-            {t("estimation_extended")}
-            <Switch
-              disabled={disabled}
-              checked={extended}
-              onCheckedChange={setExtended}
-            />
-          </FieldLabel>
-          <FieldLabel className="w-full justify-between">
-            {t("estimation_zero")}
-            <Switch
-              disabled={disabled}
-              checked={zero}
-              onCheckedChange={setZero}
-            />
-          </FieldLabel>
-          <FieldLabel className="w-full justify-between">
-            {t("estimation_default")}
-            <Switch
-              disabled={disabled}
-              checked={weight === 1}
-              onCheckedChange={(checked) => setWeight(checked ? 1 : 0)}
-            />
-          </FieldLabel>
-        </>
-      )}
+      <FormLayout>
+        <FormLayoutItem>
+          <Select<IssueEstimationType>
+            label={t("estimation_scale")}
+            value={type}
+            disabled={disabled}
+            onValueChange={(value) => {
+              if (value) setType(value);
+            }}
+            items={[
+              {
+                value: IssueEstimationType.NOT_USED,
+                label: t("estimation_off"),
+              },
+              {
+                value: IssueEstimationType.LINEAR,
+                label: t("estimation_linear"),
+              },
+              {
+                value: IssueEstimationType.FIBONACCI,
+                label: t("estimation_fibonacci"),
+              },
+              {
+                value: IssueEstimationType.EXPONENTIAL,
+                label: t("estimation_exponential"),
+              },
+              {
+                value: IssueEstimationType.T_SHIRT,
+                label: t("estimation_tshirt"),
+              },
+            ]}
+          />
+        </FormLayoutItem>
+        {type !== IssueEstimationType.NOT_USED && (
+          <>
+            <FormLayoutItem>
+              <FieldLabel className="w-full justify-between">
+                {t("estimation_extended")}
+                <Switch
+                  disabled={disabled}
+                  checked={extended}
+                  onCheckedChange={setExtended}
+                />
+              </FieldLabel>
+            </FormLayoutItem>
+            <FormLayoutItem>
+              <FieldLabel className="w-full justify-between">
+                {t("estimation_zero")}
+                <Switch
+                  disabled={disabled}
+                  checked={zero}
+                  onCheckedChange={setZero}
+                />
+              </FieldLabel>
+            </FormLayoutItem>
+            <FormLayoutItem>
+              <FieldLabel className="w-full justify-between">
+                {t("estimation_default")}
+                <Switch
+                  disabled={disabled}
+                  checked={weight === 1}
+                  onCheckedChange={(checked) => setWeight(checked ? 1 : 0)}
+                />
+              </FieldLabel>
+            </FormLayoutItem>
+          </>
+        )}
+      </FormLayout>
       {failed && <p role="alert">{t("estimation_error")}</p>}
       {writable && (
         <Button

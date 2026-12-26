@@ -2,6 +2,12 @@ import { getRouteApi } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
+import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
+import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
+import { Empty } from "@/components/thread-ui/empty/index.js";
+import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
+import { ConnectionNavigation } from "@/app/_authenticated/workspaces/$workspaceSlug/components/connection-navigation.js";
 import { getListSearch } from "@/lib/graphql-connection.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import {
@@ -35,9 +41,22 @@ export function WorkspaceIssues() {
   const ability = useAbility();
   const [editing, setEditing] = useState<ListedIssue | null>();
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
-  const [view, setView] = useState<IssueView>("ACTIVE");
+
   const search = route.useSearch();
   const navigate = route.useNavigate();
+  const { setSearch } = useStoredResourceSearch({
+    key: [useAuthUserContext().id, workspace.id, "issues"],
+    searchSchema: issueSearchSchema,
+    search,
+  });
+
+  function changeSearch(next: typeof search) {
+    // A detail link can be followed before the router commits the new list.
+    setSearch(next);
+    void navigate({ replace: true, search: next });
+  }
+
+  const view = search.view ?? "ACTIVE";
   const orderBy =
     search.orderBy.field === "ESTIMATE" && !estimation.enabled
       ? ({ field: "NUMBER", direction: "DESC" } as const)
@@ -80,7 +99,9 @@ export function WorkspaceIssues() {
     count && new Intl.NumberFormat(i18n.resolvedLanguage).format(count.count);
   const canUpdate = ability.can("update", "Issue");
   const canDelete = ability.can("delete", "Issue");
+  const busy = editing !== undefined || actionPending;
   const canReorder =
+    editing === undefined &&
     canUpdate &&
     orderBy.field === "POSITION" &&
     orderBy.direction === "ASC" &&
@@ -98,7 +119,9 @@ export function WorkspaceIssues() {
       await action();
       setEditing(undefined);
       setCursors([null]);
-      await Promise.all([refetch({ after: null }), refetchCount()]);
+      await refreshAfterMutation(() =>
+        Promise.all([refetch({ after: null }), refetchCount()]),
+      );
     } catch {
       setActionFailed(true);
     } finally {
@@ -111,7 +134,7 @@ export function WorkspaceIssues() {
     setActionFailed(false);
     try {
       await issueMove({ variables: { id, input } });
-      await refetch();
+      await refreshAfterMutation(refetch);
     } catch {
       setActionFailed(true);
     } finally {
@@ -139,7 +162,7 @@ export function WorkspaceIssues() {
         view === "ACTIVE" && ability.can("create", "Issue")
           ? {
               label: t("new_issue"),
-              disabled: statusOptions.length === 0,
+              disabled: busy || statusOptions.length === 0,
               onAction: () => setEditing(null),
             }
           : undefined
@@ -154,10 +177,10 @@ export function WorkspaceIssues() {
                 className="w-auto min-w-40"
                 items={viewOptions}
                 value={view}
-                disabled={actionPending}
+                disabled={busy}
                 onValueChange={(value) => {
                   if (value && value !== view) {
-                    setView(value);
+                    changeSearch({ ...search, view: value });
                     setCursors([null]);
                     setEditing(undefined);
                     setActionFailed(false);
@@ -176,9 +199,9 @@ export function WorkspaceIssues() {
               statusOptions={statusOptions}
               onChange={(value) => {
                 setCursors([null]);
-                void navigate({
-                  replace: true,
-                  search: getListSearch(issueSearchSchema, value),
+                changeSearch({
+                  ...getListSearch(issueSearchSchema, value),
+                  view: search.view,
                 });
               }}
             />
@@ -217,27 +240,21 @@ export function WorkspaceIssues() {
                 onClose={() => setEditing(undefined)}
                 onSaved={async () => {
                   setEditing(undefined);
-                  await Promise.all([refetch(), refetchCount()]);
+                  await refreshAfterMutation(() =>
+                    Promise.all([refetch(), refetchCount()]),
+                  );
                 }}
               />
             )}
             {loading ? (
-              <p role="status">{t("loading")}</p>
+              <QueryLoading />
             ) : error ? (
-              <div role="alert" className="space-y-2">
-                <p>{t("load_failed")}</p>
-                <Button
-                  variant="outline"
-                  onClick={() => void refetch().catch(() => undefined)}
-                >
-                  {t("retry")}
-                </Button>
-              </div>
+              <ListReadError error={error} retry={refetch} />
             ) : (
               page && (
                 <>
                   {page.edges.length === 0 ? (
-                    <p>{t("empty")}</p>
+                    <Empty title={t("empty")} />
                   ) : (
                     <ul className="divide-y rounded-md border">
                       {page.edges.map(({ node }, index) => (
@@ -408,6 +425,7 @@ export function WorkspaceIssues() {
                             statusOptions.length > 0 && (
                               <Button
                                 variant="ghost"
+                                disabled={busy}
                                 onClick={() => setEditing(node)}
                                 aria-label={t("edit_named_issue", {
                                   identifier: `#${node.number}`,
@@ -419,7 +437,7 @@ export function WorkspaceIssues() {
                           {view === "ACTIVE" && canUpdate && (
                             <Button
                               variant="ghost"
-                              disabled={actionPending}
+                              disabled={busy}
                               onClick={() =>
                                 void runAction(() =>
                                   issueArchive({ variables: { id: node.id } }),
@@ -432,7 +450,7 @@ export function WorkspaceIssues() {
                           {view !== "ACTIVE" && canUpdate && (
                             <Button
                               variant="ghost"
-                              disabled={actionPending}
+                              disabled={busy}
                               onClick={() =>
                                 void runAction(() =>
                                   issueUnarchive({
@@ -447,7 +465,7 @@ export function WorkspaceIssues() {
                           {view !== "DELETED" && canDelete && (
                             <Button
                               variant="ghost"
-                              disabled={actionPending}
+                              disabled={busy}
                               onClick={() => void confirmDelete(node)}
                             >
                               {t("delete_issue")}
@@ -457,31 +475,11 @@ export function WorkspaceIssues() {
                       ))}
                     </ul>
                   )}
-                  <div className="flex gap-2">
-                    {cursors.length > 1 && (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          setCursors((previous) => previous.slice(0, -1))
-                        }
-                      >
-                        {t("previous")}
-                      </Button>
-                    )}
-                    {page.pageInfo.hasNextPage && page.pageInfo.endCursor && (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          setCursors((previous) => [
-                            ...previous,
-                            page.pageInfo.endCursor ?? null,
-                          ])
-                        }
-                      >
-                        {t("next")}
-                      </Button>
-                    )}
-                  </div>
+                  <ConnectionNavigation
+                    cursors={cursors}
+                    setCursors={setCursors}
+                    pageInfo={page.pageInfo}
+                  />
                 </>
               )
             )}

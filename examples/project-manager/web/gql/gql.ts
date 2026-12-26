@@ -96,6 +96,11 @@ type Documents = {
     "\n  mutation WorkspaceFileDelete($id: ID!) {\n    workspaceFileDelete(id: $id)\n  }\n": typeof types.WorkspaceFileDeleteDocument,
     "\n  query ActiveWorkspaceMembers($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.ActiveWorkspaceMembersDocument,
     "\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.CreateFormCustomFieldsDocument,
+    "\n  query FilterMember($id: ID!) {\n    item: workspaceMember(id: $id) {\n      id\n      name\n    }\n  }\n": typeof types.FilterMemberDocument,
+    "\n  query FilterProject($id: ID!) {\n    item: project(id: $id) {\n      id\n      name\n    }\n  }\n": typeof types.FilterProjectDocument,
+    "\n  query FilterIssueLabel($id: ID!) {\n    item: issueLabel(id: $id) {\n      id\n      name\n    }\n  }\n": typeof types.FilterIssueLabelDocument,
+    "\n  query FilterProjectLabel($id: ID!) {\n    item: projectLabel(id: $id) {\n      id\n      name\n    }\n  }\n": typeof types.FilterProjectLabelDocument,
+    "\n  query FilterCycle($id: ID!) {\n    item: cycle(id: $id) {\n      id\n      name\n      number\n      startDate\n    }\n  }\n": typeof types.FilterCycleDocument,
     "\n  query WorkspaceIssueLabels($after: String) {\n    labels: issueLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceIssueLabelsDocument,
     "\n  mutation IssueLabelCreate($input: IssueLabelCreateInput!) {\n    issueLabelCreate(input: $input) {\n      id\n    }\n  }\n": typeof types.IssueLabelCreateDocument,
     "\n  mutation IssueLabelUpdate($id: ID!, $input: IssueLabelUpdateInput!) {\n    issueLabelUpdate(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.IssueLabelUpdateDocument,
@@ -291,6 +296,11 @@ const documents: Documents = {
     "\n  mutation WorkspaceFileDelete($id: ID!) {\n    workspaceFileDelete(id: $id)\n  }\n": types.WorkspaceFileDeleteDocument,
     "\n  query ActiveWorkspaceMembers($after: String, $filter: WorkspaceMemberFilter) {\n    selectedWorkspace {\n      id\n      members(first: 30, after: $after, filter: $filter) {\n        edges {\n          node {\n            id\n            name\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": types.ActiveWorkspaceMembersDocument,
     "\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": types.CreateFormCustomFieldsDocument,
+    "\n  query FilterMember($id: ID!) {\n    item: workspaceMember(id: $id) {\n      id\n      name\n    }\n  }\n": types.FilterMemberDocument,
+    "\n  query FilterProject($id: ID!) {\n    item: project(id: $id) {\n      id\n      name\n    }\n  }\n": types.FilterProjectDocument,
+    "\n  query FilterIssueLabel($id: ID!) {\n    item: issueLabel(id: $id) {\n      id\n      name\n    }\n  }\n": types.FilterIssueLabelDocument,
+    "\n  query FilterProjectLabel($id: ID!) {\n    item: projectLabel(id: $id) {\n      id\n      name\n    }\n  }\n": types.FilterProjectLabelDocument,
+    "\n  query FilterCycle($id: ID!) {\n    item: cycle(id: $id) {\n      id\n      name\n      number\n      startDate\n    }\n  }\n": types.FilterCycleDocument,
     "\n  query WorkspaceIssueLabels($after: String) {\n    labels: issueLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": types.WorkspaceIssueLabelsDocument,
     "\n  mutation IssueLabelCreate($input: IssueLabelCreateInput!) {\n    issueLabelCreate(input: $input) {\n      id\n    }\n  }\n": types.IssueLabelCreateDocument,
     "\n  mutation IssueLabelUpdate($id: ID!, $input: IssueLabelUpdateInput!) {\n    issueLabelUpdate(id: $id, input: $input) {\n      id\n    }\n  }\n": types.IssueLabelUpdateDocument,
@@ -746,6 +756,26 @@ export function graphql(source: "\n  query ActiveWorkspaceMembers($after: String
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"): (typeof documents)["\n  query CreateFormCustomFields(\n    $ownerType: CustomFieldOwnerType!\n    $first: Int!\n    $after: String\n  ) {\n    customFieldDefinitions(\n      ownerType: $ownerType\n      first: $first\n      after: $after\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          type\n          validations\n          readRoles\n          writeRoles\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query FilterMember($id: ID!) {\n    item: workspaceMember(id: $id) {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  query FilterMember($id: ID!) {\n    item: workspaceMember(id: $id) {\n      id\n      name\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query FilterProject($id: ID!) {\n    item: project(id: $id) {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  query FilterProject($id: ID!) {\n    item: project(id: $id) {\n      id\n      name\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query FilterIssueLabel($id: ID!) {\n    item: issueLabel(id: $id) {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  query FilterIssueLabel($id: ID!) {\n    item: issueLabel(id: $id) {\n      id\n      name\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query FilterProjectLabel($id: ID!) {\n    item: projectLabel(id: $id) {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  query FilterProjectLabel($id: ID!) {\n    item: projectLabel(id: $id) {\n      id\n      name\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query FilterCycle($id: ID!) {\n    item: cycle(id: $id) {\n      id\n      name\n      number\n      startDate\n    }\n  }\n"): (typeof documents)["\n  query FilterCycle($id: ID!) {\n    item: cycle(id: $id) {\n      id\n      name\n      number\n      startDate\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

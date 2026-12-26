@@ -2,6 +2,10 @@ import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
+import { projectSearchSchema } from "@/schemas/project-search-schema.js";
+import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
+import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Link } from "@/components/link";
@@ -117,6 +121,10 @@ function ProjectDetails({
   const { t } = useTranslation("project");
   const today = useWorkspaceToday();
   const workspace = useSelectedWorkspaceContext();
+  const { search: backSearch } = useStoredResourceSearch({
+    key: [useAuthUserContext().id, workspace.id, "projects"],
+    searchSchema: projectSearchSchema,
+  });
   const ability = useAbility();
   const priority = usePriorityOptions();
   const [editing, setEditing] = useState(false);
@@ -162,18 +170,32 @@ function ProjectDetails({
 
   return (
     <Page
+      breadcrumbActions={[
+        {
+          label: t("title"),
+          render: (
+            <Link
+              to="/workspaces/$workspaceSlug/projects"
+              params={{ workspaceSlug: workspace.slug }}
+              search={backSearch}
+            />
+          ),
+        },
+      ]}
       title={project?.name ?? t("title")}
       description={project?.description ?? undefined}
+      primaryAction={
+        project &&
+        !project.archivedAt &&
+        !project.trashedAt &&
+        !editing &&
+        ability.can("update", "Project")
+          ? { label: t("edit_project"), onAction: () => setEditing(true) }
+          : undefined
+      }
     >
       <PageLayout>
         <PageLayoutSection>
-          <Link
-            className="text-sm underline"
-            to="/workspaces/$workspaceSlug/projects"
-            params={{ workspaceSlug: workspace.slug }}
-          >
-            {t("title")}
-          </Link>
           {loading && <p role="status">{t("loading")}</p>}
           {error && <p role="alert">{t("load_failed")}</p>}
           {!loading && !error && !project && <p>{t("not_found")}</p>}
@@ -255,22 +277,16 @@ function ProjectDetails({
               {!project.archivedAt &&
                 !project.trashedAt &&
                 ability.can("update", "Project") &&
-                (editing ? (
+                editing && (
                   <ProjectForm
                     project={project}
                     onCancel={() => setEditing(false)}
                     onSaved={async () => {
                       setEditing(false);
-                      await refetch();
+                      await refreshAfterMutation(refetch);
                     }}
                   />
-                ) : (
-                  <div>
-                    <Button variant="outline" onClick={() => setEditing(true)}>
-                      {t("edit_project")}
-                    </Button>
-                  </div>
-                ))}
+                )}
               {ability.can("read", "ProjectLabel") && (
                 <ProjectLabels
                   projectId={project.id}

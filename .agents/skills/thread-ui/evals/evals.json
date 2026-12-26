@@ -1,0 +1,92 @@
+{
+  "skill_name": "thread-ui",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们应用用了 Thread UI。成员页的邀请、查看邀请记录和返回工作区现在是三个散落的按钮，手机上挤不下。怎么改？",
+      "expected_output": "Compose a responsive Page header.",
+      "files": [],
+      "expectations": [
+        "Uses primaryAction for inviting and secondaryActions for invitation history.",
+        "Uses breadcrumbActions for the workspace and preserves link destinations in overflow.",
+        "Checks permission visibility and avoids inventing a PageAction export."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Thread UI 任务列表有搜索、状态、紧急程度和排序四套控件。翻到第二页切排序会空白，清空筛选又丢排序。怎么统一？",
+      "expected_output": "Drive list criteria through one DataFilter.",
+      "files": [],
+      "expectations": [
+        "Supplies sort options with field and direction and reads orderBy from the same controlled value.",
+        "Resets pagination on criteria changes and preserves order when clearing filters.",
+        "Verifies a page-two direction change and the resulting request."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Thread UI 联系人编辑页放进侧栏后，姓名两列挤在一起。多选角色提交后丢值，保存失败也清空了。",
+      "expected_output": "Compose a responsive form with controlled roles.",
+      "files": [],
+      "expectations": [
+        "Uses FormLayoutItem half spans under a real form.",
+        "Binds multiple Select through an array and onValueChange.",
+        "Retains draft values on failure and checks keyboard submission."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Thread UI 文件页确认删除后刷新失败，点重试又删了一次。帮我梳理交互。",
+      "expected_output": "Separate confirmation, deletion and read recovery.",
+      "files": [],
+      "expectations": [
+        "Awaits alertDialog and handles cancellation without a write.",
+        "Retries only the read after a committed deletion.",
+        "Distinguishes read errors from an empty result and verifies one write."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "我们的 Thread UI 迭代时间轴要加筛选，现有 DataFilter 对布尔值做过本地定制，要不要重装再换成表格？",
+      "expected_output": "Keep the timeline and inspect the installed filter.",
+      "files": [],
+      "expectations": [
+        "Reuses list controls without forcing a DataTable.",
+        "Checks local types and customizations before any update.",
+        "Checks both the checkbox editor and selected tag for false."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "在 xudongcc/thread-ui 仓库给所有使用者新增一个可安装的 hook，怎么让搜索和安装都能找到它？",
+      "expected_output": "Route to upstream maintenance.",
+      "files": [],
+      "expectations": [
+        "Selects thread-ui-maintainer when available.",
+        "Distinguishes registry discovery from a consumer-only change."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Thread UI 项目从分享链接打开列表，筛选标签只显示 ID，选项翻到第二页才有名字。如何修？",
+      "expected_output": "Restore the selected label without traversing the option list.",
+      "files": [],
+      "expectations": [
+        "Checks the installed resolveSelectedOptions contract.",
+        "Keeps the ID and resolves missing labels independently of option paging.",
+        "Verifies the collapsed tag after a reload."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Thread UI 审核列表轮询报错会清空正在写的备注，保存时按 Esc 又会关掉对话框。怎么处理？",
+      "expected_output": "Keep the draft through failed polling and pending submission.",
+      "files": [],
+      "expectations": [
+        "Preserves the editor during a poll failure.",
+        "Guards controlled dialog dismissal while saving, including Escape.",
+        "Checks that failed writes allow editing or dismissal again."
+      ]
+    }
+  ]
+}

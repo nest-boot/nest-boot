@@ -6,6 +6,11 @@ import { Button } from "@/components/thread-ui/button";
 import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import { useAbility } from "@/contexts/ability-context.js";
+import {
+  namedOption,
+  projectLabelOption,
+  useFilterOptions,
+} from "../../hooks/use-filter-options.js";
 
 import { workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
@@ -43,6 +48,7 @@ export function ProjectListFilters({
   );
   const [moreFailed, setMoreFailed] = useState(false);
   const labels = data?.labels;
+  const options = useFilterOptions();
   const next = labels?.pageInfo.hasNextPage ? labels.pageInfo.endCursor : null;
 
   async function loadMore(after: string) {
@@ -76,11 +82,11 @@ export function ProjectListFilters({
       field: "label_id",
       type: "select",
       label: t("issue:label"),
-      options:
-        labels?.edges.map(({ node }) => ({
-          value: node.id,
-          label: node.name,
-        })) ?? [],
+      ...options(
+        labels?.edges.map(({ node }) => node),
+        projectLabelOption,
+        namedOption,
+      ),
       operators: ["$in"],
     });
   return (

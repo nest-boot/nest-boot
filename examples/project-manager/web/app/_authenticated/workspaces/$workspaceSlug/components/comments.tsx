@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
@@ -91,6 +92,7 @@ function DiscussionPage({
     context,
   });
   const page = data?.source?.page;
+  const busy = removing || editing !== undefined || replying !== undefined;
   const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -107,11 +109,13 @@ function DiscussionPage({
     setRemoveFailed(false);
     try {
       await commentDelete({ variables: { id } });
-      const result = await refetch();
-      if (!result.data?.source?.page.edges.length) {
-        if (cursors.length > 1) setCursors(cursors.slice(0, -1));
-        else onEmpty?.();
-      }
+      await refreshAfterMutation(async () => {
+        const result = await refetch();
+        if (!result.data?.source?.page.edges.length) {
+          if (cursors.length > 1) setCursors(cursors.slice(0, -1));
+          else onEmpty?.();
+        }
+      });
     } catch {
       setRemoveFailed(true);
     }
@@ -153,10 +157,8 @@ function DiscussionPage({
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => {
-                            setEditing(undefined);
-                            setReplying(node.id);
-                          }}
+                          disabled={busy}
+                          onClick={() => setReplying(node.id)}
                         >
                           {t("reply")}
                         </Button>
@@ -165,10 +167,8 @@ function DiscussionPage({
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => {
-                            setReplying(undefined);
-                            setEditing(node.id);
-                          }}
+                          disabled={busy}
+                          onClick={() => setEditing(node.id)}
                         >
                           {t("common:action.edit")}
                         </Button>
@@ -179,7 +179,7 @@ function DiscussionPage({
                           <Button
                             size="sm"
                             variant="ghost"
-                            disabled={removing}
+                            disabled={busy}
                             onClick={() => void removeComment(node.id)}
                           >
                             {t("common:action.delete")}
@@ -195,7 +195,7 @@ function DiscussionPage({
                       onCancel={() => setEditing(undefined)}
                       onSaved={async () => {
                         setEditing(undefined);
-                        await refetch();
+                        await refreshAfterMutation(refetch);
                       }}
                     />
                   ) : (
@@ -214,21 +214,24 @@ function DiscussionPage({
                       onCancel={() => setReplying(undefined)}
                       onSaved={async () => {
                         setReplying(undefined);
-                        if (level === 3) {
-                          await refetch();
-                        } else if (open && node.hasChildren) {
-                          await client.refetchQueries({
-                            include: [docs.replies],
-                            onQueryUpdated: (query) =>
-                              query.variables.id === node.id
-                                ? query.refetch()
-                                : false,
-                          });
-                        } else {
+                        if (level < 3 && !open)
                           setExpanded((prev) => ({ ...prev, [node.id]: true }));
-                          if (!node.hasChildren) await refetch();
-                        }
-                        await onCreated?.();
+                        await refreshAfterMutation(async () => {
+                          if (level === 3) {
+                            await refetch();
+                          } else if (open && node.hasChildren) {
+                            await client.refetchQueries({
+                              include: [docs.replies],
+                              onQueryUpdated: (query) =>
+                                query.variables.id === node.id
+                                  ? query.refetch()
+                                  : false,
+                            });
+                          } else {
+                            if (!node.hasChildren) await refetch();
+                          }
+                          await onCreated?.();
+                        });
                       }}
                     />
                   )}
@@ -258,11 +261,13 @@ function DiscussionPage({
               );
             })}
           </ul>
-          <ConnectionNavigation
-            cursors={cursors}
-            setCursors={setCursors}
-            pageInfo={page.pageInfo}
-          />
+          {!busy && (
+            <ConnectionNavigation
+              cursors={cursors}
+              setCursors={setCursors}
+              pageInfo={page.pageInfo}
+            />
+          )}
         </>
       )}
       {!parentId && canPost && (
@@ -272,8 +277,10 @@ function DiscussionPage({
           ownerId={ownerId}
           onSaved={async () => {
             setRevision((previous) => previous + 1);
-            await refetch();
-            await onCreated?.();
+            await refreshAfterMutation(async () => {
+              await refetch();
+              await onCreated?.();
+            });
           }}
         />
       )}

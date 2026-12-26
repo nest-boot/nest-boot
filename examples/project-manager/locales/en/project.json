@@ -1,4 +1,6 @@
 {
+  "project_view": "Project view",
+  "active_projects": "Active projects",
   "start_date": "Start date",
   "target_date": "Target date",
   "result_count_one": "{{formatted}} project",
