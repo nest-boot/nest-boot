@@ -80,7 +80,7 @@ export function SubIssueCreator({
 
   return (
     <form
-      className="rounded-md border p-3"
+      className="border-b pb-3"
       onSubmit={(event) => {
         if (!fields.ready) {
           event.preventDefault();
@@ -107,7 +107,7 @@ export function SubIssueCreator({
         <FormLayout>
           <FormLayoutItem>
             <Input
-              label={t("sub_issue_title")}
+              label={t("sub_issue.field_title")}
               name="title"
               required
               maxLength={240}
@@ -116,7 +116,7 @@ export function SubIssueCreator({
           {statusOptions.length > 0 && (
             <FormLayoutItem>
               <Select<string>
-                label={t("status")}
+                label={t("common:field.status")}
                 name="statusId"
                 defaultValue={defaultStatusId}
                 items={statusOptions}
@@ -126,7 +126,7 @@ export function SubIssueCreator({
           <CustomFieldInputs fields={fields} />
           {failed && (
             <FormLayoutItem>
-              <p role="alert">{t("sub_issue_save_failed")}</p>
+              <p role="alert">{t("sub_issue.save_failed")}</p>
             </FormLayoutItem>
           )}
           <FormLayoutItem>

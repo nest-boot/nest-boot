@@ -1,63 +1,100 @@
 {
-  "dates": {
-    "today": "今天",
-    "set_today": "将{{field}}设为今天",
-    "overdue": "已逾期"
-  },
-  "preferences": {
-    "language": "语言",
-    "timezone": "时区"
-  },
   "action": {
-    "load_more": "加载更多",
     "cancel": "取消",
+    "clear_filters": "清除筛选",
+    "close": "关闭",
     "confirm": "确认",
     "create": "创建",
     "delete": "删除",
     "disable": "禁用",
     "edit": "编辑",
     "enable": "启用",
+    "load_more": "加载更多",
+    "more": "更多",
+    "retry": "重试",
     "save": "保存",
-    "saving": "保存中...",
-    "retry": "重试"
+    "saving": "保存中..."
   },
   "app": {
     "name": "Nest Boot"
   },
-  "navigation": {
-    "retry": "重试"
+  "breadcrumb": {
+    "label": "面包屑导航"
   },
-  "query": {
-    "invalid_input": "请检查搜索条件或筛选条件后再试。",
-    "loading": "正在加载…",
-    "failed": "无法加载请求的数据。"
+  "carousel": {
+    "label": "轮播图",
+    "next": "下一张",
+    "previous": "上一张",
+    "slide": "幻灯片"
   },
-  "overview": {
-    "title": "概览",
-    "workspace": "工作空间",
-    "failed": "无法加载概览。",
-    "view_api_keys": "查看 API 密钥"
+  "dates": {
+    "overdue": "已逾期",
+    "set_today": "将{{field}}设为今天",
+    "today": "今天"
   },
-  "validation": {
-    "max_length": "最多输入 {{max}} 个字符。"
+  "detail": {
+    "properties": "属性"
+  },
+  "field": {
+    "created_at": "创建时间",
+    "description": "描述",
+    "due_date": "截止日期",
+    "email": "邮箱",
+    "estimate": "故事点",
+    "expires_at": "过期时间",
+    "filename": "文件名",
+    "id": "ID",
+    "issue_number": "任务编号",
+    "last_used_at": "上次使用时间",
+    "name": "名称",
+    "person_name": "姓名",
+    "position": "手动排序",
+    "priority": "优先级",
+    "revoked_at": "撤销时间",
+    "role": "角色",
+    "start_date": "开始日期",
+    "status": "状态",
+    "updated_at": "更新时间"
   },
   "mutation": {
     "refresh_failed": "已保存成功，但未能加载最新数据。"
   },
-  "custom_fields": {
-    "load_failed": "无法加载自定义字段。",
-    "loading": "正在加载自定义字段…",
-    "yes": "是",
-    "no": "否",
-    "select": "请选择一个值",
-    "min": "每个数值必须大于或等于 {{min}}。",
-    "max": "每个数值必须小于或等于 {{max}}。",
-    "regex": "输入值须匹配 {{regex}}。",
-    "options": "请从列表中选择。",
-    "required": "请填写此必填字段。",
-    "invalid": "请输入此字段的有效值。",
-    "json": "请输入 JSON 值。",
-    "timestamps": "每行输入一个带时区的 ISO 日期时间。",
-    "lines": "每行输入一个值。"
+  "overview": {
+    "failed": "无法加载概览。",
+    "title": "概览",
+    "view_api_keys": "查看 API 密钥"
+  },
+  "pagination": {
+    "go_next": "转到下一页",
+    "go_previous": "转到上一页",
+    "label": "分页",
+    "more": "更多页面",
+    "next": "下一页",
+    "previous": "上一页"
+  },
+  "preferences": {
+    "language": "语言",
+    "timezone": "时区"
+  },
+  "priority": {
+    "high": "高",
+    "low": "低",
+    "medium": "中",
+    "none": "无优先级",
+    "urgent": "紧急"
+  },
+  "query": {
+    "failed": "无法加载请求的数据。",
+    "invalid_input": "请检查搜索条件或筛选条件后再试。",
+    "loading": "正在加载…"
+  },
+  "trash": {
+    "move": "移入回收站",
+    "title": "回收站"
+  },
+  "validation": {
+    "max_length": "最多输入 {{max}} 个字符。",
+    "name_required": "名称不能为空",
+    "email_invalid": "请输入有效的邮箱地址"
   }
 }

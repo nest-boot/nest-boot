@@ -110,7 +110,9 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await page.getByRole("button", { name: "New issue", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Image checklist");
-  await page.getByLabel("Insert image").setInputFiles(png);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Insert image" }).click();
+  await (await chooser).setFiles(png);
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
     /!\[checklist\.png\]\(<\/files\/.+\?token=.+>\)/,
   );
@@ -132,9 +134,9 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .filter({ has: page.getByRole("link", { name: png.name, exact: true }) });
   await expect(used).toContainText(/image\/png.*In use/);
   await page.getByRole("button", { name: "Upload file" }).click();
-  await page
-    .getByLabel("Select file")
-    .setInputFiles({ ...png, name: "unused.png" });
+  const upload = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Select file" }).click();
+  await (await upload).setFiles({ ...png, name: "unused.png" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const unused = page
     .getByRole("row")
@@ -217,11 +219,19 @@ test("submits a workspace file with the staged upload URL", async ({
       });
     } else await route.continue();
   });
-  await page.getByLabel("Select file").setInputFiles({
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Select file" }).click();
+  await (
+    await chooser
+  ).setFiles({
     name: "sample.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("sample"),
   });
+  await expect(page.getByText("sample.txt", { exact: true })).toBeVisible();
   const request = page.waitForRequest(
     (r) =>
       r.method() === "POST" &&
@@ -234,5 +244,7 @@ test("submits a workspace file with the staged upload URL", async ({
     filename: "sample.txt",
     alt: null,
   });
-  await expect(page.getByLabel("Select file")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Select file" })).toHaveCount(
+    0,
+  );
 });

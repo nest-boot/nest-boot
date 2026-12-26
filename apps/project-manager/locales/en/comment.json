@@ -1,0 +1,15 @@
+{
+  "author_unknown": "Workspace member",
+  "body": "Comment",
+  "delete_title": "Delete this comment?",
+  "empty": "No comments yet.",
+  "hide_replies": "Hide replies",
+  "load_failed": "Could not load comments.",
+  "post": "Post comment",
+  "post_reply": "Post reply",
+  "reply": "Reply",
+  "reply_body": "Reply text",
+  "save_failed": "Could not change the comment. Check your changes and try again.",
+  "show_replies": "Show replies",
+  "title": "Comments"
+}

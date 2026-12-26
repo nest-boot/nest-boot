@@ -105,7 +105,7 @@ export function TriageActions({
             type="submit"
             disabled={pending || !until || Date.parse(until) <= Date.now()}
           >
-            {t("save")}
+            {t("common:action.save")}
           </Button>
           <Button
             size="sm"
@@ -114,7 +114,7 @@ export function TriageActions({
             disabled={pending}
             onClick={() => setMode(null)}
           >
-            {t("cancel")}
+            {t("common:action.cancel")}
           </Button>
         </form>
       ) : (
@@ -158,7 +158,7 @@ export function TriageActions({
           </Button>
         </div>
       )}
-      {failed && <p role="alert">{t("issue_action_failed")}</p>}
+      {failed && <p role="alert">{t("action_failed")}</p>}
     </div>
   );
 }

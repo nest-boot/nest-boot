@@ -40,7 +40,9 @@ function getImport(context, element) {
     );
     if (!definition) return;
     const specifier = definition.node;
-    const source = definition.parent.source.value.replace(/^@web\//, "@/");
+    const source = definition.parent.source.value
+      .replace(/\.js$/, "")
+      .replace(/^@web\//, "@/");
     if (specifier.type === "ImportSpecifier" && tag.type === "JSXIdentifier") {
       return {
         source,
@@ -88,6 +90,8 @@ export default {
     type: "problem",
     schema: [],
     messages: {
+      nested:
+        "Use sibling Cards for independent content or sections within the existing Card.",
       section:
         "{{name}} must be a sibling of the other Card sections, not nested in {{parent}}.",
       header: "Place {{name}} inside CardHeader.",
@@ -110,6 +114,7 @@ export default {
         const { name, source } = imported;
         let messageId;
         if (source === cardSource) {
+          if (name === "Card") messageId = "nested";
           if (sections.has(name) && parent !== "Card") messageId = "section";
           if (headerParts.has(name) && parent !== "CardHeader")
             messageId = "header";

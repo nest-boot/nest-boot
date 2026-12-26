@@ -178,7 +178,7 @@ function SettingsForm({
                 changes.moveUnscheduledToBacklog = destination === "backlog";
               if (Object.keys(changes).length) {
                 await save({ variables: { input: changes } });
-                toast.add({ type: "success", title: t("saved") });
+                toast.add({ type: "success", title: t("settings.saved") });
                 await refreshAfterMutation(onSaved, { retryInPage: true });
               }
               close();
@@ -186,22 +186,24 @@ function SettingsForm({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{t("settings")}</DialogTitle>
+            <DialogTitle>{t("settings.title")}</DialogTitle>
             <DialogDescription>
               {initial
-                ? t("first_schedule_hint", { timezone: workspace.timezone })
-                : t("settings_hint", { timezone: workspace.timezone })}
+                ? t("settings.first_schedule_hint", {
+                    timezone: workspace.timezone,
+                  })
+                : t("settings.hint", { timezone: workspace.timezone })}
             </DialogDescription>
           </DialogHeader>
           {!initial && (
             <Toggle
-              label={t("scheduling")}
+              label={t("settings.scheduling")}
               hint={
                 enabled
                   ? settings.cyclesEnabled
-                    ? t("schedule_hint")
-                    : t("restart_hint")
-                  : t("off")
+                    ? t("settings.schedule_hint")
+                    : t("settings.restart_hint")
+                  : t("settings.off")
               }
               checked={enabled}
               disabled={disabled}
@@ -211,7 +213,7 @@ function SettingsForm({
           <FormLayout>
             <FormLayoutItem span="1/2">
               <Select<string>
-                label={t("weekday")}
+                label={t("settings.weekday")}
                 name="cycleStartDay"
                 items={weekdays}
                 defaultValue={String(settings.cycleStartDay)}
@@ -220,7 +222,7 @@ function SettingsForm({
             </FormLayoutItem>
             <FormLayoutItem span="1/2">
               <Input
-                label={t("weeks")}
+                label={t("settings.weeks")}
                 type="number"
                 name="cycleDuration"
                 min={1}
@@ -232,7 +234,7 @@ function SettingsForm({
             </FormLayoutItem>
             <FormLayoutItem span="1/2">
               <Input
-                label={t("cooldown")}
+                label={t("settings.cooldown")}
                 type="number"
                 name="cycleCooldownTime"
                 min={0}
@@ -244,7 +246,7 @@ function SettingsForm({
             </FormLayoutItem>
             <FormLayoutItem span="1/2">
               <Select<string>
-                label={t("ahead")}
+                label={t("settings.ahead")}
                 name="upcomingCycleCount"
                 defaultValue={String(settings.upcomingCycleCount)}
                 items={[1, 2, 3, 4, 6, 8, 10, 12, 15].map((count) => ({
@@ -256,25 +258,25 @@ function SettingsForm({
             </FormLayoutItem>
           </FormLayout>
           <div className="border-t pt-4">
-            <h3 className="font-semibold">{t("automations")}</h3>
+            <h3 className="font-semibold">{t("automation.title")}</h3>
             <div className="divide-y">
               <Toggle
-                label={t("started")}
-                hint={t("started_hint")}
+                label={t("automation.started")}
+                hint={t("automation.started_hint")}
                 checked={started && !locked}
                 disabled={disabled || locked}
                 onChange={setStarted}
               />
               <Toggle
-                label={t("completed")}
-                hint={t("completed_hint")}
+                label={t("automation.completed")}
+                hint={t("automation.completed_hint")}
                 checked={completed}
                 disabled={disabled}
                 onChange={setCompleted}
               />
               <Toggle
-                label={t("lock")}
-                hint={t("lock_hint")}
+                label={t("automation.lock")}
+                hint={t("automation.lock_hint")}
                 checked={locked}
                 disabled={disabled}
                 onChange={(checked) => {
@@ -285,26 +287,26 @@ function SettingsForm({
             </div>
             {enablingLock && (
               <RadioGroup
-                label={t("existing")}
+                label={t("automation.existing")}
                 value={destination}
                 disabled={disabled}
                 onValueChange={setDestination}
                 items={[
-                  { value: "keep", label: t("leave_existing") },
-                  { value: "schedule", label: t("assign_existing") },
-                  { value: "backlog", label: t("move_backlog") },
+                  { value: "keep", label: t("automation.leave_existing") },
+                  { value: "schedule", label: t("automation.assign_existing") },
+                  { value: "backlog", label: t("automation.move_backlog") },
                 ]}
               />
             )}
           </div>
           {failed && (
             <p role="alert" className="text-destructive">
-              {t("save_failed")}
+              {t("settings.save_failed")}
             </p>
           )}
           {disabling && (
             <p role="alert" className="text-destructive text-sm">
-              {t("disable_hint")}
+              {t("settings.disable_hint")}
             </p>
           )}
           <DialogFooter>
@@ -314,7 +316,7 @@ function SettingsForm({
               disabled={pending}
               onClick={close}
             >
-              {writable ? t("common:action.cancel") : t("close")}
+              {writable ? t("common:action.cancel") : t("common:action.close")}
             </Button>
             {writable && (
               <Button
@@ -323,9 +325,9 @@ function SettingsForm({
                 loading={pending}
               >
                 {initial
-                  ? t("enable")
+                  ? t("settings.enable")
                   : disabling
-                    ? t("disable")
+                    ? t("settings.disable")
                     : t("common:action.save")}
               </Button>
             )}

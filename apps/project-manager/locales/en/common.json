@@ -1,63 +1,100 @@
 {
-  "dates": {
-    "today": "Today",
-    "set_today": "Set {{field}} to today",
-    "overdue": "Overdue"
-  },
-  "preferences": {
-    "language": "Language",
-    "timezone": "Time zone"
-  },
   "action": {
-    "load_more": "Load more",
     "cancel": "Cancel",
+    "clear_filters": "Clear filters",
+    "close": "Close",
     "confirm": "Confirm",
     "create": "Create",
     "delete": "Delete",
     "disable": "Disable",
     "edit": "Edit",
     "enable": "Enable",
+    "load_more": "Load more",
+    "more": "More",
+    "retry": "Retry",
     "save": "Save",
-    "saving": "Saving...",
-    "retry": "Retry"
+    "saving": "Saving..."
   },
   "app": {
     "name": "Nest Boot"
   },
-  "navigation": {
-    "retry": "Retry"
+  "breadcrumb": {
+    "label": "Breadcrumb"
   },
-  "query": {
-    "invalid_input": "Check your search or filters and try again.",
-    "loading": "Loading…",
-    "failed": "Could not load the requested data."
+  "carousel": {
+    "label": "carousel",
+    "next": "Next slide",
+    "previous": "Previous slide",
+    "slide": "slide"
   },
-  "overview": {
-    "title": "Overview",
-    "workspace": "Workspace",
-    "failed": "Could not load overview.",
-    "view_api_keys": "View API keys"
+  "dates": {
+    "overdue": "Overdue",
+    "set_today": "Set {{field}} to today",
+    "today": "Today"
   },
-  "validation": {
-    "max_length": "Use at most {{max}} characters."
+  "detail": {
+    "properties": "Properties"
+  },
+  "field": {
+    "created_at": "Created at",
+    "description": "Description",
+    "due_date": "Due date",
+    "email": "Email",
+    "estimate": "Estimate",
+    "expires_at": "Expires",
+    "filename": "Filename",
+    "id": "ID",
+    "issue_number": "Issue number",
+    "last_used_at": "Last used",
+    "name": "Name",
+    "person_name": "Name",
+    "position": "Manual order",
+    "priority": "Priority",
+    "revoked_at": "Revoked at",
+    "role": "Role",
+    "start_date": "Start date",
+    "status": "Status",
+    "updated_at": "Updated at"
   },
   "mutation": {
     "refresh_failed": "Saved successfully, but the latest data could not be loaded."
   },
-  "custom_fields": {
-    "load_failed": "Could not load custom fields.",
-    "loading": "Loading custom fields…",
-    "yes": "Yes",
-    "no": "No",
-    "select": "Select a value",
-    "min": "Each number must be at least {{min}}.",
-    "max": "Each number must be at most {{max}}.",
-    "regex": "Enter a value matching {{regex}}.",
-    "options": "Select a listed option.",
-    "required": "Enter a value for this required field.",
-    "invalid": "Enter a valid value for this field.",
-    "json": "Enter a JSON value.",
-    "timestamps": "Enter one ISO date and time with a time zone per line.",
-    "lines": "Enter one value per line."
+  "overview": {
+    "failed": "Could not load overview.",
+    "title": "Overview",
+    "view_api_keys": "View API keys"
+  },
+  "pagination": {
+    "go_next": "Go to next page",
+    "go_previous": "Go to previous page",
+    "label": "Pagination",
+    "more": "More pages",
+    "next": "Next",
+    "previous": "Previous"
+  },
+  "preferences": {
+    "language": "Language",
+    "timezone": "Time zone"
+  },
+  "priority": {
+    "high": "High",
+    "low": "Low",
+    "medium": "Medium",
+    "none": "No priority",
+    "urgent": "Urgent"
+  },
+  "query": {
+    "failed": "Could not load the requested data.",
+    "invalid_input": "Check your search or filters and try again.",
+    "loading": "Loading…"
+  },
+  "trash": {
+    "move": "Move to trash",
+    "title": "Trash"
+  },
+  "validation": {
+    "max_length": "Use at most {{max}} characters.",
+    "name_required": "Name is required",
+    "email_invalid": "Enter a valid email address"
   }
 }

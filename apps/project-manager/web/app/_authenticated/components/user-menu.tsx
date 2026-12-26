@@ -80,15 +80,15 @@ export function UserMenu() {
           >
             <SidebarAccountMenuRadioItem value="light" closeOnClick>
               <Sun />
-              {t("sidebar:user.theme.light")}
+              {t("user:menu.theme.light")}
             </SidebarAccountMenuRadioItem>
             <SidebarAccountMenuRadioItem value="dark" closeOnClick>
               <Moon />
-              {t("sidebar:user.theme.dark")}
+              {t("user:menu.theme.dark")}
             </SidebarAccountMenuRadioItem>
             <SidebarAccountMenuRadioItem value="system" closeOnClick>
               <Monitor />
-              {t("sidebar:user.theme.system")}
+              {t("user:menu.theme.system")}
             </SidebarAccountMenuRadioItem>
           </SidebarAccountMenuRadioGroup>
         </SidebarAccountMenuSubContent>
@@ -105,7 +105,7 @@ export function UserMenu() {
             }}
           >
             <ShieldCheck />
-            {t("sidebar:admin.title")}
+            {t("admin:title")}
           </SidebarAccountMenuItem>
         </>
       ) : null}
@@ -118,7 +118,7 @@ export function UserMenu() {
         }}
       >
         <LogOut />
-        {t("sidebar:user.logout")}
+        {t("user:menu.logout")}
       </SidebarAccountMenuItem>
     </>
   );

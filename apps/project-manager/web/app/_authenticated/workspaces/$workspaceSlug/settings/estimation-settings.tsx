@@ -39,13 +39,13 @@ export function EstimationSettings() {
   const { t } = useTranslation("issue");
   const { settings, error, refetch } = useEstimation();
   const writable = useAbility().can("write", "Cycle");
-  if (error) return <p role="alert">{t("estimation_error")}</p>;
+  if (error) return <p role="alert">{t("estimate.error")}</p>;
   if (!settings) return null;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("estimation_settings")}</CardTitle>
-        <CardDescription>{t("estimation_hint")}</CardDescription>
+        <CardTitle>{t("estimate.settings")}</CardTitle>
+        <CardDescription>{t("estimate.hint")}</CardDescription>
       </CardHeader>
       <CardContent>
         <EstimationForm
@@ -102,7 +102,7 @@ function EstimationForm({
               },
             },
           });
-          toast.add({ type: "success", title: t("estimation_saved") });
+          toast.add({ type: "success", title: t("estimate.saved") });
           await refreshAfterMutation(refresh);
         })
       }
@@ -110,7 +110,7 @@ function EstimationForm({
       <FormLayout>
         <FormLayoutItem>
           <Select<IssueEstimationType>
-            label={t("estimation_scale")}
+            label={t("estimate.scale")}
             value={type}
             disabled={disabled}
             onValueChange={(value) => {
@@ -119,23 +119,23 @@ function EstimationForm({
             items={[
               {
                 value: IssueEstimationType.NOT_USED,
-                label: t("estimation_off"),
+                label: t("estimate.off"),
               },
               {
                 value: IssueEstimationType.LINEAR,
-                label: t("estimation_linear"),
+                label: t("estimate.linear"),
               },
               {
                 value: IssueEstimationType.FIBONACCI,
-                label: t("estimation_fibonacci"),
+                label: t("estimate.fibonacci"),
               },
               {
                 value: IssueEstimationType.EXPONENTIAL,
-                label: t("estimation_exponential"),
+                label: t("estimate.exponential"),
               },
               {
                 value: IssueEstimationType.T_SHIRT,
-                label: t("estimation_tshirt"),
+                label: t("estimate.tshirt"),
               },
             ]}
           />
@@ -144,7 +144,7 @@ function EstimationForm({
           <>
             <FormLayoutItem>
               <FieldLabel className="w-full justify-between">
-                {t("estimation_extended")}
+                {t("estimate.extended")}
                 <Switch
                   disabled={disabled}
                   checked={extended}
@@ -154,7 +154,7 @@ function EstimationForm({
             </FormLayoutItem>
             <FormLayoutItem>
               <FieldLabel className="w-full justify-between">
-                {t("estimation_zero")}
+                {t("estimate.zero")}
                 <Switch
                   disabled={disabled}
                   checked={zero}
@@ -164,7 +164,7 @@ function EstimationForm({
             </FormLayoutItem>
             <FormLayoutItem>
               <FieldLabel className="w-full justify-between">
-                {t("estimation_default")}
+                {t("estimate.default")}
                 <Switch
                   disabled={disabled}
                   checked={weight === 1}
@@ -175,7 +175,7 @@ function EstimationForm({
           </>
         )}
       </FormLayout>
-      {failed && <p role="alert">{t("estimation_error")}</p>}
+      {failed && <p role="alert">{t("estimate.error")}</p>}
       {writable && (
         <Button
           className="justify-self-start"
@@ -183,7 +183,7 @@ function EstimationForm({
           disabled={!dirty}
           loading={pending}
         >
-          {t("estimation_save")}
+          {t("estimate.save")}
         </Button>
       )}
     </form>

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { issueAction } from "./utils/issue-table.js";
 import { addListFilter } from "./utils/data-filter.js";
 
 import { registerUserByApi, signInAsE2eAdministrator } from "./utils/auth";
@@ -42,7 +43,7 @@ test("plans workspace cycles, assigns issues and filters the issue list", async 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const issue = page.getByRole("link", { name: "Review release notes" });
   await expect(issue).toBeVisible();
-  await page.getByRole("button", { name: "Edit #1" }).click();
+  await issueAction(page, 1, "Edit #1");
   const cycle = page.getByRole("combobox", { name: "Cycle", exact: true });
   for (const name of ["Backlog", "Todo"]) {
     await status.click();
@@ -254,9 +255,12 @@ test("configures the first schedule by weekday on a narrow screen", async ({
     true,
   );
   await dialog.getByRole("button", { name: "Enable cycles" }).click();
-  await expect(
-    page.getByRole("button", { name: /Cycle 1 Upcoming/ }),
-  ).toHaveCount(1);
+  const picker = page.getByRole("combobox", { name: "Cycle", exact: true });
+  await expect(picker).toContainText("Cycle 1");
+  await picker.click();
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("No active cycle")).toBeVisible();
   await page
     .getByRole("button", { name: "Cycle settings", exact: true })
     .click();
@@ -358,7 +362,9 @@ test("starts a future first cycle immediately", async ({ page }) => {
     .getByRole("dialog")
     .getByRole("button", { name: "Start cycle today" })
     .click();
-  await expect(page.getByText("Cycle 1 is in progress")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Cycle 1 Current/ }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("edits the first scheduled start to today", async ({ page }) => {
@@ -377,7 +383,9 @@ test("edits the first scheduled start to today", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Start date").fill(today);
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Cycle 1 is in progress")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Cycle 1 Current/ }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("preserves an explicit no-cycle choice when only the title changes", async ({
@@ -413,7 +421,7 @@ test("preserves an explicit no-cycle choice when only the title changes", async 
     headers,
   );
   await page.goto(`/workspaces/${workspace.slug}/issues`);
-  await page.getByRole("button", { name: "Edit #1" }).click();
+  await issueAction(page, 1, "Edit #1");
   await expect(
     page.getByRole("combobox", { name: "Cycle", exact: true }),
   ).toContainText("No cycle");
@@ -476,7 +484,7 @@ for (const enabled of [true, false])
         headers,
       );
     await page.goto(`/workspaces/${workspace.slug}/issues`);
-    await page.getByRole("button", { name: "Edit #1" }).click();
+    await issueAction(page, 1, "Edit #1");
     await page.getByRole("combobox", { name: "Status", exact: true }).click();
     await page.getByRole("option", { name: "Todo", exact: true }).click();
     const cycle = page.getByRole("combobox", { name: "Cycle", exact: true });
@@ -505,3 +513,31 @@ for (const enabled of [true, false])
       },
     });
   });
+
+test("Chinese capacity distinguishes task count from story points", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Cycle units");
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh"));
+  await page.goto(`/workspaces/${workspace.slug}/cycles`);
+  await page.getByLabel("每次迭代周数").fill("1");
+  await page.getByRole("button", { name: "启用迭代" }).click();
+  const next = page.getByRole("button", { name: /第 2 次迭代/ });
+  await next.click();
+  await expect(
+    page.getByText(/预计容量 · 5 个任务 · 每名活跃成员每周 5 个任务/),
+  ).toBeVisible();
+  await graphqlRequest(
+    page.request,
+    "mutation {workspaceSettingsUpdate(input:{issueEstimationType:FIBONACCI}){settings{issueEstimationType}}}",
+    {},
+    { "x-workspace": workspace.slug },
+  );
+  await page.reload();
+  await next.click();
+  await expect(
+    page.getByText(/预计容量 · 5 点 · 每名活跃成员每周 5 点/),
+  ).toBeVisible();
+  await expect(page.getByText(/未估算的任务按 1 点计算/)).toBeVisible();
+});

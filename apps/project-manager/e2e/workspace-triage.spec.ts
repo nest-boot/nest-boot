@@ -12,13 +12,16 @@ test("reviews inbound issues in the workspace triage inbox", async ({
   const base = `/workspaces/${workspace.slug}`;
   await page.goto(base);
   await page.getByRole("link", { name: "Triage", exact: true }).click();
-  await page.getByRole("button", { name: "Enable triage" }).click();
+  const section = page.locator(
+    '[data-slot="page-layout"] > [data-slot="page-layout-section"]',
+  );
+  await section.getByRole("button", { name: "Enable triage" }).click();
 
   async function submit(title: string) {
     await page.getByRole("button", { name: "New issue" }).click();
     await page.getByLabel("Title", { exact: true }).fill(title);
     await page.getByRole("button", { name: "Send to triage" }).click();
-    const item = page.getByRole("listitem").filter({ hasText: title });
+    const item = section.getByRole("row").filter({ hasText: title });
     await expect(item).toBeVisible();
     return item;
   }

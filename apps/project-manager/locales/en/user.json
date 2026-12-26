@@ -6,12 +6,6 @@
       "title": "Profile information",
       "description": "Your name is shown to other members in shared workspaces."
     },
-    "form": {
-      "name": {
-        "label": "Name",
-        "required": "Name is required"
-      }
-    },
     "toast": {
       "updated": "Profile updated",
       "update_failed": "Unable to update profile"
@@ -25,7 +19,6 @@
     "form": {
       "current_email": "Current email",
       "new_email": "New email",
-      "invalid": "Enter a valid email address",
       "submit": "Send verification email"
     },
     "changed": {
@@ -65,11 +58,9 @@
       "update_failed": "Unable to change password"
     },
     "sessions": {
-      "created": "Created {{date}}",
       "current": "Current session",
       "description": "Review browsers and devices signed in to your account.",
       "empty": "No active sessions were found.",
-      "expires": "Expires {{date}}",
       "loading": "Loading active sessions…",
       "revoke": "Sign out",
       "revoke_others": "Sign out other sessions",
@@ -80,7 +71,8 @@
         "others_revoked": "Other sessions signed out",
         "revoke_failed": "Unable to sign out the session",
         "revoked": "Session signed out"
-      }
+      },
+      "details": "{{ip}} · Created {{created}} · Expires {{expires}}"
     },
     "accounts": {
       "description": "Review credential and social identities linked to your account.",
@@ -114,31 +106,31 @@
       "description": "Review workspaces that have invited you to join.",
       "accept": "Accept",
       "reject": "Reject",
-      "table": {
-        "workspace": "Workspace",
-        "role": "Role",
-        "expires_at": "Expires"
-      },
       "toast": {
         "accepted": "Invitation accepted",
         "accept_failed": "Unable to accept the invitation",
         "rejected": "Invitation rejected",
         "reject_failed": "Unable to reject the invitation"
       }
-    },
-    "table": {
-      "name": "Name",
-      "created_at": "Created",
-      "updated_at": "Updated"
     }
   },
   "overview": {
     "description": "Welcome back, {{name}}. Here is an overview of your account.",
     "workspaces": "Workspaces you can access.",
     "api_keys": "API keys for your account.",
-    "sessions": "Active sessions",
     "security": "Review your sessions and account security.",
     "manage_security": "Manage security",
     "edit_profile": "Edit profile"
+  },
+  "menu": {
+    "open_overview": "Open personal overview: {{name}}",
+    "logout": "Log out",
+    "security": "Security",
+    "theme": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "title": "Personal"
   }
 }

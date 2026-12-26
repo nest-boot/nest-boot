@@ -7,7 +7,7 @@ Use this guide for changes under `apps/project-manager/`. The [repository guide]
 - **API** — Start in `src/app/<domain>/`. Follow the resolver through the service to the repository. See [Verification](README.md#verification) for domain imports, connection definitions and resolver ownership.
 - **Web** — Routes live in `web/app/`. Use [nest-boot-frontend](../../.agents/skills/nest-boot-frontend/SKILL.md) for TanStack Router, Apollo, permissions and edits. Use [thread-ui](../../.agents/skills/thread-ui/SKILL.md) for component composition. Check [installed UI conventions](web/README.md#ui-components) before updating registry files.
 - **Persistence** — Review [migration ownership](README.md#migration-ownership) and `src/database/migrations/` when changing entities. Check database changes with `pnpm nb database migration check` against the configured development database.
-- **Translations** — Update both `locales/en/` and `locales/zh/`. Messages are public and shared with the browser. Check [namespace loading](README.md#translations) for new server strings and run `pnpm i18next:status`.
+- **Translations** — Update both `locales/en/` and `locales/zh/`. Messages are public and shared with the browser. Check [namespace ownership, loading and Chinese terminology](README.md#translations) and run `pnpm i18next:check`.
 
 ## Trace a change across the API and client
 
@@ -15,7 +15,8 @@ Use this guide for changes under `apps/project-manager/`. The [repository guide]
 2. For workspace-scoped browser operations, reuse `workspaceRequest(workspace.slug)` where available. Carry the same scope through counts, filter option lookups, mutations and retries. Test with another workspace.
 3. Change the code-first GraphQL definition in `src/app/`. Start or reload Nest in development via `pnpm dev` to refresh `schema.gql`. Keep client operations resource-first, such as `ProjectUpdate`.
 4. Run `pnpm codegen` after changing the schema or adding, editing or deleting client operations. Review the generated diff in `web/gql/`. TanStack generates `web/routeTree.gen.ts` during development or build. Edit the source definitions and routes directly.
-5. On list screens, keep search, filters and sorting together in `DataFilter`. Use `Page` actions for page commands. Preserve drafts during background reads and retry only the read after a successful mutation. See [browser regressions](e2e/workspace-interactions.spec.ts).
+5. Use `Page` with one `PageLayout` and one or more `PageLayoutSection` children for business content, including single-card lists and setup screens. Check shared screens and forms before adding a grid. Use one [Card per independent work area](web/README.md#card-boundaries) and stack sibling Cards in the section.
+6. On list screens, keep search, filters and sorting together in `DataFilter`. Use `Page` actions for page commands. Preserve drafts during background reads and retry only the read after a successful mutation. See [browser regressions](e2e/workspace-interactions.spec.ts).
 
 ## Preserve local product decisions
 

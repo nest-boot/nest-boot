@@ -1,4 +1,23 @@
 {
+  "title": "Administration",
+  "users": {
+    "title": "Users",
+    "active": "Active",
+    "banned": "Banned",
+    "create": {
+      "action": "Create user",
+      "description": "Create an email-and-password user account.",
+      "failed": "Unable to create the user",
+      "password": "Temporary password",
+      "success": "User created",
+      "title": "Create user"
+    },
+    "description": "Search, review, and administer application users.",
+    "loading": "Loading users…",
+    "search": "Search name or email",
+    "unverified": "Unverified",
+    "verified": "Verified"
+  },
   "impersonation": {
     "active": "You are impersonating another user.",
     "failed": "Unable to impersonate this user",
@@ -61,31 +80,6 @@
     },
     "title": "User"
   },
-  "users": {
-    "active": "Active",
-    "banned": "Banned",
-    "create": {
-      "action": "Create user",
-      "description": "Create an email-and-password user account.",
-      "failed": "Unable to create the user",
-      "password": "Temporary password",
-      "success": "User created",
-      "title": "Create user"
-    },
-    "description": "Search, review, and administer application users.",
-    "loading": "Loading users…",
-    "search": "Search name or email",
-    "table": {
-      "created_at": "Created",
-      "email": "Email",
-      "email_status": "Email",
-      "name": "Name",
-      "status": "Status"
-    },
-    "title": "Users",
-    "unverified": "Unverified",
-    "verified": "Verified"
-  },
   "overview": {
     "description": "Manage users and their access to this application.",
     "users": "User accounts within your authorized scope.",
@@ -109,7 +103,6 @@
     "manage": "Manage system accounts",
     "manage_keys": "Manage API keys",
     "select_label": "System account",
-    "select_search": "Search system accounts",
     "select_empty": "No matching system accounts",
     "select_required": "Select an existing system account.",
     "auto_create": "Leave empty to create a system account with this key’s name and selected permissions."

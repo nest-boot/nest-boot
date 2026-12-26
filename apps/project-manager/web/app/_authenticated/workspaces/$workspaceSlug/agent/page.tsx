@@ -2,10 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Page } from "@/components/thread-ui/page";
-import {
-  PageLayout,
-  PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { WorkspaceConversations } from "./workspace-conversations";
 
@@ -27,18 +23,12 @@ function AgentPage() {
 
   return (
     <Page title={t("title")}>
-      <PageLayout>
-        <PageLayoutSection>
-          <WorkspaceConversations
-            key={workspace.id}
-            workspaceSlug={workspaceSlug}
-            conversationId={thread}
-            selectConversation={(id) =>
-              void navigate({ search: { thread: id } })
-            }
-          />
-        </PageLayoutSection>
-      </PageLayout>
+      <WorkspaceConversations
+        key={workspace.id}
+        workspaceSlug={workspaceSlug}
+        conversationId={thread}
+        selectConversation={(id) => void navigate({ search: { thread: id } })}
+      />
     </Page>
   );
 }

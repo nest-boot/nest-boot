@@ -123,9 +123,7 @@ describe("ApiKeyFormPage field authorization", () => {
     const { rerender } = render(editor({ ...apiKey, permissions: [read] }), {
       wrapper,
     });
-    const name = screen.getByLabelText<HTMLInputElement>(
-      apiKeyMessages.form.name.label,
-    );
+    const name = screen.getByLabelText<HTMLInputElement>(common.field.name);
     const readGrant = screen.getByRole("checkbox", { name: read });
     const updateGrant = screen.getByRole("checkbox", { name: update });
     const save = screen.getByRole<HTMLButtonElement>("button", {
@@ -213,8 +211,7 @@ describe("ApiKeyFormPage field authorization", () => {
       { wrapper },
     );
     expect(
-      screen.getByLabelText<HTMLInputElement>(apiKeyMessages.form.name.label)
-        .disabled,
+      screen.getByLabelText<HTMLInputElement>(common.field.name).disabled,
     ).toBe(true);
     expect(screen.queryByRole("button", { name: /Save$/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Delete$/ })).toBeNull();
@@ -236,7 +233,7 @@ describe("ApiKeyFormPage field authorization", () => {
       />,
       { wrapper },
     );
-    fireEvent.change(screen.getByLabelText(apiKeyMessages.form.name.label), {
+    fireEvent.change(screen.getByLabelText(common.field.name), {
       target: { value: "Renamed deployment" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Save$/ }));
@@ -272,8 +269,7 @@ describe("ApiKeyFormPage field authorization", () => {
       { wrapper },
     );
     expect(
-      screen.getByLabelText<HTMLInputElement>(apiKeyMessages.form.name.label)
-        .disabled,
+      screen.getByLabelText<HTMLInputElement>(common.field.name).disabled,
     ).toBe(true);
     expect(
       screen

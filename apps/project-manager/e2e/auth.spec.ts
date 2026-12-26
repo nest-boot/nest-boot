@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { completeEmailVerification, testPassword } from "./utils/auth";
+import {
+  accountMenuButton,
+  completeEmailVerification,
+  testPassword,
+} from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { waitForEmailUrl } from "./utils/mailpit";
 import { uniqueSeed } from "./utils/unique";
@@ -151,11 +155,7 @@ test.describe("email authentication", () => {
     await completeEmailVerification(page, email);
     await expect(page).toHaveURL(/\/user\/workspaces(?:\?.*)?$/);
 
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
     await expect(page).toHaveURL(/\/auth\/login(?:\?.*)?$/);
     await page
@@ -261,11 +261,7 @@ test.describe("email authentication", () => {
       }),
     ).toBeDisabled();
 
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
     await expect(page).toHaveURL(/\/auth\/login$/);
     await page.getByLabel("Email", { exact: true }).fill(email);
@@ -363,4 +359,17 @@ test.describe("email authentication", () => {
       .click();
     await expect(page).toHaveURL(/\/auth\/forgot-password$/);
   });
+});
+
+test("renders the entire sign-in agreement in Chinese with both links", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh"));
+  await page.goto("/auth/login");
+  const agreement = page.getByText(
+    "点击继续即表示您同意我们的服务条款和隐私政策。",
+    { exact: true },
+  );
+  await expect(agreement.getByRole("link", { name: "服务条款" })).toBeVisible();
+  await expect(agreement.getByRole("link", { name: "隐私政策" })).toBeVisible();
 });

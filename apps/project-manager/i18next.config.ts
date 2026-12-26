@@ -11,13 +11,11 @@ export default defineConfig({
       'src/**/*.ts',
       'web/{app,components,contexts,graphql,hooks,lib,schemas,utils}/**/*.{js,jsx,ts,tsx}',
     ],
+    ignore: ['**/*.spec.{ts,tsx}'],
     output: 'locales/{{language}}/{{namespace}}.json',
     defaultNS: 'common',
+    sort: false,
     preservePatterns: [
-      ...['name', 'email'].flatMap((field) => [
-        `workspace-member:details.form.${field}.label`,
-        `workspace-member:details.form.${field}.description`,
-      ]),
       ...Object.values(WorkspaceInvitationStatus)
         .filter((status) => status !== WorkspaceInvitationStatus.PENDING)
         .map((status) => `workspace:invite.error.status.${status}`),

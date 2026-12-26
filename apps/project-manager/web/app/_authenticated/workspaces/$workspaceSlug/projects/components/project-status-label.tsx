@@ -6,11 +6,11 @@ import type { ProjectStatusType } from "@/gql/graphql";
 export function useProjectStatusNames() {
   const { t } = useTranslation("project");
   const categories = {
-    BACKLOG: t("status_backlog"),
-    PLANNED: t("status_planned"),
-    STARTED: t("status_started"),
-    COMPLETED: t("status_completed"),
-    CANCELED: t("status_canceled"),
+    BACKLOG: t("status.backlog"),
+    PLANNED: t("status.planned"),
+    STARTED: t("status.started"),
+    COMPLETED: t("status.completed"),
+    CANCELED: t("status.canceled"),
   };
   const defaultNames = {
     BACKLOG: "Backlog",

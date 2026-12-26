@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
   FormLayout,
@@ -149,7 +150,7 @@ export function IssueEditor({
 
   return (
     <form
-      className="rounded-md border p-4"
+      className="max-w-2xl"
       onSubmit={(event) => {
         if (uploading || !fields.ready) {
           event.preventDefault();
@@ -184,163 +185,178 @@ export function IssueEditor({
         });
       }}
     >
-      <FieldSet disabled={pending}>
-        <FieldLegend>{issue ? `#${issue.number}` : t("new_issue")}</FieldLegend>
-        <FormLayout>
-          <FormLayoutItem>
-            <Input
-              label={t("issue_title")}
-              name="title"
-              required
-              maxLength={240}
-              defaultValue={issue?.title}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <MarkdownField
-              label={t("description")}
-              name="description"
-              initialValue={issue?.description ?? ""}
-              canUpload={ability.can("create", "WorkspaceFile")}
-              onUploading={setUploading}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem span="1/2">
-            <Select<string>
-              label={t("status")}
-              name="statusId"
-              disabled={pending}
-              value={statusId}
-              onValueChange={(id) => {
-                if (id) {
-                  setStatusSelected(true);
-                  setStatusId(id);
-                }
-              }}
-              items={statusOptions}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem span="1/2">
-            <Select<string>
-              label={priority.label}
-              name="priority"
-              disabled={pending}
-              defaultValue={String(issue?.priority ?? unsetPriority)}
-              items={priority.options}
-            />
-          </FormLayoutItem>
-          {ability.can("read", "WorkspaceMember") && (
-            <FormLayoutItem span="1/2">
-              <IssueAssigneeSelect
-                assignee={issue?.assignee}
-                onChange={setAssigneeId}
-              />
-            </FormLayoutItem>
-          )}
-          {estimation.enabled && (
-            <FormLayoutItem span="1/2">
-              <Select<string>
-                label={t("estimate")}
-                items={[
-                  { value: "none", label: t("no_estimate") },
-                  ...levels.map((value) => ({
-                    value: String(value),
-                    label: estimation.label(value),
-                  })),
-                ]}
-                value={estimate === null ? "none" : String(estimate)}
-                onValueChange={(value) => {
-                  if (value)
-                    setEstimate(value === "none" ? null : Number(value));
-                }}
-              />
-              {outsideScale && (
-                <p className="text-muted-foreground text-xs">
-                  {t("estimate_rescale")}
-                </p>
-              )}
-            </FormLayoutItem>
-          )}
-          <FormLayoutItem span="1/2">
-            <WorkspaceDateField
-              label={t("due_date")}
-              name="dueDate"
-              initialValue={issue?.dueDate}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Select<string>
-              label={t("project:field")}
-              value={projectId || "none"}
-              onValueChange={(value) =>
-                setProjectId(value === "none" ? "" : (value ?? ""))
-              }
-              disabled={pending || projects.loading}
-              items={projectOptions}
-            />
-            {(projects.error || projectLoadFailed) && (
-              <p role="alert">{t("project:load_failed")}</p>
-            )}
-            {projectPage?.pageInfo.hasNextPage &&
-              projectPage.pageInfo.endCursor && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={pending || projects.loading}
-                  onClick={() => {
-                    const after = projectPage.pageInfo.endCursor;
-                    if (after) void loadMoreProjects(after);
+      <Card>
+        <CardContent>
+          <FieldSet disabled={pending}>
+            <FieldLegend>{issue ? `#${issue.number}` : t("new")}</FieldLegend>
+            <FormLayout>
+              <FormLayoutItem>
+                <Input
+                  label={t("field.title")}
+                  name="title"
+                  required
+                  maxLength={240}
+                  defaultValue={issue?.title}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <MarkdownField
+                  label={t("common:field.description")}
+                  name="description"
+                  initialValue={issue?.description ?? ""}
+                  canUpload={ability.can("create", "WorkspaceFile")}
+                  onUploading={setUploading}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem span="1/2">
+                <Select<string>
+                  label={t("common:field.status")}
+                  name="statusId"
+                  disabled={pending}
+                  value={statusId}
+                  onValueChange={(id) => {
+                    if (id) {
+                      setStatusSelected(true);
+                      setStatusId(id);
+                    }
                   }}
-                >
-                  {t("project:load_more")}
-                </Button>
+                  items={statusOptions}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem span="1/2">
+                <Select<string>
+                  label={priority.label}
+                  name="priority"
+                  disabled={pending}
+                  defaultValue={String(issue?.priority ?? unsetPriority)}
+                  items={priority.options}
+                />
+              </FormLayoutItem>
+              {ability.can("read", "WorkspaceMember") && (
+                <FormLayoutItem span="1/2">
+                  <IssueAssigneeSelect
+                    assignee={issue?.assignee}
+                    onChange={setAssigneeId}
+                  />
+                </FormLayoutItem>
               )}
-          </FormLayoutItem>
-          {ability.can("read", "Cycle") && (
-            <FormLayoutItem>
-              <CycleSelect
-                status={statusType}
-                previousStatus={issue?.status.type}
-                current={issue?.cycle}
-                value={cycleId}
-                onChange={(id) => {
-                  if (
-                    id &&
-                    unstartedId &&
-                    (statusType === "BACKLOG" ||
-                      (!issue && !statusSelected && statusType === "TRIAGE"))
-                  ) {
-                    setStatusId(unstartedId);
+              {estimation.enabled && (
+                <FormLayoutItem span="1/2">
+                  <Select<string>
+                    label={t("common:field.estimate")}
+                    items={[
+                      { value: "none", label: estimation.label(null) },
+                      ...levels.map((value) => ({
+                        value: String(value),
+                        label: estimation.label(value),
+                      })),
+                    ]}
+                    value={estimate === null ? "none" : String(estimate)}
+                    onValueChange={(value) => {
+                      if (value)
+                        setEstimate(value === "none" ? null : Number(value));
+                    }}
+                  />
+                  {outsideScale && (
+                    <p className="text-muted-foreground text-xs">
+                      {t("estimate.rescale")}
+                    </p>
+                  )}
+                </FormLayoutItem>
+              )}
+              <FormLayoutItem span="1/2">
+                <WorkspaceDateField
+                  label={t("common:field.due_date")}
+                  name="dueDate"
+                  initialValue={issue?.dueDate}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Select<string>
+                  label={t("project:field")}
+                  value={projectId || "none"}
+                  onValueChange={(value) =>
+                    setProjectId(value === "none" ? "" : (value ?? ""))
                   }
-                  setCycleId(id);
-                }}
-                disabled={pending}
-              />
-            </FormLayoutItem>
-          )}
-          <FormLayoutItem>
-            <IssueParentSelect
-              currentIssueId={issue?.id}
-              parent={issue?.parent}
-              disabled={pending}
-              onChange={setParentId}
-            />
-          </FormLayoutItem>
-          {!issue && <CustomFieldInputs fields={fields} />}
-          <FormLayoutItem>
-            {estimation.error && <p role="alert">{t("estimation_error")}</p>}
+                  disabled={pending || projects.loading}
+                  items={projectOptions}
+                />
+                {(projects.error || projectLoadFailed) && (
+                  <p role="alert">{t("project:load_failed")}</p>
+                )}
+                {projectPage?.pageInfo.hasNextPage &&
+                  projectPage.pageInfo.endCursor && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={pending || projects.loading}
+                      onClick={() => {
+                        const after = projectPage.pageInfo.endCursor;
+                        if (after) void loadMoreProjects(after);
+                      }}
+                    >
+                      {t("project:load_more")}
+                    </Button>
+                  )}
+              </FormLayoutItem>
+              {ability.can("read", "Cycle") && (
+                <FormLayoutItem>
+                  <CycleSelect
+                    status={statusType}
+                    previousStatus={issue?.status.type}
+                    current={issue?.cycle}
+                    value={cycleId}
+                    onChange={(id) => {
+                      if (
+                        id &&
+                        unstartedId &&
+                        (statusType === "BACKLOG" ||
+                          (!issue &&
+                            !statusSelected &&
+                            statusType === "TRIAGE"))
+                      ) {
+                        setStatusId(unstartedId);
+                      }
+                      setCycleId(id);
+                    }}
+                    disabled={pending}
+                  />
+                </FormLayoutItem>
+              )}
+              <FormLayoutItem>
+                <IssueParentSelect
+                  currentIssueId={issue?.id}
+                  parent={issue?.parent}
+                  disabled={pending}
+                  onChange={setParentId}
+                />
+              </FormLayoutItem>
+              {!issue && <CustomFieldInputs fields={fields} />}
+            </FormLayout>
+            {estimation.error && <p role="alert">{t("estimate.error")}</p>}
             {failed && <p role="alert">{t("save_failed")}</p>}
-            <div className="flex gap-2">
-              <Button type="submit" disabled={uploading || !fields.ready}>
-                {t("save")}
-              </Button>
-              <Button type="button" variant="outline" onClick={onClose}>
-                {t("cancel")}
-              </Button>
-            </div>
-          </FormLayoutItem>
-        </FormLayout>
-      </FieldSet>
+          </FieldSet>
+        </CardContent>
+        <CardFooter>
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              loading={pending}
+              disabled={uploading || !fields.ready}
+            >
+              {t("common:action.save")}
+            </Button>
+            <Button
+              type="button"
+              disabled={pending}
+              variant="outline"
+              onClick={onClose}
+            >
+              {t("common:action.cancel")}
+            </Button>
+          </div>
+        </CardFooter>
+      </Card>
     </form>
   );
 }

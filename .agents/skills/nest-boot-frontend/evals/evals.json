@@ -32,6 +32,94 @@
         "Routes to thread-ui for component composition.",
         "Uses FormLayout and half-width FormLayoutItem without adding routing or Apollo."
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Project Manager 里的任务页、创建服务账号页和三个 API 密钥列表的路由文件里都搜不到 PageLayout。新增一个只有单张卡片的管理列表时，怎么统一布局又避免嵌套？",
+      "expected_output": "Use a single grid per business page and trace which shared component supplies it.",
+      "files": [],
+      "expectations": [
+        "Follows WorkspaceIssues and WorkspaceServiceAccountForm to the existing grids.",
+        "Locates the shared ApiKeysPage grid and gives the new single-card list one PageLayout with one PageLayoutSection.",
+        "Includes setup screens and avoids duplicate grids or changes to redirects and access-denied messages."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "项目管理的任务表要保留拖动和键盘排序，归档后只显示可用操作。启用故事点后项目名被右侧按钮遮住，手机上也看不全状态。怎么修并验证？",
+      "expected_output": "Preserve task rules while composing the table and its overflow menu.",
+      "files": [],
+      "expectations": [
+        "Scopes rowActions to permissions and the current view and reuses connectionPagination for forward cursors.",
+        "Limits reordering to permitted active manual order and shares beforeId or afterId mutations across drag and keyboard input.",
+        "Checks the inline status and action menu in phone list mode and project visibility with estimates and ordering enabled."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Project Manager 的任务表和三个 API 密钥列表在大屏上留白很宽，工作区状态设置表单却太长。切换手机和编辑模式时怎么保持布局稳定？",
+      "expected_output": "Apply the page width at the rendering component and keep controls usable across states.",
+      "files": [],
+      "expectations": [
+        "Chooses full for the task table and shared ApiKeysPage, compact for statuses and default for an ordinary detail.",
+        "Keeps the outer variant stable and limits the inline editor independently.",
+        "Checks actual desktop width with the sidebar and phone overflow without changing section spans to bypass the page cap."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "项目管理的任务详情、迭代、概览都想左右布局，权限会隐藏部分卡片，怎样改并验证？",
+      "expected_output": "Use the existing PageLayout grid in each rendered screen and test real permissions and reading order.",
+      "files": [],
+      "expectations": [
+        "Uses 2/3 then 1/3 for detail and properties, caps the cycle navigation width beside the work area, and keeps setup full width.",
+        "Uses halves for workspace overview cards and scopes counts and links to the current workspace and permissions.",
+        "Checks desktop geometry, sidebar-constrained stacking, phone order and overflow in Playwright."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "手机端有 20 个会话、16 个迭代和很多任务评论，选中后找不到内容。任务表还要保留操作菜单。",
+      "expected_output": "Preserve the selected work and drafts across responsive presentation changes.",
+      "files": [],
+      "expectations": [
+        "Uses a cycle selector and history sheet while keeping the work area mounted.",
+        "Prioritizes detail properties before comments and respects edit permissions.",
+        "Reuses DataTable list slots and tests mobile actions and desktop table recovery."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "project-manager 的任务列表、详情和新建表单有些在灰底上，有些套了两层 Card。请按现有组件统一，并检查手机布局。",
+      "expected_output": "Use the existing editor and detail components to own independent Cards.",
+      "files": [],
+      "expectations": [
+        "Groups the filter, results and pagination and makes IssueEditor a sibling without duplicating its Card.",
+        "Keeps inline changes, replies and mobile rows in the current Card and omits absent content.",
+        "Checks the rendered DOM across shared components and measures mobile reading order and spacing."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "project-manager 项目和任务详情的长名称在手机上挤占了操作区，只有查看权限的人也要读到完整名称。",
+      "expected_output": "Use the shared PageTitle disclosure for task and project titles.",
+      "files": [],
+      "expectations": [
+        "Passes one full string including the task number and removes wrapping spans without modifying list links.",
+        "Makes reading the full name independent of edit permissions and avoids a route-specific duplicate control.",
+        "Checks touch dismissal, renaming, resizing, visible actions and the full accessible name."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "任务编辑器显示“截止日期”，排序里却是“到期日”。项目列表的排序和侧栏标题也要统一，应该在哪里改？",
+      "expected_output": "Trace the app labels to their owners and verify language changes.",
+      "files": [],
+      "expectations": [
+        "Uses common:field.due_date in the editor and useListSort and retains direction labels in thread-ui.",
+        "Reuses the destination title in navigation and verifies route loading.",
+        "Checks both locales and the rendered sort and editor labels."
+      ]
     }
   ]
 }

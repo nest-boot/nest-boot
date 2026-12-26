@@ -1,6 +1,6 @@
 import { MockedProvider } from "@apollo/client/testing/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { MarkdownField } from "@/app/_authenticated/workspaces/$workspaceSlug/components/markdown-field";
 import { SelectedWorkspaceProvider } from "@/app/_authenticated/workspaces/$workspaceSlug/contexts/selected-workspace-context";
@@ -101,10 +101,16 @@ it.each(["en", "zh"] as const)(
     ));
     i18n.addResourceBundle(language, "file", copy);
     await i18n.changeLanguage(language);
-    await page.getByLabelText(copy.insert_image).upload(file);
+    const insert = page.getByRole("button", { name: copy.insert_image });
+    await expect.element(insert).toBeVisible();
+    const picker =
+      document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await expect.element(picker).not.toBeVisible();
+    await userEvent.upload(picker, file);
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(copy.import_accepted);
+    await expect.element(insert).toBeDisabled();
     await page.getByRole("button", { name: copy.check_status }).click();
     await expect
       .element(page.getByLabelText("Body"))

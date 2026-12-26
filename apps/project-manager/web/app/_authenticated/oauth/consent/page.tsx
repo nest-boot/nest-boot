@@ -2,6 +2,14 @@ import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.js";
 import { AuthPageShell } from "@/app/auth/components/auth-page-shell";
 import { LoginForm } from "@/app/auth/components/login-form";
 import { QueryLoading } from "@/components/query-feedback";
@@ -108,7 +116,7 @@ function ConsentPage() {
   if (window.top !== window.self || !query.has("sig") || !permissions.length) {
     return (
       <p role="alert" className="p-6">
-        {t("auth:oauthProvider.invalid")}
+        {t("auth:oauth_provider.invalid")}
       </p>
     );
   }
@@ -130,101 +138,119 @@ function ConsentPage() {
   }
 
   return (
-    <main className="bg-muted/40 grid h-full items-center overflow-auto p-4">
-      <section className="bg-background mx-auto w-full max-w-md space-y-5 rounded-xl border p-6 shadow-sm">
-        <h1 className="text-xl font-semibold">
-          {t("auth:oauthProvider.title")}
-        </h1>
-        <p className="text-muted-foreground text-sm">{currentUser.email}</p>
-        <dl className="bg-muted space-y-1 rounded-md p-3 text-sm">
-          <dt>{t("auth:oauthProvider.client")}</dt>
-          <dd className="font-mono break-all">{query.get("client_id")}</dd>
-          <dt className="pt-2">{t("auth:oauthProvider.callback")}</dt>
-          <dd className="font-mono break-all">{query.get("redirect_uri")}</dd>
-        </dl>
-        <Select<string>
-          label={t("auth:oauthProvider.workspace")}
-          placeholder={t("auth:oauthProvider.choose")}
-          disabled={pending}
-          value={workspace || null}
-          onValueChange={(value) => setWorkspace(value ?? "")}
-          items={
-            connection?.edges.map(({ node }) => ({
-              label: node.name + " (" + node.slug + ")",
-              value: node.id,
-            })) ?? []
-          }
-        />
-        {connection?.pageInfo.hasNextPage && (
-          <Button
-            variant="outline"
-            loading={loading}
-            onClick={() =>
-              fetchMore({
-                variables: { after: connection.pageInfo.endCursor },
-                updateQuery(previous, { fetchMoreResult }) {
-                  const next = fetchMoreResult.currentUser?.workspaces;
-                  if (!next || !previous.currentUser?.workspaces)
-                    return previous;
-                  return {
-                    ...previous,
-                    currentUser: {
-                      ...previous.currentUser,
-                      workspaces: {
-                        ...next,
-                        edges: [
-                          ...previous.currentUser.workspaces.edges,
-                          ...next.edges,
-                        ],
+    <main className="bg-canvas grid h-full items-center overflow-auto p-4">
+      <section className="mx-auto w-full max-w-md">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h1 className="text-xl font-semibold">
+                {t("auth:oauth_provider.title")}
+              </h1>
+            </CardTitle>
+            <CardDescription>{currentUser.email}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-5">
+              <dl className="bg-muted space-y-1 rounded-md p-3 text-sm">
+                <dt>{t("auth:oauth_provider.client")}</dt>
+                <dd className="font-mono break-all">
+                  {query.get("client_id")}
+                </dd>
+                <dt className="pt-2">{t("auth:oauth_provider.callback")}</dt>
+                <dd className="font-mono break-all">
+                  {query.get("redirect_uri")}
+                </dd>
+              </dl>
+              <Select<string>
+                label={t("auth:oauth_provider.workspace")}
+                placeholder={t("auth:oauth_provider.choose")}
+                disabled={pending}
+                value={workspace || null}
+                onValueChange={(value) => setWorkspace(value ?? "")}
+                items={
+                  connection?.edges.map(({ node }) => ({
+                    label: node.name + " (" + node.slug + ")",
+                    value: node.id,
+                  })) ?? []
+                }
+              />
+              {connection?.pageInfo.hasNextPage && (
+                <Button
+                  variant="outline"
+                  loading={loading}
+                  onClick={() =>
+                    fetchMore({
+                      variables: { after: connection.pageInfo.endCursor },
+                      updateQuery(previous, { fetchMoreResult }) {
+                        const next = fetchMoreResult.currentUser?.workspaces;
+                        if (!next || !previous.currentUser?.workspaces)
+                          return previous;
+                        return {
+                          ...previous,
+                          currentUser: {
+                            ...previous.currentUser,
+                            workspaces: {
+                              ...next,
+                              edges: [
+                                ...previous.currentUser.workspaces.edges,
+                                ...next.edges,
+                              ],
+                            },
+                          },
+                        };
                       },
-                    },
-                  };
-                },
-              })
-            }
-          >
-            {t("auth:oauthProvider.more")}
-          </Button>
-        )}
-        <CheckboxGroup
-          disabled={pending}
-          value={allowed.map(({ scope }) => scope)}
-          onValueChange={setSelected}
-          items={permissions.map(({ scope }) => ({
-            value: scope,
-            label:
-              scope === OAuthScope.OFFLINE_ACCESS
-                ? t("auth:oauthProvider.offline")
-                : t(getPermissionOption(scope).description),
-          }))}
-        />
-        <p className="text-muted-foreground text-sm">
-          {t("auth:oauthProvider.includedAccess")}
-        </p>
-        {(failed || error) && (
-          <p role="alert" className="text-destructive text-sm">
-            {t("auth:oauthProvider.invalid")}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="outline"
-            disabled={pending}
-            onClick={() => submit(false)}
-          >
-            {t("auth:oauthProvider.deny")}
-          </Button>
-          <Button
-            disabled={
-              pending ||
-              !workspace ||
-              !allowed.some(({ scope }) => scope !== OAuthScope.OFFLINE_ACCESS)
-            }
-            onClick={() => submit(true)}
-          >
-            {t("auth:oauthProvider.allow")}
-          </Button>
-        </div>
+                    })
+                  }
+                >
+                  {t("auth:oauth_provider.more")}
+                </Button>
+              )}
+              <CheckboxGroup
+                disabled={pending}
+                value={allowed.map(({ scope }) => scope)}
+                onValueChange={setSelected}
+                items={permissions.map(({ scope }) => ({
+                  value: scope,
+                  label:
+                    scope === OAuthScope.OFFLINE_ACCESS
+                      ? t("auth:oauth_provider.offline")
+                      : t(getPermissionOption(scope).description),
+                }))}
+              />
+              <p className="text-muted-foreground text-sm">
+                {t("auth:oauth_provider.included_access")}
+              </p>
+              {(failed || error) && (
+                <p role="alert" className="text-destructive text-sm">
+                  {t("auth:oauth_provider.invalid")}
+                </p>
+              )}
+            </div>
+          </CardContent>
+          <CardFooter>
+            <div className="flex w-full justify-end gap-2">
+              <Button
+                variant="outline"
+                disabled={pending}
+                onClick={() => submit(false)}
+              >
+                {t("auth:oauth_provider.deny")}
+              </Button>
+              <Button
+                disabled={
+                  pending ||
+                  !workspace ||
+                  !allowed.some(
+                    ({ scope }) => scope !== OAuthScope.OFFLINE_ACCESS,
+                  )
+                }
+                onClick={() => submit(true)}
+              >
+                {t("auth:oauth_provider.allow")}
+              </Button>
+            </div>
+          </CardFooter>
+        </Card>
       </section>
     </main>
   );

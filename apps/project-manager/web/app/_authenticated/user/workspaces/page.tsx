@@ -249,7 +249,7 @@ function UserWorkspacesComponent() {
   const filters: Array<DataFilterField> = useMemo(
     () => [
       {
-        label: t("user:workspaces.table.name"),
+        label: t("common:field.name"),
         field: "name",
         type: "input",
         maxLength: 255,
@@ -257,7 +257,7 @@ function UserWorkspacesComponent() {
         defaultOperator: "$eq",
       },
       {
-        label: t("user:workspaces.table.created_at"),
+        label: t("common:field.created_at"),
         field: "created_at",
         type: "date-picker",
         max: dayjs().toISOString(),
@@ -296,7 +296,8 @@ function UserWorkspacesComponent() {
                   empty={error ? false : loading ? <QueryLoading /> : undefined}
                   columns={invitationsColumnHelper.columns([
                     invitationsColumnHelper.column("workspace.name", {
-                      header: t("user:workspaces.invitations.table.workspace"),
+                      listSlot: "primary",
+                      header: t("workspace:title"),
                       render: (props, { row }) => (
                         <span {...props} className="font-medium">
                           {row.original.workspace.name}
@@ -304,7 +305,7 @@ function UserWorkspacesComponent() {
                       ),
                     }),
                     invitationsColumnHelper.column("roles", {
-                      header: t("user:workspaces.invitations.table.role"),
+                      header: t("common:field.role"),
                       render: (props, { row }) => (
                         <span {...props}>
                           {getRolesLabel(row.original.roles)}
@@ -312,7 +313,7 @@ function UserWorkspacesComponent() {
                       ),
                     }),
                     invitationsColumnHelper.column("expiresAt", {
-                      header: t("user:workspaces.invitations.table.expires_at"),
+                      header: t("common:field.expires_at"),
                       type: "datetime",
                     }),
                     invitationsColumnHelper.column("actions", {
@@ -406,7 +407,8 @@ function UserWorkspacesComponent() {
                   locale={i18n.resolvedLanguage}
                   columns={workspacesColumnHelper.columns([
                     workspacesColumnHelper.column("name", {
-                      header: t("user:workspaces.table.name"),
+                      listSlot: "primary",
+                      header: t("common:field.name"),
                       render: (props, { row }) => (
                         <Link
                           {...props}
@@ -420,11 +422,11 @@ function UserWorkspacesComponent() {
                       ),
                     }),
                     workspacesColumnHelper.column("createdAt", {
-                      header: t("user:workspaces.table.created_at"),
+                      header: t("common:field.created_at"),
                       type: "date",
                     }),
                     workspacesColumnHelper.column("updatedAt", {
-                      header: t("user:workspaces.table.updated_at"),
+                      header: t("common:field.updated_at"),
                       type: "date",
                     }),
                   ])}

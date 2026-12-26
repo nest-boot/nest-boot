@@ -2,7 +2,11 @@ import { expect, test } from "@playwright/test";
 import { clickPageAction } from "./utils/page-actions";
 import { getPermissionCheckbox } from "./utils/permissions";
 
-import { registerUser, registerUserByApi } from "./utils/auth";
+import {
+  accountMenuButton,
+  registerUser,
+  registerUserByApi,
+} from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { uniqueSeed } from "./utils/unique";
 import {
@@ -372,7 +376,7 @@ test.describe("API keys", () => {
 
     const { slug: workspaceSlug } = await createFirstWorkspace(
       page,
-      `API Key 工作空间 ${seed}`,
+      `API Key 工作区 ${seed}`,
     );
 
     await page
@@ -384,8 +388,8 @@ test.describe("API keys", () => {
     );
 
     await exerciseApiKeyLifecycle(page, {
-      name: `工作空间密钥 ${seed}`,
-      renamedName: `重命名工作空间密钥 ${seed}`,
+      name: `工作区密钥 ${seed}`,
+      renamedName: `重命名工作区密钥 ${seed}`,
     });
   });
 
@@ -397,12 +401,8 @@ test.describe("API keys", () => {
       name: "User API Key Owner",
     });
 
-    await createFirstWorkspace(page, `个人 Key 工作空间 ${seed}`);
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await createFirstWorkspace(page, `个人 Key 工作区 ${seed}`);
+    await accountMenuButton(page).click();
     await page
       .getByRole("menuitem", { name: /^Open personal overview:/ })
       .click();
@@ -596,9 +596,19 @@ async function exerciseApiKeyLifecycle(
       .click();
   }
 
-  const row = page.getByRole("row").filter({ hasText: names.name });
+  const entries = page
+    .getByRole("main")
+    .getByRole(scope === "USER" ? "listitem" : "row");
+  const row = entries.filter({ hasText: names.name });
   await expect(row).toBeVisible();
   await expect(row).toContainText(scope === "USER" ? "user_" : "ws_");
+  if (scope === "WORKSPACE") {
+    for (const name of ["Created at", "Last used"]) {
+      await expect(
+        page.getByRole("columnheader", { name, exact: true }),
+      ).toBeVisible();
+    }
+  }
 
   await expect(row.getByRole("button")).toHaveCount(0);
 
@@ -606,7 +616,9 @@ async function exerciseApiKeyLifecycle(
     .getByRole("link", { name: names.name, exact: true })
     .getAttribute("href");
   // A non-link cell opens the same detail route as the name link.
-  await row.getByRole("cell").nth(2).click();
+  if (scope === "USER")
+    await row.locator('[data-list-slot="labeled"]').first().click();
+  else await row.getByRole("cell").nth(2).click();
   await expect(page).toHaveURL(new URL(detailPath!, listUrl).href);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     names.name,
@@ -651,9 +663,7 @@ async function exerciseApiKeyLifecycle(
     .getByRole("link", { name: "API Keys", exact: true })
     .click();
 
-  const renamedRow = page
-    .getByRole("row")
-    .filter({ hasText: names.renamedName });
+  const renamedRow = entries.filter({ hasText: names.renamedName });
   await expect(renamedRow).toBeVisible();
 
   await renamedRow

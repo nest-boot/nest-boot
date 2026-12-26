@@ -43,23 +43,23 @@ export const UserSidebar: FC<ComponentProps<typeof AppSidebar>> = (props) => {
       link: linkOptions({ to: "/user", activeOptions: { exact: true } }),
     },
     {
-      title: t("sidebar:user.account"),
+      title: t("user:profile.title"),
       icon: CircleUserRound,
       link: linkOptions({ to: "/user/profile" }),
     },
     {
-      title: t("sidebar:user.api_keys"),
+      title: t("api-key:title"),
       icon: KeyRound,
       link: linkOptions({ to: "/user/api-keys" }),
       visible: ability.can("read", "UserApiKey"),
     },
     {
-      title: t("sidebar:user.security"),
+      title: t("user:menu.security"),
       icon: LockKeyhole,
       link: linkOptions({ to: "/user/security" }),
     },
     {
-      title: t("sidebar:user.workspaces"),
+      title: t("user:workspaces.title"),
       icon: Boxes,
       link: linkOptions({ to: "/user/workspaces" }),
     },
@@ -69,7 +69,7 @@ export const UserSidebar: FC<ComponentProps<typeof AppSidebar>> = (props) => {
     <AppSidebar {...props}>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>{t("sidebar:user.title")}</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("user:menu.title")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {items

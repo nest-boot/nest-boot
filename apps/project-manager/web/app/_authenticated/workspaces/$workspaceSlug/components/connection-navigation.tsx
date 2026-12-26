@@ -4,34 +4,43 @@ import type { Dispatch, SetStateAction } from "react";
 
 type Cursors = Array<string | null>;
 
-export function ConnectionNavigation({
-  cursors,
-  setCursors,
-  pageInfo,
-}: {
+type ConnectionProps = {
   cursors: Cursors;
   setCursors: Dispatch<SetStateAction<Cursors>>;
   pageInfo: { hasNextPage: boolean; endCursor?: string | null };
-}) {
-  const { t } = useTranslation("project");
-  const next = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+};
 
+export function connectionPagination({
+  cursors,
+  setCursors,
+  pageInfo,
+}: ConnectionProps) {
+  const next = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+  if (!next && cursors.length === 1) return undefined;
+  return {
+    hasPreviousPage: cursors.length > 1,
+    hasNextPage: !!next,
+    onPreviousPage: () => setCursors(cursors.slice(0, -1)),
+    onNextPage: () => {
+      if (next) setCursors([...cursors, next]);
+    },
+  };
+}
+
+export function ConnectionNavigation(props: ConnectionProps) {
+  const { t } = useTranslation("common");
+  const pagination = connectionPagination(props);
+  if (!pagination) return null;
   return (
     <div className="flex gap-2">
-      {cursors.length > 1 && (
-        <Button
-          variant="outline"
-          onClick={() => setCursors(cursors.slice(0, -1))}
-        >
-          {t("previous")}
+      {pagination.hasPreviousPage && (
+        <Button variant="outline" onClick={pagination.onPreviousPage}>
+          {t("pagination.previous")}
         </Button>
       )}
-      {next && (
-        <Button
-          variant="outline"
-          onClick={() => setCursors([...cursors, next])}
-        >
-          {t("next")}
+      {pagination.hasNextPage && (
+        <Button variant="outline" onClick={pagination.onNextPage}>
+          {t("pagination.next")}
         </Button>
       )}
     </div>

@@ -156,10 +156,9 @@ const buildDayPickerLocale = (
       labelYearDropdown: t("thread-ui:calendar.labels.yearDropdown"),
     },
     localize: {
-      ordinalNumber: (value, options) =>
+      ordinalNumber: (value) =>
         t("thread-ui:calendar.ordinalNumber", {
           number: Number(value),
-          unit: options?.unit,
         }),
       era: (value, options) =>
         getWidthValue(eras, Number(value), options?.width),

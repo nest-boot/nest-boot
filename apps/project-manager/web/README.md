@@ -28,6 +28,13 @@ See [nest-boot-frontend](../../../.agents/skills/nest-boot-frontend/SKILL.md) fo
 are checked into `web/components/ui` and `web/components/thread-ui`; Thread UI
 translations are in `locales/{en,zh}/thread-ui.json` under the [application root](../).
 
+Business pages use `Page` for the header, one `PageLayout` for the content grid
+and a `PageLayoutSection` per region. Even a single card goes in a full-width
+section. The three API key lists share [one layout](components/api-keys-page.tsx).
+Check shared forms and screens before adding a grid to a route. Dedicated
+authentication and invitation screens keep their own shells. Brief loading,
+error and permission messages can render directly inside `Page`.
+
 Use `toast.add({ type: "success", title: "..." })` from
 `@/components/thread-ui/toast` for notifications. `AppProvider` mounts the
 matching Base UI toaster. Keep `i18next` as a runtime dependency and
@@ -35,8 +42,16 @@ matching Base UI toaster. Keep `i18next` as a runtime dependency and
 
 Check a registry update in a disposable copy before overwriting local source.
 Preserve the text filter's `maxLength`, boolean labels and the exported
-`useStoredResourceSearch` hook. Run [the workspace interactions suite](../e2e/workspace-interactions.spec.ts)
-to check these flows alongside the affected feature tests.
+`useStoredResourceSearch` hook. Check [workspace interactions](../e2e/workspace-interactions.spec.ts)
+after updating filters. Preserve the localized shadcn accessibility labels.
+Follow the [namespace map and Chinese terminology](../README.md#translations).
+Sort labels in [useListSort](hooks/use-list-sort.ts) share `common:field.*`
+with the editor. Define each field alongside its directions. A member’s creation
+time is the date they joined, so the member list supplies its own label for
+`CREATED_AT` to match the filter and column. Thread UI supplies the direction labels. For tables, keep the local column helper split and verify
+row drop events, pinned actions and [task ordering](../e2e/issue-order.spec.ts).
+For layout changes, check [mobile navigation](../e2e/sidebar-layout.spec.ts)
+above the scrolling viewport and the workspace title passed to `LayoutContent`.
 
 Use Thread UI `Input` with native date and number types when a form relies on
 `FormData`, required fields or date bounds. Keep workspace dates in their
@@ -87,8 +102,82 @@ Keep card titles and descriptions in `CardHeader`, the body in `CardContent`,
 and submit buttons and standalone card actions in `CardFooter`. When a submit
 button is outside its form, connect it to the form's `id` with the native `form`
 attribute so validation, Enter-key submission, and loading states keep working.
-Use `Page variant="compact"` for form pages, with full-width `PageLayoutSection`
-elements so cards stay stacked within the compact page.
+
+### Card boundaries
+
+On the workspace canvas, place independent content in a shadcn `Card`.
+The theme supplies the surface in both color modes. Keep page headings,
+navigation and short loading or permission messages on the canvas. Check
+what shared children render before adding a wrapper.
+
+| Area                 | Card composition                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lists                | Put the view selector, `DataFilter`, result count, rows or empty state and pagination in one Card. Keep mobile rows and comments separated by dividers. |
+| Editors              | Place a standalone editor beside the list. Keep small inline changes such as assigning labels inside their existing Card.                               |
+| Details              | Group description, discussion, properties and related records by purpose. Render optional Cards only when their content exists.                         |
+| Cycles and assistant | Give the chooser and the selected content their own Cards. Keep the cycle report and its tasks together.                                                |
+
+`PageLayoutSection` spaces sibling Cards. When a narrow detail column
+uses `display: contents`, the grid supplies the gap. Verify this behavior in
+[page sections](../e2e/page-sections.spec.ts) and check the rendered surfaces
+in [card layout](../e2e/card-layout.spec.ts).
+
+### Long page titles
+
+Pass the full string to `Page.title`. For example, the [task detail page](./app/_authenticated/workspaces/$workspaceSlug/issues/$issueId/page.tsx)
+includes the task number and name in one string. The [project detail page](./app/_authenticated/workspaces/$workspaceSlug/projects/$projectId/page.tsx)
+passes the project name directly. Keep the title on one line so the back
+and edit controls remain available. Descriptions and task links can wrap.
+
+Thread UI measures the space left for the title after the actions. Hover,
+tap or press Enter or Space on a clipped heading to read the full title.
+Escape or an outside press dismisses the popover. The complete text stays
+accessible to screen readers. A title that fits has no extra button.
+A wrapping span or a string shortened by the route bypasses this behavior.
+
+When refreshing `@thread-ui/page`, check that `page-title.tsx` and the shadcn
+Popover are installed. Verify title edits, read-only pages, touch dismissal
+and resizing in [the compact workspace tests](../e2e/compact-workspace.spec.ts).
+
+### Page width and sections
+
+Choose the outer `Page` variant for the task. Keep it stable across viewport
+sizes, loading states and permission checks. Each `PageLayoutSection` spans
+the grid inside that width. A full section still respects the page limit.
+
+| Page variant              | Content width                             | Project Manager examples                                                                                              |
+| ------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `full`                    | Available space after sidebar and padding | Task list, cycles, triage, workspace members, files, all three API key lists and the administrator user list          |
+| `default` (omit the prop) | Up to 64rem                               | Overviews, projects, task and project details, system account list and personal workspace list                        |
+| `compact`                 | Up to 42rem                               | Workspace settings, profile, security, task and project labels and statuses, focused create, invite and account forms |
+
+Keep the task editor and triage form at a readable width within their wide lists.
+Use `FormLayout` for their fields. With the default theme, fractional page sections
+stack below 48rem of grid width, so a compact page keeps its sections stacked.
+Check [page widths](../e2e/sidebar-layout.spec.ts) with the sidebar visible on
+desktop and verify lists, row actions and pagination on a phone.
+
+### Arrange columns by task
+
+The page grid responds to available space after the sidebar and padding.
+Use direct `PageLayoutSection` children and keep drafts mounted during resize.
+
+| Screen                   | Wide grid                                             | Below 48rem of grid width                        |
+| ------------------------ | ----------------------------------------------------- | ------------------------------------------------ |
+| Task and project details | `2/3` work and comments, `1/3` properties and links   | Properties, content, related work, then comments |
+| Cycles                   | Navigation capped at 20rem beside the chart and tasks | Cycle selector above the selected report         |
+| Workspace assistant      | `1/3` conversations and `2/3` chat                    | History sheet beside the new conversation button |
+| Workspace overview       | Active cycle above two equal count cards              | Stack the progress and count cards               |
+
+Use `DetailLayout` on details and `Page.primaryAction` to open the existing editor.
+Hide editing when permissions or archival state prevent updates. Keep cycle setup
+full width. Personal and administrator overviews have three peer shortcuts.
+[Layout tests](../e2e/page-sections.spec.ts) check the sidebar transition.
+[Compact workspace tests](../e2e/compact-workspace.spec.ts) cover a full schedule,
+20 conversations, long discussions, attachments, draft preservation and editing.
+
+### Page actions
+
 Use the `Page` Props API: `title`, `description`, `breadcrumbActions`,
 `primaryAction`, `secondaryActions`, and `paginationActions`. Pass page bodies
 directly as children; Page renders its own header and content. Creation and
@@ -108,12 +197,13 @@ with the brand in `LayoutSidebarHeader`, `LayoutSidebarLogo`, and
 and `SidebarAccountMenu` in `SidebarFooter`. Desktop navigation collapses to an
 icon rail with tooltips. The collapsed header shows the logo and reveals its
 expand action on hover or keyboard focus. LayoutSidebarHeader supplies the
-translated desktop toggle; mobile navigation opens from Layout's floating trigger.
+translated desktop toggle. On mobile, `LayoutContent` keeps the navigation trigger
+above the scrolling viewport and shows the current workspace name when available.
 Menu destinations close the mobile drawer. Account identity and workspace rows
 use root props; only additional actions and language/theme submenus are children.
 Recent workspaces are loaded and displayed only within Workspace layouts.
 User and Admin menus retain the Manage workspaces action without querying the list.
-Translations use the `sidebarAccountMenu` namespace. The former Topbar components
+The component uses `thread-ui:sidebarAccountMenu.*`. The app uses `user:menu.*`, `workspace:switcher.*` and each destination’s own title. The former Topbar components
 are removed. LayoutContent's outer element is the main landmark; scroll restoration
 and scroll-to-top target its inner `[data-slot="layout-content-viewport"]`.
 
@@ -122,7 +212,12 @@ and sidebar, and returns to the workspace list with its saved search. Successful
 creation opens the new workspace Overview.
 
 API key lists use `DataFilter` and `DataTable`; rows and name links open details.
-Wide tables scroll horizontally inside DataTable's `ScrollArea`. Its scrollbar
+`DataTable` defaults to `variant="auto"`. A viewport below 48rem turns rows
+into list items. Use `listSlot: "primary"` for a title, `inline` for status,
+`secondary` for supporting text and `kicker` for a short identifier. The default
+`labeled` slot displays the header beside the value. Keep one column model,
+one request and one pagination state. Place sort controls in `DataFilter`.
+In a narrow panel on a wide screen, tables scroll horizontally inside DataTable's `ScrollArea`. Its scrollbar
 stays above pinned columns, while pagination and bulk actions stay outside the
 scrolling content. Do not add another overflow wrapper around the table.
 Define DataTable columns with `createDataTableColumnHelper<Row>()`,
@@ -156,12 +251,13 @@ expose permanent revocation on their detail page, and lists have no inline
 enable/disable or delete actions.
 
 The Overview pages are `/user`, `/admin`, and `/workspaces/$workspaceSlug`.
-They show live resource counts and authorized management links, using default
-Card sections inside PageLayout. Multi-card summaries use a plain grid wrapper
-for equal-height cards and aligned footer actions, without restyling Card.
-Counts preserve the server's lower-bound indicator, and failed queries expose
-a retry action. Workspace routes resolve the URL slug and send it in the `x-workspace` header.
-Overview queries use the resolved workspace ID for resource lookups.
+They show authorized links in individual `PageLayoutSection` elements. The
+workspace overview requests the active cycle's progress, projects in `STARTED`
+and open tasks excluding `COMPLETED`, `CANCELED` and `DUPLICATE`. Archived and
+trashed records stay excluded. Read permissions gate fields and shortcuts.
+The selected workspace slug travels in `x-workspace`. Counts
+preserve the server's lower-bound indicator. If the request fails, the links
+remain available alongside a retry action.
 Overview sidebar links use `activeOptions={{ exact: true }}`; resource links
 remain active on their detail routes. Workspace list rows, workspace switching,
 and successful workspace creation open the workspace Overview. The identity
@@ -359,8 +455,9 @@ Application JSX also rejects native form controls and tables in favor of the
 existing components, and uses Thread UI's form controls and buttons instead of
 importing their lower-level shadcn counterparts. The local `client-ui/card-structure`
 rule checks Card section nesting, title/description placement, form field
-placement, and explicit submit buttons. It understands import aliases,
-namespaces, render props, and nested cards; dialogs form a separate boundary.
+placement, and explicit submit buttons. It rejects nested Cards visible
+in the same JSX tree, including aliased imports and explicit `.js` paths.
+Portaled dialog content starts a separate boundary.
 Reusable components may return Card sections without a local Card wrapper.
 Inline list actions remain in `CardContent`; deciding whether an `onClick`
 action applies to a row or the whole card still requires review.

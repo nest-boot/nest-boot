@@ -1,6 +1,12 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
@@ -49,12 +55,18 @@ const commentDocuments = {
 };
 
 export function Comments(props: Discussion) {
-  const { t } = useTranslation("issue");
+  const { t } = useTranslation("comment");
   return (
-    <section className="space-y-3">
-      <h2 className="font-medium">{t("comments")}</h2>
-      <DiscussionPage {...props} level={1} />
-    </section>
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>{t("title")}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <DiscussionPage {...props} level={1} />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -65,7 +77,7 @@ function DiscussionPage({
   ...discussion
 }: Discussion & { level: number; parentId?: string; onEmpty?: () => void }) {
   const { subject, ownerId, writable, onCreated } = discussion;
-  const { t, i18n } = useTranslation(["issue", "common"]);
+  const { t, i18n } = useTranslation(["comment", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const member = useAuthWorkspaceMemberContext();
   const ability = useAbility();
@@ -100,7 +112,7 @@ function DiscussionPage({
 
   async function removeComment(id: string) {
     const confirmed = await alertDialog({
-      title: t("comment_delete_title"),
+      title: t("delete_title"),
       confirmText: t("common:action.delete"),
       cancelText: t("common:action.cancel"),
       variant: "destructive",
@@ -123,13 +135,13 @@ function DiscussionPage({
 
   return (
     <div className="space-y-3">
-      {loading && <p role="status">{t("loading")}</p>}
-      {error && <p role="alert">{t("comment_load_failed")}</p>}
-      {removeFailed && <p role="alert">{t("comment_save_failed")}</p>}
+      {loading && <p role="status">{t("common:query.loading")}</p>}
+      {error && <p role="alert">{t("load_failed")}</p>}
+      {removeFailed && <p role="alert">{t("save_failed")}</p>}
       {page && (
         <>
           {!parentId && page.edges.length === 0 && cursors.length === 1 && (
-            <p>{t("no_comments")}</p>
+            <p>{t("empty")}</p>
           )}
           <ul className="space-y-3">
             {page.edges.map(({ node }) => {
@@ -141,12 +153,12 @@ function DiscussionPage({
                   className={
                     parentId
                       ? "min-w-0 space-y-2 border-l-2 pl-3"
-                      : "min-w-0 space-y-2 rounded-md border p-3"
+                      : "min-w-0 space-y-2 border-b pb-3 last:border-0 last:pb-0"
                   }
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span>
-                      {node.createdBy?.name ?? t("comment_author_unknown")}
+                      {node.createdBy?.name ?? t("author_unknown")}
                       {" · "}
                       <time dateTime={node.createdAt}>
                         {dateFormat.format(new Date(node.createdAt))}
@@ -303,7 +315,7 @@ function CommentEditor({
   onSaved: () => Promise<void>;
   onCancel?: () => void;
 }) {
-  const { t } = useTranslation(["issue", "common"]);
+  const { t } = useTranslation(["comment", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const context = workspaceRequest(workspace.slug);
@@ -334,20 +346,20 @@ function CommentEditor({
       <FieldSet disabled={pending}>
         <MarkdownField
           name="body"
-          label={parentId ? t("reply_body") : t("comment_body")}
+          label={parentId ? t("reply_body") : t("body")}
           initialValue={comment?.body}
           required
           canUpload={ability.can("create", "WorkspaceFile")}
           onUploading={setUploading}
         />
-        {failed && <p role="alert">{t("comment_save_failed")}</p>}
+        {failed && <p role="alert">{t("save_failed")}</p>}
         <div className="flex gap-2">
           <Button type="submit" disabled={uploading}>
             {comment
               ? t("common:action.save")
               : parentId
                 ? t("post_reply")
-                : t("comment_post")}
+                : t("post")}
           </Button>
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel}>

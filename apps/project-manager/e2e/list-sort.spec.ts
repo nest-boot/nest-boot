@@ -24,7 +24,11 @@ for (const [path, operation] of [
     await page.goto(url);
     const keys = path.endsWith("api-keys");
     const field = keys ? "LAST_USED_AT" : "CREATED_AT";
-    const label = keys ? "Last used" : "Created at";
+    const label = keys
+      ? "Last used"
+      : path.endsWith("/members")
+        ? "Joined"
+        : "Created at";
     const sorted = page.waitForRequest((request) => {
       if (
         request.method() !== "POST" ||

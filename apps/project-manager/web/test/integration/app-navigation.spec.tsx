@@ -269,7 +269,7 @@ describe("UserSidebar, AdminSidebar, AppAccountMenu, and WorkspaceMenu integrati
     );
 
     const accountTrigger = page.getByRole("button", {
-      name: /^(Workspace and account:|工作空间与账号：)/,
+      name: /^(Workspace and account:|工作区与账号：)/,
     });
     await accountTrigger.click();
 

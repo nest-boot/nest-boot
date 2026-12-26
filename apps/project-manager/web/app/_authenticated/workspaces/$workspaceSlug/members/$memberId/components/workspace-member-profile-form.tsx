@@ -45,6 +45,16 @@ export function WorkspaceMemberProfileForm({
   const fields = isWorkspaceServiceAccount
     ? (["name"] as const)
     : (["name", "email"] as const);
+  const labels = {
+    name: isWorkspaceServiceAccount
+      ? t("common:field.name")
+      : t("common:field.person_name"),
+    email: t("common:field.email"),
+  };
+  const descriptions = {
+    name: t("workspace-member:details.form.name.description"),
+    email: t("workspace-member:details.form.email.description"),
+  };
   const [workspaceMemberUpdate] = useMutation(
     WORKSPACE_MEMBER_UPDATE_FROM_WORKSPACE_MEMBER_ROUTE,
   );
@@ -70,7 +80,7 @@ export function WorkspaceMemberProfileForm({
         name: z
           .string()
           .trim()
-          .min(1, t("user:profile.form.name.required"))
+          .min(1, t("common:validation.name_required"))
           .max(255, t("common:validation.max_length", { max: 255 })),
         email: z
           .string()
@@ -78,8 +88,8 @@ export function WorkspaceMemberProfileForm({
           .pipe(
             z
               .string()
-              .email(t("auth:form.email.invalid"))
-              .max(255, t("auth:form.email.invalid"))
+              .email(t("common:validation.email_invalid"))
+              .max(255, t("common:validation.email_invalid"))
               .or(z.literal("")),
           ),
       }),
@@ -137,13 +147,11 @@ export function WorkspaceMemberProfileForm({
                         onBlur={() => handleFieldBlur(field)}
                         error={getFormErrorMessage(field.state.meta.errors)}
                         id={`member-${name}`}
-                        label={t(`workspace-member:details.form.${name}.label`)}
+                        label={labels[name]}
                         description={
                           isWorkspaceServiceAccount
                             ? undefined
-                            : t(
-                                `workspace-member:details.form.${name}.description`,
-                              )
+                            : descriptions[name]
                         }
                         disabled={disabled}
                       />

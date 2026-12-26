@@ -3,7 +3,7 @@ import { registerUser } from "./utils/auth";
 import { uniqueSeed } from "./utils/unique";
 import { createWorkspaceByApi } from "./utils/workspace";
 
-test("wide tables scroll inside their cards and keep pagination visible", async ({
+test("mobile lists keep pagination visible and desktop tables scroll within narrow containers", async ({
   page,
 }) => {
   const seed = uniqueSeed("table-scroll");
@@ -72,14 +72,18 @@ test("wide tables scroll inside their cards and keep pagination visible", async 
   };
 
   await expect(page.getByText("No items found", { exact: true })).toBeVisible();
-  await scrollTable();
+  const list = page.locator('[data-slot="data-table-list"]');
+  await expect(list).toBeVisible();
+  await expect(next).toBeInViewport();
   const workspace = await createWorkspaceByApi(page, seed);
   await page.reload();
   await expect(
     page.getByRole("link", { name: seed, exact: true }),
   ).toBeVisible();
-  await scrollTable();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(next).toBeInViewport();
 
+  await page.setViewportSize({ width: 800, height: 800 });
   await page.goto(`/workspaces/${workspace.slug}/members`);
   await expect(
     page.getByRole("button", { name: "Open row actions", exact: true }),

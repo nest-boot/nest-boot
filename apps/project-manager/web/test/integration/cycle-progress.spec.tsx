@@ -32,3 +32,38 @@ it.each([true, false])(
     }
   },
 );
+
+it.each([
+  ["en", null, 1, "1 issue"],
+  ["en", null, 2, "2 issues"],
+  ["en", 0, 1.01, "1 point"],
+  ["en", 1, 1.5, "1.5 points"],
+  ["zh", null, 1, "1 个任务"],
+  ["zh", 0, 0, "0 点"],
+] as const)(
+  "reports %s capacity for default weight %s and capacity %s",
+  async (language, defaultIssueEstimate, capacity, expected) => {
+    const i18n = await ensureTestI18n(language);
+    await i18n.loadNamespaces("cycle");
+    const { container } = await render(
+      <CycleProgress
+        cycle={{
+          id: "future",
+          startDate: "2027-01-04",
+          endDate: "2027-01-10",
+          closedAt: null,
+          isActive: false,
+          isFuture: true,
+          progress: 0,
+          defaultIssueEstimate,
+          capacity,
+          capacityBasedOnMembers: false,
+          scope: 0,
+          completedScope: 0,
+          inProgressScope: 0,
+        }}
+      />,
+    );
+    expect(container.textContent).toContain("· " + expected + " ·");
+  },
+);

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { issueAction } from "./utils/issue-table.js";
 import { addListFilter } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
@@ -106,13 +107,13 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     .click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const issue = page
-    .getByRole("listitem")
+    .getByRole("row")
     .filter({ hasText: "Review release notes" });
   await expect(issue).toContainText("Ready for review");
   await expect(issue).toContainText(currentWorkspaceMember.name);
   await expect(issue.locator("time")).toHaveAttribute("datetime", "2027-03-14");
   await expect(issue.getByText("Overdue", { exact: true })).toBeVisible();
-  await issue.getByRole("button", { name: "Edit #1" }).click();
+  await issueAction(page, 1, "Edit #1");
   await expect(deadline).toHaveValue("2027-03-14");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const { issues } = await graphqlRequest<{
@@ -143,8 +144,14 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await page.reload();
 
   await addListFilter(page, "Label", "Release");
+  await expect(
+    page.getByRole("button", { name: "Label contains Release" }),
+  ).toBeVisible();
+  await expect(issue).toBeVisible();
   await page.getByLabel("Search issues").fill("no match");
   await page.getByLabel("Search issues").press("Enter");
+  // The row also disappears temporarily while the search is loading.
+  await expect(page.getByText("0 issues", { exact: true })).toBeVisible();
   await expect(issue).toHaveCount(0);
   await page.getByLabel("Search issues").fill("release notes");
   await page.getByLabel("Search issues").press("Enter");

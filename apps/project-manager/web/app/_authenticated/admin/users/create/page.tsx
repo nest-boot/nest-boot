@@ -72,13 +72,13 @@ function CreateUserPage() {
         name: z
           .string()
           .trim()
-          .min(1, t("auth:form.name.required"))
+          .min(1, t("common:validation.name_required"))
           .max(255, t("common:validation.max_length", { max: 255 })),
         email: z
           .string()
           .trim()
-          .email(t("auth:form.email.invalid"))
-          .max(255, t("auth:form.email.invalid")),
+          .email(t("common:validation.email_invalid"))
+          .max(255, t("common:validation.email_invalid")),
         password: passwordSchema,
       }),
     },
@@ -156,7 +156,7 @@ function CreateUserPage() {
                           }
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
-                          label={t("admin:users.table.name")}
+                          label={t("common:field.name")}
                           disabled={creating}
                         />
                       )}
@@ -174,7 +174,7 @@ function CreateUserPage() {
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
                           type="email"
-                          label={t("admin:users.table.email")}
+                          label={t("common:field.email")}
                           disabled={creating}
                         />
                       )}

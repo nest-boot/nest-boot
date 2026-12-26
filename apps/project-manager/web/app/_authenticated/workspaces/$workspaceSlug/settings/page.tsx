@@ -88,7 +88,7 @@ export const Route = createFileRoute(
   component: ScopedSettingsComponent,
   beforeLoad: () => {
     return {
-      title: t("workspace:title"),
+      title: t("workspace:settings.title"),
     };
   },
 });
@@ -147,7 +147,7 @@ function SettingsComponent() {
         name: z
           .string()
           .trim()
-          .min(1, t("workspace:settings.form.name.required"))
+          .min(1, t("workspace:form.name.required"))
           .max(255, t("common:validation.max_length", { max: 255 })),
         slug: createUrlIdentifierSchema(
           t("workspace:settings.form.slug.format"),
@@ -247,7 +247,7 @@ function SettingsComponent() {
   return (
     <Page
       variant="compact"
-      title={t("workspace:title")}
+      title={t("workspace:settings.title")}
       description={t("workspace:settings.description")}
     >
       <PageLayout>
@@ -274,10 +274,8 @@ function SettingsComponent() {
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
                           id="name"
-                          label={t("workspace:settings.form.name.label")}
-                          placeholder={t(
-                            "workspace:settings.form.name.placeholder",
-                          )}
+                          label={t("common:field.name")}
+                          placeholder={t("workspace:form.name.placeholder")}
                         />
                       )}
                     </form.Field>
@@ -372,10 +370,10 @@ function SettingsComponent() {
             <Card>
               <CardHeader>
                 <CardTitle>
-                  {t("workspace:settings.dangerZone.title")}
+                  {t("workspace:settings.danger_zone.title")}
                 </CardTitle>
                 <CardDescription>
-                  {t("workspace:settings.dangerZone.description")}
+                  {t("workspace:settings.danger_zone.description")}
                 </CardDescription>
               </CardHeader>
               <CardFooter>
@@ -385,9 +383,9 @@ function SettingsComponent() {
                   loading={deleting}
                   onClick={async () => {
                     const confirmed = await alertDialog({
-                      title: t("workspace:settings.dangerZone.title"),
+                      title: t("workspace:settings.danger_zone.title"),
                       description: t(
-                        "workspace:settings.dangerZone.description",
+                        "workspace:settings.danger_zone.description",
                       ),
                       variant: "destructive",
                       confirmText: t("action.delete"),
@@ -398,7 +396,7 @@ function SettingsComponent() {
                     }
                   }}
                 >
-                  {t("workspace:settings.dangerZone.deleteButton")}
+                  {t("workspace:settings.danger_zone.delete_button")}
                 </Button>
               </CardFooter>
             </Card>

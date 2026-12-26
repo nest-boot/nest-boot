@@ -34,7 +34,7 @@ export function ConversationChat({
           variant="outline"
           onClick={() => void refetch().catch(() => undefined)}
         >
-          {t("retry")}
+          {t("common:action.retry")}
         </Button>
       </div>
     );

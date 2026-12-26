@@ -5,12 +5,16 @@ description: Build or review React frontends for Nest Boot apps based on Project
 
 # Nest Boot frontends
 
-Start with a user action and the nearest working screen in the target app. Trace the route, variables, workspace, permission and visible result. For a GraphQL change, trace the server field through the generated client to the screen. For a translation, check the loaded namespace and supported locales. Check installed component exports and generated GraphQL types. The [Project Manager client](https://github.com/nest-boot/nest-boot/tree/main/apps/project-manager/web) illustrates these choices. Adapt paths, provider names and API capabilities to the consuming project.
+Start with a user action and the nearest working screen in the target app. Trace the route, variables, workspace, permission and visible result. For a GraphQL change, trace the server field through the generated client to the screen. For translations, check the [namespace map and Chinese terminology](https://github.com/nest-boot/nest-boot/tree/main/apps/project-manager#translations) and the app’s supported locales. Check installed component exports and generated GraphQL types. The [Project Manager client](https://github.com/nest-boot/nest-boot/tree/main/apps/project-manager/web) illustrates these choices. Adapt paths, provider names and API capabilities to the consuming project.
 
-- [Lists and details](references/lists.md) covers controlled filters, paginated options, cursor changes, views and return links.
+- [Lists and details](references/lists.md) covers page widths and sections, controlled filters, table actions, manual ordering, cursor changes and return links.
 - [Forms and writes](references/writes.md) covers permissions, polling during edits, pending dialogs, uploads and recovery after a successful write.
 
 For component selection, slots or shadcn installation, use the companion [thread-ui skill](https://github.com/xudongcc/thread-ui/tree/main/.agents/skills/thread-ui) when available. It can be installed separately. For a change to server connection fields or authorization, follow the app's GraphQL and auth guidance as well.
+
+In Project Manager, compose each business page with `Page`, one `PageLayout` and one or more `PageLayoutSection` children, including single-card lists. Check the rendered component tree before adding a layout. Shared forms and screens may already provide it.
+
+Share the same field label across editors, filters and sorting. In Project Manager, `common:field.estimate` labels the story point field and `issue:estimate.points` formats its numeric value. Use the destination title for navigation and keep application keys outside `thread-ui`. Verify the nearest layout loads the namespace before route metadata reads it.
 
 ## Check the integration
 

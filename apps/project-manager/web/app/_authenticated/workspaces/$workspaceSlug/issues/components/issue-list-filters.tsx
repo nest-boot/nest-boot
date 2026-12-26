@@ -106,7 +106,7 @@ export function IssueListFilters({
   onChange: (value: DataFilterValue) => void;
   loading: boolean;
 }) {
-  const { t } = useTranslation(["issue", "project", "cycle"]);
+  const { t } = useTranslation(["issue", "project", "cycle", "label"]);
   const cycles = useCycleOptions();
   const options = useFilterOptions();
   const priority = usePriorityOptions();
@@ -220,7 +220,7 @@ export function IssueListFilters({
   }
 
   const fields = [
-    select("status_id", t("status"), { options: statusOptions }),
+    select("status_id", t("common:field.status"), { options: statusOptions }),
     select("priority", priority.label, {
       options: priority.options.filter(
         (option) => option.value !== unsetPriority,
@@ -263,7 +263,7 @@ export function IssueListFilters({
     fields.push(
       select(
         "label_id",
-        t("label"),
+        t("label:field"),
         options(
           labelsPage?.edges.map(({ node }) => node),
           issueLabelOption,
@@ -280,8 +280,8 @@ export function IssueListFilters({
         value={value}
         onChange={onChange}
         search={{
-          "aria-label": t("search_issues"),
-          placeholder: t("search_issues"),
+          "aria-label": t("list.search"),
+          placeholder: t("list.search"),
           maxLength: 240,
         }}
       />
@@ -294,7 +294,7 @@ export function IssueListFilters({
               onChange({ ...value, query: "", filter: {} });
             }}
           >
-            {t("clear_filters")}
+            {t("common:action.clear_filters")}
           </Button>
         )}
         {nextMembersCursor && (
@@ -314,7 +314,7 @@ export function IssueListFilters({
             disabled={projectsQueryResult.loading}
             onClick={() => void loadMoreProjects(nextProjectsCursor)}
           >
-            {t("load_more_projects")}
+            {t("project:load_more")}
           </Button>
         )}
         {nextLabelsCursor && (
@@ -324,7 +324,7 @@ export function IssueListFilters({
             disabled={issueLabelsQueryResult.loading}
             onClick={() => void loadMoreLabels(nextLabelsCursor)}
           >
-            {t("load_more_labels")}
+            {t("label:load_more")}
           </Button>
         )}
         {cycles.controls}
@@ -333,10 +333,10 @@ export function IssueListFilters({
         <p role="alert">{t("assignees_load_failed")}</p>
       )}
       {(projectsLoadFailed || projectsQueryResult.error) && (
-        <p role="alert">{t("projects_load_failed")}</p>
+        <p role="alert">{t("project:load_failed")}</p>
       )}
       {(labelsLoadFailed || issueLabelsQueryResult.error) && (
-        <p role="alert">{t("labels_load_failed")}</p>
+        <p role="alert">{t("label:load_failed")}</p>
       )}
     </div>
   );

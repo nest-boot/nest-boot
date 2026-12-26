@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { registerUserByApi, signInAsE2eAdministrator } from "./utils/auth";
+import {
+  accountMenuButton,
+  registerUserByApi,
+  signInAsE2eAdministrator,
+} from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { uniqueSeed } from "./utils/unique";
 import {
@@ -52,11 +56,7 @@ test("admin overview is the menu destination and uses exact sidebar matching", a
 }) => {
   await signInAsE2eAdministrator(page);
   await page.goto("/user");
-  await page
-    .getByRole("button", {
-      name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-    })
-    .click();
+  await accountMenuButton(page).click();
   await page
     .getByRole("menuitem", { name: "Administration", exact: true })
     .click();
@@ -98,25 +98,44 @@ test("workspace overviews switch workspaces and respect read permissions", async
       { id: memberId, input: { permissions: [] } },
       { "x-workspace": first.id },
     );
+    const { selectedWorkspace } = await graphqlRequest<{
+      selectedWorkspace: {
+        projectStatuses: {
+          edges: Array<{ node: { id: string; type: string } }>;
+        };
+      };
+    }>(
+      page.request,
+      "query{selectedWorkspace{projectStatuses(first:20){edges{node{id type}}}}}",
+      {},
+      { "x-workspace": first.slug },
+    );
+    const started = selectedWorkspace.projectStatuses.edges.find(
+      ({ node }) => node.type === "STARTED",
+    )!.node;
+    await graphqlRequest(
+      page.request,
+      'mutation($status:ID!) { projectCreate(input:{name:"Only in first",statusId:$status}) { id } }',
+      { status: started.id },
+      { "x-workspace": first.slug },
+    );
     await page.goto("/user/workspaces");
     await page.getByRole("link", { name: first.name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${first.slug}$`));
     await expect(sidebarOverview(page)).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("1 project", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(sidebarOverview(page)).not.toHaveAttribute(
       "aria-current",
       "page",
     );
     await expect(page.locator('[data-slot="page-pagination"]')).toHaveCount(0);
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page
       .getByRole("menuitemradio", { name: second.name, exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${second.slug}$`));
+    await expect(page.getByText("0 projects", { exact: true })).toBeVisible();
     await memberPage.goto(`/workspaces/${first.slug}`);
     await expect(
       memberPage.getByRole("heading", { name: "Overview", exact: true }),
@@ -127,6 +146,9 @@ test("workspace overviews switch workspaces and respect read permissions", async
     await expect(
       memberPage.getByRole("link", { name: "Manage members", exact: true }),
     ).toBeVisible();
+    await expect(
+      memberPage.getByRole("link", { name: /^View (issues|projects)$/ }),
+    ).toHaveCount(2);
     await expect(memberPage.getByRole("alert")).toHaveCount(0);
     await expect(
       memberPage.getByRole("link", { name: "Settings", exact: true }),
@@ -134,4 +156,43 @@ test("workspace overviews switch workspaces and respect read permissions", async
   } finally {
     await context.close();
   }
+});
+
+test("workspace count errors preserve navigation and retry displays lower bounds", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Count retry");
+  let failed = false;
+  await page.route("**/api/graphql", async (route) => {
+    if (
+      route.request().postDataJSON().operationName !== "WorkspaceOverviewCounts"
+    )
+      return route.continue();
+    if (!failed) {
+      failed = true;
+      return route.fulfill({ json: { errors: [{ message: "Offline" }] } });
+    }
+    return route.fulfill({
+      json: {
+        data: {
+          currentWorkspace: { id: workspace.id, activeCycle: null },
+          projectsCount: { count: 500, precision: "AT_LEAST" },
+          issuesCount: { count: 0, precision: "EXACT" },
+        },
+      },
+    });
+  });
+  await page.goto(`/workspaces/${workspace.slug}`);
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not load overview",
+  );
+  await expect(page.getByRole("link", { name: "View issues" })).toHaveAttribute(
+    "href",
+    `/workspaces/${workspace.slug}/issues`,
+  );
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByText("At least 500 projects")).toBeVisible();
+  await expect(page.getByText("0 issues", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

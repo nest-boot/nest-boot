@@ -375,15 +375,12 @@ function UserSecurityComponent() {
                             )}
                           </div>
                           <p className="text-muted-foreground text-xs">
-                            {session.ipAddress ??
-                              t("user:security.sessions.unknown_ip")}
-                            {" · "}
-                            {t("user:security.sessions.created", {
-                              date: formatSessionDate(session.createdAt),
-                            })}
-                            {" · "}
-                            {t("user:security.sessions.expires", {
-                              date: formatSessionDate(session.expiresAt),
+                            {t("user:security.sessions.details", {
+                              ip:
+                                session.ipAddress ??
+                                t("user:security.sessions.unknown_ip"),
+                              created: formatSessionDate(session.createdAt),
+                              expires: formatSessionDate(session.expiresAt),
                             })}
                           </p>
                         </div>
@@ -478,7 +475,7 @@ function createChangePasswordSchema(passwordSchema: z.ZodType<string, string>) {
       revokeOtherSessions: z.boolean(),
     })
     .refine((value) => value.newPassword === value.confirmPassword, {
-      message: t("auth:passwordReset.passwordMismatch"),
+      message: t("auth:password_reset.password_mismatch"),
       path: ["confirmPassword"],
     });
 }

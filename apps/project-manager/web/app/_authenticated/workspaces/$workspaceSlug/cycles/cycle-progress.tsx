@@ -1,27 +1,28 @@
 import { useTranslation } from "react-i18next";
 import { WorkspaceDate } from "../components/workspace-date";
+import { ProgressBar } from "./progress-bar.js";
 import type { CycleIssuesQuery } from "@/gql/graphql";
 
 type Period = NonNullable<CycleIssuesQuery["cycle"]>;
 
 export function CycleProgress({ cycle }: { cycle: Period }) {
   const { t } = useTranslation("cycle");
-  const title = cycle.closedAt ? t("closed_report") : t("report");
+  const title = cycle.closedAt ? t("report.closed") : t("report.title");
   const series = [
     {
-      label: t("scope"),
+      label: t("report.scope"),
       value: cycle.scope,
       history: cycle.scopeHistory,
       color: "text-muted-foreground",
     },
     {
-      label: t("in_progress"),
+      label: t("report.in_progress"),
       value: cycle.inProgressScope,
       history: cycle.inProgressScopeHistory,
       color: "text-amber-600 dark:text-amber-400",
     },
     {
-      label: t("done"),
+      label: t("report.done"),
       value: cycle.completedScope,
       history: cycle.completedScopeHistory,
       color: "text-blue-600 dark:text-blue-400",
@@ -45,26 +46,16 @@ export function CycleProgress({ cycle }: { cycle: Period }) {
     target.push(target[day] + (weekday === 0 || weekday === 6 ? 0 : 1));
   }
   const capacity = cycle.capacity;
+  const byCount = cycle.defaultIssueEstimate == null;
+  const capacityLabel = (value: number) => {
+    const count = Math.round(value * 10) / 10;
+    return byCount
+      ? t("report.capacity_issues", { count })
+      : t("report.capacity_points", { count });
+  };
   return (
-    <section
-      aria-label={title}
-      className="space-y-2 rounded-lg border p-4 text-sm"
-    >
-      <div className="flex justify-between font-medium">
-        <span>{title}</span>
-        <span>
-          {cycle.progress === 1
-            ? 100
-            : Math.min(99.9, Math.round(cycle.progress * 1000) / 10)}
-          %
-        </span>
-      </div>
-      <progress
-        className="h-2 w-full"
-        aria-label={title}
-        max={1}
-        value={cycle.progress}
-      />
+    <section aria-label={title} className="space-y-2 border-b pb-4">
+      <ProgressBar title={title} value={cycle.progress} />
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         {series.map((line) => (
           <span key={line.label} className="flex items-center gap-1.5">
@@ -79,16 +70,16 @@ export function CycleProgress({ cycle }: { cycle: Period }) {
       {capacity != null && (
         <div className="space-y-1">
           <p>
-            {cycle.defaultIssueEstimate == null
-              ? t("capacity_count", { value: Math.round(capacity * 10) / 10 })
-              : t("capacity", { value: Math.round(capacity * 10) / 10 })}
+            {capacityLabel(capacity)}
             {" · "}
             {cycle.capacityBasedOnMembers
-              ? t("member_capacity")
-              : t("recent_capacity")}
+              ? byCount
+                ? t("report.member_capacity_count")
+                : t("report.member_capacity")
+              : t("report.recent_capacity")}
           </p>
           <meter
-            aria-label={t("scope")}
+            aria-label={t("report.scope")}
             className="w-full"
             min={0}
             max={Math.max(1, capacity, cycle.scope)}
@@ -138,7 +129,7 @@ export function CycleProgress({ cycle }: { cycle: Period }) {
                   )
                   .join(" ")}
               >
-                <title>{t("target")}</title>
+                <title>{t("report.target")}</title>
               </polyline>
             )}
             {series.map((line) => (
@@ -164,7 +155,7 @@ export function CycleProgress({ cycle }: { cycle: Period }) {
               </polyline>
             ))}
           </svg>
-          <p className="text-muted-foreground text-xs">{t("target")}</p>
+          <p className="text-muted-foreground text-xs">{t("report.target")}</p>
           <div className="text-muted-foreground flex justify-between text-xs">
             <WorkspaceDate value={cycle.startDate} />
             <WorkspaceDate value={cycle.endDate} />
@@ -172,9 +163,9 @@ export function CycleProgress({ cycle }: { cycle: Period }) {
         </>
       )}
       <p className="text-muted-foreground text-xs">
-        {cycle.defaultIssueEstimate == null
-          ? t("count_weight")
-          : t("weight", { value: cycle.defaultIssueEstimate })}
+        {byCount
+          ? t("report.count_weight")
+          : t("report.weight", { value: cycle.defaultIssueEstimate })}
       </p>
     </section>
   );

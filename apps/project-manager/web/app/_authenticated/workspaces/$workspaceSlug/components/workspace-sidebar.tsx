@@ -56,7 +56,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
     items: Array<SidebarItem>;
   }> = [
     {
-      title: t("common:overview.workspace"),
+      title: t("workspace:title"),
       items: [
         {
           title: t("common:overview.title"),
@@ -106,7 +106,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
         ...(ability.can("read", "Issue") && ability.can("read", "IssueStatus")
           ? [
               {
-                title: t("issue:status_triage"),
+                title: t("issue:status.triage"),
                 icon: Inbox,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/triage",
@@ -199,7 +199,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
         ...(ability.can("read", "WorkspaceApiKey")
           ? [
               {
-                title: t("sidebar:navigation.api_keys"),
+                title: t("api-key:title"),
                 icon: KeyRound,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/api-keys",
@@ -211,7 +211,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
         ...(ability.can("read", "WorkspaceMember")
           ? [
               {
-                title: t("sidebar:navigation.members"),
+                title: t("workspace-member:title"),
                 icon: User,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/members",
@@ -221,7 +221,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
             ]
           : []),
         {
-          title: t("sidebar:navigation.settings"),
+          title: t("workspace:settings.title"),
           icon: Settings,
           link: linkOptions({
             to: "/workspaces/$workspaceSlug/settings",

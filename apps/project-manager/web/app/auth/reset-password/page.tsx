@@ -70,7 +70,7 @@ function ResetPasswordComponent() {
         });
 
         if (!result.data?.authPasswordReset) {
-          throw new Error(t("auth:passwordReset.resetFailed"));
+          throw new Error(t("auth:password_reset.reset_failed"));
         }
 
         setCompleted(true);
@@ -80,7 +80,7 @@ function ResetPasswordComponent() {
             form:
               cause instanceof Error
                 ? cause.message
-                : t("auth:passwordReset.resetFailed"),
+                : t("auth:password_reset.reset_failed"),
             fields: {},
           },
         });
@@ -96,13 +96,13 @@ function ResetPasswordComponent() {
     <AuthPageShell>
       <Card>
         <CardHeader className="text-center">
-          <CardTitle>{t("auth:passwordReset.resetTitle")}</CardTitle>
+          <CardTitle>{t("auth:password_reset.reset_title")}</CardTitle>
           <CardDescription>
             {completed
-              ? t("auth:passwordReset.resetSuccessDescription")
+              ? t("auth:password_reset.reset_success_description")
               : invalidToken
-                ? t("auth:passwordReset.invalidDescription")
-                : t("auth:passwordReset.resetDescription")}
+                ? t("auth:password_reset.invalid_description")
+                : t("auth:password_reset.reset_description")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -137,7 +137,7 @@ function ResetPasswordComponent() {
                         id="reset-password-new"
                         type="password"
                         autoComplete="new-password"
-                        label={t("auth:passwordReset.newPassword")}
+                        label={t("auth:password_reset.new_password")}
                       />
                     )}
                   </form.Field>
@@ -156,7 +156,7 @@ function ResetPasswordComponent() {
                         id="reset-password-confirm"
                         type="password"
                         autoComplete="new-password"
-                        label={t("auth:passwordReset.confirmPassword")}
+                        label={t("auth:password_reset.confirm_password")}
                       />
                     )}
                   </form.Field>
@@ -183,8 +183,8 @@ function ResetPasswordComponent() {
               }
             >
               {completed
-                ? t("auth:passwordReset.signIn")
-                : t("auth:passwordReset.requestNewLink")}
+                ? t("auth:password_reset.sign_in")
+                : t("auth:password_reset.request_new_link")}
             </Button>
           ) : (
             <SubmitButton
@@ -192,7 +192,7 @@ function ResetPasswordComponent() {
               form="reset-password-form"
               className="w-full"
             >
-              {t("auth:passwordReset.resetSubmit")}
+              {t("auth:password_reset.reset_submit")}
             </SubmitButton>
           )}
         </CardFooter>
@@ -208,7 +208,7 @@ function createResetPasswordSchema(passwordSchema: z.ZodType<string, string>) {
       confirmPassword: z.string(),
     })
     .refine((value) => value.newPassword === value.confirmPassword, {
-      message: t("auth:passwordReset.passwordMismatch"),
+      message: t("auth:password_reset.password_mismatch"),
       path: ["confirmPassword"],
     });
 }

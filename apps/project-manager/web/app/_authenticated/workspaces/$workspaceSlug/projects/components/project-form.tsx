@@ -1,6 +1,7 @@
 import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
@@ -81,7 +82,7 @@ export function ProjectForm({
 
   return (
     <form
-      className="max-w-xl rounded-md border p-4"
+      className="max-w-xl"
       onSubmit={(event) =>
         void submit(event, async (data) => {
           const statusId = formValue(data, "statusId");
@@ -132,86 +133,88 @@ export function ProjectForm({
         })
       }
     >
-      <FieldSet disabled={pending}>
-        <FieldLegend>
-          {project ? t("edit_project") : t("new_project")}
-        </FieldLegend>
-        <FormLayout>
-          <FormLayoutItem>
-            <Input
-              label={t("name")}
-              name="name"
-              required
-              maxLength={120}
-              defaultValue={project?.name}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Textarea
-              label={t("description")}
-              name="description"
-              maxLength={5000}
-              defaultValue={project?.description ?? ""}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem span="1/2">
-            <WorkspaceDateField
-              name="startDate"
-              label={t("start_date")}
-              initialValue={project?.startDate}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem span="1/2">
-            <WorkspaceDateField
-              name="targetDate"
-              label={t("target_date")}
-              initialValue={project?.targetDate}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Select<string>
-              label={t("status")}
-              name="statusId"
-              defaultValue={project?.status.id ?? "default"}
-              disabled={statuses.loading || Boolean(statuses.error)}
-              error={
-                statuses.error ? t("status_settings.load_failed") : undefined
-              }
-              items={
-                project
-                  ? statuses.options
-                  : [
-                      { value: "default", label: t("default_status") },
-                      ...statuses.options,
-                    ]
-              }
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Select<string>
-              label={priority.label}
-              name="priority"
-              defaultValue={String(project?.priority ?? unsetPriority)}
-              items={priority.options}
-            />
-          </FormLayoutItem>
-          {ability.can("read", "WorkspaceMember") && (
-            <FormLayoutItem>
-              {project?.members?.pageInfo.hasNextPage ? (
-                <p>{t("load_before_edit")}</p>
-              ) : (
-                <ProjectPeopleFields
-                  leader={project?.leader}
-                  initial={
-                    project?.members?.edges.map(({ node }) => node) ?? []
-                  }
-                  onChange={setPeople}
+      <Card>
+        <CardContent>
+          <FieldSet disabled={pending}>
+            <FieldLegend>{project ? t("edit") : t("new")}</FieldLegend>
+            <FormLayout>
+              <FormLayoutItem>
+                <Input
+                  label={t("name")}
+                  name="name"
+                  required
+                  maxLength={120}
+                  defaultValue={project?.name}
                 />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Textarea
+                  label={t("common:field.description")}
+                  name="description"
+                  maxLength={5000}
+                  defaultValue={project?.description ?? ""}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem span="1/2">
+                <WorkspaceDateField
+                  name="startDate"
+                  label={t("common:field.start_date")}
+                  initialValue={project?.startDate}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem span="1/2">
+                <WorkspaceDateField
+                  name="targetDate"
+                  label={t("target_date")}
+                  initialValue={project?.targetDate}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Select<string>
+                  label={t("common:field.status")}
+                  name="statusId"
+                  defaultValue={project?.status.id ?? "default"}
+                  disabled={statuses.loading || Boolean(statuses.error)}
+                  error={
+                    statuses.error
+                      ? t("status_settings.load_failed")
+                      : undefined
+                  }
+                  items={
+                    project
+                      ? statuses.options
+                      : [
+                          { value: "default", label: t("default_status") },
+                          ...statuses.options,
+                        ]
+                  }
+                />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Select<string>
+                  label={priority.label}
+                  name="priority"
+                  defaultValue={String(project?.priority ?? unsetPriority)}
+                  items={priority.options}
+                />
+              </FormLayoutItem>
+              {ability.can("read", "WorkspaceMember") && (
+                <FormLayoutItem>
+                  {project?.members?.pageInfo.hasNextPage ? (
+                    <p>{t("load_before_edit")}</p>
+                  ) : (
+                    <ProjectPeopleFields
+                      leader={project?.leader}
+                      initial={
+                        project?.members?.edges.map(({ node }) => node) ?? []
+                      }
+                      onChange={setPeople}
+                    />
+                  )}
+                </FormLayoutItem>
               )}
-            </FormLayoutItem>
-          )}
-          {!project && <CustomFieldInputs fields={fields} />}
-          <FormLayoutItem>
+              {!project && <CustomFieldInputs fields={fields} />}
+            </FormLayout>
             {invalidDates && (
               <p role="alert" className="text-destructive">
                 {t("date_order")}
@@ -222,17 +225,24 @@ export function ProjectForm({
                 {project ? t("update_failed") : t("create_failed")}
               </p>
             )}
-            <div className="flex gap-2">
-              <Button type="submit" disabled={!fields.ready}>
-                {project ? t("common:action.save") : t("create_project")}
-              </Button>
-              <Button type="button" variant="outline" onClick={onCancel}>
-                {t("cancel")}
-              </Button>
-            </div>
-          </FormLayoutItem>
-        </FormLayout>
-      </FieldSet>
+          </FieldSet>
+        </CardContent>
+        <CardFooter>
+          <div className="flex gap-2">
+            <Button type="submit" loading={pending} disabled={!fields.ready}>
+              {project ? t("common:action.save") : t("create")}
+            </Button>
+            <Button
+              type="button"
+              disabled={pending}
+              variant="outline"
+              onClick={onCancel}
+            >
+              {t("common:action.cancel")}
+            </Button>
+          </div>
+        </CardFooter>
+      </Card>
     </form>
   );
 }

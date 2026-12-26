@@ -70,14 +70,14 @@ function VerifyEmailComponent() {
       });
 
       if (!result.data?.authVerificationEmailSend) {
-        throw new Error(t("auth:emailVerification.resendFailed"));
+        throw new Error(t("auth:email_verification.resend_failed"));
       }
       setResent(true);
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : t("auth:emailVerification.resendFailed"),
+          : t("auth:email_verification.resend_failed"),
       );
     } finally {
       setLoading(false);
@@ -99,17 +99,17 @@ function VerifyEmailComponent() {
           </div>
           <CardTitle>
             {invalid
-              ? t("auth:emailVerification.invalidTitle")
+              ? t("auth:email_verification.invalid_title")
               : verified
-                ? t("auth:emailVerification.verifiedTitle")
-                : t("auth:emailVerification.pendingTitle")}
+                ? t("auth:email_verification.verified_title")
+                : t("auth:email_verification.pending_title")}
           </CardTitle>
           <CardDescription>
             {invalid
-              ? t("auth:emailVerification.invalidDescription")
+              ? t("auth:email_verification.invalid_description")
               : verified
-                ? t("auth:emailVerification.verifiedDescription")
-                : t("auth:emailVerification.pendingDescription", {
+                ? t("auth:email_verification.verified_description")
+                : t("auth:email_verification.pending_description", {
                     email: search.email,
                   })}
           </CardDescription>
@@ -119,7 +119,7 @@ function VerifyEmailComponent() {
             <div className="flex flex-col gap-4">
               {resent && (
                 <FieldDescription className="text-center">
-                  {t("auth:emailVerification.resent")}
+                  {t("auth:email_verification.resent")}
                 </FieldDescription>
               )}
               {error && (
@@ -131,7 +131,7 @@ function VerifyEmailComponent() {
         <CardFooter>
           {verified ? (
             <Button className="w-full" render={<a href={loginUrl} />}>
-              {t("auth:emailVerification.signIn")}
+              {t("auth:email_verification.sign_in")}
             </Button>
           ) : search.email ? (
             <Button
@@ -142,7 +142,7 @@ function VerifyEmailComponent() {
               loading={loading}
             >
               <RotateCw />
-              {t("auth:emailVerification.resend")}
+              {t("auth:email_verification.resend")}
             </Button>
           ) : (
             <Button
@@ -150,7 +150,7 @@ function VerifyEmailComponent() {
               variant="outline"
               render={<a href={loginUrl} />}
             >
-              {t("auth:emailVerification.backToSignIn")}
+              {t("auth:email_verification.back_to_sign_in")}
             </Button>
           )}
         </CardFooter>

@@ -33,7 +33,7 @@ export function AppAccountMenu({ workspace }: { workspace?: Workspace }) {
       recentWorkspaces={workspace ? workspaces : undefined}
       maxRecentWorkspaces={workspaces.length + (workspace ? 1 : 0)}
       user={{
-        "aria-label": t("sidebar:user.openOverview", {
+        "aria-label": t("user:menu.open_overview", {
           name: currentUser.name,
         }),
         name: currentUser.name,
@@ -56,7 +56,7 @@ export function AppAccountMenu({ workspace }: { workspace?: Workspace }) {
         }
       >
         <Boxes />
-        {t("sidebar:switcher.manageWorkspaces")}
+        {t("workspace:switcher.manage")}
       </SidebarAccountMenuItem>
       <UserMenu />
     </SidebarAccountMenu>

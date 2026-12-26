@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent } from "@/components/ui/card.js";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { QueryReadError } from "@/components/query-feedback.js";
 import { issueSearchSchema } from "@/schemas/issue-search-schema.js";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
@@ -8,12 +11,15 @@ import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 
 import { Link } from "@/components/link";
 import { Page } from "@/components/thread-ui/page";
-import {
-  PageLayout,
-  PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import { useIssueStatusOptions } from "../components/use-issue-status-options.js";
+import { IssueEditor } from "../components/issue-editor.js";
+import { DetailLayout } from "../../components/detail-layout.js";
+import {
+  DetailProperties,
+  PriorityProperty,
+} from "../../components/detail-properties.js";
 import { Markdown } from "../../components/markdown";
 import { WorkspaceDate } from "../../components/workspace-date";
 import { workspaceRequest } from "../../components/workspace-form";
@@ -46,6 +52,11 @@ const issueQuery = graphql(`
       trashedAt
       dueDate
       estimate
+      priority
+      project {
+        id
+        name
+      }
       startedAt
       completedAt
       canceledAt
@@ -121,6 +132,10 @@ function IssueDetails({ issueId }: { issueId: string }) {
   const issue = data?.issue;
   const duplicateOf = issue?.duplicateRelations.edges[0]?.node.relatedIssue;
   const writable = !!issue && !issue.archivedAt && !issue.trashedAt;
+  const [editing, setEditing] = useState(false);
+  const canEdit = writable && ability.can("update", "Issue");
+  const { workspaceIssueStatuses, statusOptions, defaultStatusId } =
+    useIssueStatusOptions(workspace.slug, !editing || !canEdit);
   const snoozed =
     !!issue?.triageSnoozedUntil &&
     Date.parse(issue.triageSnoozedUntil) > Date.now();
@@ -145,34 +160,75 @@ function IssueDetails({ issueId }: { issueId: string }) {
           ),
         },
       ]}
+      primaryAction={
+        canEdit && !editing
+          ? { label: t("edit"), onAction: () => setEditing(true) }
+          : undefined
+      }
       title={issue ? `#${issue.number} · ${issue.title}` : t("details")}
     >
-      <PageLayout>
-        <PageLayoutSection>
-          {!canRead && <p>{t("read_denied")}</p>}
-          {loading && <p role="status">{t("loading")}</p>}
-          {error && (
-            <QueryReadError title={t("detail_load_failed")} retry={refetch} />
-          )}
-          {issue && (
-            <dl className="flex flex-wrap gap-4 text-sm">
+      <DetailLayout
+        editor={
+          editing &&
+          canEdit &&
+          issue &&
+          (workspaceIssueStatuses.error ? (
+            <QueryReadError retry={workspaceIssueStatuses.refetch} />
+          ) : workspaceIssueStatuses.loading ? (
+            <p role="status">{t("common:query.loading")}</p>
+          ) : (
+            <IssueEditor
+              issue={issue}
+              estimation={estimation}
+              workspaceSelector={workspace.slug}
+              statusOptions={statusOptions}
+              defaultStatusId={defaultStatusId}
+              onClose={() => setEditing(false)}
+              onSaved={async () => {
+                setEditing(false);
+                await refreshAfterMutation(refreshIssue, { retryInPage: true });
+              }}
+            />
+          ))
+        }
+        properties={
+          issue && (
+            <DetailProperties>
               <div>
-                <dt className="text-muted-foreground">{t("status")}</dt>
+                <dt>{t("common:field.status")}</dt>
                 <dd>{statusName(issue.status)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">{t("assignee")}</dt>
+                <dt>{t("assignee")}</dt>
                 <dd>{issue.assignee?.name ?? t("unassigned")}</dd>
               </div>
+              <PriorityProperty value={issue.priority} />
+              {issue.project && ability.can("read", "Project") && (
+                <div>
+                  <dt>{t("project:field")}</dt>
+                  <dd>
+                    <Link
+                      className="underline"
+                      to="/workspaces/$workspaceSlug/projects/$projectId"
+                      params={{
+                        workspaceSlug: workspace.slug,
+                        projectId: issue.project.id,
+                      }}
+                    >
+                      {issue.project.name}
+                    </Link>
+                  </dd>
+                </div>
+              )}
               {issue.cycle && (
                 <div>
-                  <dt className="text-muted-foreground">{t("cycle:field")}</dt>
+                  <dt>{t("cycle:field")}</dt>
                   <dd>{t("cycle:number", { number: issue.cycle.number })}</dd>
                 </div>
               )}
               {issue.parent && (
                 <div>
-                  <dt className="text-muted-foreground">{t("parent_issue")}</dt>
+                  <dt>{t("parent.label")}</dt>
                   <dd>
                     <Link
                       className="underline"
@@ -189,7 +245,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
               )}
               {duplicateOf && (
                 <div>
-                  <dt className="text-muted-foreground">{t("duplicate_of")}</dt>
+                  <dt>{t("relation.duplicate_of")}</dt>
                   <dd>
                     <Link
                       className="underline"
@@ -204,15 +260,15 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   </dd>
                 </div>
               )}
-              {estimation.enabled && issue.estimate != null && (
+              {estimation.enabled && (
                 <div>
-                  <dt className="text-muted-foreground">{t("estimate")}</dt>
+                  <dt>{t("common:field.estimate")}</dt>
                   <dd>{estimation.label(issue.estimate)}</dd>
                 </div>
               )}
               {issue.dueDate && (
                 <div>
-                  <dt className="text-muted-foreground">{t("due_date")}</dt>
+                  <dt>{t("common:field.due_date")}</dt>
                   <dd>
                     <WorkspaceDate
                       value={issue.dueDate}
@@ -229,7 +285,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
               )}
               {issue.startedAt && (
                 <div>
-                  <dt className="text-muted-foreground">{t("started_at")}</dt>
+                  <dt>{t("started_at")}</dt>
                   <dd>
                     <time dateTime={issue.startedAt}>
                       {dateTimeFormat.format(new Date(issue.startedAt))}
@@ -239,7 +295,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
               )}
               {issue.completedAt && (
                 <div>
-                  <dt className="text-muted-foreground">{t("completed_at")}</dt>
+                  <dt>{t("completed_at")}</dt>
                   <dd>
                     <time dateTime={issue.completedAt}>
                       {dateTimeFormat.format(new Date(issue.completedAt))}
@@ -249,7 +305,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
               )}
               {issue.canceledAt && (
                 <div>
-                  <dt className="text-muted-foreground">{t("canceled_at")}</dt>
+                  <dt>{t("canceled_at")}</dt>
                   <dd>
                     <time dateTime={issue.canceledAt}>
                       {dateTimeFormat.format(new Date(issue.canceledAt))}
@@ -257,79 +313,99 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   </dd>
                 </div>
               )}
-            </dl>
-          )}
-          {issue?.description && <Markdown>{issue.description}</Markdown>}
-          {writable && issue.status.type === "TRIAGE" && (
-            <section aria-label={t("status_triage")} className="space-y-2">
-              <Link
-                className="text-sm underline"
-                to="/workspaces/$workspaceSlug/triage"
-                params={{ workspaceSlug: workspace.slug }}
-              >
-                {t("status_triage")}
-              </Link>
-              {snoozed && issue.triageSnoozedUntil && (
-                <div className="text-muted-foreground text-sm">
-                  {t("triage.snoozed")} ·{" "}
-                  <time dateTime={issue.triageSnoozedUntil}>
-                    {dateTimeFormat.format(new Date(issue.triageSnoozedUntil))}
-                  </time>
-                </div>
-              )}
-              {ability.can("update", "Issue") && (
-                <TriageActions
-                  issueId={issueId}
-                  snoozed={snoozed}
-                  refresh={refreshIssue}
-                />
-              )}
-            </section>
-          )}
-        </PageLayoutSection>
-        {issue && (
-          <>
-            <PageLayoutSection span="2/3">
-              <div className="space-y-6">
-                <IssueSubIssues
+            </DetailProperties>
+          )
+        }
+        related={
+          issue && (
+            <>
+              <IssueRelations
+                issueId={issueId}
+                editable={writable && ability.can("update", "Issue")}
+                onChanged={refreshIssue}
+              />
+              {ability.can("read", "IssueLabel") && (
+                <IssueLabels
                   issueId={issueId}
                   editable={writable && ability.can("update", "Issue")}
-                  canCreate={writable && ability.can("create", "Issue")}
-                  onChanged={refreshIssue}
                 />
-                {(ability.can("read", "IssueComment") ||
-                  (writable && ability.can("create", "IssueComment"))) && (
-                  <Comments
-                    subject="IssueComment"
-                    ownerId={issueId}
-                    key={issueId}
-                    writable={writable}
-                    onCreated={snoozed ? refreshIssue : undefined}
-                  />
-                )}
-              </div>
-            </PageLayoutSection>
-            <PageLayoutSection span="1/3">
-              <div className="space-y-6">
-                <IssueRelations
+              )}
+              {ability.can("read", "WorkspaceFile") && (
+                <IssueDescriptionFiles
+                  key={issue.description}
                   issueId={issueId}
-                  editable={writable && ability.can("update", "Issue")}
-                  onChanged={refreshIssue}
                 />
-                {ability.can("read", "IssueLabel") && (
-                  <IssueLabels
-                    issueId={issueId}
-                    editable={writable && ability.can("update", "Issue")}
-                  />
-                )}
-                {ability.can("read", "WorkspaceFile") && (
-                  <IssueDescriptionFiles issueId={issueId} />
-                )}
-              </div>
-            </PageLayoutSection>
-          </>
+              )}
+            </>
+          )
+        }
+        discussion={
+          issue &&
+          (ability.can("read", "IssueComment") ||
+            (writable && ability.can("create", "IssueComment"))) && (
+            <Comments
+              subject="IssueComment"
+              ownerId={issueId}
+              key={issueId}
+              writable={writable}
+              onCreated={snoozed ? refreshIssue : undefined}
+            />
+          )
+        }
+      >
+        {!canRead && <p>{t("read_denied")}</p>}
+        {loading && <p role="status">{t("common:query.loading")}</p>}
+        {error && (
+          <QueryReadError title={t("detail_load_failed")} retry={refetch} />
         )}
-      </PageLayout>
+        {issue?.description && (
+          <Card>
+            <CardContent>
+              <Markdown>{issue.description}</Markdown>
+            </CardContent>
+          </Card>
+        )}
+        {writable && issue.status.type === "TRIAGE" && (
+          <Card size="sm">
+            <CardContent>
+              <section aria-label={t("status.triage")} className="space-y-2">
+                <Link
+                  className="text-sm underline"
+                  to="/workspaces/$workspaceSlug/triage"
+                  params={{ workspaceSlug: workspace.slug }}
+                >
+                  {t("status.triage")}
+                </Link>
+                {snoozed && issue.triageSnoozedUntil && (
+                  <div className="text-muted-foreground text-sm">
+                    {t("triage.snoozed")} ·{" "}
+                    <time dateTime={issue.triageSnoozedUntil}>
+                      {dateTimeFormat.format(
+                        new Date(issue.triageSnoozedUntil),
+                      )}
+                    </time>
+                  </div>
+                )}
+                {ability.can("update", "Issue") && (
+                  <TriageActions
+                    issueId={issueId}
+                    snoozed={snoozed}
+                    refresh={refreshIssue}
+                  />
+                )}
+              </section>
+            </CardContent>
+          </Card>
+        )}
+        {issue && (
+          <IssueSubIssues
+            issueId={issueId}
+            editable={writable && ability.can("update", "Issue")}
+            canCreate={writable && ability.can("create", "Issue")}
+            onChanged={refreshIssue}
+          />
+        )}
+      </DetailLayout>
     </Page>
   );
 }

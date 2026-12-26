@@ -13,6 +13,10 @@ import {
   createDataTableColumnHelper,
 } from "@/components/thread-ui/data-table";
 import { Page } from "@/components/thread-ui/page";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   getListSearch,
@@ -95,7 +99,7 @@ export function ApiKeysPage({
   const filters: Array<DataFilterField> = useMemo(() => {
     return [
       {
-        label: t("api-key:filter.items.name.label"),
+        label: t("common:field.name"),
         field: "name",
         type: "input",
         maxLength: 255,
@@ -113,7 +117,7 @@ export function ApiKeysPage({
         defaultOperator: "$eq",
       },
       {
-        label: t("api-key:filter.items.created_at.label"),
+        label: t("common:field.created_at"),
         field: "created_at",
         type: "date-picker",
         max: dayjs().toISOString(),
@@ -125,6 +129,7 @@ export function ApiKeysPage({
 
   return (
     <Page
+      variant="full"
       breadcrumbActions={breadcrumbActions}
       title={title}
       description={description}
@@ -134,140 +139,153 @@ export function ApiKeysPage({
         label: t("action.create"),
       }}
     >
-      <Card>
-        <CardContent>
-          <div className="space-y-4">
-            <DataFilter
-              sort={sort}
-              filters={filters}
-              value={{ orderBy: search.orderBy, filter: filterValues, query }}
-              onChange={(value) => {
-                navigate({
-                  to: location.pathname,
-                  search: getListSearch(apiKeySearchSchema, value),
-                });
-              }}
-              search={{
-                placeholder: t("api-key:filter.search.placeholder"),
-              }}
-            />
+      <PageLayout>
+        <PageLayoutSection>
+          <Card>
+            <CardContent>
+              <div className="space-y-4">
+                <DataFilter
+                  sort={sort}
+                  filters={filters}
+                  value={{
+                    orderBy: search.orderBy,
+                    filter: filterValues,
+                    query,
+                  }}
+                  onChange={(value) => {
+                    navigate({
+                      to: location.pathname,
+                      search: getListSearch(apiKeySearchSchema, value),
+                    });
+                  }}
+                  search={{
+                    placeholder: t("api-key:filter.search.placeholder"),
+                  }}
+                />
 
-            {queryState?.error && (
-              <ListReadError
-                error={queryState.error}
-                retry={queryState.refetch}
-              />
-            )}
-            <DataTable
-              empty={
-                queryState?.error ? (
-                  false
-                ) : queryState?.loading ? (
-                  <QueryLoading />
-                ) : undefined
-              }
-              locale={i18n.resolvedLanguage}
-              columns={apiKeysColumnHelper.columns([
-                apiKeysColumnHelper.column("name", {
-                  header: t("api-key:table.name"),
-                  render: (props, { row }) => {
-                    const apiKey = row.original;
+                {queryState?.error && (
+                  <ListReadError
+                    error={queryState.error}
+                    retry={queryState.refetch}
+                  />
+                )}
+                <DataTable
+                  empty={
+                    queryState?.error ? (
+                      false
+                    ) : queryState?.loading ? (
+                      <QueryLoading />
+                    ) : undefined
+                  }
+                  locale={i18n.resolvedLanguage}
+                  columns={apiKeysColumnHelper.columns([
+                    apiKeysColumnHelper.column("name", {
+                      listSlot: "primary",
+                      header: t("common:field.name"),
+                      render: (props, { row }) => {
+                        const apiKey = row.original;
 
-                    return (
-                      <Link
-                        {...props}
-                        to={detailPath(apiKey.id)}
-                        onClick={(event) => event.stopPropagation()}
-                        className="font-medium"
-                      >
-                        {apiKey.name}
-                      </Link>
-                    );
-                  },
-                }),
-                ...(showOwner
-                  ? [
-                      apiKeysColumnHelper.column("owner", {
-                        header: t("api-key:form.owner.label"),
-                        render: (props, { row }) => {
-                          const owner = row.original.owner;
-                          const path = owner ? ownerPath?.(owner) : undefined;
-                          return owner && path ? (
-                            <Link
-                              {...props}
-                              to={path}
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              {owner.name}
-                            </Link>
-                          ) : (
-                            <span {...props}>{owner?.name ?? "—"}</span>
-                          );
-                        },
-                      }),
-                    ]
-                  : []),
-                apiKeysColumnHelper.column("status", {
-                  field: null,
-                  header: t("api-key:table.status"),
-                  size: 80,
-                  render: (props, { row }) => (
-                    <ApiKeyStatusBadge {...props} apiKey={row.original} />
-                  ),
-                }),
-                apiKeysColumnHelper.column("start", {
-                  header: t("api-key:table.key_start"),
-                  size: 100,
-                  getValue: (row) => {
-                    const keyStart = row.start || row.prefix;
-                    return keyStart ? `${keyStart}...` : "—";
-                  },
-                  render: (props, { getValue }) => (
-                    <code {...props} className="text-xs">
-                      {getValue()}
-                    </code>
-                  ),
-                }),
-                apiKeysColumnHelper.column("lastUsedAt", {
-                  header: t("api-key:table.last_used"),
-                  type: "datetime",
-                  getValue: (row) => row.lastUsedAt ?? t("api-key:never_used"),
-                }),
-                apiKeysColumnHelper.column("expiresAt", {
-                  header: t("api-key:table.expires_at"),
-                  type: "date",
-                  getValue: (row) =>
-                    row.expiresAt ?? t("api-key:never_expires"),
-                }),
-                apiKeysColumnHelper.column("createdAt", {
-                  header: t("api-key:table.created_at"),
-                  type: "date",
-                }),
-              ])}
-              data={apiKeys}
-              onRowClick={(row) =>
-                navigate({ to: detailPath(row.original.id) })
-              }
-              pagination={{
-                hasPreviousPage: pageInfo?.hasPreviousPage,
-                hasNextPage: pageInfo?.hasNextPage,
-                onPreviousPage: () => {
-                  navigate({
-                    to: location.pathname,
-                    search: getPreviousSearch(search, pageInfo),
-                  });
-                },
-                onNextPage: () => {
-                  navigate({
-                    to: location.pathname,
-                    search: getNextSearch(search, pageInfo),
-                  });
-                },
-              }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+                        return (
+                          <Link
+                            {...props}
+                            to={detailPath(apiKey.id)}
+                            onClick={(event) => event.stopPropagation()}
+                            className="font-medium"
+                          >
+                            {apiKey.name}
+                          </Link>
+                        );
+                      },
+                    }),
+                    ...(showOwner
+                      ? [
+                          apiKeysColumnHelper.column("owner", {
+                            header: t("api-key:form.owner.label"),
+                            render: (props, { row }) => {
+                              const owner = row.original.owner;
+                              const path = owner
+                                ? ownerPath?.(owner)
+                                : undefined;
+                              return owner && path ? (
+                                <Link
+                                  {...props}
+                                  to={path}
+                                  onClick={(event) => event.stopPropagation()}
+                                >
+                                  {owner.name}
+                                </Link>
+                              ) : (
+                                <span {...props}>{owner?.name ?? "—"}</span>
+                              );
+                            },
+                          }),
+                        ]
+                      : []),
+                    apiKeysColumnHelper.column("status", {
+                      listSlot: "inline",
+                      field: null,
+                      header: t("common:field.status"),
+                      size: 80,
+                      render: (props, { row }) => (
+                        <ApiKeyStatusBadge {...props} apiKey={row.original} />
+                      ),
+                    }),
+                    apiKeysColumnHelper.column("start", {
+                      header: t("api-key:table.key_start"),
+                      size: 100,
+                      getValue: (row) => {
+                        const keyStart = row.start || row.prefix;
+                        return keyStart ? `${keyStart}...` : "—";
+                      },
+                      render: (props, { getValue }) => (
+                        <code {...props} className="text-xs">
+                          {getValue()}
+                        </code>
+                      ),
+                    }),
+                    apiKeysColumnHelper.column("lastUsedAt", {
+                      header: t("common:field.last_used_at"),
+                      type: "datetime",
+                      getValue: (row) =>
+                        row.lastUsedAt ?? t("api-key:never_used"),
+                    }),
+                    apiKeysColumnHelper.column("expiresAt", {
+                      header: t("common:field.expires_at"),
+                      type: "date",
+                      getValue: (row) =>
+                        row.expiresAt ?? t("api-key:never_expires"),
+                    }),
+                    apiKeysColumnHelper.column("createdAt", {
+                      header: t("common:field.created_at"),
+                      type: "date",
+                    }),
+                  ])}
+                  data={apiKeys}
+                  onRowClick={(row) =>
+                    navigate({ to: detailPath(row.original.id) })
+                  }
+                  pagination={{
+                    hasPreviousPage: pageInfo?.hasPreviousPage,
+                    hasNextPage: pageInfo?.hasNextPage,
+                    onPreviousPage: () => {
+                      navigate({
+                        to: location.pathname,
+                        search: getPreviousSearch(search, pageInfo),
+                      });
+                    },
+                    onNextPage: () => {
+                      navigate({
+                        to: location.pathname,
+                        search: getNextSearch(search, pageInfo),
+                      });
+                    },
+                  }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </PageLayoutSection>
+      </PageLayout>
     </Page>
   );
 }

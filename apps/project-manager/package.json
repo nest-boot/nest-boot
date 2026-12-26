@@ -17,7 +17,7 @@
     "nb": "nb",
     "start": "node dist/server/server.js",
     "codegen": "graphql-codegen",
-    "lint": "eslint .",
+    "lint": "eslint . && pnpm i18next:check",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write src test web e2e locales eslint \"*.config.*\" codegen.ts i18n.ts",
     "test": "pnpm test:server && pnpm test:web && pnpm test:e2e",
@@ -39,6 +39,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:watch": "vitest --config vitest.server.config.ts",
     "test:debug": "vitest --config vitest.server.config.ts --inspect-brk --no-file-parallelism",
+    "i18next:check": "i18next-cli lint && i18next-cli status && i18next-cli extract --dry-run --ci",
     "i18next:extract": "i18next-cli extract",
     "i18next:status": "i18next-cli status",
     "i18next:sync": "i18next-cli sync"

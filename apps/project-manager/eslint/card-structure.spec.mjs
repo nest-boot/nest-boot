@@ -40,8 +40,10 @@ tester.run("card-structure", rule, {
       `<Card><CardContent><form.Field>{() => <Input />}</form.Field></CardContent>{ready && <CardFooter><form.Subscribe>{() => <Button type="submit">Save</Button>}</form.Subscribe></CardFooter>}</Card>`,
     ),
     code(
-      `<Card><CardContent><Card><CardHeader><CardTitle>Nested</CardTitle></CardHeader><CardFooter><Button type="submit">Save</Button></CardFooter></Card></CardContent></Card>`,
+      `<><Card><CardContent>Editor</CardContent></Card><Card><CardContent>Results</CardContent></Card></>`,
     ),
+    `${imports} import { DialogContent } from "@/components/ui/dialog.js";
+      const view = <Card><CardContent><DialogContent><Card /></DialogContent></CardContent></Card>;`,
     `${imports} import { DialogContent } from "@/components/ui/dialog";
       const view = <Card><CardContent><DialogContent><Input /><Button type="submit">Create</Button></DialogContent></CardContent></Card>;`,
     `const CardContent = CustomContent; const CardFooter = CustomFooter;
@@ -50,6 +52,15 @@ tester.run("card-structure", rule, {
     code(`<form><Input /><Button type="submit">Submit</Button></form>`),
   ],
   invalid: [
+    invalid(
+      `<Card><CardContent><div><Card /></div></CardContent></Card>`,
+      "nested",
+    ),
+    {
+      code: `import { Card as Panel, CardContent } from "@/components/ui/card.js";
+        const view = <Panel><CardContent><Panel /></CardContent></Panel>;`,
+      errors: [{ messageId: "nested" }],
+    },
     {
       code: code("<Card><CardTitle>Title</CardTitle></Card>").replaceAll(
         "@/",

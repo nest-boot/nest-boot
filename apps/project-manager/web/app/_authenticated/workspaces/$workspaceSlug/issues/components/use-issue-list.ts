@@ -3,6 +3,7 @@ import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 
 import { workspaceRequest } from "../../components/workspace-form.js";
+import { useIssueStatusOptions } from "./use-issue-status-options.js";
 import { useIssueStatusName } from "./use-issue-status-name.js";
 import type { IssueSearch } from "@/schemas/issue-search-schema.js";
 import type { WorkspaceIssueListQuery } from "@/gql/graphql.js";
@@ -33,23 +34,6 @@ const issueDeleteMutation = graphql(`
     issueDelete(id: $id)
   }
 `);
-const workspaceIssueStatusesQuery = graphql(`
-  query IssueWorkspaceIssueStatuses {
-    selectedWorkspace {
-      id
-      issueStatuses(first: 100) {
-        edges {
-          node {
-            id
-            type
-            name
-          }
-        }
-      }
-    }
-  }
-`);
-
 const issuesQuery = graphql(`
   query WorkspaceIssueList(
     $after: String
@@ -163,10 +147,8 @@ export function useIssueList({
   });
   const [issueMove] = useMutation(issueMoveMutation, { context: request });
   const [issueDelete] = useMutation(issueDeleteMutation, { context: request });
-  const workspaceIssueStatuses = useQuery(workspaceIssueStatusesQuery, {
-    context: request,
-    fetchPolicy: "no-cache",
-  });
+  const { workspaceIssueStatuses, statusOptions, defaultStatusId } =
+    useIssueStatusOptions(workspaceSelector);
   const mergedFilter: Record<string, unknown> = {
     ...search.filter,
     ...issueViewFilters[view],
@@ -203,18 +185,6 @@ export function useIssueList({
     },
   );
   const count = countData?.issuesCount;
-  const statuses =
-    workspaceIssueStatuses.data?.selectedWorkspace?.issueStatuses.edges.map(
-      ({ node }) => node,
-    ) ?? [];
-  const statusOptions = statuses.map((status) => ({
-    value: status.id,
-    label: statusName(status),
-    type: status.type,
-  }));
-  const defaultStatusId =
-    statuses.find(({ type }) => type === "TRIAGE")?.id ??
-    statuses.find(({ type }) => type === "BACKLOG")?.id;
   const page = data?.issues;
 
   return {

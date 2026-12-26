@@ -97,32 +97,36 @@ export function CycleActions({
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="outline" size="sm" aria-label={t("actions")} />
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t("action.title")}
+            />
           }
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem onClick={() => setAction("edit")}>
-            {t("edit")}
+            {t("action.edit")}
           </DropdownMenuItem>
           {cycle.isNext && !startedToday && (
             <DropdownMenuItem onClick={() => setAction("start")}>
-              {t("start_today")}
+              {t("action.start_today")}
             </DropdownMenuItem>
           )}
           {cycle.isActive && cycle.endDate > today && (
             <DropdownMenuItem onClick={() => setAction("end")}>
-              {t("end_today")}
+              {t("action.end_today")}
             </DropdownMenuItem>
           )}
           {cycle.isFuture && (
             <DropdownMenuItem onClick={() => setAction("shift")}>
-              {t("shift")}
+              {t("action.shift")}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => setAction("archive")}>
-            {t("archive")}
+            {t("action.archive")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -173,18 +177,18 @@ function ActionForm({
   const [firstDay, setFirstDay] = useState(cycle.startDate);
   const { id, number } = cycle;
   const title = {
-    edit: t("edit"),
-    archive: t("archive"),
-    shift: t("shift"),
-    start: t("start_today"),
-    end: t("end_today"),
+    edit: t("action.edit"),
+    archive: t("action.archive"),
+    shift: t("action.shift"),
+    start: t("action.start_today"),
+    end: t("action.end_today"),
   }[action];
   const hint = {
-    edit: t("edit_hint", { number }),
-    archive: t("archive_hint", { number }),
-    shift: t("shift_hint", { number }),
-    start: t("start_hint", { number, timezone }),
-    end: t("end_hint", { number, timezone }),
+    edit: t("action.edit_hint", { number }),
+    archive: t("action.archive_hint", { number }),
+    shift: t("action.shift_hint", { number }),
+    start: t("action.start_hint", { number, timezone }),
+    end: t("action.end_hint", { number, timezone }),
   }[action];
 
   return (
@@ -240,7 +244,7 @@ function ActionForm({
             {action === "shift" && (
               <Input
                 name="daysToShift"
-                label={t("days")}
+                label={t("action.days")}
                 type="number"
                 required
                 min={Math.max(
@@ -256,14 +260,14 @@ function ActionForm({
               <>
                 <Input
                   name="name"
-                  label={t("name")}
+                  label={t("action.name")}
                   maxLength={120}
                   defaultValue={cycle.name ?? ""}
                   placeholder={t("number", { number })}
                 />
                 <Textarea
                   name="description"
-                  label={t("description")}
+                  label={t("common:field.description")}
                   maxLength={5000}
                   rows={4}
                   defaultValue={cycle.description ?? ""}
@@ -276,7 +280,7 @@ function ActionForm({
                           <Input
                             type="date"
                             name="startDate"
-                            label={t("start_date")}
+                            label={t("common:field.start_date")}
                             min={new Date(earliest).toISOString().slice(0, 10)}
                             required
                             value={firstDay}
@@ -290,7 +294,7 @@ function ActionForm({
                         <Input
                           type="date"
                           name="endDate"
-                          label={t("end_date")}
+                          label={t("action.end_date")}
                           min={cycle.isActive ? today : firstDay}
                           required
                           defaultValue={cycle.endDate}
@@ -298,7 +302,7 @@ function ActionForm({
                       </FormLayoutItem>
                     </FormLayout>
                     <p className="text-muted-foreground text-sm">
-                      {t("dates_hint", { timezone })}
+                      {t("action.dates_hint", { timezone })}
                     </p>
                   </>
                 )}
@@ -308,8 +312,8 @@ function ActionForm({
           {failed && (
             <p role="alert" className="text-destructive">
               {action === "shift" || (action === "edit" && !cycle.isPast)
-                ? t("invalid_dates")
-                : t("action_failed")}
+                ? t("action.invalid_dates")
+                : t("action.failed")}
             </p>
           )}
           <DialogFooter>

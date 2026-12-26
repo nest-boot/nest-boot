@@ -1,6 +1,19 @@
+import { HistoryIcon } from "lucide-react";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent } from "@/components/ui/card.js";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet.js";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { isAccessDenied } from "@/lib/auth-errors";
@@ -21,6 +34,7 @@ export function WorkspaceConversations({
   selectConversation: (id: string) => void;
 }) {
   const { t } = useTranslation("agent");
+  const [open, setOpen] = useState(false);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [createFailed, setCreateFailed] = useState(false);
   const creation = useRef<AbortController>(null);
@@ -73,88 +87,132 @@ export function WorkspaceConversations({
     ? connection.pageInfo.endCursor
     : null;
 
-  return (
-    <div className="grid gap-6 md:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
-      <nav aria-label={t("conversations")} className="space-y-3">
-        <Button
-          variant="outline"
-          disabled={loading || !connection || creating}
-          onClick={() => void createConversation()}
-        >
-          {t("new_conversation")}
-        </Button>
-        {createFailed && <p role="alert">{t("create_conversation_failed")}</p>}
-        {loading && !connection && (
-          <p role="status">{t("loading_conversations")}</p>
-        )}
-        {error && (
-          <div className="space-y-2">
-            <p role="alert">{t("load_conversations_failed")}</p>
-            <Button variant="outline" onClick={refreshConversations}>
-              {t("retry")}
-            </Button>
-          </div>
-        )}
-        {connection && (
-          <>
-            <ul className="space-y-1">
-              {connection.edges.map(({ node: conversation }) => (
-                <li key={conversation.id}>
-                  <Button
-                    aria-current={
-                      conversationId === conversation.id ? "true" : undefined
-                    }
-                    variant={
-                      conversationId === conversation.id ? "secondary" : "ghost"
-                    }
-                    className="w-full justify-start"
-                    onClick={() => selectConversation(conversation.id)}
-                  >
-                    <span className="truncate">
-                      {conversation.title || t("untitled_conversation")}
-                    </span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            {(cursors.length > 1 || next) && (
-              <div className="flex gap-2">
+  const conversations = (
+    <nav aria-label={t("conversations")} className="space-y-3">
+      {loading && !connection && (
+        <p role="status">{t("loading_conversations")}</p>
+      )}
+      {error && (
+        <div className="space-y-2">
+          <p role="alert">{t("load_conversations_failed")}</p>
+          <Button variant="outline" onClick={refreshConversations}>
+            {t("common:action.retry")}
+          </Button>
+        </div>
+      )}
+      {connection && (
+        <>
+          <ul className="space-y-1">
+            {connection.edges.map(({ node: conversation }) => (
+              <li key={conversation.id}>
                 <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={loading || cursors.length === 1}
-                  onClick={() => setCursors((current) => current.slice(0, -1))}
-                >
-                  {t("previous_page")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={loading || !next}
-                  onClick={() =>
-                    next && setCursors((current) => [...current, next])
+                  aria-current={
+                    conversationId === conversation.id ? "true" : undefined
                   }
+                  variant={
+                    conversationId === conversation.id ? "secondary" : "ghost"
+                  }
+                  className="w-full justify-start"
+                  onClick={() => {
+                    setOpen(false);
+                    selectConversation(conversation.id);
+                  }}
                 >
-                  {t("next_page")}
+                  <span className="truncate">
+                    {conversation.title || t("untitled_conversation")}
+                  </span>
                 </Button>
+              </li>
+            ))}
+          </ul>
+          {(cursors.length > 1 || next) && (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading || cursors.length === 1}
+                onClick={() => setCursors((current) => current.slice(0, -1))}
+              >
+                {t("common:pagination.previous")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading || !next}
+                onClick={() =>
+                  next && setCursors((current) => [...current, next])
+                }
+              >
+                {t("common:pagination.next")}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </nav>
+  );
+  return (
+    <PageLayout>
+      <PageLayoutSection span="1/3">
+        <Card size="sm">
+          <CardContent>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap gap-2">
+                <div className="@3xl/page-layout:hidden">
+                  <Sheet open={open} onOpenChange={setOpen}>
+                    <SheetTrigger render={<Button variant="outline" />}>
+                      <HistoryIcon />
+                      {t("conversations")}
+                    </SheetTrigger>
+                    <SheetContent side="left">
+                      <SheetHeader>
+                        <SheetTitle>{t("conversations")}</SheetTitle>
+                      </SheetHeader>
+                      <div className="overflow-y-auto px-4 pb-4">
+                        {conversations}
+                      </div>
+                    </SheetContent>
+                  </Sheet>
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={loading || !connection || creating}
+                  onClick={() => void createConversation()}
+                >
+                  {t("new_conversation")}
+                </Button>
+                {createFailed && (
+                  <p role="alert">{t("create_conversation_failed")}</p>
+                )}
               </div>
-            )}
-          </>
-        )}
-      </nav>
-      <section className="min-w-0 space-y-4">
-        <p className="text-muted-foreground">{t("description")}</p>
-        {conversationId ? (
-          <ConversationChat
-            key={conversationId}
-            workspaceSlug={workspaceSlug}
-            conversationId={conversationId}
-            onConversationUpdated={refreshConversations}
-          />
-        ) : (
-          <p className="text-muted-foreground">{t("choose_conversation")}</p>
-        )}
-      </section>
-    </div>
+              <div className="hidden @3xl/page-layout:block">
+                {conversations}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </PageLayoutSection>
+      <PageLayoutSection span="2/3">
+        <Card>
+          <CardContent>
+            <section className="min-w-0 space-y-4">
+              <p className="text-muted-foreground">{t("description")}</p>
+              {conversationId ? (
+                <ConversationChat
+                  key={conversationId}
+                  workspaceSlug={workspaceSlug}
+                  conversationId={conversationId}
+                  onConversationUpdated={refreshConversations}
+                />
+              ) : (
+                <p className="text-muted-foreground">
+                  {t("choose_conversation")}
+                </p>
+              )}
+            </section>
+          </CardContent>
+        </Card>
+      </PageLayoutSection>
+    </PageLayout>
   );
 }

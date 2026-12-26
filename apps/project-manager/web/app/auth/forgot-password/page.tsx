@@ -54,8 +54,8 @@ function ForgotPasswordComponent() {
         email: z
           .string()
           .trim()
-          .email(t("auth:form.email.invalid"))
-          .max(255, t("auth:form.email.invalid")),
+          .email(t("common:validation.email_invalid"))
+          .max(255, t("common:validation.email_invalid")),
       }),
     },
 
@@ -71,7 +71,7 @@ function ForgotPasswordComponent() {
         });
 
         if (!result.data?.authPasswordResetRequest.status) {
-          throw new Error(t("auth:passwordReset.requestFailed"));
+          throw new Error(t("auth:password_reset.request_failed"));
         }
 
         setSubmitted(true);
@@ -81,7 +81,7 @@ function ForgotPasswordComponent() {
             form:
               cause instanceof Error
                 ? cause.message
-                : t("auth:passwordReset.requestFailed"),
+                : t("auth:password_reset.request_failed"),
             fields: {},
           },
         });
@@ -97,11 +97,11 @@ function ForgotPasswordComponent() {
     <AuthPageShell>
       <Card>
         <CardHeader className="text-center">
-          <CardTitle>{t("auth:passwordReset.forgotTitle")}</CardTitle>
+          <CardTitle>{t("auth:password_reset.forgot_title")}</CardTitle>
           <CardDescription>
             {submitted
-              ? t("auth:passwordReset.sentDescription")
-              : t("auth:passwordReset.forgotDescription")}
+              ? t("auth:password_reset.sent_description")
+              : t("auth:password_reset.forgot_description")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -132,7 +132,7 @@ function ForgotPasswordComponent() {
                         id="forgot-password-email"
                         type="email"
                         autoComplete="email"
-                        label={t("auth:form.email.label")}
+                        label={t("common:field.email")}
                         placeholder={t("auth:form.email.placeholder")}
                       />
                     )}
@@ -154,7 +154,7 @@ function ForgotPasswordComponent() {
               variant="outline"
               render={<Link to="/auth/login" />}
             >
-              {t("auth:passwordReset.backToLogin")}
+              {t("auth:password_reset.back_to_login")}
             </Button>
           ) : (
             <FormLayout className="w-full">
@@ -164,14 +164,14 @@ function ForgotPasswordComponent() {
                   form="forgot-password-form"
                   className="w-full"
                 >
-                  {t("auth:passwordReset.sendLink")}
+                  {t("auth:password_reset.send_link")}
                 </SubmitButton>
               </FormLayoutItem>
 
               <FormLayoutItem>
                 <FieldDescription className="text-center">
                   <Link to="/auth/login">
-                    {t("auth:passwordReset.backToLogin")}
+                    {t("auth:password_reset.back_to_login")}
                   </Link>
                 </FieldDescription>
               </FormLayoutItem>

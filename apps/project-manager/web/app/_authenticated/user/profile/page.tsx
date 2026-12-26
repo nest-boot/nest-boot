@@ -112,7 +112,7 @@ function UserProfile() {
         name: z
           .string()
           .trim()
-          .min(1, t("user:profile.form.name.required"))
+          .min(1, t("common:validation.name_required"))
           .max(255, t("common:validation.max_length", { max: 255 })),
       }),
     },
@@ -151,8 +151,8 @@ function UserProfile() {
         newEmail: z
           .string()
           .trim()
-          .email(t("user:email.form.invalid"))
-          .max(255, t("user:email.form.invalid")),
+          .email(t("common:validation.email_invalid"))
+          .max(255, t("common:validation.email_invalid")),
       }),
     },
     onSubmit: async ({ value }) => {
@@ -268,7 +268,7 @@ function UserProfile() {
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
                           id="name"
-                          label={t("user:profile.form.name.label")}
+                          label={t("common:field.name")}
                         />
                       )}
                     </form.Field>

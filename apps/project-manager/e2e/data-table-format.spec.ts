@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { registerUserByApi } from "./utils/auth";
+import { accountMenuButton, registerUserByApi } from "./utils/auth";
 import { uniqueSeed } from "./utils/unique";
 import { createWorkspaceByApi } from "./utils/workspace";
 
@@ -47,11 +47,7 @@ test("formats table dates in the browser time zone and updates them with the UI 
     ["简体中文", "2026/01/01"],
     ["English", "01/01/2026"],
   ]) {
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page.getByRole("menuitem", { name: /^(Language|语言)$/ }).click();
     await page
       .getByRole("menuitemradio", { name: language, exact: true })
