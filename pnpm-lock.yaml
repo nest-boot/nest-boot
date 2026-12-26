@@ -679,6 +679,9 @@ importers:
       fast-check:
         specifier: ^5.0.1
         version: 5.0.1
+      fauxqs:
+        specifier: catalog:dev
+        version: 2.15.0(typescript@6.0.3)
       i18next-cli:
         specifier: ^1.98.0
         version: 1.98.0(@swc/helpers@0.5.23)(@types/node@24.13.3)(@types/react@19.3.4)(react@19.3.1)(typescript@6.0.3)
