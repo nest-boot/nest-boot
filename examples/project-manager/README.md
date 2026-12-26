@@ -947,6 +947,21 @@ pnpm --filter @nest-boot/example-project-manager test
 pnpm --filter @nest-boot/example-project-manager test:server:e2e
 ```
 
+Give each E2E scenario its own workspace and seed data. Share setup through
+`test/*.fixture.ts`. Keep operations that depend on each other, such as a
+failed delete and its retry, in one test. The server fixture uses a temporary
+PostgreSQL database and scopes both queue prefixes to its name. Playwright
+provisions its own database and waits for creation to finish before cleanup.
+
+Server E2E tests run an isolated, in-memory Fauxqs storage server. Tests POST
+the signed multipart form returned by GraphQL, check promoted files over
+HTTP, and simulate failed deletions to verify retention retries.
+
+The Playwright launcher starts one in-memory Fauxqs S3 server on loopback
+when no S3 endpoint is configured. The API and file worker run in separate
+processes and share this bucket. Set `S3_ENDPOINT_URL` and the corresponding
+bucket and credentials to exercise external storage.
+
 The example client manages system keys under `/admin/api-keys` and accounts under `/admin/system-accounts`. Administrator sessions can create a key for an existing enabled account or automatically create an account using the key name and selected permissions. Account pages manage permission ceilings and enabled state. Secrets are displayed once and are kept out of browser storage and URLs.
 
 GraphQL key queries and lifecycle mutations use scoped `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` objects, connections, and `*ApiKeyCreateResult` payloads. Credential lists are available from `User`, `WorkspaceMember`, and `SystemAccount`, with `workspaceApiKeys` and `systemApiKeys` providing aggregates. Each key exposes its permission-checked owner relation (`user`, `member`, or `systemAccount`) and Exclusive Arc audit relations (`createdBy`, `lastModifiedBy`, `revokedBy`, alongside `lastModifiedAt`) without a generic owner union or raw `createdById` scalar.

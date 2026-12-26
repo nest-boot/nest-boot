@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import { v7 as uuidv7 } from 'uuid';
 
+import { postStagedFile, type StagedUpload } from '../file-storage.fixture.js';
 import {
   createPostgresE2eContext,
   expectNoGraphQLErrors,
@@ -9,7 +10,7 @@ import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
 describe('Files (e2e)', () => {
   const ctx = createPostgresE2eContext();
-  const { gql, startWorker, imageFixtures, temporaryImageTokens } = ctx;
+  const { gql, startWorker } = ctx;
   const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
     createWorkspaceAuthHelpers(ctx);
 
@@ -122,22 +123,13 @@ describe('Files (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     const [status] = await workspaceIssueStatuses(scope);
     const upload = await gql(
-      'mutation { temporaryFileUploadCreate(input: [{name: "rollback.png", mimeType: "image/png", fileSize: 1}]) { resourceUrl fields { name value } } }',
+      'mutation { temporaryFileUploadCreate(input: [{name: "rollback.png", mimeType: "image/png", fileSize: 1}]) { url resourceUrl fields { name value } } }',
       scope,
     );
     expectNoGraphQLErrors(upload);
-    const [staged] = upload.body.data.temporaryFileUploadCreate as {
-      resourceUrl: string;
-      fields: { name: string; value: string }[];
-    }[];
-    const path = new URL(staged.resourceUrl).pathname;
-    imageFixtures.set(path, Buffer.from('x'));
-    temporaryImageTokens.set(
-      path,
-      staged.fields.find(
-        (field) => field.name === 'x-amz-meta-storage-upload-token',
-      )?.value ?? '',
-    );
+    const [staged] = upload.body.data
+      .temporaryFileUploadCreate as StagedUpload[];
+    await postStagedFile(staged, Buffer.from('x'), 'rollback.png', 'image/png');
     const rejected = await gql(
       'mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }',
       {

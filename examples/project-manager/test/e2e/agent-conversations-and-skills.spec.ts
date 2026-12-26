@@ -5,43 +5,22 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 
 import {
+  agentChatBody,
+  agentConversationHistory,
+} from '../agent-chat.fixture.js';
+import {
   createPostgresE2eContext,
-  createServerEnv,
   expectNoGraphQLErrors,
-  getFreePort,
-  stopServer,
   toCookieHeader,
   uuidV7,
-  waitForServer,
 } from '../postgres-server.fixture.js';
+import {
+  createServerEnv,
+  getFreePort,
+  stopServer,
+  waitForServer,
+} from '../server-runtime.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
-
-const agentConversationHistory = `
-  query AgentConversationHistory($id: ID!, $last: Int = 40, $before: String) {
-    agentConversation(id: $id) {
-      messages(last: $last, before: $before) {
-        edges { node { id role parts } }
-        pageInfo { startCursor hasPreviousPage }
-      }
-    }
-  }
-`;
-
-/**
- * Builds a submit-message request using the AI SDK chat route format.
- * @param text - The latest user message.
- * @param threadId - Existing thread, if continuing a conversation.
- * @returns A chat request carrying the new message only.
- */
-function agentChatBody(text: string, threadId?: string) {
-  return {
-    trigger: 'submit-message',
-    ...(threadId && { id: threadId, memory: { thread: threadId } }),
-    messages: [
-      { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] },
-    ],
-  };
-}
 
 describe('Agent conversations and skills (e2e)', () => {
   const ctx = createPostgresE2eContext();

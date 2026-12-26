@@ -5,48 +5,33 @@ import {
 } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
-import { Agent, createServer as createHttpServer } from 'node:http';
-import { createServer } from 'node:net';
+import { Agent } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import {
-  EntitySchema,
-  MikroORM,
-  PostgreSqlDriver,
-} from '@mikro-orm/postgresql';
 import { QueueManager } from '@nest-boot/queue';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import request from 'supertest';
 
+import { createFileStorage } from './file-storage.fixture.js';
+import {
+  adminOrm,
+  createDatabase,
+  createServerEnv,
+  databaseUrlFor,
+  dropDatabase,
+  getFreePort,
+  restoreEnv,
+  setTestEnv,
+  stopServer,
+  waitForServer,
+} from './server-runtime.fixture.js';
 import { startWorkspaceAgentModel } from './workspace-agent-model.fixture.js';
 
-interface DbProbe {
-  id: number;
-}
-
-const DbProbeSchema = new EntitySchema<DbProbe>({
-  name: 'ExampleServerE2eDbProbe',
-  tableName: 'example_server_e2e_db_probe',
-  properties: { id: { type: 'number', primary: true } },
-});
-
-const adminDatabaseUrl =
-  process.env.SERVER_E2E_DATABASE_URL ??
-  'postgresql://postgres:secret@localhost:35432/postgres';
 const mailpitUrl =
   process.env.SERVER_E2E_MAILPIT_URL ?? 'http://127.0.0.1:38025';
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
-const extraResetEnvKeys = [
-  'DB_URL',
-  'S3_ENDPOINT_URL',
-  'S3_INTERNAL_ENDPOINT_URL',
-  'PORT',
-  'AUTH_OIDC_CLIENT_ID',
-  'AUTH_OIDC_CLIENT_SECRET',
-  'AUTH_OIDC_DISCOVERY_URL',
-] as const;
 
 let uniqueCounter = 0;
 
@@ -74,8 +59,6 @@ export type PostgresE2eContext = ReturnType<typeof createPostgresE2eContext>;
 const sharedDatabaseName = `nest_boot_e2e_${process.pid}_${randomUUID().slice(0, 8)}`;
 const sharedDatabaseUrl = databaseUrlFor(sharedDatabaseName);
 const sharedOldEnv = new Map<string, string | undefined>();
-const sharedImageFixtures = new Map<string, Buffer>();
-const sharedTemporaryImageTokens = new Map<string, string>();
 const sharedBlockedFileDeletes = new Set<string>();
 const sharedState = {
   migrationOrm: undefined as unknown as AdminOrm,
@@ -86,7 +69,7 @@ const sharedState = {
     ReturnType<typeof startWorkspaceAgentModel>
   >,
 };
-let sharedFileStorage: ReturnType<typeof createMockStorageServer> | undefined;
+let sharedFileStorage: ReturnType<typeof createFileStorage> | undefined;
 let sharedServerProcess: ChildProcessWithoutNullStreams | undefined;
 let sharedBootPromise: Promise<void> | undefined;
 let sharedShutdownPromise: Promise<void> | undefined;
@@ -111,7 +94,7 @@ async function writeRuntimeManifest(manifest: {
 }
 
 /**
- * Lazily boots the shared PostgreSQL database, migrations, mock S3 server, mock LLM server, and `dist/server/server.js` process once per worker.
+ * Lazily boots the shared PostgreSQL database, migrations, embedded Fauxqs server, mock LLM server, and `dist/server/server.js` process once per worker.
  * @returns Promise resolving when the shared test server is ready.
  */
 function ensureSharedRuntime(): Promise<void> {
@@ -136,24 +119,20 @@ function ensureSharedRuntime(): Promise<void> {
       sharedState.workspaceAgentModel = await startWorkspaceAgentModel();
       sharedState.workspaceAgentModel.server.unref();
 
-      const fileStorage = createMockStorageServer(
-        sharedImageFixtures,
-        sharedTemporaryImageTokens,
-        sharedBlockedFileDeletes,
-        () => sharedState.storageBaseUrl,
-      );
+      const fileStorage = createFileStorage(sharedBlockedFileDeletes);
       sharedFileStorage = fileStorage;
-      await new Promise<void>((resolve) =>
-        fileStorage.listen(0, '127.0.0.1', resolve),
-      );
-      fileStorage.unref();
-      const address = fileStorage.address();
-      if (!address || typeof address === 'string') {
-        throw new Error(
-          'The test storage server is not listening on a TCP port',
-        );
+      sharedState.storageBaseUrl = await fileStorage.listen({
+        port: 0,
+        host: '127.0.0.1',
+      });
+      fileStorage.server.unref();
+      const bucket = await fileStorage.inject({
+        method: 'PUT',
+        url: '/example-uploads',
+      });
+      if (bucket.statusCode !== 200) {
+        throw new Error('Could not initialize the example file bucket');
       }
-      sharedState.storageBaseUrl = `http://127.0.0.1:${address.port}`;
       Object.assign(process.env, {
         S3_ENDPOINT_URL: sharedState.storageBaseUrl,
         S3_INTERNAL_ENDPOINT_URL: sharedState.storageBaseUrl,
@@ -194,7 +173,7 @@ function ensureSharedRuntime(): Promise<void> {
         sharedServerProcess = undefined;
       }
       sharedState.workspaceAgentModel?.server.close();
-      sharedFileStorage?.close();
+      await sharedFileStorage?.close();
       sharedFileStorage = undefined;
       if (sharedState.migrationOrm) {
         await sharedState.migrationOrm.close(true);
@@ -224,7 +203,7 @@ function shutdownSharedRuntime(): Promise<void> {
       sharedServerProcess = undefined;
     }
     sharedState.workspaceAgentModel?.server.close();
-    sharedFileStorage?.close();
+    await sharedFileStorage?.close();
     sharedFileStorage = undefined;
     if (sharedState.migrationOrm) {
       await sharedState.migrationOrm.close(true);
@@ -240,8 +219,8 @@ function shutdownSharedRuntime(): Promise<void> {
 }
 
 /**
- * Registers shared PostgreSQL, mock S3, and child-server startup hooks plus per-test loopback IP isolation for an e2e spec file.
- * @returns Context exposing live server state, mock storage maps, GraphQL helper, and queue worker runners.
+ * Registers shared PostgreSQL, Fauxqs, and child-server startup hooks plus per-test loopback IP isolation for an e2e spec file.
+ * @returns Context exposing live server state, file storage checks, GraphQL helper, and queue worker runners.
  */
 export function createPostgresE2eContext() {
   let graphqlAgent: Agent;
@@ -353,8 +332,15 @@ export function createPostgresE2eContext() {
   return Object.assign(sharedState, {
     databaseName: sharedDatabaseName,
     databaseUrl: sharedDatabaseUrl,
-    imageFixtures: sharedImageFixtures,
-    temporaryImageTokens: sharedTemporaryImageTokens,
+    fileExists: async (path: string) => {
+      const result = await fetch(sharedState.storageBaseUrl + path, {
+        method: 'HEAD',
+      });
+      if (result.status !== 404 && !result.ok) {
+        throw new Error(`File check failed with HTTP ${result.status}`);
+      }
+      return result.ok;
+    },
     blockedFileDeletes: sharedBlockedFileDeletes,
     gql,
     startWorker,
@@ -467,340 +453,4 @@ export function expectGraphQLError(response: request.Response) {
  */
 export function toCookieHeader(cookies: string[]) {
   return cookies.map((cookie) => cookie.split(';')[0]).join('; ');
-}
-
-/**
- * Returns environment variables used to start the test server.
- * @returns Environment variables used to start the test server.
- */
-export function createServerEnv() {
-  const env = { ...process.env };
-  for (const key of [
-    'NODE_OPTIONS',
-    'JEST_WORKER_ID',
-    'TS_JEST',
-    'VITEST',
-    'VITEST_POOL_ID',
-    'VITEST_WORKER_ID',
-    'SERVER_E2E_RUNTIME_MANIFEST',
-    'SERVER_E2E_SUITE_COUNT',
-  ]) {
-    Reflect.deleteProperty(env, key);
-  }
-  return env;
-}
-
-/**
- * Returns unused local TCP port.
- * @returns Unused local TCP port.
- */
-export async function getFreePort() {
-  return await new Promise<number>((resolve, reject) => {
-    const server = createServer();
-
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-
-      if (!address || typeof address === 'string') {
-        server.close(() => {
-          reject(new Error('Unable to allocate a port'));
-        });
-        return;
-      }
-
-      const { port } = address;
-      server.close(() => {
-        resolve(port);
-      });
-    });
-  });
-}
-
-/**
- * Waits for the test server to accept requests or fail startup.
- * @param baseUrl - Base URL of the test server.
- * @param serverProcess - Child process running the test server.
- * @param getServerOutput - Callback that retrieves captured server output.
- */
-export async function waitForServer(
-  baseUrl: string,
-  serverProcess: ChildProcessWithoutNullStreams,
-  getServerOutput: () => string,
-) {
-  const timeoutAt = Date.now() + 60_000;
-  let lastError: unknown;
-
-  while (Date.now() < timeoutAt) {
-    try {
-      const response = await fetch(`${baseUrl}/api/auth/ok`);
-
-      if (response.ok) {
-        return;
-      }
-    } catch (error) {
-      lastError = error;
-    }
-
-    if (serverProcess.exitCode !== null || serverProcess.signalCode !== null) {
-      throw new Error(
-        `Server exited before becoming ready:\n${getServerOutput()}`,
-      );
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-  }
-
-  throw new Error(
-    `Server did not become ready: ${formatUnknownError(lastError)}\n${getServerOutput()}`,
-  );
-}
-
-/**
- * Stops the child process running the integration test server.
- * @param serverProcess - Child process running the test server.
- */
-export async function stopServer(
-  serverProcess: ChildProcessWithoutNullStreams,
-) {
-  if (serverProcess.exitCode !== null || serverProcess.signalCode !== null) {
-    return;
-  }
-
-  await new Promise<void>((resolve) => {
-    serverProcess.once('exit', () => {
-      resolve();
-    });
-    serverProcess.kill('SIGTERM');
-    setTimeout(() => {
-      if (
-        serverProcess.exitCode === null &&
-        serverProcess.signalCode === null
-      ) {
-        serverProcess.kill('SIGKILL');
-      }
-    }, 5_000).unref();
-  });
-}
-
-/**
- * Creates a mock S3-compatible HTTP server for file storage tests.
- * @param imageFixtures - Map of stored file paths to binary buffers.
- * @param temporaryImageTokens - Map of staged upload paths to upload tokens.
- * @param blockedFileDeletes - Set of paths that should reject DELETE requests.
- * @param getStorageBaseUrl - Callback returning the bound storage origin URL.
- * @returns HTTP server instance implementing mock S3 operations.
- */
-function createMockStorageServer(
-  imageFixtures: Map<string, Buffer>,
-  temporaryImageTokens: Map<string, string>,
-  blockedFileDeletes: Set<string>,
-  getStorageBaseUrl: () => string,
-) {
-  return createHttpServer((req, response) => {
-    const url = new URL(req.url ?? '/', getStorageBaseUrl());
-    if (req.method === 'POST' && url.searchParams.has('delete')) {
-      let body = '';
-      req.setEncoding('utf8');
-      req.on('data', (chunk: string) => {
-        body += chunk;
-      });
-      req.on('end', () => {
-        for (const [, key] of body.matchAll(/<Key>([^<]+)<\/Key>/g)) {
-          imageFixtures.delete(`/example-uploads/${key}`);
-        }
-        response.writeHead(200, { 'content-type': 'application/xml' });
-        response.end('<DeleteResult/>');
-      });
-      return;
-    }
-    if (req.method === 'DELETE') {
-      if (blockedFileDeletes.has(url.pathname)) {
-        response.writeHead(403, { 'content-type': 'application/xml' });
-        response.end('<Error><Code>AccessDenied</Code></Error>');
-        return;
-      }
-      imageFixtures.delete(url.pathname);
-      response.writeHead(204).end();
-      return;
-    }
-    const source = req.headers['x-amz-copy-source'];
-    if (req.method === 'PUT' && typeof source === 'string') {
-      const image = imageFixtures.get(
-        `/${decodeURIComponent(source).replace(/^\//, '')}`,
-      );
-      if (image) {
-        imageFixtures.set(url.pathname, image);
-        response.writeHead(200, { 'content-type': 'application/xml' });
-        response.end(
-          '<CopyObjectResult><ETag>"example"</ETag></CopyObjectResult>',
-        );
-        return;
-      }
-    }
-    const image = imageFixtures.get(url.pathname);
-    if (!image) {
-      response.writeHead(404, { 'content-type': 'application/xml' });
-      response.end('<Error><Code>NoSuchKey</Code></Error>');
-      return;
-    }
-    if (req.method === 'HEAD') {
-      response.writeHead(200, {
-        'content-length': image.length,
-        etag: '"example"',
-        'content-type': url.pathname.endsWith('.txt')
-          ? 'text/plain'
-          : 'image/png',
-        'x-amz-meta-storage-upload-token':
-          temporaryImageTokens.get(url.pathname) ?? '',
-      });
-      response.end();
-      return;
-    }
-    response.writeHead(200, {
-      'cache-control': url.searchParams.get('response-cache-control') ?? '',
-      'content-type':
-        url.searchParams.get('response-content-type') ?? 'image/png',
-    });
-    response.end(image);
-  });
-}
-
-/**
- * Creates the isolated integration test database.
- * @param databaseName - Isolated PostgreSQL database name.
- */
-async function createDatabase(databaseName: string) {
-  const orm = await adminOrm(adminDatabaseUrl);
-
-  try {
-    await orm.em
-      .getConnection()
-      .execute(`CREATE DATABASE "${databaseName}" WITH ENCODING 'UTF8'`);
-  } finally {
-    await orm.close(true);
-  }
-}
-
-/**
- * Drops the isolated integration test database.
- * @param databaseName - Isolated PostgreSQL database name.
- */
-async function dropDatabase(databaseName: string) {
-  const orm = await adminOrm(adminDatabaseUrl);
-
-  try {
-    await orm.em.getConnection().execute(
-      /* SQL */ `
-        SELECT pg_terminate_backend(pid)
-        FROM pg_stat_activity
-        WHERE datname = ?;
-      `,
-      [databaseName],
-    );
-    await orm.em
-      .getConnection()
-      .execute(`DROP DATABASE IF EXISTS "${databaseName}"`);
-  } finally {
-    await orm.close(true);
-  }
-}
-
-/**
- * Returns database connection used to manage the integration test database.
- * @param clientUrl - Database connection URL.
- * @returns Database connection used to manage the integration test database.
- */
-function adminOrm(clientUrl: string) {
-  return MikroORM.init({
-    driver: PostgreSqlDriver,
-    clientUrl,
-    entities: [DbProbeSchema],
-    allowGlobalContext: true,
-  });
-}
-
-/**
- * Returns connection URL targeting the named database.
- * @param name - Name used to identify the database.
- * @returns Connection URL targeting the named database.
- */
-function databaseUrlFor(name: string) {
-  const url = new URL(adminDatabaseUrl);
-  url.pathname = `/${name}`;
-
-  return url.toString();
-}
-
-/**
- * Configures environment variables for the integration test server.
- * @param oldEnv - Snapshot map storing prior environment variable values.
- * @param databaseName - Isolated database and queue prefix name.
- * @param databaseUrl - Connection string for the isolated database.
- */
-function setTestEnv(
-  oldEnv: Map<string, string | undefined>,
-  databaseName: string,
-  databaseUrl: string,
-) {
-  const patch = {
-    NODE_ENV: 'testing',
-    DATABASE_URL: databaseUrl,
-    REDIS_URL:
-      process.env.SERVER_E2E_REDIS_URL ??
-      process.env.REDIS_URL ??
-      'redis://127.0.0.1:36379/0',
-    QUEUE_PREFIX: databaseName,
-    S3_BUCKET: 'example-uploads',
-    S3_REGION: 'us-east-1',
-    S3_ACCESS_KEY_ID: 'example-test-key',
-    S3_SECRET_ACCESS_KEY: 'example-test-secret',
-    S3_ROOT_PATH: '',
-    S3_FORCE_PATH_STYLE: 'true',
-    S3_BUCKET_ENDPOINT: 'false',
-    S3_INTERNAL_BUCKET_ENDPOINT: 'false',
-    APP_URL: 'http://127.0.0.1',
-    AUTH_URL: 'http://127.0.0.1',
-    APP_SECRET: '1oAdy3zpD3S0t1AdAqPTlj4Hhkyx83pT2UlNGfS4P2c',
-    AUTH_SECRET: 'R4vWrEDXeeor7VzGzQsdbQobOFtv2nRrlhOVTGpOteA',
-    AUTH_GITHUB_ENABLED: 'true',
-    AUTH_GITHUB_CLIENT_ID: 'github-client-id',
-    AUTH_GITHUB_CLIENT_SECRET: 'github-client-secret',
-    AUTH_OIDC_ENABLED: 'false',
-    SMTP_URL: process.env.SERVER_E2E_SMTP_URL ?? 'smtp://127.0.0.1:31025',
-  };
-  for (const key of [...Object.keys(patch), ...extraResetEnvKeys]) {
-    oldEnv.set(key, process.env[key]);
-  }
-  delete process.env.DB_URL;
-  Object.assign(process.env, patch);
-}
-
-/**
- * Restores environment variables changed by the test.
- * @param oldEnv - Snapshot map storing prior environment variable values.
- */
-function restoreEnv(oldEnv: Map<string, string | undefined>) {
-  for (const [key, value] of oldEnv.entries()) {
-    if (value === undefined) {
-      Reflect.deleteProperty(process.env, key);
-    } else {
-      process.env[key] = value;
-    }
-  }
-
-  oldEnv.clear();
-}
-
-/**
- * Returns readable representation of the failure.
- * @param error - Failure value to inspect.
- * @returns Readable representation of the failure.
- */
-function formatUnknownError(error: unknown) {
-  return error instanceof Error
-    ? (error.stack ?? error.message)
-    : typeof error === 'string'
-      ? error
-      : (JSON.stringify(error) ?? 'unknown error');
 }
