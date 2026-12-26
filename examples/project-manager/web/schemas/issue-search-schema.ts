@@ -6,6 +6,7 @@ import {
 
 const ids = createSelectFilterItemSearchSchema(z.uuid());
 export const issueSearchSchema = z.object({
+  view: z.enum(["ACTIVE", "ARCHIVED", "DELETED"]).optional(),
   query: z.string().trim().max(240).optional().catch(undefined),
   orderBy: z
     .object({

@@ -3,6 +3,12 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
+import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
+import { Empty } from "@/components/thread-ui/empty/index.js";
+import { Select } from "@/components/thread-ui/select/index.js";
+import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
+import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 import { getListSearch } from "@/lib/graphql-connection.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 
@@ -126,11 +132,24 @@ function WorkspaceProjects() {
   const ability = useAbility();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const [view, setView] = useState<"active" | "archive" | "trash">("active");
+  const search = Route.useSearch();
+  const view = search.view ?? "active";
   const trashOpen = view === "trash";
   const archiveOpen = view === "archive";
-  const search = Route.useSearch();
+
   const updateSearch = Route.useNavigate();
+  const { setSearch } = useStoredResourceSearch({
+    key: [useAuthUserContext().id, workspace.id, "projects"],
+    searchSchema: projectSearchSchema,
+    search,
+  });
+
+  function changeSearch(next: typeof search) {
+    // A detail link can be followed before the router commits the new list.
+    setSearch(next);
+    void updateSearch({ replace: true, search: next });
+  }
+
   const [actionPending, setActionPending] = useState(false);
   const [actionFailed, setActionFailed] = useState<string>();
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
@@ -169,20 +188,14 @@ function WorkspaceProjects() {
   const [projectUnarchive] = useMutation(projectUnarchiveMutation, { context });
   const projects = data?.projects;
 
-  function toggleView(target: "archive" | "trash") {
-    setView(view === target ? "active" : target);
-    setCreating(false);
+  function selectView(target: typeof view) {
     setActionFailed(undefined);
-    if (search.filter?.status_id) {
-      const { status_id: _, ...rest } = search.filter;
-      void updateSearch({
-        replace: true,
-        search: {
-          ...search,
-          filter: Object.keys(rest).length ? rest : undefined,
-        },
-      });
-    }
+    const { status_id: _, ...filter } = search.filter ?? {};
+    changeSearch({
+      ...search,
+      view: target,
+      filter: Object.keys(filter).length ? filter : undefined,
+    });
     setCursors([null]);
   }
 
@@ -192,7 +205,9 @@ function WorkspaceProjects() {
     try {
       await action();
       setCursors([null]);
-      await Promise.all([refetch({ after: null }), refetchCount()]);
+      await refreshAfterMutation(() =>
+        Promise.all([refetch({ after: null }), refetchCount()]),
+      );
     } catch (error) {
       setActionFailed(
         CombinedGraphQLErrors.is(error) &&
@@ -221,22 +236,6 @@ function WorkspaceProjects() {
   return (
     <Page
       title={t("title")}
-      secondaryActions={[
-        {
-          key: "archive",
-          label: t("archived_projects"),
-          "aria-pressed": archiveOpen,
-          disabled: actionPending,
-          onAction: () => toggleView("archive"),
-        },
-        {
-          key: "trash",
-          label: t("deleted_projects"),
-          "aria-pressed": trashOpen,
-          disabled: actionPending,
-          onAction: () => toggleView("trash"),
-        },
-      ]}
       primaryAction={
         view === "active" && ability.can("create", "Project") && !creating
           ? { label: t("new_project"), onAction: () => setCreating(true) }
@@ -246,6 +245,20 @@ function WorkspaceProjects() {
       <PageLayout>
         <PageLayoutSection>
           <div className="space-y-4">
+            <Select<typeof view>
+              label={t("project_view")}
+              className="w-auto min-w-40"
+              items={[
+                { value: "active", label: t("active_projects") },
+                { value: "archive", label: t("archived_projects") },
+                { value: "trash", label: t("deleted_projects") },
+              ]}
+              value={view}
+              disabled={actionPending || creating}
+              onValueChange={(value) => {
+                if (value && value !== view) selectView(value);
+              }}
+            />
             <ProjectListFilters
               includeArchived={view !== "active"}
               loading={loading}
@@ -256,9 +269,9 @@ function WorkspaceProjects() {
               }}
               onChange={(value) => {
                 setCursors([null]);
-                void updateSearch({
-                  replace: true,
-                  search: getListSearch(projectSearchSchema, value),
+                changeSearch({
+                  ...getListSearch(projectSearchSchema, value),
+                  view: search.view,
                 });
               }}
             />
@@ -283,19 +296,21 @@ function WorkspaceProjects() {
                 }
               />
             )}
-            {error && <p role="alert">{t("load_failed")}</p>}
+            {error && <ListReadError error={error} retry={refetch} />}
             {actionFailed && <p role="alert">{actionFailed}</p>}
-            {loading && <p role="status">{t("loading")}</p>}
+            {loading && <QueryLoading />}
             {!loading && projects && (
               <>
                 {projects.edges.length === 0 ? (
-                  <p>
-                    {trashOpen
-                      ? t("no_deleted_projects")
-                      : archiveOpen
-                        ? t("no_archived_projects")
-                        : t("empty")}
-                  </p>
+                  <Empty
+                    title={
+                      trashOpen
+                        ? t("no_deleted_projects")
+                        : archiveOpen
+                          ? t("no_archived_projects")
+                          : t("empty")
+                    }
+                  />
                 ) : (
                   <ul className="divide-y rounded-md border">
                     {projects.edges.map(({ node }) => (

@@ -2,6 +2,12 @@ import { useMutation } from "@apollo/client/react";
 import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FieldSet } from "@/components/ui/field.js";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
@@ -13,7 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/thread-ui/dialog/index.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -120,25 +126,17 @@ export function CycleActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog
-        open={!!action}
-        onOpenChange={(open) => {
-          if (!open) setAction(undefined);
-        }}
-      >
-        <DialogContent>
-          {action && (
-            <ActionForm
-              cycle={cycle}
-              today={today}
-              previous={previous}
-              action={action}
-              onSaved={onSaved}
-              close={() => setAction(undefined)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+
+      {action && (
+        <ActionForm
+          cycle={cycle}
+          today={today}
+          previous={previous}
+          action={action}
+          onSaved={onSaved}
+          close={() => setAction(undefined)}
+        />
+      )}
     </>
   );
 }
@@ -190,123 +188,145 @@ function ActionForm({
   }[action];
 
   return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        void submit(event, async (values) => {
-          if (action === "edit") {
-            const input: CycleUpdateInput = {};
-            const name = formValue(values, "name").trim() || null;
-            const description = formValue(values, "description").trim() || null;
-            if (name !== cycle.name) input.name = name;
-            if (description !== cycle.description)
-              input.description = description;
-            if (cycle.isFuture || cycle.isActive) {
-              const lastDay = formValue(values, "endDate");
-              if (firstDay !== cycle.startDate) input.startDate = firstDay;
-              if (lastDay !== cycle.endDate) input.endDate = lastDay;
-            }
-            if (Object.keys(input).length)
-              await edit({ variables: { id, input } });
-          } else if (action === "start") await start({ variables: { id } });
-          else if (action === "archive") await archive({ variables: { id } });
-          else if (action === "shift")
-            await shift({
-              variables: {
-                input: {
-                  id,
-                  daysToShift: Number(formValue(values, "daysToShift")),
-                },
-              },
-            });
-          else await end({ variables: { id } });
-          await onSaved();
-          close();
-        });
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) close();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{hint}</DialogDescription>
-      </DialogHeader>
-      {action === "shift" && (
-        <Input
-          name="daysToShift"
-          label={t("days")}
-          type="number"
-          required
-          min={Math.max(-365, (shiftFrom - Date.parse(cycle.startDate)) / day)}
-          max={365}
-          step={1}
-          defaultValue={1}
-        />
-      )}
-      {action === "edit" && (
-        <>
-          <Input
-            name="name"
-            label={t("name")}
-            maxLength={120}
-            defaultValue={cycle.name ?? ""}
-            placeholder={t("number", { number })}
-          />
-          <Textarea
-            name="description"
-            label={t("description")}
-            maxLength={5000}
-            rows={4}
-            defaultValue={cycle.description ?? ""}
-          />
-          {(cycle.isFuture || cycle.isActive) && (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {cycle.isFuture && (
-                  <Input
-                    type="date"
-                    name="startDate"
-                    label={t("start_date")}
-                    min={new Date(earliest).toISOString().slice(0, 10)}
-                    required
-                    value={firstDay}
-                    onChange={(event) => setFirstDay(event.target.value)}
-                  />
-                )}
-                <Input
-                  type="date"
-                  name="endDate"
-                  label={t("end_date")}
-                  min={cycle.isActive ? today : firstDay}
-                  required
-                  defaultValue={cycle.endDate}
-                />
-              </div>
-              <p className="text-muted-foreground text-sm">
-                {t("dates_hint", { timezone })}
-              </p>
-            </>
-          )}
-        </>
-      )}
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {action === "shift" || (action === "edit" && !cycle.isPast)
-            ? t("invalid_dates")
-            : t("action_failed")}
-        </p>
-      )}
-      <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={close}
+      <DialogContent showCloseButton={!pending}>
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            void submit(event, async (values) => {
+              if (action === "edit") {
+                const input: CycleUpdateInput = {};
+                const name = formValue(values, "name").trim() || null;
+                const description =
+                  formValue(values, "description").trim() || null;
+                if (name !== cycle.name) input.name = name;
+                if (description !== cycle.description)
+                  input.description = description;
+                if (cycle.isFuture || cycle.isActive) {
+                  const lastDay = formValue(values, "endDate");
+                  if (firstDay !== cycle.startDate) input.startDate = firstDay;
+                  if (lastDay !== cycle.endDate) input.endDate = lastDay;
+                }
+                if (Object.keys(input).length)
+                  await edit({ variables: { id, input } });
+              } else if (action === "start") await start({ variables: { id } });
+              else if (action === "archive")
+                await archive({ variables: { id } });
+              else if (action === "shift")
+                await shift({
+                  variables: {
+                    input: {
+                      id,
+                      daysToShift: Number(formValue(values, "daysToShift")),
+                    },
+                  },
+                });
+              else await end({ variables: { id } });
+              await refreshAfterMutation(onSaved, { retryInPage: true });
+              close();
+            });
+          }}
         >
-          {t("common:action.cancel")}
-        </Button>
-        <Button type="submit" loading={pending}>
-          {action === "edit" ? t("common:action.save") : title}
-        </Button>
-      </DialogFooter>
-    </form>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{hint}</DialogDescription>
+          </DialogHeader>
+          <FieldSet disabled={pending}>
+            {action === "shift" && (
+              <Input
+                name="daysToShift"
+                label={t("days")}
+                type="number"
+                required
+                min={Math.max(
+                  -365,
+                  (shiftFrom - Date.parse(cycle.startDate)) / day,
+                )}
+                max={365}
+                step={1}
+                defaultValue={1}
+              />
+            )}
+            {action === "edit" && (
+              <>
+                <Input
+                  name="name"
+                  label={t("name")}
+                  maxLength={120}
+                  defaultValue={cycle.name ?? ""}
+                  placeholder={t("number", { number })}
+                />
+                <Textarea
+                  name="description"
+                  label={t("description")}
+                  maxLength={5000}
+                  rows={4}
+                  defaultValue={cycle.description ?? ""}
+                />
+                {(cycle.isFuture || cycle.isActive) && (
+                  <>
+                    <FormLayout>
+                      {cycle.isFuture && (
+                        <FormLayoutItem span="1/2">
+                          <Input
+                            type="date"
+                            name="startDate"
+                            label={t("start_date")}
+                            min={new Date(earliest).toISOString().slice(0, 10)}
+                            required
+                            value={firstDay}
+                            onChange={(event) =>
+                              setFirstDay(event.target.value)
+                            }
+                          />
+                        </FormLayoutItem>
+                      )}
+                      <FormLayoutItem span={cycle.isFuture ? "1/2" : "full"}>
+                        <Input
+                          type="date"
+                          name="endDate"
+                          label={t("end_date")}
+                          min={cycle.isActive ? today : firstDay}
+                          required
+                          defaultValue={cycle.endDate}
+                        />
+                      </FormLayoutItem>
+                    </FormLayout>
+                    <p className="text-muted-foreground text-sm">
+                      {t("dates_hint", { timezone })}
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+          </FieldSet>
+          {failed && (
+            <p role="alert" className="text-destructive">
+              {action === "shift" || (action === "edit" && !cycle.isPast)
+                ? t("invalid_dates")
+                : t("action_failed")}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={close}
+            >
+              {t("common:action.cancel")}
+            </Button>
+            <Button type="submit" loading={pending}>
+              {action === "edit" ? t("common:action.save") : title}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

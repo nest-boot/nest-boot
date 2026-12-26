@@ -10,7 +10,12 @@ export function useCycleOptions() {
   const [loadFailed, setLoadFailed] = useState(false);
   const schedule = data?.currentWorkspace;
   const periods = schedule?.cycles.edges.map(({ node }) => node) ?? [];
-  const option = (cycle: (typeof periods)[number]) => ({
+  const option = (
+    cycle: Pick<
+      (typeof periods)[number],
+      "id" | "name" | "number" | "startDate"
+    >,
+  ) => ({
     value: cycle.id,
     label: cycle.name
       ? t("named_choice", {

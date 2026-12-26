@@ -2,6 +2,13 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
+import { Empty } from "@/components/thread-ui/empty/index.js";
+import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { getListSearch } from "@/lib/graphql-connection.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
@@ -18,8 +25,11 @@ import { fileSearchSchema } from "@/schemas/file-search-schema.js";
 import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import {
+  DataTable,
+  createDataTableColumnHelper,
+} from "@/components/thread-ui/data-table/index.js";
 import { useWorkspaceFileCreate } from "../components/use-workspace-file-create";
-import { ConnectionNavigation } from "../components/connection-navigation";
 import {
   formValue,
   useFormRequest,
@@ -124,6 +134,11 @@ function WorkspaceFiles() {
     { context },
   );
   const files = data?.currentWorkspace?.files;
+  const columns = createDataTableColumnHelper<WorkspaceFile>();
+  const next = files?.pageInfo.hasNextPage ? files.pageInfo.endCursor : null;
+  const busy = editing !== undefined || removing;
+  const canEdit = ability.can("update", "WorkspaceFile");
+  const canDelete = ability.can("delete", "WorkspaceFile");
   const sizeFormat = new Intl.NumberFormat(i18n.resolvedLanguage, {
     style: "unit",
     unit: "kilobyte",
@@ -132,7 +147,9 @@ function WorkspaceFiles() {
 
   async function refresh() {
     setCursors([null]);
-    await refetch({ after: null });
+    await refreshAfterMutation(() => refetch({ after: null }), {
+      retryInPage: true,
+    });
   }
 
   async function removeFile(file: WorkspaceFile) {
@@ -159,7 +176,11 @@ function WorkspaceFiles() {
       title={t("title")}
       primaryAction={
         ability.can("create", "WorkspaceFile")
-          ? { label: t("new_file"), onAction: () => setEditing(null) }
+          ? {
+              label: t("new_file"),
+              disabled: editing !== undefined || removing,
+              onAction: () => setEditing(null),
+            }
           : undefined
       }
     >
@@ -207,63 +228,83 @@ function WorkspaceFiles() {
                 }}
               />
             )}
-            {loading && <p role="status">{t("loading")}</p>}
-            {error && <p role="alert">{t("load_failed")}</p>}
+            {loading && <QueryLoading />}
+            {error && <ListReadError error={error} retry={refetch} />}
             {removeFailed && <p role="alert">{t("delete_failed")}</p>}
             {files && (
-              <>
-                {files.edges.length === 0 && <p>{t("empty")}</p>}
-                <ul className="divide-y rounded-md border empty:hidden">
-                  {files.edges.map(({ node }) => (
-                    <li
-                      key={node.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-3"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <a
-                          className="wrap-anywhere underline"
-                          href={node.url ?? undefined}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {node.filename}
-                        </a>
-                        <p className="text-muted-foreground text-sm">
-                          {node.mimeType} ·{" "}
-                          {node.size == null
-                            ? null
-                            : sizeFormat.format(node.size / 1000)}{" "}
-                          · {node.used ? t("in_use") : t("unused")}
-                        </p>
-                      </div>
-                      <div className="flex gap-1">
-                        {ability.can("update", "WorkspaceFile") && (
-                          <Button
-                            variant="ghost"
-                            onClick={() => setEditing(node)}
-                          >
-                            {t("common:action.edit")}
-                          </Button>
-                        )}
-                        {ability.can("delete", "WorkspaceFile") && (
-                          <Button
-                            variant="ghost"
-                            disabled={removing}
-                            onClick={() => void removeFile(node)}
-                          >
-                            {t("common:action.delete")}
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <ConnectionNavigation
-                  cursors={cursors}
-                  setCursors={setCursors}
-                  pageInfo={files.pageInfo}
-                />
-              </>
+              <DataTable
+                locale={i18n.resolvedLanguage}
+                data={files.edges.map(({ node }) => node)}
+                getRowId={(row) => row.id}
+                empty={<Empty title={t("empty")} />}
+                columns={columns.columns([
+                  columns.column("filename", {
+                    header: t("filename"),
+                    render: (props, { row }) => (
+                      <a
+                        {...props}
+                        href={row.original.url ?? undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="wrap-anywhere underline"
+                      >
+                        {row.original.filename}
+                      </a>
+                    ),
+                  }),
+                  columns.column("mimeType", { header: t("mime_type") }),
+                  columns.column("size", {
+                    header: t("size"),
+                    render: (props, { row }) => (
+                      <span {...props}>
+                        {row.original.size == null
+                          ? null
+                          : sizeFormat.format(row.original.size / 1000)}
+                      </span>
+                    ),
+                  }),
+                  columns.column("used", {
+                    header: t("usage"),
+                    render: (props, { row }) => (
+                      <span {...props}>
+                        {row.original.used ? t("in_use") : t("unused")}
+                      </span>
+                    ),
+                  }),
+                ])}
+                rowActions={
+                  canEdit || canDelete
+                    ? ({ original }) => [
+                        ...(canEdit
+                          ? [
+                              {
+                                label: t("common:action.edit"),
+                                disabled: busy,
+                                onClick: () => setEditing(original),
+                              },
+                            ]
+                          : []),
+                        ...(canDelete
+                          ? [
+                              {
+                                label: t("common:action.delete"),
+                                disabled: busy,
+                                onClick: () => removeFile(original),
+                              },
+                            ]
+                          : []),
+                      ]
+                    : undefined
+                }
+                pagination={{
+                  hasPreviousPage: cursors.length > 1,
+                  hasNextPage: !!next,
+                  onPreviousPage: () => setCursors(cursors.slice(0, -1)),
+                  onNextPage: () => {
+                    if (next) setCursors([...cursors, next]);
+                  },
+                }}
+              />
             )}
           </div>
         </PageLayoutSection>
@@ -314,28 +355,34 @@ function FileForm({
       }
     >
       <FieldSet disabled={pending}>
-        {file ? (
-          <Input
-            name="filename"
-            label={t("filename")}
-            defaultValue={file.filename}
-            required
-          />
-        ) : (
-          <Input
-            name="file"
-            label={t("select_file")}
-            type="file"
-            required
-            disabled={!!pendingFile}
-          />
-        )}
-        <Input
-          name="alt"
-          label={t("alt_text")}
-          defaultValue={file?.alt ?? ""}
-          disabled={!!pendingFile}
-        />
+        <FormLayout>
+          <FormLayoutItem>
+            {file ? (
+              <Input
+                name="filename"
+                label={t("filename")}
+                defaultValue={file.filename}
+                required
+              />
+            ) : (
+              <Input
+                name="file"
+                label={t("select_file")}
+                type="file"
+                required
+                disabled={!!pendingFile}
+              />
+            )}
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Input
+              name="alt"
+              label={t("alt_text")}
+              defaultValue={file?.alt ?? ""}
+              disabled={!!pendingFile}
+            />
+          </FormLayoutItem>
+        </FormLayout>
         {failed && (
           <p role="alert">
             {pendingFile ? t("import_accepted") : t("save_failed")}

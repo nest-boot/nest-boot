@@ -1,0 +1,37 @@
+{
+  "skill_name": "nest-boot-frontend",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们用 Nest Boot 的项目管理示例搭了工单站。Thread UI 筛选分享链接刷新后只显示第二页标签的 UUID，搜索后马上点详情再返回也会丢条件。如何修并验证？",
+      "expected_output": "Recover missing labels and preserve validated list state during immediate navigation.",
+      "files": [],
+      "expectations": [
+        "Uses nest-boot-frontend and keeps IDs in route and request while resolving missing labels independently of option paging.",
+        "Scopes return state to user, workspace and resource and captures the change before immediate navigation.",
+        "Tests a reload with a later-page label and a quick detail return."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "照 Nest Boot Project Manager 写的 Apollo 审核页，轮询失败会清掉 Thread UI 备注草稿。删除成功后刷新报错，再点重试竟然又发了删除请求。怎么改？",
+      "expected_output": "Keep the editor mounted and retry only the failed read.",
+      "files": [],
+      "expectations": [
+        "Keeps the draft during poll failure within the current workspace.",
+        "Separates write success from read failure and retries only reads.",
+        "Tests that recovery preserves text and sends exactly one delete mutation."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "普通 React 静态页面只需要把 Thread UI 的姓名两个输入框并排，小屏自动堆叠。用什么组件？",
+      "expected_output": "Use the general thread-ui skill for layout alone.",
+      "files": [],
+      "expectations": [
+        "Routes to thread-ui for component composition.",
+        "Uses FormLayout and half-width FormLayoutItem without adding routing or Apollo."
+      ]
+    }
+  ]
+}

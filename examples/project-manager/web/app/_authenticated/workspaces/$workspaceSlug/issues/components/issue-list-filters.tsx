@@ -6,6 +6,14 @@ import { Button } from "@/components/thread-ui/button";
 import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import {
+  cycleOption,
+  issueLabelOption,
+  memberOption,
+  namedOption,
+  projectOption,
+  useFilterOptions,
+} from "../../hooks/use-filter-options.js";
 import { workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
 import { useCycleOptions } from "../../cycles/use-cycle-options.js";
@@ -23,12 +31,12 @@ import type {
 function select(
   field: string,
   label: string,
-  options: Array<DataFilterSelectOption>,
+  choices: Pick<
+    Extract<DataFilterField, { type: "select" }>,
+    "options" | "resolveSelectedOptions"
+  >,
 ): DataFilterField {
-  return { field, label, type: "select", options, operators: ["$in"] };
-}
-function namedOption({ node }: { node: { id: string; name: string } }) {
-  return { value: node.id, label: node.name };
+  return { field, label, type: "select", ...choices, operators: ["$in"] };
 }
 
 const membersQuery = graphql(`
@@ -100,6 +108,7 @@ export function IssueListFilters({
 }) {
   const { t } = useTranslation(["issue", "project", "cycle"]);
   const cycles = useCycleOptions();
+  const options = useFilterOptions();
   const priority = usePriorityOptions();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
@@ -211,36 +220,56 @@ export function IssueListFilters({
   }
 
   const fields = [
-    select("status_id", t("status"), statusOptions),
-    select(
-      "priority",
-      priority.label,
-      priority.options.filter((option) => option.value !== unsetPriority),
-    ),
+    select("status_id", t("status"), { options: statusOptions }),
+    select("priority", priority.label, {
+      options: priority.options.filter(
+        (option) => option.value !== unsetPriority,
+      ),
+    }),
   ];
   if (canReadMembers)
     fields.push(
       select(
         "assignee_id",
         t("assignee"),
-        membersPage?.edges.map(namedOption) ?? [],
+        options(
+          membersPage?.edges.map(({ node }) => node),
+          memberOption,
+          namedOption,
+        ),
       ),
     );
   if (cycles.periods.length)
     fields.push(
-      select("cycle_id", t("cycle:field"), cycles.periods.map(cycles.option)),
+      select(
+        "cycle_id",
+        t("cycle:field"),
+        options(cycles.periods, cycleOption, cycles.option),
+      ),
     );
   if (canReadProjects)
     fields.push(
       select(
         "project_id",
         t("project:field"),
-        projectsPage?.edges.map(namedOption) ?? [],
+        options(
+          projectsPage?.edges.map(({ node }) => node),
+          projectOption,
+          namedOption,
+        ),
       ),
     );
   if (canReadLabels)
     fields.push(
-      select("label_id", t("label"), labelsPage?.edges.map(namedOption) ?? []),
+      select(
+        "label_id",
+        t("label"),
+        options(
+          labelsPage?.edges.map(({ node }) => node),
+          issueLabelOption,
+          namedOption,
+        ),
+      ),
     );
   return (
     <div className="space-y-2">

@@ -5,6 +5,8 @@
   "loading": "Loading files…",
   "load_failed": "Could not load files.",
   "empty": "No files match this view.",
+  "mime_type": "Media type",
+  "size": "Size",
   "usage": "File usage",
   "in_use": "In use",
   "unused": "Unused",

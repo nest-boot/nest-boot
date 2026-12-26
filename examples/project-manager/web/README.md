@@ -21,6 +21,8 @@ Follow the [project manager setup](../README.md#run-locally) to run the UI and b
 
 ## UI components
 
+See [nest-boot-frontend](../../../.agents/skills/nest-boot-frontend/SKILL.md) for examples of integrating lists and editors with this app. Use [thread-ui](../../../.agents/skills/thread-ui/SKILL.md) for component APIs and installation.
+
 `components.json` selects the shadcn `base-rhea` style and the
 [Thread UI registry](https://thread-ui.vercel.app/r/registry.json). Components
 are checked into `web/components/ui` and `web/components/thread-ui`; Thread UI
@@ -30,6 +32,16 @@ Use `toast.add({ type: "success", title: "..." })` from
 `@/components/thread-ui/toast` for notifications. `AppProvider` mounts the
 matching Base UI toaster. Keep `i18next` as a runtime dependency and
 `react-day-picker` at the version required by Thread UI's calendar registry.
+
+Check a registry update in a disposable copy before overwriting local source.
+Preserve the text filter's `maxLength`, boolean labels and the exported
+`useStoredResourceSearch` hook. Run `web/e2e/workspace-interactions.spec.ts`
+to check these flows alongside the affected feature tests.
+
+Use Thread UI `Input` with native date and number types when a form relies on
+`FormData`, required fields or date bounds. Keep workspace dates in their
+calendar timezone. The file input feeds `useWorkspaceFileCreate`, which can
+resume checking an accepted import without uploading it again.
 
 Refresh installed Thread UI components through the registry without adding
 test-only component extensions. End-to-end tests default to English and locate

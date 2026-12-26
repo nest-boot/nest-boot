@@ -164,6 +164,7 @@ function WorkspaceMembersComponent() {
         label: t("workspace-member:filter.items.name.label"),
         field: "name",
         type: "input",
+        maxLength: 255,
         placeholder: t("workspace-member:filter.items.name.placeholder"),
         operators: ["$eq"],
         defaultOperator: "$eq",
@@ -172,6 +173,7 @@ function WorkspaceMembersComponent() {
         label: t("workspace-member:filter.items.email.label"),
         field: "email",
         type: "input",
+        maxLength: 255,
         placeholder: t("workspace-member:filter.items.email.placeholder"),
         operators: ["$eq"],
         defaultOperator: "$eq",
@@ -236,7 +238,7 @@ function WorkspaceMembersComponent() {
     if (!confirmed) return;
 
     await workspaceInvitationCancel({ variables: { id: invitationId } });
-    await refreshAfterMutation(() => refetch(), { retryInPage: true });
+    await refreshAfterMutation(refetch, { retryInPage: true });
   };
 
   return (

@@ -1,6 +1,10 @@
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { QueryReadError } from "@/components/query-feedback.js";
+import { issueSearchSchema } from "@/schemas/issue-search-schema.js";
+import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
+import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 
 import { Link } from "@/components/link";
 import { Page } from "@/components/thread-ui/page";
@@ -98,6 +102,10 @@ function IssueDetails({ issueId }: { issueId: string }) {
   const today = useWorkspaceToday();
   const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
+  const { search: backSearch } = useStoredResourceSearch({
+    key: [useAuthUserContext().id, workspace.id, "issues"],
+    searchSchema: issueSearchSchema,
+  });
   const ability = useAbility();
   const canRead = ability.can("read", "Issue");
   const { data, loading, error, refetch } = useQuery(issueQuery, {
@@ -124,19 +132,28 @@ function IssueDetails({ issueId }: { issueId: string }) {
     timeStyle: "short",
   });
   return (
-    <Page title={issue ? `#${issue.number} · ${issue.title}` : t("details")}>
+    <Page
+      breadcrumbActions={[
+        {
+          label: t("title"),
+          render: (
+            <Link
+              to="/workspaces/$workspaceSlug/issues"
+              params={{ workspaceSlug: workspace.slug }}
+              search={backSearch}
+            />
+          ),
+        },
+      ]}
+      title={issue ? `#${issue.number} · ${issue.title}` : t("details")}
+    >
       <PageLayout>
         <PageLayoutSection>
-          <Link
-            className="text-sm underline"
-            to="/workspaces/$workspaceSlug/issues"
-            params={{ workspaceSlug: workspace.slug }}
-          >
-            {t("title")}
-          </Link>
           {!canRead && <p>{t("read_denied")}</p>}
           {loading && <p role="status">{t("loading")}</p>}
-          {error && <p role="alert">{t("detail_load_failed")}</p>}
+          {error && (
+            <QueryReadError title={t("detail_load_failed")} retry={refetch} />
+          )}
           {issue && (
             <dl className="flex flex-wrap gap-4 text-sm">
               <div>

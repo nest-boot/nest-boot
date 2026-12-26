@@ -2,6 +2,7 @@ import { useMutation } from "@apollo/client/react";
 import { Check, Clock, Copy, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
@@ -44,10 +45,10 @@ export function TriageActions({
     try {
       await issueTriage({ variables: { id: issueId, input } });
       setMode(null);
+      await refreshAfterMutation(refresh, { retryInPage: true });
     } catch {
       setFailed(true);
     } finally {
-      await refresh().catch(() => setFailed(true));
       setPending(false);
     }
   }
@@ -69,7 +70,10 @@ export function TriageActions({
               },
             });
           }}
-          onSaved={refresh}
+          onSaved={() => {
+            setMode(null);
+            return refreshAfterMutation(refresh, { retryInPage: true });
+          }}
           onCancel={() => setMode(null)}
         />
       </div>

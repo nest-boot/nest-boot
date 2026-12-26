@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useTranslation } from "react-i18next";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { graphql } from "@/gql";
 import { AssignedLabels } from "../../components/assigned-labels";
@@ -77,7 +78,7 @@ export function ProjectLabels({
       error={error}
       saveLabels={async (input) => {
         await projectLabelsAssign({ variables: { id: projectId, input } });
-        await refetch();
+        await refreshAfterMutation(refetch);
       }}
     />
   );

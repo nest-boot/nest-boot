@@ -3,6 +3,12 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
+import { QueryReadError } from "@/components/query-feedback.js";
 
 import { Link } from "@/components/link";
 import { Button } from "@/components/thread-ui/button";
@@ -151,7 +157,7 @@ function CycleSchedule() {
     return (
       <Page title={t("title")}>
         {error || data ? (
-          <p role="alert">{t("load_failed")}</p>
+          <QueryReadError retry={refetch} />
         ) : (
           <p role="status">{t("loading")}</p>
         )}
@@ -213,7 +219,9 @@ function CycleSchedule() {
                           },
                         },
                       });
-                      await refetch();
+                      await refreshAfterMutation(refetch, {
+                        retryInPage: true,
+                      });
                     });
                   }}
                 >
@@ -223,26 +231,32 @@ function CycleSchedule() {
                       ahead: settings.upcomingCycleCount,
                     })}
                   </p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      required
-                      type="date"
-                      name="startDate"
-                      label={t("first_day")}
-                      min={today}
-                      defaultValue={today}
-                    />
-                    <Input
-                      required
-                      type="number"
-                      name="durationWeeks"
-                      label={t("weeks")}
-                      min={1}
-                      max={8}
-                      step={1}
-                      defaultValue={settings.cycleDuration}
-                    />
-                  </div>
+                  <FormLayout>
+                    <FormLayoutItem span="1/2">
+                      <Input
+                        required
+                        type="date"
+                        name="startDate"
+                        disabled={pending}
+                        label={t("first_day")}
+                        min={today}
+                        defaultValue={today}
+                      />
+                    </FormLayoutItem>
+                    <FormLayoutItem span="1/2">
+                      <Input
+                        required
+                        type="number"
+                        name="durationWeeks"
+                        disabled={pending}
+                        label={t("weeks")}
+                        min={1}
+                        max={8}
+                        step={1}
+                        defaultValue={settings.cycleDuration}
+                      />
+                    </FormLayoutItem>
+                  </FormLayout>
                   {failed && <p role="alert">{t("enable_failed")}</p>}
                 </form>
                 <Button form="cycle-setup" type="submit" loading={pending}>

@@ -2,6 +2,13 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
+import { Empty } from "@/components/thread-ui/empty/index.js";
+import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
+import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
@@ -111,7 +118,9 @@ function WorkspaceSkills() {
 
   async function refresh() {
     setCursors([null]);
-    await refetch({ after: null });
+    await refreshAfterMutation(() => refetch({ after: null }), {
+      retryInPage: true,
+    });
   }
 
   async function removeSkill(skill: Skill) {
@@ -137,7 +146,11 @@ function WorkspaceSkills() {
       title={t("skills.title")}
       primaryAction={
         ability.can("create", "AgentSkill")
-          ? { label: t("skills.new"), onAction: () => setEditing(null) }
+          ? {
+              label: t("skills.new"),
+              disabled: editing !== undefined || removing,
+              onAction: () => setEditing(null),
+            }
           : undefined
       }
     >
@@ -156,13 +169,13 @@ function WorkspaceSkills() {
                 }}
               />
             )}
-            {loading && <p role="status">{t("skills.loading")}</p>}
-            {error && <p role="alert">{t("skills.load_failed")}</p>}
+            {loading && <QueryLoading />}
+            {error && <ListReadError error={error} retry={refetch} />}
             {removeFailed && <p role="alert">{t("skills.delete_failed")}</p>}
             {data && (
               <>
                 {data.agentSkills.edges.length === 0 && (
-                  <p>{t("skills.empty")}</p>
+                  <Empty title={t("skills.empty")} />
                 )}
                 <ul className="divide-y rounded-md border empty:hidden">
                   {data.agentSkills.edges.map(({ node }) => {
@@ -195,6 +208,7 @@ function WorkspaceSkills() {
                           {canManage && ability.can("update", "AgentSkill") && (
                             <Button
                               variant="ghost"
+                              disabled={editing !== undefined || removing}
                               onClick={() => setEditing(node)}
                             >
                               {t("common:action.edit")}
@@ -203,7 +217,7 @@ function WorkspaceSkills() {
                           {canManage && ability.can("delete", "AgentSkill") && (
                             <Button
                               variant="ghost"
-                              disabled={removing}
+                              disabled={removing || editing !== undefined}
                               onClick={() => void removeSkill(node)}
                             >
                               {t("common:action.delete")}
@@ -278,46 +292,60 @@ function SkillForm({
       }
     >
       <FieldSet disabled={pending}>
-        <Input
-          name="title"
-          label={t("skills.display_title")}
-          defaultValue={skill?.title}
-          maxLength={240}
-          required
-        />
-        <Input
-          name="name"
-          label={t("skills.name")}
-          description={t("skills.name_hint")}
-          defaultValue={skill?.name}
-          maxLength={64}
-          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-          required
-        />
-        <Textarea
-          name="description"
-          label={t("skills.description")}
-          defaultValue={skill?.description}
-          maxLength={1024}
-          required
-        />
-        <Textarea
-          name="instructions"
-          label={t("skills.instructions")}
-          defaultValue={skill?.instructions}
-          maxLength={20000}
-          required
-        />
-        {canShare && (
-          <Field orientation="horizontal">
-            <Checkbox
-              id="skill-shared"
-              checked={shared}
-              onCheckedChange={setShared}
+        <FormLayout>
+          <FormLayoutItem span="1/2">
+            <Input
+              name="title"
+              label={t("skills.display_title")}
+              defaultValue={skill?.title}
+              maxLength={240}
+              required
             />
-            <FieldLabel htmlFor="skill-shared">{t("skills.share")}</FieldLabel>
-          </Field>
-        )}
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <Input
+              name="name"
+              label={t("skills.name")}
+              description={t("skills.name_hint")}
+              defaultValue={skill?.name}
+              maxLength={64}
+              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+              required
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Textarea
+              name="description"
+              label={t("skills.description")}
+              defaultValue={skill?.description}
+              maxLength={1024}
+              required
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Textarea
+              name="instructions"
+              label={t("skills.instructions")}
+              defaultValue={skill?.instructions}
+              maxLength={20000}
+              required
+            />
+          </FormLayoutItem>
+          {canShare && (
+            <FormLayoutItem>
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="skill-shared"
+                  checked={shared}
+                  onCheckedChange={setShared}
+                />
+                <FieldLabel htmlFor="skill-shared">
+                  {t("skills.share")}
+                </FieldLabel>
+              </Field>
+            </FormLayoutItem>
+          )}
+        </FormLayout>
         {failed && <p role="alert">{t("skills.save_failed")}</p>}
         <div className="flex gap-2">
           <Button type="submit">{t("common:action.save")}</Button>

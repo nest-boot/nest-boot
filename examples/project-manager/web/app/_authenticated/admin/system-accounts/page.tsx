@@ -12,7 +12,7 @@ import { DataFilter } from "@/components/thread-ui/data-filter";
 import { Badge } from "@/components/thread-ui/badge";
 import { Link } from "@/components/link";
 import { Card, CardContent } from "@/components/ui/card";
-import { OverviewError } from "@/components/overview-card";
+import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
 import { useAbility } from "@/contexts/ability-context";
 import { createAbilitySubject } from "@/lib/ability";
 import {
@@ -96,106 +96,100 @@ function Accounts() {
           : undefined
       }
     >
-      {error ? (
-        <OverviewError
-          onRetry={() => {
-            void refetch().catch(() => undefined);
-          }}
-        />
-      ) : (
-        <Card>
-          <CardContent>
-            <div className="space-y-4">
-              <DataFilter
-                sort={sort}
-                loading={loading}
-                filters={[
-                  {
-                    label: t("admin:users.table.name"),
-                    field: "name",
-                    type: "input",
-                    operators: ["$eq", "$ne"],
-                    defaultOperator: "$eq",
-                  },
-                ]}
-                value={{
-                  orderBy: search.orderBy,
-                  query: search.query ?? "",
-                  filter: search.filter ?? {},
-                }}
-                search={{ placeholder: t("admin:system_accounts.search") }}
-                onChange={(value) => {
+      <Card>
+        <CardContent>
+          <div className="space-y-4">
+            <DataFilter
+              sort={sort}
+              loading={loading}
+              filters={[
+                {
+                  label: t("admin:users.table.name"),
+                  field: "name",
+                  type: "input",
+                  maxLength: 255,
+                  operators: ["$eq", "$ne"],
+                  defaultOperator: "$eq",
+                },
+              ]}
+              value={{
+                orderBy: search.orderBy,
+                query: search.query ?? "",
+                filter: search.filter ?? {},
+              }}
+              search={{ placeholder: t("admin:system_accounts.search") }}
+              onChange={(value) => {
+                void navigate({
+                  to: "/admin/system-accounts",
+                  search: getListSearch(systemAccountSearchSchema, value),
+                });
+              }}
+            />
+            {error && <ListReadError error={error} retry={refetch} />}
+            <DataTable
+              empty={error ? false : loading ? <QueryLoading /> : undefined}
+              locale={i18n.resolvedLanguage}
+              data={rows}
+              columns={columns.columns([
+                columns.column("name", {
+                  header: t("admin:users.table.name"),
+                }),
+                columns.column("enabled", {
+                  header: t("api-key:table.status"),
+                  render: (props, { row }) => (
+                    <Badge
+                      {...props}
+                      color={row.original.enabled ? "green" : "gray"}
+                    >
+                      {t(
+                        row.original.enabled
+                          ? "admin:system_accounts.enabled"
+                          : "admin:system_accounts.disabled",
+                      )}
+                    </Badge>
+                  ),
+                }),
+                columns.column("createdAt", {
+                  header: t("api-key:table.created_at"),
+                  type: "date",
+                }),
+              ])}
+              onRowClick={(row) => {
+                if (
+                  ability.can(
+                    "read",
+                    createAbilitySubject("SystemAccount", row.original),
+                  )
+                )
                   void navigate({
-                    to: "/admin/system-accounts",
-                    search: getListSearch(systemAccountSearchSchema, value),
+                    to: "/admin/system-accounts/$systemAccountId",
+                    params: { systemAccountId: row.original.id },
                   });
-                }}
-              />
-              <DataTable
-                locale={i18n.resolvedLanguage}
-                data={rows}
-                columns={columns.columns([
-                  columns.column("name", {
-                    header: t("admin:users.table.name"),
-                  }),
-                  columns.column("enabled", {
-                    header: t("api-key:table.status"),
-                    render: (props, { row }) => (
-                      <Badge
-                        {...props}
-                        color={row.original.enabled ? "green" : "gray"}
-                      >
-                        {t(
-                          row.original.enabled
-                            ? "admin:system_accounts.enabled"
-                            : "admin:system_accounts.disabled",
-                        )}
-                      </Badge>
+              }}
+              pagination={{
+                hasPreviousPage: data?.systemAccounts.pageInfo.hasPreviousPage,
+                hasNextPage: data?.systemAccounts.pageInfo.hasNextPage,
+                onPreviousPage: () =>
+                  navigate({
+                    to: "/admin/system-accounts",
+                    search: getPreviousSearch(
+                      search,
+                      data?.systemAccounts.pageInfo,
                     ),
                   }),
-                  columns.column("createdAt", {
-                    header: t("api-key:table.created_at"),
-                    type: "date",
+                onNextPage: () =>
+                  navigate({
+                    to: "/admin/system-accounts",
+                    search: getNextSearch(
+                      search,
+                      data?.systemAccounts.pageInfo,
+                    ),
                   }),
-                ])}
-                onRowClick={(row) => {
-                  if (
-                    ability.can(
-                      "read",
-                      createAbilitySubject("SystemAccount", row.original),
-                    )
-                  )
-                    void navigate({
-                      to: "/admin/system-accounts/$systemAccountId",
-                      params: { systemAccountId: row.original.id },
-                    });
-                }}
-                pagination={{
-                  hasPreviousPage:
-                    data?.systemAccounts.pageInfo.hasPreviousPage,
-                  hasNextPage: data?.systemAccounts.pageInfo.hasNextPage,
-                  onPreviousPage: () =>
-                    navigate({
-                      to: "/admin/system-accounts",
-                      search: getPreviousSearch(
-                        search,
-                        data?.systemAccounts.pageInfo,
-                      ),
-                    }),
-                  onNextPage: () =>
-                    navigate({
-                      to: "/admin/system-accounts",
-                      search: getNextSearch(
-                        search,
-                        data?.systemAccounts.pageInfo,
-                      ),
-                    }),
-                }}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      )}
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
     </Page>
   );
 }

@@ -5,11 +5,11 @@
 ## Workspace Topology
 
 - `packages/*` — Publishable `@nest-boot/*` packages use `@nest-boot/eslint/library` by default. The ESLint package uses `@nest-boot/eslint/eslint-plugin` and the TSConfig package combines the base and recommended presets.
-- `examples/project-manager` — Full-stack project manager with Nest Boot, GraphQL, PostgreSQL RLS and Mastra in `src/` and TanStack Start, Apollo and Playwright in `web/`.
+- `examples/project-manager` — Before working here, read its [AGENTS.md](examples/project-manager/AGENTS.md) for the Nest Boot API, TanStack Start client, product decisions and verification commands.
 - `examples/vite` — Standalone Nest Express API with server hot reload and a Node production build.
 - `examples/tanstack-start` — Single-process Nest Express + TanStack Start example with `src/app/`, `web/`, and server functions backed by RequestContext.
 - `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs + TanStack Start documentation site (`/llms.txt`, `/llms-full.txt`).
-- `.agents/skills/*` — Official AI Agent Skills (single upstream source of truth; validated together with docs snippets by `pnpm skills:check`).
+- `.agents/skills/*` — Nest Boot skills and the installed [Thread UI skill](https://github.com/xudongcc/thread-ui). Maintain Thread UI upstream and refresh the copy via the skills CLI. Validate with `pnpm skills:check`.
 
 ## Core Architectural Invariants
 
@@ -41,6 +41,8 @@ pnpm --filter @nest-boot/docs typecheck && pnpm --filter @nest-boot/docs lint &&
 | Domain / Task                                                                                                                     | Skill Entrypoint                                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Vite setup, app/library scaffolding, 4-layer roles, file splitting, Config/CLI/Health                                             | [nest-boot-module-design](.agents/skills/nest-boot-module-design/SKILL.md)             |
+| Project Manager and Nest Boot UI integration with TanStack Router, Apollo, workspace permissions, drafts and retries              | [nest-boot-frontend](.agents/skills/nest-boot-frontend/SKILL.md)                       |
+| Thread UI components, Page actions, DataFilter, DataTable, form layout, feedback and shadcn registry items                        | [thread-ui](.agents/skills/thread-ui/SKILL.md)                                         |
 | Reproduce and fix defects or review findings, identify invariants, verify regressions before and after the fix                    | [nest-boot-bugfix](.agents/skills/nest-boot-bugfix/SKILL.md)                           |
 | Vitest test planning, @nestjs/testing, fast-check, mutation testing, real-service E2E                                             | [nest-boot-testing](.agents/skills/nest-boot-testing/SKILL.md)                         |
 | Cross-layer domain, entity, table, GraphQL, queue, i18n, and migration renames                                                    | [nest-boot-domain-renaming](.agents/skills/nest-boot-domain-renaming/SKILL.md)         |

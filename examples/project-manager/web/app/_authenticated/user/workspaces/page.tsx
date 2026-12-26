@@ -252,6 +252,7 @@ function UserWorkspacesComponent() {
         label: t("user:workspaces.table.name"),
         field: "name",
         type: "input",
+        maxLength: 255,
         operators: ["$eq", "$ne"],
         defaultOperator: "$eq",
       },
