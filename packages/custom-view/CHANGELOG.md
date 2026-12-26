@@ -1,5 +1,13 @@
 # @nest-boot/custom-view
 
+## 8.5.1
+
+### Patch Changes
+
+- Updated dependencies [a3e2638]
+  - @nest-boot/graphql@8.6.1
+  - @nest-boot/auth@9.0.0
+
 ## 8.5.0
 
 ### Minor Changes
