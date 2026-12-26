@@ -9,7 +9,8 @@ import {
 import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
-import { isEmpty } from "lodash-es";
+import { useListSort } from "@/hooks/use-list-sort.js";
+
 import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
@@ -32,99 +33,22 @@ import {
   PageLayoutSection,
 } from "@/components/thread-ui/page-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { graphql } from "@/gql";
 import { WorkspaceMemberStatus, WorkspaceMemberType } from "@/gql/graphql";
-import { getNextSearch, getPreviousSearch } from "@/lib/graphql-connection";
+import {
+  getListSearch,
+  getNextSearch,
+  getPreviousSearch,
+} from "@/lib/graphql-connection";
 import { truncateEmail } from "@/utils/truncate-email";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/thread-ui/badge";
 import { getRolesLabel } from "@/utils/get-role-label";
 import { createAbilitySubject } from "@/lib/ability";
+import {
+  GET_WORKSPACE_MEMBERS_FROM_WORKSPACE_MEMBERS_ROUTE,
+  WORKSPACE_INVITATION_CANCEL_FROM_WORKSPACE_MEMBERS_ROUTE,
+} from "./member-operations.js";
 import type { DataFilterField } from "@/components/thread-ui/data-filter";
-
-const GET_WORKSPACE_MEMBERS_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
-  query getWorkspaceMembersFromWorkspaceMembersRoute(
-    $after: String
-    $before: String
-    $first: Int
-    $last: Int
-    $filter: WorkspaceMemberFilter
-    $orderBy: WorkspaceMemberOrder
-    $query: String
-    $invitationFirst: Int
-    $invitationLast: Int
-    $invitationAfter: String
-    $invitationBefore: String
-    $invitationFilter: WorkspaceInvitationFilter
-    $includeWorkspaceInvitations: Boolean! = false
-  ) {
-    selectedWorkspace {
-      members(
-        after: $after
-        before: $before
-        first: $first
-        last: $last
-        orderBy: $orderBy
-        filter: $filter
-        query: $query
-      ) {
-        edges {
-          node {
-            workspaceId
-            id
-            roles
-            status
-            type
-            createdAt
-            name
-            email
-          }
-        }
-        pageInfo {
-          endCursor
-          hasNextPage
-          hasPreviousPage
-          startCursor
-        }
-      }
-    }
-    selectedWorkspace {
-      invitations(
-        first: $invitationFirst
-        last: $invitationLast
-        after: $invitationAfter
-        before: $invitationBefore
-        filter: $invitationFilter
-        orderBy: { field: CREATED_AT, direction: DESC }
-      ) @include(if: $includeWorkspaceInvitations) {
-        edges {
-          node {
-            workspaceId
-            id
-            email
-            roles
-            status
-            expiresAt
-          }
-        }
-        pageInfo {
-          endCursor
-          startCursor
-          hasNextPage
-          hasPreviousPage
-        }
-      }
-    }
-  }
-`);
-
-const WORKSPACE_INVITATION_CANCEL_FROM_WORKSPACE_MEMBERS_ROUTE = graphql(`
-  mutation workspaceInvitationCancelFromWorkspaceMembersRoute($id: ID!) {
-    workspaceInvitationCancel(id: $id) {
-      id
-    }
-  }
-`);
 
 const getStatusLabel = (status: WorkspaceMemberStatus | null | undefined) => {
   if (!status) return null;
@@ -157,6 +81,7 @@ function ScopedWorkspaceMembersComponent() {
 }
 
 function WorkspaceMembersComponent() {
+  const sort = useListSort();
   const { t, i18n } = useTranslation();
   const search = Route.useSearch();
   const { workspaceSlug } = Route.useParams();
@@ -353,17 +278,17 @@ function WorkspaceMembersComponent() {
             <CardContent>
               <div className="space-y-4">
                 <DataFilter
+                  sort={sort}
                   filters={filters}
-                  value={{ filter: filterValues, query }}
+                  value={{
+                    orderBy: search.orderBy,
+                    filter: filterValues,
+                    query,
+                  }}
                   onChange={(value) => {
                     navigate({
                       to: location.pathname,
-                      search: {
-                        ...(value.query ? { query: value.query } : {}),
-                        ...(!isEmpty(value.filter)
-                          ? { filter: value.filter }
-                          : {}),
-                      },
+                      search: getListSearch(workspaceMemberSearchSchema, value),
                     });
                   }}
                   search={{

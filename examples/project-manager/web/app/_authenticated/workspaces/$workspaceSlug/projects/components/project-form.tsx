@@ -76,6 +76,7 @@ export function ProjectForm({
   const fields = useCustomFieldForm(workspace.slug, "PROJECT", !!project);
   const [projectCreate] = useMutation(projectCreateMutation, { context });
   const [projectUpdate] = useMutation(projectUpdateMutation, { context });
+  const [invalidDates, setInvalidDates] = useState(false);
   const { pending, failed, submit } = useFormRequest();
 
   return (
@@ -86,6 +87,15 @@ export function ProjectForm({
           const statusId = formValue(data, "statusId");
           const startDate = formValue(data, "startDate") || null;
           const targetDate = formValue(data, "targetDate") || null;
+          const invalid = !!(
+            startDate &&
+            targetDate &&
+            startDate > targetDate &&
+            (startDate !== project?.startDate ||
+              targetDate !== project?.targetDate)
+          );
+          setInvalidDates(invalid);
+          if (invalid) return;
           const input = {
             ...people,
             name: formValue(data, "name"),
@@ -202,6 +212,11 @@ export function ProjectForm({
           )}
           {!project && <CustomFieldInputs fields={fields} />}
           <FormLayoutItem>
+            {invalidDates && (
+              <p role="alert" className="text-destructive">
+                {t("date_order")}
+              </p>
+            )}
             {failed && (
               <p role="alert">
                 {project ? t("update_failed") : t("create_failed")}

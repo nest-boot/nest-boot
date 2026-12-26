@@ -1,5 +1,6 @@
 import { camelCase, get } from "lodash-es";
 import { z } from "zod";
+import type { DataFilterValue } from "@/components/thread-ui/data-filter/index.js";
 
 type EnumLike = Readonly<Record<string, string | number>>;
 
@@ -29,6 +30,18 @@ export type CreateConnectionSearchSchemaOptions<
   (FilterSchema extends z.ZodType
     ? { filterSchema: FilterSchema }
     : { filterSchema?: undefined });
+
+/** Changing a list query, filter or order invalidates the current page cursors. */
+export function getListSearch<T>(
+  schema: z.ZodType<T>,
+  { query, filter, orderBy }: DataFilterValue,
+): T {
+  return schema.parse({
+    query: query.trim() || undefined,
+    filter: Object.keys(filter).length ? filter : undefined,
+    orderBy,
+  });
+}
 
 export function createFilterSchema<Shape extends z.ZodRawShape>(shape: Shape) {
   return z.object(shape).optional();

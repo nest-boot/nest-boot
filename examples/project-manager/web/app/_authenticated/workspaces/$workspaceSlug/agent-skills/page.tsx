@@ -80,19 +80,13 @@ function SkillsPage() {
   const { t } = useTranslation("agent");
   const ability = useAbility();
   const workspace = useSelectedWorkspaceContext();
-  return (
-    <Page title={t("skills.title")}>
-      <PageLayout>
-        <PageLayoutSection>
-          {ability.can("read", "AgentSkill") ? (
-            <WorkspaceSkills key={workspace.id} />
-          ) : (
-            <p>{t("skills.read_denied")}</p>
-          )}
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
-  );
+  if (!ability.can("read", "AgentSkill"))
+    return (
+      <Page title={t("skills.title")}>
+        <p>{t("skills.read_denied")}</p>
+      </Page>
+    );
+  return <WorkspaceSkills key={workspace.id} />;
 }
 
 function WorkspaceSkills() {
@@ -139,83 +133,98 @@ function WorkspaceSkills() {
   }
 
   return (
-    <div className="space-y-3">
-      {ability.can("create", "AgentSkill") && (
-        <Button onClick={() => setEditing(null)}>{t("skills.new")}</Button>
-      )}
-      {editing !== undefined && (
-        <SkillForm
-          key={editing?.id ?? "new"}
-          skill={editing}
-          canShare={canShare}
-          close={() => setEditing(undefined)}
-          saved={async () => {
-            setEditing(undefined);
-            await refresh();
-          }}
-        />
-      )}
-      {loading && <p role="status">{t("skills.loading")}</p>}
-      {error && <p role="alert">{t("skills.load_failed")}</p>}
-      {removeFailed && <p role="alert">{t("skills.delete_failed")}</p>}
-      {data && (
-        <>
-          {data.agentSkills.edges.length === 0 && <p>{t("skills.empty")}</p>}
-          <ul className="divide-y rounded-md border empty:hidden">
-            {data.agentSkills.edges.map(({ node }) => {
-              const canManage = node.member
-                ? node.member.id === member.id
-                : canShare;
-              return (
-                <li
-                  key={node.id}
-                  className="flex flex-wrap items-start justify-between gap-3 p-3"
-                >
-                  <details className="min-w-0 flex-1 space-y-2">
-                    <summary className="cursor-pointer">
-                      {node.title}{" "}
-                      <span className="text-muted-foreground text-sm">
-                        ·{" "}
-                        {node.member
-                          ? t("skills.personal")
-                          : t("skills.shared")}
-                      </span>
-                    </summary>
-                    <p className="text-muted-foreground text-sm wrap-anywhere">
-                      {node.name} · {node.description}
-                    </p>
-                    <p className="text-sm wrap-anywhere whitespace-pre-wrap">
-                      {node.instructions}
-                    </p>
-                  </details>
-                  <div className="flex gap-1">
-                    {canManage && ability.can("update", "AgentSkill") && (
-                      <Button variant="ghost" onClick={() => setEditing(node)}>
-                        {t("common:action.edit")}
-                      </Button>
-                    )}
-                    {canManage && ability.can("delete", "AgentSkill") && (
-                      <Button
-                        variant="ghost"
-                        disabled={removing}
-                        onClick={() => void removeSkill(node)}
+    <Page
+      title={t("skills.title")}
+      primaryAction={
+        ability.can("create", "AgentSkill")
+          ? { label: t("skills.new"), onAction: () => setEditing(null) }
+          : undefined
+      }
+    >
+      <PageLayout>
+        <PageLayoutSection>
+          <div className="space-y-3">
+            {editing !== undefined && (
+              <SkillForm
+                key={editing?.id ?? "new"}
+                skill={editing}
+                canShare={canShare}
+                close={() => setEditing(undefined)}
+                saved={async () => {
+                  setEditing(undefined);
+                  await refresh();
+                }}
+              />
+            )}
+            {loading && <p role="status">{t("skills.loading")}</p>}
+            {error && <p role="alert">{t("skills.load_failed")}</p>}
+            {removeFailed && <p role="alert">{t("skills.delete_failed")}</p>}
+            {data && (
+              <>
+                {data.agentSkills.edges.length === 0 && (
+                  <p>{t("skills.empty")}</p>
+                )}
+                <ul className="divide-y rounded-md border empty:hidden">
+                  {data.agentSkills.edges.map(({ node }) => {
+                    const canManage = node.member
+                      ? node.member.id === member.id
+                      : canShare;
+                    return (
+                      <li
+                        key={node.id}
+                        className="flex flex-wrap items-start justify-between gap-3 p-3"
                       >
-                        {t("common:action.delete")}
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <ConnectionNavigation
-            cursors={cursors}
-            setCursors={setCursors}
-            pageInfo={data.agentSkills.pageInfo}
-          />
-        </>
-      )}
-    </div>
+                        <details className="min-w-0 flex-1 space-y-2">
+                          <summary className="cursor-pointer">
+                            {node.title}{" "}
+                            <span className="text-muted-foreground text-sm">
+                              ·{" "}
+                              {node.member
+                                ? t("skills.personal")
+                                : t("skills.shared")}
+                            </span>
+                          </summary>
+                          <p className="text-muted-foreground text-sm wrap-anywhere">
+                            {node.name} · {node.description}
+                          </p>
+                          <p className="text-sm wrap-anywhere whitespace-pre-wrap">
+                            {node.instructions}
+                          </p>
+                        </details>
+                        <div className="flex gap-1">
+                          {canManage && ability.can("update", "AgentSkill") && (
+                            <Button
+                              variant="ghost"
+                              onClick={() => setEditing(node)}
+                            >
+                              {t("common:action.edit")}
+                            </Button>
+                          )}
+                          {canManage && ability.can("delete", "AgentSkill") && (
+                            <Button
+                              variant="ghost"
+                              disabled={removing}
+                              onClick={() => void removeSkill(node)}
+                            >
+                              {t("common:action.delete")}
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <ConnectionNavigation
+                  cursors={cursors}
+                  setCursors={setCursors}
+                  pageInfo={data.agentSkills.pageInfo}
+                />
+              </>
+            )}
+          </div>
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
   );
 }
 

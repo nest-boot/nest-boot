@@ -6,4 +6,6 @@ export interface DataFilterItemCheckboxProps extends DataFilterItemBaseProps<
   DataFilterCheckboxOperator
 > {
   type: "checkbox";
+  checkedLabel?: string;
+  uncheckedLabel?: string;
 }

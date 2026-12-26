@@ -110,6 +110,8 @@ export const DataFilterDefaultField: FC<DataFilterDefaultFieldProps> = ({
   if (item.type === "checkbox") {
     return (
       <DataFilterDefaultCheckboxField
+        checkedLabel={item.checkedLabel}
+        uncheckedLabel={item.uncheckedLabel}
         value={getCheckboxValue(value)}
         onChange={onChange}
       />

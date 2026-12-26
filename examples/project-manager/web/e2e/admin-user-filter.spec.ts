@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sortList } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator, testPassword } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
@@ -39,6 +40,10 @@ test("filters administrator users and preserves filters across pagination and re
   await expect(rows).toHaveCount(1);
   expect(new URL(page.url()).searchParams.get("after")).toBeTruthy();
 
+  await sortList(page, "Created at", "Ascending");
+  await expect(rows).toHaveCount(3);
+  expect(new URL(page.url()).searchParams.has("after")).toBe(false);
+  await expect(rows.first()).toContainText(seed + "-0@example.com");
   await page.getByRole("button", { name: "Add Filter", exact: true }).click();
   await page.getByRole("menuitem", { name: "Name", exact: true }).click();
   const nameFilter = page.getByRole("textbox", { name: "Name", exact: true });
@@ -74,6 +79,10 @@ test("filters administrator users and preserves filters across pagination and re
   await emailFilter.press("Enter");
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(1);
+  expect(JSON.parse(new URL(page.url()).searchParams.get("orderBy")!)).toEqual({
+    field: "CREATED_AT",
+    direction: "ASC",
+  });
   await expect(rows).toContainText(email);
   await page.reload();
   await expect(rows).toHaveCount(1);

@@ -3,20 +3,22 @@ import { useTranslation } from "react-i18next";
 import type { FC } from "react";
 
 interface DataFilterDefaultCheckboxFieldProps {
+  checkedLabel?: string;
+  uncheckedLabel?: string;
   value?: boolean;
   onChange: (value: boolean) => void;
 }
 
 export const DataFilterDefaultCheckboxField: FC<
   DataFilterDefaultCheckboxFieldProps
-> = ({ value, onChange }) => {
+> = ({ value, onChange, checkedLabel, uncheckedLabel }) => {
   const { t } = useTranslation("thread-ui");
 
   return (
     <div className="grid">
       {[
-        { label: t("dataFilter.unchecked"), value: false },
-        { label: t("dataFilter.checked"), value: true },
+        { label: uncheckedLabel ?? t("dataFilter.unchecked"), value: false },
+        { label: checkedLabel ?? t("dataFilter.checked"), value: true },
       ].map((option) => {
         const selected = value === option.value;
 

@@ -30,6 +30,7 @@ export const getDataFilterSortFieldChoices = (
 
     const selectedDirectionOptionIndex = options.findIndex((candidate) => {
       return (
+        option.field === selected?.field &&
         candidate.field === option.field &&
         candidate.direction === selected?.direction
       );

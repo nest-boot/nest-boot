@@ -2,6 +2,20 @@
   "version": 1,
   "items": [
     {
+      "domain": "Issue estimation",
+      "scenario": "Choose a workspace scale and estimate issues",
+      "status": "covered",
+      "specs": ["issue.spec.ts", "issue-estimation.spec.ts"],
+      "notes": "Covers disabled estimates, Fibonacci points, extended T-shirt sizes, zero, clearing and workspace isolation."
+    },
+    {
+      "domain": "Cycles",
+      "scenario": "Workspace cycle scheduling and assignment",
+      "status": "covered",
+      "specs": ["cycles.spec.ts"],
+      "notes": "Covers initial setup, read-only access, schedule updates, disabling and re-enabling, editing cycle details and dates, early starts and ends, shifting and archiving, weighted progress, unfinished work at close, automatic assignment and issue filtering."
+    },
+    {
       "domain": "Comments",
       "scenario": "Issue and project comment threads",
       "status": "covered",

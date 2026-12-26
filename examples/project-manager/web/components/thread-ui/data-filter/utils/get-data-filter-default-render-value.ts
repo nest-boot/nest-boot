@@ -40,11 +40,11 @@ export const getDataFilterDefaultRenderValue = ({
 
   if (item.type === "checkbox") {
     if (value === true) {
-      return checkedLabel;
+      return item.checkedLabel ?? checkedLabel;
     }
 
     if (value === false) {
-      return uncheckedLabel;
+      return item.uncheckedLabel ?? uncheckedLabel;
     }
   }
 

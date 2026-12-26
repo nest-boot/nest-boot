@@ -1,0 +1,25 @@
+import type { Page } from "@playwright/test";
+
+export async function addListFilter(
+  page: Page,
+  field: string,
+  option: string | RegExp | null,
+) {
+  await page.getByRole("button", { name: "Add Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: field, exact: true }).click();
+  if (option === null) {
+    await page.getByRole("button", { name: "contains", exact: true }).click();
+    await page.getByRole("menuitem", { name: "is empty", exact: true }).click();
+  } else {
+    await page.getByRole("option", { name: option, exact: true }).click();
+  }
+  await page.keyboard.press("Escape");
+}
+
+export async function sortList(page: Page, field: string, direction?: string) {
+  await page.getByRole("button", { name: "Sort", exact: true }).click();
+  await page.getByRole("radio", { name: field, exact: true }).click();
+  if (direction)
+    await page.getByRole("button", { name: direction, exact: true }).click();
+  await page.keyboard.press("Escape");
+}

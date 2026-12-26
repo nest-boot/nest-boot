@@ -29,7 +29,23 @@
     "maximumAriaLabel": "{{label}} 最大值",
     "search": "搜索",
     "sort": "排序",
-    "sortField": "排序字段"
+    "sortField": "排序字段",
+    "ascending": "升序",
+    "descending": "降序",
+    "fields": {
+      "CREATED_AT": "创建时间",
+      "ID": "ID",
+      "NAME": "名称",
+      "FILENAME": "文件名",
+      "LAST_USED_AT": "上次使用时间",
+      "REVOKED_AT": "撤销时间",
+      "UPDATED_AT": "更新时间",
+      "PRIORITY": "优先级",
+      "ESTIMATE": "工作量估算",
+      "DUE_DATE": "截止日期",
+      "POSITION": "手动排序",
+      "NUMBER": "任务编号"
+    }
   },
   "dataTable": {
     "allSelected": "已全选",

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addListFilter, sortList } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
@@ -8,6 +9,14 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Engineering workspace");
   const otherWorkspace = await createWorkspaceByApi(page, "Other workspace");
+  await page.goto(`/workspaces/${workspace.slug}/settings`);
+  await page.getByRole("combobox", { name: "Estimation scale" }).click();
+  await page.getByRole("option", { name: /Fibonacci/ }).click();
+  await page.getByRole("button", { name: "Save estimates" }).click();
+  await expect(
+    page.getByRole("button", { name: "Save estimates" }),
+  ).toBeDisabled();
+  await expect(page.getByText("Estimate settings saved")).toBeVisible();
   await page.goto("/workspaces/" + workspace.slug);
   await page.getByRole("link", { name: "Issues", exact: true }).click();
 
@@ -33,7 +42,12 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     await page.getByRole("button", { name: "New issue", exact: true }).click();
     await page.getByLabel("Title", { exact: true }).fill(title);
     if (estimate != null) {
-      await page.getByLabel("Estimate", { exact: true }).fill(String(estimate));
+      await page
+        .getByRole("combobox", { name: "Estimate", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: `${estimate} pts`, exact: true })
+        .click();
     }
     const [request] = await Promise.all([
       page.waitForRequest(
@@ -55,6 +69,9 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   await expect(
     engineeringIssue.getByText("5 pts", { exact: true }),
   ).toBeVisible();
+  await expect(
+    engineeringIssue.getByText("Backlog", { exact: true }),
+  ).toBeVisible();
   await issueCreate("Platform issue", workspace.slug);
   await expect(page.getByText("#2", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit #1" }).click();
@@ -70,7 +87,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     .click();
   await expect(page.getByText("Estimate", { exact: true })).toBeVisible();
   await expect(page.getByText("5 pts", { exact: true })).toBeVisible();
-  await expect(page.getByText("Started", { exact: true })).toBeVisible();
+  await expect(page.getByText("Started", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();
   await page
     .getByRole("main")
@@ -78,7 +95,8 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     .click();
   await expect(engineeringIssue).toBeVisible();
   await page.getByRole("button", { name: "Edit #1" }).click();
-  await page.getByLabel("Estimate", { exact: true }).fill("");
+  await page.getByRole("combobox", { name: "Estimate", exact: true }).click();
+  await page.getByRole("option", { name: "No estimate" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     engineeringIssue.getByText("5 pts", { exact: true }),
@@ -219,7 +237,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
   await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
 
   await page.getByLabel("Search issues", { exact: true }).fill("fulltext");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByLabel("Search issues").press("Enter");
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Alpha API task", exact: true }),
@@ -231,7 +249,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
   await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
 
   await page.getByLabel("Search issues", { exact: true }).fill("#2");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByLabel("Search issues").press("Enter");
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Beta urgent fix", exact: true }),
@@ -240,22 +258,17 @@ test("searches, filters across dimensions, and sorts issues", async ({
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await page
-    .getByRole("combobox", { name: "Filter by status", exact: true })
-    .click();
-  await page.getByRole("option", { name: "In progress", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Filter by priority", exact: true })
-    .click();
-  await page.getByRole("option", { name: "Urgent", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Filter by assignee", exact: true })
-    .click();
-  await page.getByRole("option", { name: "Unassigned", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Filter by project", exact: true })
-    .click();
-  await page.getByRole("option", { name: "No project", exact: true }).click();
+  await addListFilter(page, "Priority", "Urgent");
+  await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Priority contains Urgent/ }).click();
+  await page.getByRole("option", { name: "Low", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await addListFilter(page, "Status", "In progress");
+  await addListFilter(page, "Priority", "Urgent");
+  await addListFilter(page, "Assignee", null);
+  await addListFilter(page, "Project", null);
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Beta urgent fix", exact: true }),
@@ -264,10 +277,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await page
-    .getByRole("combobox", { name: "Filter by label", exact: true })
-    .click();
-  await page.getByRole("option", { name: "Backend", exact: true }).click();
+  await addListFilter(page, "Label", "Backend");
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Alpha API task", exact: true }),
@@ -276,10 +286,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await page
-    .getByRole("combobox", { name: "Sort issues", exact: true })
-    .click();
-  await page.getByRole("option", { name: "Priority", exact: true }).click();
+  await sortList(page, "Priority");
   const rows = page.getByRole("listitem").filter({
     has: page.getByRole("link", { name: /^(Alpha API task|Beta urgent fix)$/ }),
   });
@@ -291,12 +298,6 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   const workspace = await createWorkspaceByApi(page, "Hierarchy and relations");
   const headers = { "x-workspace": workspace.slug };
 
-  await graphqlRequest(
-    page.request,
-    "mutation ($input: IssueStatusCreateInput!) { issueStatusCreate(input: $input) { id } }",
-    { input: { type: "DUPLICATE", name: "Duplicate" } },
-    headers,
-  );
   const { selectedWorkspace } = await graphqlRequest<{
     selectedWorkspace: {
       issueStatuses: { edges: Array<{ node: { id: string; type: string } }> };
@@ -319,6 +320,19 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     { input: { title: "Parent epic", statusId: todoStatusId, priority: 1 } },
     headers,
   );
+  const { cyclesEnable } = await graphqlRequest<{
+    cyclesEnable: { id: string };
+  }>(
+    page.request,
+    "mutation($input:CyclesEnableInput!){cyclesEnable(input:$input){id}}",
+    {
+      input: {
+        durationWeeks: 1,
+        startDate: new Date().toISOString().slice(0, 10),
+      },
+    },
+    headers,
+  );
   const { issueCreate: dupCandidate } = await graphqlRequest<{
     issueCreate: { id: string };
   }>(
@@ -327,6 +341,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     {
       input: {
         title: "Duplicate candidate",
+        cycleId: cyclesEnable.id,
         statusId: todoStatusId,
         priority: 2,
       },
@@ -389,11 +404,9 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   );
   await page.reload();
 
-  await page.getByRole("button", { name: "Edit #3" }).click();
-  await page.getByRole("combobox", { name: "Status", exact: true }).click();
-  await page.getByRole("option", { name: "Done", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Edit #3" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit #2" })).toBeVisible();
+  await expect(childRow).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit #4" })).toHaveCount(0);
 
   await graphqlRequest(
     page.request,
@@ -403,6 +416,12 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   );
   await page.reload();
   await expect(childRow.getByText("Parent #1", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit #3" }).click();
+  await page.getByRole("combobox", { name: "Status", exact: true }).click();
+  await page.getByRole("option", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(childRow.getByText("Done", { exact: true })).toBeVisible();
 
   await page.goto(`/workspaces/${workspace.slug}/issues/${dupCandidate.id}`);
   await page.getByRole("button", { name: "Add relation", exact: true }).click();
@@ -450,4 +469,12 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   await expect(
     page.getByText("No relations yet.", { exact: true }),
   ).toBeVisible();
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("button", { name: "Edit #2", exact: true }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Status", exact: true }),
+  ).toContainText("Backlog");
+  await expect(
+    page.getByRole("combobox", { name: "Cycle", exact: true }),
+  ).toContainText("Cycle 1");
 });

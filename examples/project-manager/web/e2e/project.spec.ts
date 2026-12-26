@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addListFilter, sortList } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
@@ -56,6 +57,11 @@ test("sets planned dates and evaluates overdue using the workspace day", async (
   await expect(page.getByLabel("Start date", { exact: true })).toHaveValue(
     "2027-03-15",
   );
+  await page.getByLabel("Target date", { exact: true }).fill("2027-03-14");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(
+    page.getByText("The start date must be on or before the target date."),
+  ).toBeVisible();
   await page.getByLabel("Target date", { exact: true }).fill("2027-03-15");
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(
@@ -122,6 +128,11 @@ test("creates a workspace project and adds and removes issues", async ({
   await page.goto(projectUrl);
   await expect(issues.getByText("Implement launch")).toBeVisible();
   await expect(issues.getByText("Design launch")).toHaveCount(0);
+  await page.goto(`/workspaces/${workspace.slug}/projects`);
+  await page.getByRole("button", { name: "Archive project" }).click();
+  await expect(
+    page.getByText("Resolve all open issues before archiving the project."),
+  ).toBeVisible();
 });
 
 test("edits and archives a project, and restores it from archive and trash", async ({
@@ -265,7 +276,7 @@ test("issue and project pagination only requests the list", async ({
 
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
   for (const [resource, countLabel] of [
-    ["issues", "2 个问题"],
+    ["issues", "2 个任务"],
     ["projects", "2 个项目"],
   ]) {
     await page.goto(`/workspaces/${workspace.slug}/${resource}`);
@@ -293,8 +304,17 @@ test("searches projects by full-text across name and description", async ({
   await page.goto(`/workspaces/${workspace.slug}/projects`);
   await expect(page.getByText("2 projects", { exact: true })).toBeVisible();
 
+  await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
+    "New project",
+  );
+  const rows = page.getByRole("listitem").filter({
+    has: page.getByRole("link", { name: /Search Engine|Billing Portal/ }),
+  });
+  await expect(rows).toHaveText([/Billing Portal/, /Search Engine/]);
+  await sortList(page, "Name", "Descending");
+  await expect(rows).toHaveText([/Search Engine/, /Billing Portal/]);
   await page.getByLabel("Search projects", { exact: true }).fill("tsvector");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByLabel("Search projects").press("Enter");
   await expect(page.getByText("1 project", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Search Engine", exact: true }),
@@ -346,16 +366,12 @@ test("configures project statuses and uses them to edit and filter projects", as
   ).toBeVisible();
 
   await page.goto(`/workspaces/${workspace.slug}/projects`);
-  const filter = page.getByRole("combobox", { name: "Filter by status" });
-  await filter.click();
-  await page.getByRole("option", { name: "Backlog", exact: true }).click();
+  await addListFilter(page, "Status", "Backlog");
   await expect(page.getByRole("link", { name: "Status project" })).toHaveCount(
     0,
   );
-  await filter.click();
-  await page
-    .getByRole("option", { name: "Ready for review", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await addListFilter(page, "Status", "Ready for review");
   await expect(
     page.getByRole("link", { name: "Status project" }),
   ).toBeVisible();
@@ -395,18 +411,12 @@ test("manages project labels and uses them to filter the project list", async ({
   await expect(page.getByText("Platform team", { exact: true })).toBeVisible();
 
   await page.goto(projectsUrl);
-  const filter = page.getByRole("combobox", {
-    name: "Filter by project label",
-  });
-  await filter.click();
-  await page.getByRole("option", { name: "No label", exact: true }).click();
+  await addListFilter(page, "Label", null);
   await expect(
     page.getByText("No projects yet.", { exact: true }),
   ).toBeVisible();
-  await filter.click();
-  await page
-    .getByRole("option", { name: "Platform team", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await addListFilter(page, "Label", "Platform team");
   await expect(
     page.getByRole("link", { name: "Platform release", exact: true }),
   ).toBeVisible();

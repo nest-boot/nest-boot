@@ -17,6 +17,7 @@ import {
   createNumberFilterItemSearchSchema,
   createSelectFilterItemSearchSchema,
   encodeConnectionCursor,
+  getListSearch,
   getNextSearch,
   getPreviousSearch,
 } from "./graphql-connection";
@@ -357,4 +358,34 @@ describe("cursor compatibility", () => {
       },
     );
   });
+});
+
+it("starts a fresh connection while preserving the chosen order and false filters", () => {
+  const schema = createConnectionSearchSchema({
+    filterSchema: createFilterSchema({
+      used: createCheckboxFilterItemSearchSchema(),
+    }),
+    orderField: { CREATED_AT: "CREATED_AT", FILENAME: "FILENAME" } as const,
+    defaultOrderField: "CREATED_AT",
+    defaultOrderDirection: OrderDirection.DESC,
+    pageSize: 20,
+  });
+  const orderBy = { field: "FILENAME", direction: "ASC" } as const;
+  const value = {
+    query: "  logo  ",
+    filter: { used: { $eq: false } },
+    orderBy,
+    after: "old",
+    first: 2,
+  };
+  expect(getListSearch(schema, value)).toEqual({
+    query: "logo",
+    filter: value.filter,
+    orderBy,
+    first: 20,
+  });
+  const cleared = getListSearch(schema, { query: " ", filter: {}, orderBy });
+  expect(cleared.query).toBeUndefined();
+  expect(cleared.filter).toBeUndefined();
+  expect(cleared.orderBy).toEqual(orderBy);
 });

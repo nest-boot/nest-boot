@@ -74,7 +74,8 @@ export function SubIssueCreator({
     label: statusName(status),
   }));
   const defaultStatusId =
-    statuses.find(({ type }) => type === "UNSTARTED")?.id ??
+    statuses.find(({ type }) => type === "TRIAGE")?.id ??
+    statuses.find(({ type }) => type === "BACKLOG")?.id ??
     statusOptions[0]?.value;
 
   return (
