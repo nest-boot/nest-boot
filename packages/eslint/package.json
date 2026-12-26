@@ -45,6 +45,10 @@
       "types": "./dist/library.d.ts",
       "import": "./dist/library.js"
     },
+    "./max-lines": {
+      "types": "./dist/max-lines.d.ts",
+      "import": "./dist/max-lines.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

@@ -46,7 +46,7 @@ import type { AuthFeatureOptions } from "../../src/core/interfaces/auth-feature-
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { UserService } from "../../src/core/services/user.service.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
-
+import { createAuthFeatureSession } from "./auth-feature-session.fixture.js";
 /** An application-owned guard retains ordinary Nest constructor injection. */
 @Injectable()
 class ApplicationAuthGuard extends AuthGuard {}
@@ -305,96 +305,13 @@ export async function verifyAuthFeatures(
 
     await app.listen(0, "127.0.0.1");
     const url = await app.getUrl();
-    const signup = await fetch(url + "/api/auth/sign-up/email", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        origin: "http://localhost:3000",
-      },
-      body: JSON.stringify({
-        name: "Feature user",
-        email: "features@example.test",
-        password: "valid-password",
-      }),
-    });
-    expect(signup.ok).toBe(true);
-    const cookies = signup.headers
-      .getSetCookie()
-      .map((cookie) => cookie.split(";")[0])
-      .join("; ");
-    const body = (await signup.json()) as { user: { id: string } };
+    const { userId, graphql, verifyRevocation } =
+      await createAuthFeatureSession(url, orm);
     if (options.primaryKey?.type === "bigint") {
-      expect(body.user.id).toMatch(/^\d{16,}$/);
+      expect(userId).toMatch(/^\d{16,}$/);
     }
-    const graphql = async (
-      query: string,
-      variables: Record<string, unknown> = {},
-      headers: Record<string, string> = {},
-    ) => {
-      const response = await fetch(url + "/graphql", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          cookie: cookies,
-          ...headers,
-        },
-        body: JSON.stringify({ query, variables }),
-      });
-      return (await response.json()) as {
-        data?: Record<string, any>;
-        errors?: { message: string; extensions?: { code?: string } }[];
-      };
-    };
-    const verifyRevocation = async (
-      scope: "User" | "Workspace" | "System",
-      created: { apiKey: string; entity: { id: string } },
-      headers: Record<string, string> = {},
-    ) => {
-      const record = await orm.em
-        .fork()
-        .findOneOrFail(ApiKey, created.entity.id, { populate: ["key"] });
-      expect(record.revokedAt).toBeNull();
-      const operation = `${scope.toLowerCase()}ApiKeyRevoke`;
-      const source = `mutation($id: ID!) { ${operation}(id: $id) {id revokedAt} }`;
-      const revoked = await graphql(
-        source,
-        { id: record.id },
-        scope === "System"
-          ? headers
-          : {
-              ...headers,
-              cookie: "",
-              authorization: `Bearer ${created.apiKey}`,
-            },
-      );
-      expect(revoked.errors).toBeUndefined();
-      const timestamp = revoked.data?.[operation].revokedAt;
-      expect(timestamp).toEqual(expect.any(String));
-      const repeated = await graphql(source, { id: record.id }, headers);
-      expect(repeated.errors).toBeUndefined();
-      expect(repeated.data?.[operation].revokedAt).toBe(timestamp);
-      const stored = await orm.em
-        .fork()
-        .findOneOrFail(ApiKey, record.id, { populate: ["key"] });
-      expect(stored.revokedAt?.toISOString()).toBe(timestamp);
-      expect(stored.permissions).toEqual(record.permissions);
-      expect(stored.key).toBe(record.key);
-      const rejected = await fetch(url + "/graphql", {
-        method: "POST",
-        headers: {
-          ...headers,
-          "content-type": "application/json",
-          authorization: `Bearer ${created.apiKey}`,
-        },
-        body: JSON.stringify({ query: "{ currentUser { id } }" }),
-      });
-      expect(rejected.status).toBe(401);
-      expect(await rejected.json()).toMatchObject({
-        message: "API key is revoked",
-      });
-    };
     expect((await graphql("{ currentUser { id } }")).data?.currentUser.id).toBe(
-      body.user.id,
+      userId,
     );
     if (!expected.owners.length) {
       const bearer = await fetch(url + "/graphql", {
@@ -417,7 +334,7 @@ export async function verifyAuthFeatures(
       expect(key.errors).toBeUndefined();
       expect(key.data?.userApiKeyCreate.entity.user).toEqual({
         __typename: "User",
-        id: body.user.id,
+        id: userId,
       });
       await verifyRevocation("User", key.data?.userApiKeyCreate);
     }
@@ -481,9 +398,7 @@ export async function verifyAuthFeatures(
       }
     }
     if (expected.admin) {
-      await orm.em
-        .fork()
-        .nativeUpdate(User, body.user.id, { roles: ["admin"] });
+      await orm.em.fork().nativeUpdate(User, userId, { roles: ["admin"] });
       const roles = await graphql("{ userRoles { role grantable } }");
       expect(roles.errors).toBeUndefined();
       expect(roles.data?.userRoles).toContainEqual({
@@ -545,7 +460,7 @@ export async function verifyAuthFeatures(
           body: JSON.stringify({
             query:
               "query($id: ID!) { featureUser(id: $id) { id } currentAbilityRules { actions subjects } }",
-            variables: { id: body.user.id },
+            variables: { id: userId },
           }),
         });
       const machine = await machineRequest();
@@ -558,7 +473,7 @@ export async function verifyAuthFeatures(
         errors?: unknown;
       };
       expect(result.errors).toBeUndefined();
-      expect(result.data?.featureUser.id).toBe(body.user.id);
+      expect(result.data?.featureUser.id).toBe(userId);
       expect(result.data?.currentAbilityRules).toContainEqual({
         actions: ["read"],
         subjects: ["User"],
@@ -569,7 +484,7 @@ export async function verifyAuthFeatures(
       expect(await em.count(ApiKey, key.id)).toBe(0);
     }
     // Disabled credential tables must not leave dangling deletion triggers on identities.
-    await orm.em.fork().nativeDelete(User, body.user.id);
+    await orm.em.fork().nativeDelete(User, userId);
   } finally {
     await app.close();
   }

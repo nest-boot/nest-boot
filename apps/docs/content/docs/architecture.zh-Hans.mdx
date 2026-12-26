@@ -33,7 +33,7 @@ Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooli
 | **薄仓储层 + Service 工作单元** | 实体已定义 `IssueRepository` 时，Service 必须通过 `this.issueRepository.find*` / `create` / `assign` 访问数据（禁止直接 `em.find(Issue)`），并通过 `this.em.transactional(...)`、`this.em.persist(...)`、`this.em.flush()` 管理事务提交。 |
 | **领域模块封装**                | 领域模块按需导出供其他模块注入的业务 Service 和 Mastra 工具。可以按需导出单个仓储，`DatabaseModule` 保持模块私有。                                                                                                                        |
 | **确定性导入路径**              | 同一业务域内使用带 `.js` 后缀的相对路径（`../entities/issue.entity.js`）；跨业务域导入统一使用 `@/app/<domain>/.../<file>.js`。`src/app/` 下禁止 `index.ts` 桶文件。                                                                      |
-| **单文件单主声明**              | 每个实现文件至多导出一个与 `<stem>.<role>.ts` 文件名匹配的主类或工具函数（源码上限 `500` 行，测试与 fixture 上限 `1000` 行，忽略空行与注释）。                                                                                            |
+| **单文件单主声明**              | 每个实现文件至多导出一个与 `<stem>.<role>.ts` 文件名匹配的主类或工具函数（默认上限为 500 行代码，仅测试用例文件放宽到 1,000 行）。                                                                                                        |
 
 ## 2. 非全局单例核心模块（Singleton-Core Modules）
 

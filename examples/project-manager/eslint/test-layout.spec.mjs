@@ -200,3 +200,24 @@ describe("client/test-layout rule", () => {
     ]);
   });
 });
+
+describe("project file line limits", () => {
+  const eslint = new ESLint({ cwd: resolve(import.meta.dirname, "..") });
+  it.each([
+    ["src/main.ts", 500],
+    ["test/fixtures/auth.fixture.ts", 500],
+    ["test/e2e/auth.spec.ts", 1000],
+    ["web/app/page.tsx", 500],
+    ["web/e2e/utils/start-e2e-backend.ts", 500],
+    ["web/e2e/admin.spec.ts", 1000],
+    ["web/hooks/use-resource-navigation.search.spec.tsx", 1000],
+    ["eslint/test-layout.mjs", 500],
+    ["eslint/test-layout.spec.mjs", 1000],
+  ])("applies the shared limit to %s", async (path, max) => {
+    const config = await eslint.calculateConfigForFile(path);
+    expect(config?.rules?.["max-lines"]).toEqual([
+      2,
+      { max, skipBlankLines: true, skipComments: true },
+    ]);
+  });
+});

@@ -1,4 +1,5 @@
 import app from '@nest-boot/eslint/app';
+import maxLines from '@nest-boot/eslint/max-lines';
 import { plugin as shadcn } from '@shadcn/lint';
 import { tanstackConfig } from '@tanstack/eslint-config';
 import { defineConfig } from 'eslint/config';
@@ -25,6 +26,10 @@ export default defineConfig([
     extends: app,
   },
   {
+    files: ['eslint/**/*.mjs'],
+    extends: maxLines,
+  },
+  {
     files: ['web/**/*.{ts,tsx}', 'eslint/**/*.mjs'],
     plugins: { client: { rules: { 'test-layout': testLayout } } },
     rules: { 'client/test-layout': 'error' },
@@ -33,6 +38,7 @@ export default defineConfig([
     basePath: 'web',
     extends: [
       ...tanstackConfig,
+      ...maxLines,
       {
         files: ['**/*.{js,ts,tsx}'],
         languageOptions: {

@@ -69,21 +69,8 @@ describe("@nest-boot/eslint/base", () => {
         projectService: true,
       });
       expect(testConfig?.rules).toMatchObject({
-        "max-lines": [
-          2,
-          { max: 1000, skipBlankLines: true, skipComments: true },
-        ],
         "@typescript-eslint/require-await": [0],
         "@typescript-eslint/unbound-method": [0],
-      });
-    }
-
-    for (const jsTestConfig of [jsSpec, jsHelper]) {
-      expect(jsTestConfig?.rules).toMatchObject({
-        "max-lines": [
-          2,
-          { max: 1000, skipBlankLines: true, skipComments: true },
-        ],
       });
     }
 
@@ -122,7 +109,30 @@ describe("@nest-boot/eslint/base", () => {
     }
   });
 
-  it("enforces max-lines at 500 for sources and 1000 for tests/fixtures while skipping blanks and comments", async () => {
+  it.each([
+    ["test/e2e/users.spec.ts", 1000],
+    ["test/setup.ts", 500],
+    ["test/helper.js", 500],
+    ["src/index.spec.js", 1000],
+    ["src/index.test.ts", 1000],
+    ["test/fixtures/foo.fixture.ts", 500],
+    ["web/e2e/utils/start-e2e-backend.ts", 500],
+    ["web/panel.test.tsx", 1000],
+    ["web/panel.spec.helpers.tsx", 500],
+    ["src/check.spec-d.ts", 1000],
+    ["src/check.test-d.mts", 1000],
+    ["test/bootstrap.cjs", 500],
+    ["web/render.spec.jsx", 1000],
+    ["web/layout.tsx", 500],
+  ])("limits %s to %i code lines", async (file, max) => {
+    const config = await eslint.calculateConfigForFile(file);
+    expect(config?.rules?.["max-lines"]).toEqual([
+      2,
+      { max, skipBlankLines: true, skipComments: true },
+    ]);
+  });
+
+  it("enforces max-lines at 500 for sources and 1000 for test cases while skipping blanks and comments", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "nest-boot-base-"));
     try {
       mkdirSync(join(cwd, "src"), { recursive: true });
@@ -141,11 +151,11 @@ describe("@nest-boot/eslint/base", () => {
 
       writeFileSync(
         join(cwd, "src/within-limit.ts"),
-        `${Array.from({ length: 50 }, () => "// comment\n").join("")}${makeLines(490)}`,
+        `${Array.from({ length: 50 }, () => "// comment\n").join("")}${makeLines(500)}`,
       );
       writeFileSync(join(cwd, "src/over-limit.ts"), makeLines(501));
-      writeFileSync(join(cwd, "src/within-limit.spec.ts"), makeLines(800));
-      writeFileSync(join(cwd, "test/fixture.ts"), makeLines(800));
+      writeFileSync(join(cwd, "src/within-limit.spec.ts"), makeLines(1000));
+      writeFileSync(join(cwd, "test/fixture.ts"), makeLines(501));
       writeFileSync(join(cwd, "src/over-limit.spec.mjs"), makeLines(1001));
 
       const dirEslint = new ESLint({
@@ -154,7 +164,7 @@ describe("@nest-boot/eslint/base", () => {
         overrideConfig: base,
       });
 
-      const [withinSrc, overSrc, withinSpec, withinFixture, overJsSpec] =
+      const [withinSrc, overSrc, withinSpec, overFixture, overJsSpec] =
         await dirEslint.lintFiles([
           join(cwd, "src/within-limit.ts"),
           join(cwd, "src/over-limit.ts"),
@@ -168,7 +178,9 @@ describe("@nest-boot/eslint/base", () => {
         expect.objectContaining({ ruleId: "max-lines", severity: 2 }),
       ]);
       expect(withinSpec?.messages).toEqual([]);
-      expect(withinFixture?.messages).toEqual([]);
+      expect(overFixture?.messages).toEqual([
+        expect.objectContaining({ ruleId: "max-lines", severity: 2 }),
+      ]);
       expect(overJsSpec?.messages).toEqual([
         expect.objectContaining({ ruleId: "max-lines", severity: 2 }),
       ]);

@@ -953,6 +953,11 @@ failed delete and its retry, in one test. The server fixture uses a temporary
 PostgreSQL database and scopes both queue prefixes to its name. Playwright
 provisions its own database and waits for creation to finish before cleanup.
 
+The web and server projects share the same file limits. ESLint counts code lines, excluding blank lines and comment-only lines. The default limit is 500. Only JavaScript and TypeScript files with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 lines. For example, `test/e2e/users.spec.ts` gets 1,000 lines, while `test/fixtures/users.fixture.ts` and `web/e2e/utils/start-server.ts` get 500.
+
+Check a file's effective rules with `pnpm exec eslint --print-config <file>`
+from this directory.
+
 Server E2E tests run an isolated, in-memory Fauxqs storage server. Tests POST
 the signed multipart form returned by GraphQL, check promoted files over
 HTTP, and simulate failed deletions to verify retention retries.

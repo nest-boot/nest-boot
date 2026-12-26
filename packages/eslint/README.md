@@ -47,7 +47,11 @@ Both presets check repository imports in entry files, including MikroORM reposit
 
 Both applications and libraries place Zod/validation schemas in `schemas/*.schema.ts`, with colocated unit and type tests named `*.schema.spec.ts` and `*.schema.spec-d.ts`.
 
-Framework-agnostic Node.js/TypeScript packages or shared base setups can use `@nest-boot/eslint/base` directly (enabling generic JavaScript, TypeScript, JSX, JSDoc, import-sorting, Prettier, and `max-lines` rules—`500` lines max for source files and `1000` lines max for test and fixture files, ignoring blank lines and comments—without `nest-boot/*` domain or directory-layout constraints):
+ESLint counts code lines, excluding blank lines and comment-only lines. The default limit is 500. Only JavaScript and TypeScript files with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 lines. For example, `test/e2e/users.spec.ts` gets 1,000 lines, while `test/fixtures/users.fixture.ts` and `web/e2e/utils/start-server.ts` get 500.
+
+To reuse only the file limits, import `maxLines` from `@nest-boot/eslint/max-lines` and add `...maxLines` after your frontend preset in the flat config array.
+
+Framework-agnostic Node.js/TypeScript packages or shared base setups can use `@nest-boot/eslint/base` directly (enabling generic JavaScript, TypeScript, JSX, JSDoc, import-sorting, Prettier, and `max-lines` rules without `nest-boot/*` domain or directory-layout constraints):
 
 ```js
 import base from "@nest-boot/eslint/base";
@@ -121,6 +125,7 @@ export default [
 
 | Entry Point                                          | Description                                                                                                                                                                                                                              |
 | :--------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/max-lines`                        | Standalone file limits for projects with their own ESLint preset                                                                                                                                                                         |
 | `@nest-boot/eslint/base`                             | Shared base preset (generic JS/TS/JSDoc/import-sort/Prettier and `max-lines` rules without `nest-boot` plugin rules; inherited by `app`, `library`, and `eslint-plugin`)                                                                 |
 | `@nest-boot/eslint/app`                              | Full application preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + application directory layout and import-boundary rules)                                                                                    |
 | `@nest-boot/eslint/library`                          | Full library preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + library directory layout and declaration rules)                                                                                                |

@@ -11,6 +11,8 @@ State the invariant, the smallest counterexample and the visible result or side 
 
 Use the [bug fix workflow](../nest-boot-bugfix/SKILL.md) to verify the failure before changing the implementation. For test reorganizations, compare assertions and results under the same service configuration.
 
+Split long suites by observable behavior. Only test cases with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 code lines. Keep fixtures, helpers and startup scripts within 500 even under `test/` or `e2e/`. Extract reusable setup by responsibility and keep assertions in the suite.
+
 ## Choose a test boundary
 
 - Use co-located compile-time `*.spec-d.ts` tests for public signature acceptance and rejection. Run package `typecheck`.
@@ -31,6 +33,7 @@ For isolation, start two containers with conflicting settings in the same proces
 
 Use an independent oracle such as a simple balance model or the equivalent query with repeated selections merged. With fast-check v5, await `fc.assert(fc.property(arbitrary, async (input) => { ... }))`. Generate valid inputs directly, bound their size and reset state per case. Use unique keys for real services.
 
+- **Time transitions** — When simulating elapsed time in a database, advance scheduled dates, recorded instants and relevant history together. Assert an expected boundary before testing a retry or time zone change. Two equal readings can both be wrong.
 - **Races** — Control promise completion with `fc.scheduler()`. Preserve failing schedules with `fc.schedulerFor(...)`. Synchronize real sockets and timers explicitly.
 - **Sequences** — Use a bounded array for unconditional inputs. For operations with preconditions, use `fc.commands()` and `fc.asyncModelRun()` to check state and effects after each step.
 - **Trees** — Bound fan-out and depth with `fc.letrec()` and `fc.oneof({ maxDepth }, ...)`, placing a terminal branch first.
