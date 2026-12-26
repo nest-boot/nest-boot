@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import {
   FormLayout,
   FormLayoutItem,
@@ -156,86 +157,94 @@ function WorkspaceSkills() {
     >
       <PageLayout>
         <PageLayoutSection>
-          <div className="space-y-3">
-            {editing !== undefined && (
-              <SkillForm
-                key={editing?.id ?? "new"}
-                skill={editing}
-                canShare={canShare}
-                close={() => setEditing(undefined)}
-                saved={async () => {
-                  setEditing(undefined);
-                  await refresh();
-                }}
-              />
-            )}
-            {loading && <QueryLoading />}
-            {error && <ListReadError error={error} retry={refetch} />}
-            {removeFailed && <p role="alert">{t("skills.delete_failed")}</p>}
-            {data && (
-              <>
-                {data.agentSkills.edges.length === 0 && (
-                  <Empty title={t("skills.empty")} />
+          {editing !== undefined && (
+            <SkillForm
+              key={editing?.id ?? "new"}
+              skill={editing}
+              canShare={canShare}
+              close={() => setEditing(undefined)}
+              saved={async () => {
+                setEditing(undefined);
+                await refresh();
+              }}
+            />
+          )}
+          <Card size="sm">
+            <CardContent>
+              <div className="space-y-3">
+                {loading && <QueryLoading />}
+                {error && <ListReadError error={error} retry={refetch} />}
+                {removeFailed && (
+                  <p role="alert">{t("skills.delete_failed")}</p>
                 )}
-                <ul className="divide-y rounded-md border empty:hidden">
-                  {data.agentSkills.edges.map(({ node }) => {
-                    const canManage = node.member
-                      ? node.member.id === member.id
-                      : canShare;
-                    return (
-                      <li
-                        key={node.id}
-                        className="flex flex-wrap items-start justify-between gap-3 p-3"
-                      >
-                        <details className="min-w-0 flex-1 space-y-2">
-                          <summary className="cursor-pointer">
-                            {node.title}{" "}
-                            <span className="text-muted-foreground text-sm">
-                              ·{" "}
-                              {node.member
-                                ? t("skills.personal")
-                                : t("skills.shared")}
-                            </span>
-                          </summary>
-                          <p className="text-muted-foreground text-sm wrap-anywhere">
-                            {node.name} · {node.description}
-                          </p>
-                          <p className="text-sm wrap-anywhere whitespace-pre-wrap">
-                            {node.instructions}
-                          </p>
-                        </details>
-                        <div className="flex gap-1">
-                          {canManage && ability.can("update", "AgentSkill") && (
-                            <Button
-                              variant="ghost"
-                              disabled={editing !== undefined || removing}
-                              onClick={() => setEditing(node)}
-                            >
-                              {t("common:action.edit")}
-                            </Button>
-                          )}
-                          {canManage && ability.can("delete", "AgentSkill") && (
-                            <Button
-                              variant="ghost"
-                              disabled={removing || editing !== undefined}
-                              onClick={() => void removeSkill(node)}
-                            >
-                              {t("common:action.delete")}
-                            </Button>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <ConnectionNavigation
-                  cursors={cursors}
-                  setCursors={setCursors}
-                  pageInfo={data.agentSkills.pageInfo}
-                />
-              </>
-            )}
-          </div>
+                {data && (
+                  <>
+                    {data.agentSkills.edges.length === 0 && (
+                      <Empty title={t("skills.empty")} />
+                    )}
+                    <ul className="divide-y empty:hidden">
+                      {data.agentSkills.edges.map(({ node }) => {
+                        const canManage = node.member
+                          ? node.member.id === member.id
+                          : canShare;
+                        return (
+                          <li
+                            key={node.id}
+                            className="flex flex-wrap items-start justify-between gap-3 p-3"
+                          >
+                            <details className="min-w-0 flex-1 space-y-2">
+                              <summary className="cursor-pointer">
+                                {node.title}{" "}
+                                <span className="text-muted-foreground text-sm">
+                                  ·{" "}
+                                  {node.member
+                                    ? t("skills.personal")
+                                    : t("skills.shared")}
+                                </span>
+                              </summary>
+                              <p className="text-muted-foreground text-sm wrap-anywhere">
+                                {node.name} · {node.description}
+                              </p>
+                              <p className="text-sm wrap-anywhere whitespace-pre-wrap">
+                                {node.instructions}
+                              </p>
+                            </details>
+                            <div className="flex gap-1">
+                              {canManage &&
+                                ability.can("update", "AgentSkill") && (
+                                  <Button
+                                    variant="ghost"
+                                    disabled={editing !== undefined || removing}
+                                    onClick={() => setEditing(node)}
+                                  >
+                                    {t("common:action.edit")}
+                                  </Button>
+                                )}
+                              {canManage &&
+                                ability.can("delete", "AgentSkill") && (
+                                  <Button
+                                    variant="ghost"
+                                    disabled={removing || editing !== undefined}
+                                    onClick={() => void removeSkill(node)}
+                                  >
+                                    {t("common:action.delete")}
+                                  </Button>
+                                )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <ConnectionNavigation
+                      cursors={cursors}
+                      setCursors={setCursors}
+                      pageInfo={data.agentSkills.pageInfo}
+                    />
+                  </>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </PageLayoutSection>
       </PageLayout>
     </Page>
@@ -263,7 +272,7 @@ function SkillForm({
   const [shared, setShared] = useState(wasShared);
   return (
     <form
-      className="max-w-xl rounded-md border p-4"
+      className="max-w-xl"
       onSubmit={(event) =>
         void submit(event, async (data) => {
           const input = {
@@ -291,69 +300,82 @@ function SkillForm({
         })
       }
     >
-      <FieldSet disabled={pending}>
-        <FormLayout>
-          <FormLayoutItem span="1/2">
-            <Input
-              name="title"
-              label={t("skills.display_title")}
-              defaultValue={skill?.title}
-              maxLength={240}
-              required
-            />
-          </FormLayoutItem>
-          <FormLayoutItem span="1/2">
-            <Input
-              name="name"
-              label={t("skills.name")}
-              description={t("skills.name_hint")}
-              defaultValue={skill?.name}
-              maxLength={64}
-              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-              required
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Textarea
-              name="description"
-              label={t("skills.description")}
-              defaultValue={skill?.description}
-              maxLength={1024}
-              required
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Textarea
-              name="instructions"
-              label={t("skills.instructions")}
-              defaultValue={skill?.instructions}
-              maxLength={20000}
-              required
-            />
-          </FormLayoutItem>
-          {canShare && (
-            <FormLayoutItem>
-              <Field orientation="horizontal">
-                <Checkbox
-                  id="skill-shared"
-                  checked={shared}
-                  onCheckedChange={setShared}
+      <Card>
+        <CardContent>
+          <FieldSet disabled={pending}>
+            <FormLayout>
+              <FormLayoutItem span="1/2">
+                <Input
+                  name="title"
+                  label={t("skills.display_title")}
+                  defaultValue={skill?.title}
+                  maxLength={240}
+                  required
                 />
-                <FieldLabel htmlFor="skill-shared">
-                  {t("skills.share")}
-                </FieldLabel>
-              </Field>
-            </FormLayoutItem>
-          )}
-        </FormLayout>
-        {failed && <p role="alert">{t("skills.save_failed")}</p>}
-        <div className="flex gap-2">
-          <Button type="submit">{t("common:action.save")}</Button>
-          <Button type="button" variant="outline" onClick={close}>
-            {t("common:action.cancel")}
-          </Button>
-        </div>
-      </FieldSet>
+              </FormLayoutItem>
+              <FormLayoutItem span="1/2">
+                <Input
+                  name="name"
+                  label={t("skills.name")}
+                  description={t("skills.name_hint")}
+                  defaultValue={skill?.name}
+                  maxLength={64}
+                  pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                  required
+                />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Textarea
+                  name="description"
+                  label={t("common:field.description")}
+                  defaultValue={skill?.description}
+                  maxLength={1024}
+                  required
+                />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Textarea
+                  name="instructions"
+                  label={t("skills.instructions")}
+                  defaultValue={skill?.instructions}
+                  maxLength={20000}
+                  required
+                />
+              </FormLayoutItem>
+              {canShare && (
+                <FormLayoutItem>
+                  <Field orientation="horizontal">
+                    <Checkbox
+                      id="skill-shared"
+                      checked={shared}
+                      onCheckedChange={setShared}
+                    />
+                    <FieldLabel htmlFor="skill-shared">
+                      {t("skills.share")}
+                    </FieldLabel>
+                  </Field>
+                </FormLayoutItem>
+              )}
+            </FormLayout>
+            {failed && <p role="alert">{t("skills.save_failed")}</p>}
+          </FieldSet>
+        </CardContent>
+        <CardFooter>
+          <div className="flex gap-2">
+            <Button type="submit" loading={pending}>
+              {t("common:action.save")}
+            </Button>
+            <Button
+              type="button"
+              disabled={pending}
+              variant="outline"
+              onClick={close}
+            >
+              {t("common:action.cancel")}
+            </Button>
+          </div>
+        </CardFooter>
+      </Card>
     </form>
   );
 }

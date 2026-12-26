@@ -131,7 +131,7 @@ test("submits administrator forms with Enter and preserves drafts in other cards
   });
   await page.getByRole("button", { name: "Create user", exact: true }).click();
   await expect(
-    createPage.getByText("Enter your name", { exact: true }),
+    createPage.getByText("Name is required", { exact: true }),
   ).toBeVisible();
   expect(attempts).toBe(0);
   await createPage.getByLabel("Name", { exact: true }).fill("Form target");

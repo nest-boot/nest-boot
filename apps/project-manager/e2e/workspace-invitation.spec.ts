@@ -23,7 +23,7 @@ test.describe("workspace invitations", () => {
     const seed = uniqueSeed("expired-invite");
     const ownerEmail = `${seed}-owner@example.com`;
     const inviteeEmail = `${seed}-invitee@example.com`;
-    const workspaceName = `过期邀请工作空间 ${seed}`;
+    const workspaceName = `过期邀请工作区 ${seed}`;
     const inviteeContext = await browser.newContext({
       locale: "en-US",
       timezoneId: "UTC",
@@ -119,7 +119,7 @@ test.describe("workspace invitations", () => {
     const seed = uniqueSeed("delete-invite");
     const ownerEmail = `${seed}-owner@example.com`;
     const inviteeEmail = `${seed}-invitee@example.com`;
-    const workspaceName = `删除邀请工作空间 ${seed}`;
+    const workspaceName = `删除邀请工作区 ${seed}`;
     const inviteeContext = await browser.newContext({
       locale: "en-US",
       timezoneId: "UTC",
@@ -216,7 +216,7 @@ test.describe("workspace invitations", () => {
     const seed = uniqueSeed("invite");
     const ownerEmail = `${seed}-owner@example.com`;
     const inviteeEmail = `${seed}-invitee@example.com`;
-    const workspaceName = `邀请工作空间 ${seed}`;
+    const workspaceName = `邀请工作区 ${seed}`;
 
     await registerUser(page, {
       email: ownerEmail,
@@ -352,7 +352,7 @@ test.describe("workspace invitations", () => {
     const seed = uniqueSeed("removed-member-refresh");
     const ownerEmail = `${seed}-owner@example.com`;
     const inviteeEmail = `${seed}-invitee@example.com`;
-    const workspaceName = `移除成员工作空间 ${seed}`;
+    const workspaceName = `移除成员工作区 ${seed}`;
 
     await registerUser(page, {
       email: ownerEmail,
@@ -678,7 +678,7 @@ test.describe("workspace invitations", () => {
     const seed = uniqueSeed("member-authorization");
     const ownerEmail = `${seed}-owner@example.com`;
     const memberEmail = `${seed}-member@example.com`;
-    const workspaceName = `成员权限工作空间 ${seed}`;
+    const workspaceName = `成员权限工作区 ${seed}`;
     const renamedWorkspace = `成员已更新 ${seed}`;
     const memberContext = await browser.newContext({
       locale: "en-US",

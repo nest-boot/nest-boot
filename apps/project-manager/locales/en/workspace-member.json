@@ -5,20 +5,12 @@
   },
   "description": "Manage workspace members and invitations",
   "details": {
-    "actions": {
-      "copy_invite_link": "Copy Invite Link"
-    },
     "form": {
       "email": {
-        "label": "Email",
         "description": "Visible to workspace members; does not change your login email."
       },
       "name": {
-        "label": "Name",
         "description": "Visible to workspace members; does not change your personal name."
-      },
-      "role": {
-        "label": "Role"
       }
     },
     "title": "Member Details",
@@ -37,19 +29,11 @@
   },
   "filter": {
     "items": {
-      "created_at": {
-        "label": "Joined At"
-      },
       "email": {
-        "label": "Email",
         "placeholder": "Search member email"
       },
       "name": {
-        "label": "Name",
         "placeholder": "Search member name"
-      },
-      "status": {
-        "label": "Status"
       }
     },
     "search": {
@@ -61,13 +45,11 @@
     "confirm_and_copy": "Confirm and Copy Link",
     "copy_failed": "The invitation was created, but the link could not be copied. You can select and copy it manually.",
     "description": "The system will generate an invite link",
-    "email_label": "Email",
     "email_placeholder": "user@example.com",
     "email_required": "Enter the invitee's email address",
     "link_copied": "The link will be automatically copied to clipboard",
     "link_generated": "Invite Link Generated",
     "link_generated_description": "Share this link with the invited user. You can copy it using the button below.",
-    "role_label": "Role",
     "title": "Invite Workspace Member",
     "form_title": "Invitation",
     "form_description": "The invited user can join this workspace using the link. Invitations expire in 48 hours.",
@@ -89,9 +71,6 @@
   },
   "table": {
     "joined": "Joined",
-    "name": "Name",
-    "role": "Role",
-    "status": "Status",
     "type": "Type"
   },
   "title": "Members",

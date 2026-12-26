@@ -28,48 +28,43 @@ function Overview() {
       description={t("user:overview.description", { name: user.name })}
     >
       <PageLayout>
-        <PageLayoutSection>
-          <div className="grid gap-4 @3xl/page-layout:grid-cols-3">
+        <PageLayoutSection span="1/3">
+          <OverviewCard
+            title={t("user:workspaces.title")}
+            description={t("user:overview.workspaces")}
+            icon={<Boxes />}
+            action={
+              <Button variant="outline" render={<Link to="/user/workspaces" />}>
+                {t("workspace:switcher.manage")}
+              </Button>
+            }
+          />
+        </PageLayoutSection>
+        {canReadApiKeys && (
+          <PageLayoutSection span="1/3">
             <OverviewCard
-              title={t("user:workspaces.title")}
-              description={t("user:overview.workspaces")}
-              icon={<Boxes />}
+              title={t("api-key:title")}
+              description={t("user:overview.api_keys")}
+              icon={<KeyRound />}
               action={
-                <Button
-                  variant="outline"
-                  render={<Link to="/user/workspaces" />}
-                >
-                  {t("sidebar:switcher.manageWorkspaces")}
+                <Button variant="outline" render={<Link to="/user/api-keys" />}>
+                  {t("common:overview.view_api_keys")}
                 </Button>
               }
             />
-
-            {canReadApiKeys && (
-              <OverviewCard
-                title={t("sidebar:user.api_keys")}
-                description={t("user:overview.api_keys")}
-                icon={<KeyRound />}
-                action={
-                  <Button
-                    variant="outline"
-                    render={<Link to="/user/api-keys" />}
-                  >
-                    {t("common:overview.view_api_keys")}
-                  </Button>
-                }
-              />
-            )}
-            <OverviewCard
-              title={t("user:overview.sessions")}
-              description={t("user:overview.security")}
-              icon={<LockKeyhole />}
-              action={
-                <Button variant="outline" render={<Link to="/user/security" />}>
-                  {t("user:overview.manage_security")}
-                </Button>
-              }
-            />
-          </div>
+          </PageLayoutSection>
+        )}
+        <PageLayoutSection span="1/3">
+          <OverviewCard
+            title={t("user:security.sessions.title")}
+            description={t("user:overview.security")}
+            icon={<LockKeyhole />}
+            action={
+              <Button variant="outline" render={<Link to="/user/security" />}>
+                {t("user:overview.manage_security")}
+              </Button>
+            }
+          />
         </PageLayoutSection>
         <PageLayoutSection span="full">
           <OverviewCard

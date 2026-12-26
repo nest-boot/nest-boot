@@ -103,8 +103,8 @@ export function SystemAccountFormPage({
         name: z
           .string()
           .trim()
-          .min(1, t("api-key:form.name.required"))
-          .max(255, t("api-key:form.name.too_long")),
+          .min(1, t("common:validation.name_required"))
+          .max(255, t("common:validation.max_length", { max: 255 })),
         permissions: z.array(z.enum(Permission)),
       }),
     },
@@ -242,7 +242,7 @@ export function SystemAccountFormPage({
                           }
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
-                          label={t("admin:users.table.name")}
+                          label={t("common:field.name")}
                           disabled={!canEditName || pending || submitting}
                         />
                       )}

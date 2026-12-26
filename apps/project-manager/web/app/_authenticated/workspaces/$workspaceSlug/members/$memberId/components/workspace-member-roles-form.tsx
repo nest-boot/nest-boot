@@ -104,7 +104,7 @@ export function WorkspaceMemberRolesForm({
                   {(field) => (
                     <>
                       <RoleCheckboxGroup
-                        label={t("workspace-member:details.form.role.label")}
+                        label={t("common:field.role")}
                         options={options}
                         value={field.state.value}
                         onValueChange={field.handleChange}

@@ -33,7 +33,9 @@ export type LayoutSidebarProps = ComponentProps<typeof Sidebar>;
 export type LayoutSidebarHeaderProps = ComponentProps<typeof SidebarHeader>;
 export type LayoutSidebarLogoProps = ComponentProps<"span">;
 export type LayoutSidebarTitleProps = ComponentProps<"span">;
-export type LayoutContentProps = ComponentProps<"main">;
+export type LayoutContentProps = ComponentProps<"main"> & {
+  mobileTitle?: string;
+};
 
 const LayoutContext = createContext<{
   defaultContentId: string;
@@ -102,20 +104,12 @@ export function Layout({ children, className, ...props }: LayoutProps) {
           </a>
         )}
         {children}
-        {hasMobileNavigation && (
-          <SidebarTrigger
-            className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)] z-30 shadow-md md:hidden"
-            data-slot="layout-mobile-navigation"
-            size="icon-lg"
-            variant="outline"
-          />
-        )}
       </SidebarProvider>
     </LayoutContext.Provider>
   );
 }
 
-/** Native Sidebar composition with automatic floating mobile navigation. */
+/** Native Sidebar composition with automatic mobile navigation. */
 export function LayoutSidebar(props: LayoutSidebarProps) {
   const context = useContext(LayoutContext);
   if (!context) throw new Error("LayoutSidebar must be inside Layout.");
@@ -208,6 +202,7 @@ export function LayoutSidebarTitle({
 /** SidebarInset main landmark with an independently scrolling viewport. */
 export function LayoutContent({
   id: suppliedId,
+  mobileTitle,
   className,
   children,
   onScroll,
@@ -222,39 +217,43 @@ export function LayoutContent({
     return () => registerContent(undefined);
   }, [id, registerContent]);
   return (
-    <ScrollArea.Root
-      role="main"
-      render={
-        <SidebarInset
-          tabIndex={-1}
-          {...props}
-          id={id}
-          className={cn(
-            "bg-canvas focus-visible:ring-ring/50 min-h-0 min-w-0 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset",
-            className,
-          )}
-        />
-      }
+    <SidebarInset
+      tabIndex={-1}
+      {...props}
+      id={id}
+      className={cn(
+        "bg-canvas focus-visible:ring-ring/50 min-h-0 min-w-0 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset",
+        className,
+      )}
     >
-      <ScrollArea.Viewport
-        className="focus-visible:ring-ring/50 size-full min-h-0 min-w-0 overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset"
-        data-slot="layout-content-viewport"
-        onScroll={onScroll}
-      >
-        <ScrollArea.Content
-          data-slot="layout-content-body"
-          className={cn(
-            "flex min-h-full min-w-0! flex-col",
-            hasMobileNavigation &&
-              "pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-0",
+      {hasMobileNavigation && (
+        <div className="bg-sidebar flex shrink-0 items-center gap-2 border-b px-3 py-2 md:hidden">
+          <SidebarTrigger data-slot="layout-mobile-navigation" size="icon-lg" />
+          {mobileTitle && (
+            <span className="truncate text-sm font-medium">{mobileTitle}</span>
           )}
+        </div>
+      )}
+      <ScrollArea.Root className="relative min-h-0 flex-1">
+        <ScrollArea.Viewport
+          className="focus-visible:ring-ring/50 size-full overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset"
+          data-slot="layout-content-viewport"
+          onScroll={onScroll}
         >
-          {children}
-        </ScrollArea.Content>
-      </ScrollArea.Viewport>
-      <ScrollBar />
-      <ScrollBar orientation="horizontal" />
-      <ScrollArea.Corner />
-    </ScrollArea.Root>
+          <ScrollArea.Content
+            data-slot="layout-content-body"
+            className={cn(
+              "flex min-h-full min-w-0! flex-col",
+              hasMobileNavigation && "pb-[env(safe-area-inset-bottom)] md:pb-0",
+            )}
+          >
+            {children}
+          </ScrollArea.Content>
+        </ScrollArea.Viewport>
+        <ScrollBar />
+        <ScrollBar orientation="horizontal" />
+        <ScrollArea.Corner />
+      </ScrollArea.Root>
+    </SidebarInset>
   );
 }

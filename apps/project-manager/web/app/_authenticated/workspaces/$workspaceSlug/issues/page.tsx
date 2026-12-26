@@ -21,7 +21,7 @@ function IssuesPage() {
 
   if (!ability.can("read", "Issue"))
     return (
-      <Page title={t("title")}>
+      <Page variant="full" title={t("title")}>
         <p>{t("read_denied")}</p>
       </Page>
     );

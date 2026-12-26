@@ -45,11 +45,12 @@ export function useEstimation() {
       ? data.currentWorkspace.settings
       : undefined;
   const enabled = !!settings?.issueEstimationScale.length;
-  function label(value: number) {
+  function label(value: number | null) {
+    if (value === null) return t("estimate.empty");
     return settings?.issueEstimationType === IssueEstimationType.T_SHIRT &&
       sizes[value]
       ? sizes[value]
-      : t("estimate_points", { count: value });
+      : t("estimate.points", { count: value });
   }
   return { settings, enabled, label, error, refetch };
 }

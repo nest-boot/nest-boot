@@ -1,0 +1,16 @@
+{
+  "invalid": "Enter a valid value for this field.",
+  "json": "Enter a JSON value.",
+  "lines": "Enter one value per line.",
+  "load_failed": "Could not load custom fields.",
+  "loading": "Loading custom fields…",
+  "max": "Each number must be at most {{max}}.",
+  "min": "Each number must be at least {{min}}.",
+  "no": "No",
+  "options": "Select a listed option.",
+  "regex": "Enter a value matching {{regex}}.",
+  "required": "Enter a value for this required field.",
+  "select": "Select a value",
+  "timestamps": "Enter one ISO date and time with a time zone per line.",
+  "yes": "Yes"
+}

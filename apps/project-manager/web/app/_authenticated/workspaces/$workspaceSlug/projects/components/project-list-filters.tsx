@@ -36,7 +36,7 @@ export function ProjectListFilters({
   const ability = useAbility();
   const canReadLabels = ability.can("read", "ProjectLabel");
   const statuses = useProjectStatusOptions(includeArchived);
-  const { t } = useTranslation(["project", "issue", "label"]);
+  const { t } = useTranslation(["project", "label"]);
   const { slug } = useSelectedWorkspaceContext();
   const { data, error, loading, fetchMore } = useQuery(
     projectLabelChoicesQuery,
@@ -73,7 +73,7 @@ export function ProjectListFilters({
     fields.push({
       field: "status_id",
       type: "select",
-      label: t("status"),
+      label: t("common:field.status"),
       options: statuses.options,
       operators: ["$in"],
     });
@@ -81,7 +81,7 @@ export function ProjectListFilters({
     fields.push({
       field: "label_id",
       type: "select",
-      label: t("issue:label"),
+      label: t("label:field"),
       ...options(
         labels?.edges.map(({ node }) => node),
         projectLabelOption,
@@ -95,8 +95,8 @@ export function ProjectListFilters({
         filters={fields}
         sort={sort}
         search={{
-          "aria-label": t("search_projects"),
-          placeholder: t("search_projects"),
+          "aria-label": t("list.search"),
+          placeholder: t("list.search"),
           maxLength: 240,
         }}
         value={value}
@@ -109,7 +109,7 @@ export function ProjectListFilters({
           variant="ghost"
           onClick={() => onChange({ ...value, query: "", filter: {} })}
         >
-          {t("issue:clear_filters")}
+          {t("common:action.clear_filters")}
         </Button>
       )}
       {(error || moreFailed) && <p role="alert">{t("label:load_failed")}</p>}
@@ -121,7 +121,7 @@ export function ProjectListFilters({
           disabled={loading}
           onClick={() => void loadMore(next)}
         >
-          {t("issue:load_more_labels")}
+          {t("label:load_more")}
         </Button>
       )}
     </>

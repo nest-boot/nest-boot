@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  accountMenuButton,
   registerUserByApi,
   signInAsE2eAdministrator,
   testPassword,
@@ -264,37 +265,32 @@ test("workspace overview and settings use browser history to restore list search
       .getByRole("navigation", { name: "Breadcrumbs" })
       .getByRole("link", { name: "Workspaces", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", {
-      name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-    })
-    .click();
+  await accountMenuButton(page).click();
   await page.getByRole("menuitem", { name: /^(Language|语言)$/ }).click();
   await page
     .getByRole("menuitemradio", { name: "简体中文", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "创建工作空间", exact: true }),
+    page.getByRole("link", { name: "API 密钥", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("创建一个新的工作空间，开始管理您的项目。", { exact: true }),
+    page.getByRole("heading", { name: "创建工作区", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("创建一个新的工作区，开始管理您的项目。", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "名称", exact: true }),
-  ).toHaveAttribute("placeholder", "我的工作空间");
+  ).toHaveAttribute("placeholder", "我的工作区");
   await expect(
     page.getByRole("button", { name: "创建", exact: true }),
   ).toBeVisible();
   await expect(
     page
       .getByRole("navigation", { name: "面包屑导航" })
-      .getByRole("link", { name: "工作空间", exact: true }),
+      .getByRole("link", { name: "工作区", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", {
-      name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-    })
-    .click();
+  await accountMenuButton(page).click();
   await page.getByRole("menuitem", { name: /^(Language|语言)$/ }).click();
   await page
     .getByRole("menuitemradio", { name: "English", exact: true })

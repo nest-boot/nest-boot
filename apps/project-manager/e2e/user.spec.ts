@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { registerUser, registerUserByApi, testPassword } from "./utils/auth";
+import {
+  accountMenuButton,
+  registerUser,
+  registerUserByApi,
+  testPassword,
+} from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { waitForEmailUrl } from "./utils/mailpit";
 import { uniqueSeed } from "./utils/unique";
@@ -15,11 +20,7 @@ test.describe("user pages", () => {
       email: `${uniqueSeed("user-preferences")}@example.com`,
       name: "Preferences User",
     });
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     const overviewLink = page.getByRole("menuitem", {
       name: /^Open personal overview:/,
     });
@@ -36,11 +37,7 @@ test.describe("user pages", () => {
     await page.getByRole("link", { name: "Profile", exact: true }).click();
 
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page.getByRole("menuitem", { name: /^(Language|语言)$/ }).click();
     await page
       .getByRole("menuitemradio", { name: "简体中文", exact: true })
@@ -51,11 +48,7 @@ test.describe("user pages", () => {
 
     const nameInput = page.getByLabel(/^(Name|名称)$/);
     await nameInput.fill("Unsaved profile name");
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page.getByRole("menuitem", { name: /^(Language|语言)$/ }).click();
     await page
       .getByRole("menuitemradio", { name: "English", exact: true })
@@ -70,11 +63,7 @@ test.describe("user pages", () => {
     await expect(nameInput).toHaveValue("Unsaved profile name");
 
     const selectTheme = async (name: string) => {
-      await page
-        .getByRole("button", {
-          name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-        })
-        .click();
+      await accountMenuButton(page).click();
       await page.getByRole("menuitem", { name: "Theme", exact: true }).click();
       await page.getByRole("menuitemradio", { name, exact: true }).click();
     };
@@ -85,11 +74,7 @@ test.describe("user pages", () => {
     await expect(
       page.getByRole("heading", { name: "Profile", exact: true }),
     ).toBeVisible();
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page.getByRole("menuitem", { name: "Theme", exact: true }).click();
     await expect(
       page.getByRole("menuitemradio", { name: "Dark", exact: true }),
@@ -105,11 +90,7 @@ test.describe("user pages", () => {
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await page.reload();
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page.getByRole("menuitem", { name: /^(Language|语言)$/ }).click();
     await expect(
       page.getByRole("menuitemradio", { name: "English", exact: true }),
@@ -162,11 +143,7 @@ test.describe("user pages", () => {
     await expect(navigation).toBeInViewport();
     await navigation.click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page
       .getByRole("menuitem", { name: /^Open personal overview:/ })
       .click();
@@ -306,7 +283,7 @@ test.describe("user pages", () => {
     const seed = uniqueSeed("user-pages");
     const email = `${seed}@example.com`;
     const newEmail = `${seed}-changed@example.com`;
-    const workspaceName = `个人工作空间 ${seed}`;
+    const workspaceName = `个人工作区 ${seed}`;
     const updatedName = `Updated User ${seed}`;
 
     await registerUser(page, {
@@ -315,11 +292,7 @@ test.describe("user pages", () => {
     });
     await createFirstWorkspace(page, workspaceName);
 
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await page
       .getByRole("menuitem", { name: /^Open personal overview:/ })
       .click();
@@ -456,8 +429,8 @@ test.describe("user pages", () => {
     const seed = uniqueSeed("user-invitations");
     const inviteeEmail = `${seed}-invitee@example.com`;
     const ownerEmail = `${seed}-owner@example.com`;
-    const acceptedWorkspaceName = `接受邀请工作空间 ${seed}`;
-    const rejectedWorkspaceName = `拒绝邀请工作空间 ${seed}`;
+    const acceptedWorkspaceName = `接受邀请工作区 ${seed}`;
+    const rejectedWorkspaceName = `拒绝邀请工作区 ${seed}`;
 
     await registerUser(page, {
       email: inviteeEmail,
@@ -519,11 +492,7 @@ test.describe("user pages", () => {
       ).toHaveText(rejectedWorkspaceName);
 
       // Personal menus keep workspace choices hidden before and after membership changes.
-      await page
-        .getByRole("button", {
-          name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-        })
-        .click();
+      await accountMenuButton(page).click();
       await expect(page.getByRole("menu")).toBeVisible();
       await expect(page.getByRole("menuitemradio")).toHaveCount(0);
       await page.keyboard.press("Escape");
@@ -554,11 +523,7 @@ test.describe("user pages", () => {
         page.getByRole("link", { name: acceptedWorkspaceName, exact: true }),
       ).toHaveText(acceptedWorkspaceName);
 
-      await page
-        .getByRole("button", {
-          name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-        })
-        .click();
+      await accountMenuButton(page).click();
       await expect(page.getByRole("menu")).toBeVisible();
       await expect(page.getByRole("menuitemradio")).toHaveCount(0);
       await page.keyboard.press("Escape");

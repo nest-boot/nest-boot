@@ -112,7 +112,7 @@ export function ApiKeyAccountField({
           id={id}
           placeholder={t(
             systemOwner
-              ? "admin:system_accounts.select_search"
+              ? "admin:system_accounts.search"
               : "api-key:form.member.search",
           )}
           showClear

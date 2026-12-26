@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { issueAction } from "./utils/issue-table.js";
 import { addListFilter, sortList } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
@@ -113,12 +114,12 @@ test("creates a workspace project and adds and removes issues", async ({
   await addIssue("Implement launch");
   await addIssue("Design launch");
   await page.goto(projectUrl);
-  const issues = page.getByRole("list", { name: "Issues", exact: true });
+  const issues = page.getByRole("table");
   await expect(issues.getByText("Implement launch")).toBeVisible();
   await expect(issues.getByText("Design launch")).toBeVisible();
 
   await page.getByRole("link", { name: "Issues", exact: true }).click();
-  await page.getByRole("button", { name: "Edit #2" }).click();
+  await issueAction(page, 2, "Edit #2");
   await page.getByRole("combobox", { name: "Project", exact: true }).click();
   await page.getByRole("option", { name: "No project", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -175,13 +176,13 @@ test("edits and archives a project, and restores it from archive and trash", asy
   await expect(project).toHaveCount(0);
   await selectView("Active projects");
   await expect(project).toBeVisible();
-  await project.getByRole("button", { name: "Delete project" }).click();
+  await project.getByRole("button", { name: "Move to trash" }).click();
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Delete project" })
+    .getByRole("button", { name: "Move to trash" })
     .click();
   await expect(project).toHaveCount(0);
-  await selectView("Recently deleted projects");
+  await selectView("Trash");
   await project.getByRole("button", { name: "Restore project" }).click();
   await expect(project).toHaveCount(0);
   await selectView("Active projects");
@@ -262,9 +263,17 @@ test("issue and project pagination only requests the list", async ({
       page.getByText(`2 ${resource}`, { exact: true }),
     ).toBeVisible();
     expect(operations.filter(({ name }) => name === count)).toHaveLength(1);
-    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: resource === "issues" ? "Next page" : "Next",
+        exact: true,
+      })
+      .click();
     await expect(
-      page.getByRole("button", { name: "Previous", exact: true }),
+      page.getByRole("button", {
+        name: resource === "issues" ? "Previous page" : "Previous",
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
       page.getByText(`2 ${resource}`, { exact: true }),

@@ -27,7 +27,7 @@ export const AdminSidebar: FC<ComponentProps<typeof AppSidebar>> = (props) => {
     <AppSidebar {...props}>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>{t("sidebar:admin.title")}</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("admin:title")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
@@ -48,11 +48,11 @@ export const AdminSidebar: FC<ComponentProps<typeof AppSidebar>> = (props) => {
               {ability.can("read", "User") && (
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    tooltip={t("sidebar:admin.users")}
+                    tooltip={t("admin:users.title")}
                     render={
                       <Link {...usersLink} onClick={() => setOpenMobile(false)}>
                         <UsersRound />
-                        <span>{t("sidebar:admin.users")}</span>
+                        <span>{t("admin:users.title")}</span>
                       </Link>
                     }
                   />

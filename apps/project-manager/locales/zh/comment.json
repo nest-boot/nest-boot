@@ -1,0 +1,15 @@
+{
+  "author_unknown": "工作区成员",
+  "body": "评论内容",
+  "delete_title": "删除此评论？",
+  "empty": "暂无评论。",
+  "hide_replies": "收起回复",
+  "load_failed": "无法加载评论。",
+  "post": "发表评论",
+  "post_reply": "发送回复",
+  "reply": "回复",
+  "reply_body": "回复内容",
+  "save_failed": "无法修改评论，请检查后重试。",
+  "show_replies": "展开回复",
+  "title": "评论"
+}

@@ -1,4 +1,23 @@
 {
+  "title": "管理后台",
+  "users": {
+    "title": "用户",
+    "active": "正常",
+    "banned": "已封禁",
+    "create": {
+      "action": "创建用户",
+      "description": "创建一个邮箱密码用户账号。",
+      "failed": "无法创建用户",
+      "password": "临时密码",
+      "success": "用户已创建",
+      "title": "创建用户"
+    },
+    "description": "搜索、查看和管理应用用户。",
+    "loading": "正在加载用户…",
+    "search": "搜索名称或邮箱",
+    "unverified": "未验证",
+    "verified": "已验证"
+  },
   "impersonation": {
     "active": "你正在模拟另一位用户。",
     "failed": "无法模拟该用户",
@@ -61,57 +80,31 @@
     },
     "title": "用户"
   },
-  "users": {
-    "active": "正常",
-    "banned": "已封禁",
-    "create": {
-      "action": "创建用户",
-      "description": "创建一个邮箱密码用户账户。",
-      "failed": "无法创建用户",
-      "password": "临时密码",
-      "success": "用户已创建",
-      "title": "创建用户"
-    },
-    "description": "搜索、查看和管理应用用户。",
-    "loading": "正在加载用户…",
-    "search": "搜索名称或邮箱",
-    "table": {
-      "created_at": "创建时间",
-      "email": "邮箱",
-      "email_status": "邮箱",
-      "name": "名称",
-      "status": "状态"
-    },
-    "title": "用户",
-    "unverified": "未验证",
-    "verified": "已验证"
-  },
   "overview": {
     "description": "管理应用中的用户及其访问权限。",
-    "users": "您有权查看的用户账户。",
+    "users": "您有权查看的用户账号。",
     "manage_users": "管理用户"
   },
   "system_accounts": {
-    "title": "系统账户",
+    "title": "系统账号",
     "description": "供集成和平台自动化使用的独立身份。",
-    "search": "搜索系统账户",
-    "create": "创建系统账户",
-    "saved": "系统账户已保存",
+    "search": "搜索系统账号",
+    "create": "创建系统账号",
+    "saved": "系统账号已保存",
     "enabled": "已启用",
     "disabled": "已禁用",
     "creator": "创建者",
-    "delete_title": "删除系统账户？",
-    "delete_description": "此操作将永久删除账户及其全部 API Key。",
-    "permissions_hint": "这是账户下所有密钥的权限上限。权限为空时不授予任何访问权限。",
-    "key_permissions_hint": "密钥权限受账户和当前管理员的权限限制。未选择任何权限时不授予访问权限。",
-    "keys_description": "管理独立系统账户的 API Key。",
+    "delete_title": "删除系统账号？",
+    "delete_description": "此操作将永久删除账号及其全部 API 密钥。",
+    "permissions_hint": "这是账号下所有密钥的权限上限。权限为空时不授予任何访问权限。",
+    "key_permissions_hint": "密钥权限受账号和当前管理员的权限限制。未选择任何权限时不授予访问权限。",
+    "keys_description": "管理独立系统账号的 API 密钥。",
     "overview": "管理独立的系统身份及其密钥。",
-    "manage": "管理系统账户",
-    "manage_keys": "管理 API Key",
-    "select_label": "系统账户",
-    "select_search": "搜索系统账户",
-    "select_empty": "没有匹配的系统账户",
-    "select_required": "请选择已有系统账户。",
-    "auto_create": "留空时，按密钥名称和所选权限创建系统账户。"
+    "manage": "管理系统账号",
+    "manage_keys": "管理 API 密钥",
+    "select_label": "系统账号",
+    "select_empty": "没有匹配的系统账号",
+    "select_required": "请选择已有系统账号。",
+    "auto_create": "留空时，按密钥名称和所选权限创建系统账号。"
   }
 }

@@ -16,7 +16,6 @@ import type { ReactNode } from "react";
 await i18n.loadNamespaces([
   "auth",
   "admin",
-  "sidebar",
   "api-key",
   "permission",
   "workspace",

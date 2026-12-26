@@ -61,7 +61,7 @@ export function WorkspaceServiceAccountForm({
         name: z
           .string()
           .trim()
-          .min(1, t("auth:form.name.required"))
+          .min(1, t("common:validation.name_required"))
           .max(255, t("common:validation.max_length", { max: 255 })),
         roles: z.array(z.enum(WorkspaceRole)),
         permissions: z.array(z.enum(Permission)),
@@ -131,7 +131,7 @@ export function WorkspaceServiceAccountForm({
                         onBlur={() => handleFieldBlur(field)}
                         error={getFormErrorMessage(field.state.meta.errors)}
                         id={`${id}-name`}
-                        label={t("workspace-member:table.name")}
+                        label={t("common:field.name")}
                         maxLength={255}
                         required
                         disabled={submitting}
@@ -151,7 +151,7 @@ export function WorkspaceServiceAccountForm({
                   <form.Field name="roles">
                     {(field) => (
                       <RoleCheckboxGroup
-                        label={t("workspace-member:details.form.role.label")}
+                        label={t("common:field.role")}
                         options={roleOptions}
                         value={field.state.value}
                         onValueChange={field.handleChange}

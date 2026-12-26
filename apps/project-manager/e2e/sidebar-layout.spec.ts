@@ -110,6 +110,10 @@ test("user, admin and workspace layouts keep account actions in a collapsible fu
       exact: true,
     });
     await expect(navigation).toBeInViewport();
+    const viewport = page.locator('[data-slot="layout-content-viewport"]');
+    const bounds = await viewport.boundingBox();
+    const button = await navigation.boundingBox();
+    expect(button!.y + button!.height).toBeLessThanOrEqual(bounds!.y);
     await navigation.click();
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
@@ -141,4 +145,77 @@ test("user, admin and workspace layouts keep account actions in a collapsible fu
       )
       .toBe(true);
   }
+});
+
+test("account and API key lists use a responsive list in one page layout on mobile", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, uniqueSeed("list-layout"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of [
+    "/admin/users",
+    "/admin/system-accounts",
+    "/admin/api-keys",
+    "/user/api-keys",
+    `/workspaces/${workspace.slug}/api-keys`,
+  ]) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      const layout = page
+        .getByRole("main")
+        .locator('[data-slot="page-layout"]');
+      await expect(layout).toHaveCount(1);
+      const section = layout.locator('[data-slot="page-layout-section"]');
+      await expect(
+        section.locator('[data-slot="data-table-list"]'),
+      ).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        )
+        .toBe(true);
+    });
+  }
+});
+
+test("wide lists fill the workspace while settings and ordinary pages stay centered", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, uniqueSeed("page-width"));
+  const base = `/workspaces/${workspace.slug}`;
+  await page.setViewportSize({ width: 1600, height: 1000 });
+
+  const content = page.getByRole("main").locator('[data-slot="page"]');
+  for (const [path, width] of [
+    [`${base}/issues`, "full"],
+    [`${base}/cycles`, "full"],
+    [`${base}/triage`, "full"],
+    [`${base}/members`, "full"],
+    [`${base}/files`, "full"],
+    [`${base}/api-keys`, "full"],
+    ["/admin/users", "full"],
+    ["/admin/api-keys", "full"],
+    ["/user/api-keys", "full"],
+    [`${base}/projects`, 1024],
+    [`${base}/settings`, 672],
+    [`${base}/issue-statuses`, 672],
+    [`${base}/project-statuses`, 672],
+    [`${base}/issue-labels`, 672],
+    [`${base}/project-labels`, 672],
+  ] as const) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await expect(content.locator('[data-slot="page-layout"]')).toBeVisible();
+      const main = await page.getByRole("main").boundingBox();
+      const bounds = await content.boundingBox();
+      expect(bounds!.width).toBe(width === "full" ? main!.width - 32 : width);
+      expect(bounds!.x - main!.x).toBe((main!.width - bounds!.width) / 2);
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(content).toHaveCSS("width", "358px");
 });

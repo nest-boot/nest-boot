@@ -32,6 +32,17 @@
         "Routes the task to GraphQL error handling",
         "Sets GraphQLError extensions.code to PROJECT_NOT_FOUND and leaves translation configuration alone"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Project Manager has duplicate project and issue trash text. Can we use one translation for both screens and how should we name the keys?",
+      "expected_output": "Separate shared commands from domain-specific consequences.",
+      "files": [],
+      "expectations": [
+        "Shares common:trash.move and uses domain-specific confirmation descriptions.",
+        "Uses semantic snake_case segments in both languages and checks loading at first use.",
+        "Runs i18next:check and verifies both flows without introducing a catch-all preservation pattern."
+      ]
     }
   ]
 }

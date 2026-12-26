@@ -113,7 +113,7 @@ export function WorkspaceMenu({
         },
       });
     } catch {
-      toast.add({ type: "error", title: t("sidebar:switcher.loadFailed") });
+      toast.add({ type: "error", title: t("workspace:switcher.load_failed") });
     } finally {
       // Always release the action, including when fetchMore rejects.
       setLoadingMore(false);
@@ -125,14 +125,14 @@ export function WorkspaceMenu({
       {loading && !data ? (
         <SidebarAccountMenuItem disabled>
           <Loader2 className="animate-spin" />
-          {t("sidebar:switcher.loading")}
+          {t("workspace:switcher.loading")}
         </SidebarAccountMenuItem>
       ) : error && !data ? (
         <SidebarAccountMenuItem
           closeOnClick={false}
           onClick={() => void refetch().catch(() => undefined)}
         >
-          {t("sidebar:switcher.retry")}
+          {t("workspace:switcher.retry")}
         </SidebarAccountMenuItem>
       ) : null}
       {connection?.pageInfo.hasNextPage ? (
@@ -142,7 +142,7 @@ export function WorkspaceMenu({
           onClick={() => void handleLoadMore()}
         >
           {loadingMore ? <Loader2 className="animate-spin" /> : null}
-          {t("sidebar:switcher.loadMore")}
+          {t("common:action.load_more")}
         </SidebarAccountMenuItem>
       ) : null}
     </>

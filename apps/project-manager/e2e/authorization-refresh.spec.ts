@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { registerUserByApi, signInAsE2eAdministrator } from "./utils/auth";
+import {
+  accountMenuButton,
+  registerUserByApi,
+  signInAsE2eAdministrator,
+} from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { uniqueSeed } from "./utils/unique";
 import { createWorkspaceByApi } from "./utils/workspace";
@@ -65,11 +69,7 @@ for (const scope of ["user", "workspace"] as const) {
         : `/workspaces/${workspace.slug}/settings`,
     );
     if (scope === "user") {
-      await page
-        .getByRole("button", {
-          name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-        })
-        .click();
+      await accountMenuButton(page).click();
       await expect(
         page.getByRole("menuitem", { name: "Administration", exact: true }),
       ).toBeVisible();
@@ -85,11 +85,7 @@ for (const scope of ["user", "workspace"] as const) {
     await expect.poll(() => refreshedRoute).toBe(true);
     expect(identityReads).toBe(scope === "user" ? 1 : 2);
     if (scope === "user") {
-      await page
-        .getByRole("button", {
-          name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-        })
-        .click();
+      await accountMenuButton(page).click();
       await expect(
         page.getByRole("menuitem", { name: "Administration", exact: true }),
       ).toHaveCount(0);

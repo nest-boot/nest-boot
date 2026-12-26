@@ -9,3 +9,5 @@
 For an inline editor, keep one draft mounted until save, cancel or an explicit discard. Disable competing actions that would replace its record. For a [Dialog](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/dialog.stories.tsx), use controlled `open` and `onOpenChange` when closing during a write would lose work. Check Escape, outside clicks and the close button during a delayed save, then verify dismissal works again after failure.
 
 Try submitting by keyboard, fixing a validation error and retrying a failed save. Retain input on failure. After success update the saved baseline so unchanged fields no longer appear dirty.
+
+For a localized file picker, check whether the app already owns upload and retry. A translated `Button` can open a hidden file `Input` via a ref. Give the button `type="button"` and expose only one accessible trigger. Show the selected filename for deferred submission. Keep the selected file in app state before clearing the input for repeat selection. Test cancellation and selecting the same file again.

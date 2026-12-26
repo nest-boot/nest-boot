@@ -19,7 +19,7 @@ export function PageLayout({ className, ...props }: PageLayoutProps) {
   );
 }
 
-const sectionVariants = cva("col-span-full min-w-0 space-y-4", {
+const sectionVariants = cva("col-span-full flex min-w-0 flex-col gap-4", {
   variants: {
     span: {
       full: "",

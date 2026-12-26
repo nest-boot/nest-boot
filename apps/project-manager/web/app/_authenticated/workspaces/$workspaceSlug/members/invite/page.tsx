@@ -139,7 +139,7 @@ function InviteWorkspaceMemberForm() {
           .string()
           .trim()
           .min(1, t("workspace-member:invite.email_required"))
-          .email(t("auth:form.email.invalid")),
+          .email(t("common:validation.email_invalid")),
         roles: z
           .array(z.enum(WorkspaceRole))
           .min(1, t("workspace-member:invite.role_required"))
@@ -262,7 +262,7 @@ function InviteWorkspaceMemberForm() {
                             onBlur={() => handleFieldBlur(field)}
                             error={getFormErrorMessage(field.state.meta.errors)}
                             type="email"
-                            label={t("workspace-member:invite.email_label")}
+                            label={t("common:field.email")}
                             placeholder={t(
                               "workspace-member:invite.email_placeholder",
                             )}
@@ -276,7 +276,7 @@ function InviteWorkspaceMemberForm() {
                         {(field) => (
                           <>
                             <RoleCheckboxGroup
-                              label={t("workspace-member:invite.role_label")}
+                              label={t("common:field.role")}
                               options={grantableOptions}
                               value={field.state.value}
                               onValueChange={field.handleChange}

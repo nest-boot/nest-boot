@@ -1,5 +1,5 @@
 import type { HTMLProps } from "@base-ui/react/types";
-import type { ReactElement, ReactNode } from "react";
+import type { DragEvent, ReactElement, ReactNode } from "react";
 
 // Bound recursion so recursive row models remain usable by the type checker.
 type FieldPath<T, Depth extends Array<unknown> = []> = Depth["length"] extends 6
@@ -103,6 +103,8 @@ export interface DataTableCellContext<
 /** Column options with mutually exclusive field and computed data sources. */
 export type DataTableBaseColumnProps<TData extends object, TValue = unknown> = {
   id?: string;
+  /** Placement in the responsive list. Columns without a slot keep their label. */
+  listSlot?: "kicker" | "primary" | "inline" | "secondary" | "labeled";
   /** Header content, or a render function receiving DOM props and column context. */
   header?:
     | ReactNode
@@ -259,6 +261,8 @@ export interface DataTableProps<TData extends object, TValue = unknown> {
   rowActions?: (
     row: DataTableRow<TData>,
   ) => Array<DataTableRowActionProps<TData>>;
+  /** Use a list below a 48rem viewport, or always render a list. */
+  variant?: "auto" | "list";
   pagination?: DataTablePaginationProps;
   /** Selection is limited to supplied data; missing row IDs are removed on updates. */
   onRowSelectionChange?: (rows: Array<TData>) => void;
@@ -267,5 +271,13 @@ export interface DataTableProps<TData extends object, TValue = unknown> {
   bulkActions?: ReactNode;
   empty?: ReactNode;
   getRowId?: (row: TData, index: number) => string;
+  onRowDragOver?: (
+    event: DragEvent<HTMLTableRowElement | HTMLLIElement>,
+    row: DataTableRow<TData>,
+  ) => void;
+  onRowDrop?: (
+    event: DragEvent<HTMLTableRowElement | HTMLLIElement>,
+    row: DataTableRow<TData>,
+  ) => void;
   onRowClick?: (row: DataTableRow<TData>) => void;
 }

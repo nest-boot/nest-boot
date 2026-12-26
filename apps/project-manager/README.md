@@ -38,13 +38,55 @@ Keep client mutation names resource-first. The project form declares
 
 ## Translations
 
-Nest, the browser and the translation CLI share the language list in [i18n.ts](i18n.ts).
-Store translations in `locales/{en,zh}/<namespace>.json`.
-Keep these messages public. Vite bundles matching JSON files for the browser.
-The browser starts with `common`, then loads route namespaces before rendering.
-Nest preloads `common` and `project` from [locales/](locales/) in both languages for synchronous `t()` calls.
-Add any new server namespaces to `I18nModule.forRoot()` in `src/app/app.module.ts`.
-Run `pnpm i18next:status` in this directory to check both source trees.
+Nest, the browser and the translation CLI share [i18n.ts](i18n.ts) and the public
+catalogs in `locales/{en,zh}/<namespace>.json`. Choose a namespace by the owner
+of the wording and where it must be loaded. Use a nested group for a new workflow
+inside an existing domain.
+
+| Owner                       | Namespaces                                          | Examples                                                                                                         |
+| --------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Application shell           | `common`                                            | Shared actions, fields, pagination and query states. Use `common:field.due_date` for the editor and sort menu.   |
+| Authentication and identity | `auth`, `user`, `admin`, `api-key`, `permission`    | `auth:password_reset.send_link`, `user:menu.logout` and `api-key:title`                                          |
+| Workspace                   | `workspace`, `workspace-member`                     | `workspace:settings.title`, `workspace:switcher.retry` and `workspace-member:invite.title`                       |
+| Work tracking               | `issue`, `project`, `cycle`                         | `issue:estimate.points`, `project:list.search` and `cycle:automation.started`                                    |
+| Shared features             | `comment`, `custom-field`, `label`, `file`, `agent` | Both issue and project details use `comment:post` and `custom-field:required`.                                   |
+| Installed components        | `thread-ui`                                         | Preserve registry keys such as `thread-ui:dataFilter.ascending`. Keep application sort fields in `common:field`. |
+
+Use singular kebab-case filenames and lower snake_case segments separated by dots.
+Start with the meaning of the text. Navigation links can reuse the destination's
+title. An action shared across screens can use `common:trash.move`. Keep
+`issue:trash.description` and `project:trash.description` separate because the
+consequences differ. Translate complete sentences, including links via `Trans`.
+Use `count` for plural selection and preserve interpolation names across languages.
+
+The browser starts with `common`. Load additional namespaces in the nearest route
+layout before synchronous route metadata reads them. Nest preloads `common` and
+`project` in both languages. Register any new server namespace in
+`I18nModule.forRoot()` in `src/app/app.module.ts`.
+Prefer literal keys. Invitation status keys retain enum spelling and permission
+keys come from `getPermissionOption`. Keep their exact dynamic keys in
+[i18next.config.ts](i18next.config.ts) synchronized with generated GraphQL values.
+
+Run `pnpm i18next:check` for the same lint, status and non-writing extraction checks
+as `pnpm lint`. Preservation keeps existing dynamic messages during extraction.
+Run `pnpm test:web:unit web/lib/i18n.spec.ts web/lib/permissions.spec.ts` to verify
+the actual labels for invitation states and permissions in both catalogs.
+Review `pnpm exec i18next-cli status --unused` before removing keys.
+After a rename, verify both languages on a direct visit and after switching languages.
+
+### Chinese terminology
+
+| Concept                          | Preferred wording                |
+| -------------------------------- | -------------------------------- |
+| Workspace, account, API key      | 工作区、账号、API 密钥           |
+| Issue, project, cycle            | 任务、项目、迭代                 |
+| Backlog, Todo, Triage            | 待规划、待处理、分诊             |
+| Due date, project target date    | 截止日期、目标日期               |
+| Trash, archive                   | 回收站、归档                     |
+| Estimate, settings, value, unset | 故事点、故事点设置、3 点、未估算 |
+
+Keep zero distinct from an unset estimate. Preserve size labels such as `XL` and
+workspace-defined status names.
 
 ## Production
 
@@ -490,6 +532,11 @@ zero becomes the lowest available level if zero is now disabled. Send
 `null` to clear the estimate. The optional `issueEstimationAllowZero`
 setting permits explicit zero, which never adds points. `defaultIssueEstimate`
 controls whether unestimated issues add one point (default) or zero.
+
+In Chinese, use `故事点` for the field and sort option and `故事点设置` for
+the settings section. Show `未估算` for an unset value, `0 点` for an explicit
+zero and `3 点` for a numeric estimate. T-shirt sizes keep their size labels.
+Cycle capacity uses `点` when estimation is enabled and `个任务` otherwise.
 
 ## Workspace cycles
 

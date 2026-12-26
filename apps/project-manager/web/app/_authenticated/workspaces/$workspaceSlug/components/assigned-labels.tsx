@@ -1,6 +1,13 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -52,38 +59,52 @@ export function AssignedLabels({
   const { t } = useTranslation("label");
   const [editing, setEditing] = useState(false);
   return (
-    <section className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-medium">{title}</h2>
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>
+          <h2>{title}</h2>
+        </CardTitle>
         {editable && labels && !editing && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            {t("edit_assignment")}
-          </Button>
+          <CardAction>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditing(true)}
+            >
+              {t("edit_assignment")}
+            </Button>
+          </CardAction>
         )}
-      </div>
-      {loading && <p role="status">{t("loading")}</p>}
-      {error && <p role="alert">{t("load_failed")}</p>}
-      {labels &&
-        (labels.length ? (
-          <ul className="flex flex-wrap gap-2">
-            {labels.map((label) => (
-              <li key={label.id}>
-                <LabelChip label={label} />
-              </li>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {loading && <p role="status">{t("loading")}</p>}
+          {error && <p role="alert">{t("load_failed")}</p>}
+          {labels &&
+            (labels.length ? (
+              <ul className="flex flex-wrap gap-2">
+                {labels.map((label) => (
+                  <li key={label.id}>
+                    <LabelChip label={label} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                {t("none_assigned")}
+              </p>
             ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground text-sm">{t("none_assigned")}</p>
-        ))}
-      {labels && editing && (
-        <LabelEditor
-          choices={choices}
-          saveLabels={saveLabels}
-          assignedIds={labels.map(({ id }) => id)}
-          close={() => setEditing(false)}
-        />
-      )}
-    </section>
+          {labels && editing && (
+            <LabelEditor
+              choices={choices}
+              saveLabels={saveLabels}
+              assignedIds={labels.map(({ id }) => id)}
+              close={() => setEditing(false)}
+            />
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -130,7 +151,7 @@ function LabelEditor({
   }
 
   return (
-    <div className="space-y-3 rounded-md border p-3">
+    <div className="space-y-3 border-t pt-3">
       {loading && <p role="status">{t("loading")}</p>}
       {error && <p role="alert">{t("load_failed")}</p>}
       {data && (

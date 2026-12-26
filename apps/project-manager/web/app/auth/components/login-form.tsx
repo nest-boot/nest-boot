@@ -4,7 +4,7 @@ import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { t } from "i18next";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 import { defaultFormOptions, handleFieldBlur, submitForm } from "@/lib/form";
 import { createExistingPasswordSchema } from "@/lib/password-schema";
@@ -107,8 +107,8 @@ export function LoginForm({
   const submitLabel = useMemo(
     () =>
       mode === "login"
-        ? t("auth:form.loginSubmit")
-        : t("auth:form.registerSubmit"),
+        ? t("auth:form.login_submit")
+        : t("auth:form.register_submit"),
     [mode, t],
   );
 
@@ -139,12 +139,12 @@ export function LoginForm({
         },
       });
       const url = result.data?.authSocialSignIn.url;
-      if (!url) throw new Error(t("auth:form.authFailed"));
+      if (!url) throw new Error(t("auth:form.auth_failed"));
 
       window.location.assign(url);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : t("auth:form.authFailed");
+        error instanceof Error ? error.message : t("auth:form.auth_failed");
       form.setErrorMap({ onSubmit: { form: message, fields: {} } });
       toast.add({ type: "error", title: message });
       setSocialProviderId(undefined);
@@ -176,7 +176,7 @@ export function LoginForm({
           });
 
           if (!result.data?.authSignIn.user.id) {
-            throw new Error(t("auth:form.authFailed"));
+            throw new Error(t("auth:form.auth_failed"));
           }
         } else {
           const input = createRegisterSchema(
@@ -199,7 +199,7 @@ export function LoginForm({
           });
 
           if (!result.data?.authSignUp.id) {
-            throw new Error(t("auth:form.authFailed"));
+            throw new Error(t("auth:form.auth_failed"));
           }
 
           await apolloClient.clearStore();
@@ -214,13 +214,13 @@ export function LoginForm({
           type: "success",
           title:
             mode === "login"
-              ? t("auth:form.loginSuccess")
-              : t("auth:form.registerSuccess"),
+              ? t("auth:form.login_success")
+              : t("auth:form.register_success"),
         });
         window.location.assign(resolvePostAuthUrl(redirect));
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : t("auth:form.authFailed");
+          error instanceof Error ? error.message : t("auth:form.auth_failed");
 
         formApi.setErrorMap({ onSubmit: { form: message, fields: {} } });
         toast.add({ type: "error", title: message });
@@ -236,8 +236,8 @@ export function LoginForm({
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader className="text-center">
-          <CardTitle>{t("auth:welcomeBack")}</CardTitle>
-          <CardDescription>{t("auth:emailAuthDescription")}</CardDescription>
+          <CardTitle>{t("auth:welcome_back")}</CardTitle>
+          <CardDescription>{t("auth:email_auth_description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs
@@ -253,11 +253,11 @@ export function LoginForm({
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="login">
                 <LogIn />
-                {t("auth:form.loginTab")}
+                {t("auth:form.login_tab")}
               </TabsTrigger>
               <TabsTrigger value="register">
                 <UserPlus />
-                {t("auth:form.registerTab")}
+                {t("auth:form.register_tab")}
               </TabsTrigger>
             </TabsList>
 
@@ -284,7 +284,7 @@ export function LoginForm({
                           error={getFormErrorMessage(field.state.meta.errors)}
                           id="name"
                           autoComplete="name"
-                          label={t("auth:form.name.label")}
+                          label={t("common:field.person_name")}
                           placeholder={t("auth:form.name.placeholder")}
                         />
                       )}
@@ -306,7 +306,7 @@ export function LoginForm({
                         id="email"
                         type="email"
                         autoComplete="email"
-                        label={t("auth:form.email.label")}
+                        label={t("common:field.email")}
                         placeholder={t("auth:form.email.placeholder")}
                       />
                     )}
@@ -351,7 +351,7 @@ export function LoginForm({
                             )}
                           </form.Field>
                           <FieldLabel htmlFor="remember-me">
-                            {t("auth:form.rememberMe")}
+                            {t("auth:form.remember_me")}
                           </FieldLabel>
                         </Field>
                       </div>
@@ -360,7 +360,7 @@ export function LoginForm({
                         to="/auth/forgot-password"
                         className="text-primary underline-offset-4 hover:underline"
                       >
-                        {t("auth:form.forgotPassword")}
+                        {t("auth:form.forgot_password")}
                       </Link>
                     </div>
                   </FormLayoutItem>
@@ -401,7 +401,7 @@ export function LoginForm({
                       loading={socialProviderId === provider.id}
                     >
                       <ShieldCheck />
-                      {t("auth:continueWithProvider", {
+                      {t("auth:continue_with_provider", {
                         provider: provider.name,
                       })}
                     </Button>
@@ -414,9 +414,10 @@ export function LoginForm({
       </Card>
       <div className="px-6">
         <FieldDescription className="text-center">
-          {t("auth:byClickingContinue")}{" "}
-          <a href="#">{t("auth:termsOfService")}</a> {t("auth:and")}{" "}
-          <a href="#">{t("auth:privacyPolicy")}</a>.
+          <Trans
+            i18nKey="auth:agreement"
+            components={{ terms: <a href="#" />, privacy: <a href="#" /> }}
+          />
         </FieldDescription>
       </div>
     </div>
@@ -429,8 +430,8 @@ function createLoginSchema() {
     email: z
       .string()
       .trim()
-      .email(t("auth:form.email.invalid"))
-      .max(255, t("auth:form.email.invalid")),
+      .email(t("common:validation.email_invalid"))
+      .max(255, t("common:validation.email_invalid")),
     password: createExistingPasswordSchema(),
     rememberMe: z.boolean(),
   });

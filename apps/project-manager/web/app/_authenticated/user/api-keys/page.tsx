@@ -80,7 +80,7 @@ function ApiKeysComponent() {
       queryState={listQuery}
       subject="UserApiKey"
       ability={ability}
-      title={t("api-key:user.title")}
+      title={t("api-key:title")}
       description={t("api-key:user.description")}
       createPath={"/user/api-keys/create"}
       detailPath={(id) => `/user/api-keys/${id}`}

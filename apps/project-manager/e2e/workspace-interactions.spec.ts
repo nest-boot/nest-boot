@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { issueAction } from "./utils/issue-table.js";
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { createWorkspaceByApi } from "./utils/workspace";
 
@@ -124,7 +125,7 @@ test("keeps an issue draft and restores search from the detail breadcrumb", asyn
   await create.click();
   await title.fill("Demo");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Edit #1" }).click();
+  await issueAction(page, 1, "Edit #1");
   await title.fill("unsaved draft");
   await expect(create).toBeDisabled();
   await expect(title).toHaveValue("unsaved draft");

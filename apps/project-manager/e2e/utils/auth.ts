@@ -13,6 +13,12 @@ type TestUser = {
   name: string;
 };
 
+export function accountMenuButton(page: Page) {
+  return page.getByRole("button", {
+    name: /^(Account:|Workspace and account:|账号：|工作区与账号：)/,
+  });
+}
+
 export async function registerUser(page: Page, user: TestUser) {
   await registerUserByApi(page.request, user);
   await page.goto("/user/workspaces");

@@ -9,7 +9,7 @@ Check the actor's ability to read and change this resource. Omit unavailable com
 - In `issues/components/workspace-issues.tsx`, starting a second editor could replace an unsaved draft. Lock competing commands until save or explicit cancellation. Keep editable controls mounted on read failure.
 - In `triage/page.tsx`, the workspace ID keys the screen. A failed poll can reuse previous workspace metadata to keep the editor open. Show feedback by the results. Avoid showing records from a previous scope or filter as current results.
 - In `cycles/cycle-actions.tsx`, a controlled Thread UI dialog guards dismissal during a pending write. Keep the real form, accessible labels and submit action. Use `FormLayoutItem` for related fields. Preserve date-only strings, native bounds and workspace timezone semantics.
-- In `files/page.tsx`, a staged upload can already be accepted. Keep the pending file and retry its status check. A new upload would duplicate work.
+- Reuse `components/file-picker.tsx` for a localized file button. `files/page.tsx` retains the selection until save. `components/markdown-field.tsx` starts image insertion immediately. After the server accepts an import, retry only the status check. See `web/test/integration/file-import.spec.tsx` for both locales and `../e2e/workspace-content.spec.ts` for the browser chooser and filename.
 
 ## Separate two outcomes
 

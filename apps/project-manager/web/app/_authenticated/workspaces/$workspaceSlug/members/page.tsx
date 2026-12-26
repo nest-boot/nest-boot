@@ -81,8 +81,9 @@ function ScopedWorkspaceMembersComponent() {
 }
 
 function WorkspaceMembersComponent() {
-  const sort = useListSort();
   const { t, i18n } = useTranslation();
+  const joined = t("workspace-member:table.joined");
+  const sort = useListSort(["CREATED_AT", "ID"], { CREATED_AT: joined });
   const search = Route.useSearch();
   const { workspaceSlug } = Route.useParams();
   const {
@@ -161,7 +162,7 @@ function WorkspaceMembersComponent() {
   const filters: Array<DataFilterField> = useMemo(() => {
     return [
       {
-        label: t("workspace-member:filter.items.name.label"),
+        label: t("common:field.person_name"),
         field: "name",
         type: "input",
         maxLength: 255,
@@ -170,7 +171,7 @@ function WorkspaceMembersComponent() {
         defaultOperator: "$eq",
       },
       {
-        label: t("workspace-member:filter.items.email.label"),
+        label: t("common:field.email"),
         field: "email",
         type: "input",
         maxLength: 255,
@@ -193,7 +194,7 @@ function WorkspaceMembersComponent() {
         defaultOperator: "$in",
       },
       {
-        label: t("workspace-member:filter.items.status.label"),
+        label: t("common:field.status"),
         field: "status",
         type: "select",
         options: Object.values(WorkspaceMemberStatus).map((status) => ({
@@ -204,7 +205,7 @@ function WorkspaceMembersComponent() {
         defaultOperator: "$in",
       },
       {
-        label: t("workspace-member:filter.items.created_at.label"),
+        label: joined,
         field: "created_at",
         type: "date-picker",
         max: dayjs().toISOString(),
@@ -212,7 +213,7 @@ function WorkspaceMembersComponent() {
         defaultOperator: "$gte",
       },
     ];
-  }, [t]);
+  }, [joined, t]);
 
   const [
     workspaceInvitationCancel,
@@ -243,6 +244,7 @@ function WorkspaceMembersComponent() {
 
   return (
     <Page
+      variant="full"
       title={t("workspace-member:title")}
       description={t("workspace-member:description")}
       primaryAction={
@@ -306,7 +308,8 @@ function WorkspaceMembersComponent() {
                   locale={i18n.resolvedLanguage}
                   columns={membersColumnHelper.columns([
                     membersColumnHelper.column("name", {
-                      header: t("workspace-member:table.name"),
+                      listSlot: "primary",
+                      header: t("common:field.person_name"),
                       render: (props, { row }) => {
                         const member = row.original;
                         return (
@@ -331,6 +334,7 @@ function WorkspaceMembersComponent() {
                       },
                     }),
                     membersColumnHelper.column("type", {
+                      listSlot: "inline",
                       header: t("workspace-member:table.type"),
                       render: (props, { row }) => (
                         <Badge {...props} color={undefined} variant="outline">
@@ -342,7 +346,7 @@ function WorkspaceMembersComponent() {
                       ),
                     }),
                     membersColumnHelper.column("roles", {
-                      header: t("workspace-member:table.role"),
+                      header: t("common:field.role"),
                       render: (props, { row }) => {
                         if (!row.original.roles.length)
                           return <span {...props}>-</span>;
@@ -354,7 +358,8 @@ function WorkspaceMembersComponent() {
                       },
                     }),
                     membersColumnHelper.column("status", {
-                      header: t("workspace-member:table.status"),
+                      listSlot: "inline",
+                      header: t("common:field.status"),
                       render: (props, { row }) => {
                         const status = row.original.status;
 
@@ -376,7 +381,7 @@ function WorkspaceMembersComponent() {
                       },
                     }),
                     membersColumnHelper.column("createdAt", {
-                      header: t("workspace-member:table.joined"),
+                      header: joined,
                       type: "date",
                     }),
                   ])}
@@ -422,10 +427,10 @@ function WorkspaceMembersComponent() {
                 <CardTitle>{t("workspace-member:invite.title")}</CardTitle>
               </CardHeader>
               <CardContent>
-                <ul className="space-y-3">
+                <ul className="divide-y">
                   {pendingWorkspaceInvitations.map((invitation) => (
                     <li
-                      className="flex flex-col gap-4 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                       key={invitation.id}
                     >
                       <div className="min-w-0">
@@ -447,9 +452,7 @@ function WorkspaceMembersComponent() {
                             handleCopyWorkspaceInvitation(invitation.id)
                           }
                         >
-                          {t(
-                            "workspace-member:details.actions.copy_invite_link",
-                          )}
+                          {t("workspace-member:invite.copy_link")}
                         </Button>
                         {canCancelWorkspaceInvitation ? (
                           <Button

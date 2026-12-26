@@ -1,6 +1,12 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.js";
 
 import { graphql } from "@/gql";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
@@ -43,19 +49,27 @@ export function IssueDescriptionFiles({ issueId }: { issueId: string }) {
     return null;
 
   return (
-    <section className="space-y-2">
-      <h2 className="font-medium">{t("description_files")}</h2>
-      {error && <p role="alert">{t("load_failed")}</p>}
-      {page && (
-        <>
-          <FileLinks files={page.edges.map(({ node }) => node)} />
-          <ConnectionNavigation
-            cursors={cursors}
-            setCursors={setCursors}
-            pageInfo={page.pageInfo}
-          />
-        </>
-      )}
-    </section>
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>
+          <h2>{t("description_files")}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {error && <p role="alert">{t("load_failed")}</p>}
+          {page && (
+            <>
+              <FileLinks files={page.edges.map(({ node }) => node)} />
+              <ConnectionNavigation
+                cursors={cursors}
+                setCursors={setCursors}
+                pageInfo={page.pageInfo}
+              />
+            </>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,10 +1,10 @@
 {
   "invite": {
-    "description": "请填写您的信息以加入工作空间",
+    "description": "请填写您的信息以加入工作区",
     "error": {
       "accept_failed": "接受邀请失败",
-      "back_button": "返回工作空间",
-      "expired": "该邀请已过期，请联系工作空间管理员重新发送邀请。",
+      "back_button": "返回工作区",
+      "expired": "该邀请已过期，请联系工作区管理员重新发送邀请。",
       "invalid_token": "无效或已过期的邀请令牌",
       "status": {
         "ACCEPTED": "该邀请已经被接受。",
@@ -20,55 +20,59 @@
       "submit": "接受邀请"
     },
     "loading": "加载中...",
-    "success": "成功加入工作空间",
-    "title": "接受工作空间邀请"
+    "success": "成功加入工作区",
+    "title": "接受工作区邀请"
   },
   "settings": {
     "saved": "保存成功",
     "save_failed": "保存失败，请稍后重试",
-    "dangerZone": {
-      "deleteButton": "删除工作空间",
-      "description": "永久删除工作空间及其成员关系、邀请和成员 API Key，无法恢复。用户账号会保留。",
+    "danger_zone": {
+      "delete_button": "删除工作区",
+      "description": "永久删除工作区及其成员关系、邀请和成员 API 密钥，无法恢复。用户账号会保留。",
       "title": "危险区域"
     },
-    "description": "更新您的工作空间名称和其他设置。",
+    "description": "更新您的工作区名称和其他设置。",
     "form": {
-      "name": {
-        "label": "名称",
-        "placeholder": "我的工作空间",
-        "required": "工作空间名称是必填的"
-      },
       "slug": {
-        "label": "工作空间网址标识",
+        "label": "工作区网址标识",
         "format": "使用 3–30 个小写英文字母、数字或单个连字符。以字母开头，以字母或数字结尾。"
       }
     },
     "leave": {
-      "action": "退出工作空间",
-      "confirm_description": "退出后将失去该工作空间的访问权限，需要重新接受邀请才能加入。",
-      "confirm_title": "退出此工作空间？",
-      "description": "移除你在此工作空间中的成员身份。",
-      "failed": "退出工作空间失败",
-      "success": "已退出工作空间",
-      "title": "退出工作空间"
-    }
+      "action": "退出工作区",
+      "confirm_description": "退出后将失去该工作区的访问权限，需要重新接受邀请才能加入。",
+      "confirm_title": "退出此工作区？",
+      "description": "移除你在此工作区中的成员身份。",
+      "failed": "退出工作区失败",
+      "success": "已退出工作区",
+      "title": "退出工作区"
+    },
+    "title": "设置"
   },
-  "title": "设置",
   "overview": {
     "description": "{{name}}的概览。",
-    "members": "此工作空间中的成员。",
-    "api_keys": "此工作空间所拥有的 API 密钥。",
-    "manage_members": "管理成员"
+    "manage_members": "管理成员",
+    "projects": "当前进行中的项目",
+    "issues": "尚未完成的任务，包括待规划和分诊中的任务",
+    "view_projects": "查看项目",
+    "view_issues": "查看任务"
   },
   "create": {
-    "title": "创建工作空间",
-    "description": "创建一个新的工作空间，开始管理您的项目。",
-    "failed": "无法创建工作区，请重试。",
-    "form": {
-      "name": {
-        "label": "名称",
-        "placeholder": "我的工作空间"
-      }
+    "title": "创建工作区",
+    "description": "创建一个新的工作区，开始管理您的项目。",
+    "failed": "无法创建工作区，请重试。"
+  },
+  "switcher": {
+    "manage": "管理工作区",
+    "loading": "正在加载工作区…",
+    "retry": "重新加载工作区",
+    "load_failed": "无法加载工作区"
+  },
+  "title": "工作区",
+  "form": {
+    "name": {
+      "placeholder": "我的工作区",
+      "required": "工作区名称是必填的"
     }
   }
 }

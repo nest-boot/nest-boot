@@ -64,7 +64,6 @@ export const Route = createFileRoute("/_authenticated")({
         "auth",
         "api-key",
         "permission",
-        "sidebar",
         "thread-ui",
         "user",
         "workspace",

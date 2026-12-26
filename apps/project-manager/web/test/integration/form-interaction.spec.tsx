@@ -273,7 +273,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
 
     // Bypass native maxlength to exercise localized Zod max-length validation
     await i18n.changeLanguage("zh");
-    const zhNameEl = page.getByLabelText("姓名").element() as HTMLInputElement;
+    const zhNameEl = page.getByLabelText("名称").element() as HTMLInputElement;
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       "value",

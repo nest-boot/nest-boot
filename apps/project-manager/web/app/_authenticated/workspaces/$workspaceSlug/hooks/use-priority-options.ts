@@ -7,15 +7,15 @@ export function priorityFromSelection(value: string): number | null {
 }
 
 export function usePriorityOptions() {
-  const { t } = useTranslation("issue");
+  const { t } = useTranslation("common");
   return {
-    label: t("priority"),
+    label: t("field.priority"),
     options: [
-      { value: unsetPriority, label: t("priority_none") },
-      { value: "0", label: t("priority_urgent") },
-      { value: "1", label: t("priority_high") },
-      { value: "2", label: t("priority_medium") },
-      { value: "3", label: t("priority_low") },
+      { value: unsetPriority, label: t("priority.none") },
+      { value: "0", label: t("priority.urgent") },
+      { value: "1", label: t("priority.high") },
+      { value: "2", label: t("priority.medium") },
+      { value: "3", label: t("priority.low") },
     ],
   };
 }

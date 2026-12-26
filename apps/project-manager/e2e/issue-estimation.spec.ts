@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { issueAction } from "./utils/issue-table.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { createWorkspaceByApi } from "./utils/workspace";
@@ -47,11 +48,11 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
   await expect(estimate).toHaveCount(0);
   await expect(
     page
-      .getByRole("listitem")
+      .getByRole("row")
       .filter({ hasText: "Sized work" })
       .getByText("XXXL", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Edit #1" }).click();
+  await issueAction(page, 1, "Edit #1");
   await estimate.click();
   await page.getByRole("option", { name: "0 pts", exact: true }).click();
   const update = page.waitForRequest(
@@ -74,7 +75,7 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
   await expect(page.getByText("Estimate settings saved")).toBeVisible();
   await page.goto(url + "/issues");
   await expect(page.getByText("0 pts", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit #1" }).click();
+  await issueAction(page, 1, "Edit #1");
   await expect(page.getByText(/outside the current scale/)).toBeVisible();
   await page.getByLabel("Title", { exact: true }).fill("Updated size");
   await save.click();

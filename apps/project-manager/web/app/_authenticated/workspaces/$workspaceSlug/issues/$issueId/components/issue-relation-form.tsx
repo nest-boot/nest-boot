@@ -105,7 +105,7 @@ export function IssueRelationForm({
 
   const targetPage = choices.data?.issues;
   const targetOptions = [
-    { value: "", label: t("select_related_issue") },
+    { value: "", label: t("relation.select") },
     ...(targetPage?.edges
       .filter(({ node }) => node.id !== issueId)
       .map(({ node }) => ({
@@ -168,25 +168,25 @@ export function IssueRelationForm({
   }
 
   return (
-    <div className="space-y-3 rounded-md border p-3">
+    <div className="space-y-3 border-b pb-3">
       <FieldSet disabled={pending}>
         <FormLayout>
           {!onDuplicate && (
             <FormLayoutItem>
               <Select<RelationPerspective>
-                label={t("relation_type")}
+                label={t("relation.type")}
                 value={relationType}
                 onValueChange={(value) => {
                   if (value) setRelationType(value);
                 }}
                 items={[
-                  { value: "BLOCKS", label: t("relation_blocks") },
-                  { value: "BLOCKED_BY", label: t("relation_blocked_by") },
-                  { value: "RELATED", label: t("relation_related") },
-                  { value: "DUPLICATE", label: t("relation_duplicate") },
+                  { value: "BLOCKS", label: t("relation.blocks") },
+                  { value: "BLOCKED_BY", label: t("relation.blocked_by") },
+                  { value: "RELATED", label: t("relation.related") },
+                  { value: "DUPLICATE", label: t("relation.duplicate") },
                   {
                     value: "DUPLICATED_BY",
-                    label: t("relation_duplicated_by"),
+                    label: t("relation.duplicated_by"),
                   },
                 ]}
               />
@@ -194,7 +194,7 @@ export function IssueRelationForm({
           )}
           <FormLayoutItem>
             <Input
-              label={t("search_related_issue")}
+              label={t("relation.search")}
               value={search}
               onChange={(event) => {
                 setSearch(event.currentTarget.value);
@@ -204,7 +204,7 @@ export function IssueRelationForm({
           </FormLayoutItem>
           <FormLayoutItem>
             <Select<string>
-              label={t("related_issue")}
+              label={t("relation.target")}
               value={relatedIssueId}
               disabled={pending || choices.loading}
               onValueChange={(value) => setRelatedIssueId(value ?? "")}
@@ -231,7 +231,7 @@ export function IssueRelationForm({
           </FormLayoutItem>
           {failed && (
             <FormLayoutItem>
-              <p role="alert">{t("relation_save_failed")}</p>
+              <p role="alert">{t("relation.save_failed")}</p>
             </FormLayoutItem>
           )}
           <FormLayoutItem>

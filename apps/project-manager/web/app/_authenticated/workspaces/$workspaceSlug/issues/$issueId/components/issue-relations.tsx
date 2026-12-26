@@ -1,6 +1,13 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { Link } from "@/components/link";
@@ -110,15 +117,15 @@ export function IssueRelations({
   function labelForPerspective(perspective: RelationPerspective): string {
     switch (perspective) {
       case "BLOCKS":
-        return t("relation_blocks");
+        return t("relation.blocks");
       case "BLOCKED_BY":
-        return t("relation_blocked_by");
+        return t("relation.blocked_by");
       case "RELATED":
-        return t("relation_related");
+        return t("relation.related");
       case "DUPLICATE":
-        return t("relation_duplicate");
+        return t("relation.duplicate");
       case "DUPLICATED_BY":
-        return t("relation_duplicated_by");
+        return t("relation.duplicated_by");
     }
   }
 
@@ -159,96 +166,110 @@ export function IssueRelations({
   }
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-medium">{t("relations")}</h2>
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>
+          <h2>{t("relation.title")}</h2>
+        </CardTitle>
         {editable && editing === undefined && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(null)}>
-            {t("add_relation")}
-          </Button>
+          <CardAction>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditing(null)}
+            >
+              {t("relation.add")}
+            </Button>
+          </CardAction>
         )}
-      </div>
-      {loading && <p role="status">{t("loading")}</p>}
-      {error && <p role="alert">{t("relation_load_failed")}</p>}
-      {actionFailed && <p role="alert">{t("relation_save_failed")}</p>}
-      {editing !== undefined && (
-        <IssueRelationForm
-          key={editing?.id ?? "new"}
-          issueId={issueId}
-          relation={editing}
-          onCancel={() => setEditing(undefined)}
-          onSaved={async () => {
-            setEditing(undefined);
-            await refreshAfterMutation(() =>
-              Promise.all([refetch(), onChanged()]),
-            );
-          }}
-        />
-      )}
-      {outgoing && incoming && (
-        <>
-          {items.length === 0 &&
-          cursors.length === 1 &&
-          inverseCursors.length === 1 ? (
-            <p className="text-muted-foreground text-sm">{t("no_relations")}</p>
-          ) : (
-            <ul className="space-y-2">
-              {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="text-muted-foreground text-xs">
-                      {item.label} · {statusName(item.target.status)}
-                    </div>
-                    <Link
-                      className="block truncate hover:underline"
-                      to="/workspaces/$workspaceSlug/issues/$issueId"
-                      params={{
-                        workspaceSlug: workspace.slug,
-                        issueId: item.target.id,
-                      }}
-                    >
-                      #{item.target.number} · {item.target.title}
-                    </Link>
-                  </div>
-                  {editable && (
-                    <div className="flex flex-wrap gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={removing}
-                        onClick={() => setEditing(item)}
-                      >
-                        {t("edit_relation")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={removing}
-                        onClick={() => void removeRelation(item.id)}
-                      >
-                        {t("remove_relation")}
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {loading && <p role="status">{t("common:query.loading")}</p>}
+          {error && <p role="alert">{t("relation.load_failed")}</p>}
+          {actionFailed && <p role="alert">{t("relation.save_failed")}</p>}
+          {editing !== undefined && (
+            <IssueRelationForm
+              key={editing?.id ?? "new"}
+              issueId={issueId}
+              relation={editing}
+              onCancel={() => setEditing(undefined)}
+              onSaved={async () => {
+                setEditing(undefined);
+                await refreshAfterMutation(() =>
+                  Promise.all([refetch(), onChanged()]),
+                );
+              }}
+            />
           )}
-          <ConnectionNavigation
-            cursors={cursors}
-            setCursors={setCursors}
-            pageInfo={outgoing.pageInfo}
-          />
-          <ConnectionNavigation
-            cursors={inverseCursors}
-            setCursors={setInverseCursors}
-            pageInfo={incoming.pageInfo}
-          />
-        </>
-      )}
-    </section>
+          {outgoing && incoming && (
+            <>
+              {items.length === 0 &&
+              cursors.length === 1 &&
+              inverseCursors.length === 1 ? (
+                <p className="text-muted-foreground text-sm">
+                  {t("relation.empty")}
+                </p>
+              ) : (
+                <ul className="divide-y">
+                  {items.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="text-muted-foreground text-xs">
+                          {item.label} · {statusName(item.target.status)}
+                        </div>
+                        <Link
+                          className="block truncate hover:underline"
+                          to="/workspaces/$workspaceSlug/issues/$issueId"
+                          params={{
+                            workspaceSlug: workspace.slug,
+                            issueId: item.target.id,
+                          }}
+                        >
+                          #{item.target.number} · {item.target.title}
+                        </Link>
+                      </div>
+                      {editable && (
+                        <div className="flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={removing}
+                            onClick={() => setEditing(item)}
+                          >
+                            {t("relation.edit")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={removing}
+                            onClick={() => void removeRelation(item.id)}
+                          >
+                            {t("relation.remove")}
+                          </Button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ConnectionNavigation
+                cursors={cursors}
+                setCursors={setCursors}
+                pageInfo={outgoing.pageInfo}
+              />
+              <ConnectionNavigation
+                cursors={inverseCursors}
+                setCursors={setInverseCursors}
+                pageInfo={incoming.pageInfo}
+              />
+            </>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

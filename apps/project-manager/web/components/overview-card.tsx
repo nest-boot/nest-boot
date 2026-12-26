@@ -47,7 +47,7 @@ export function OverviewError({ onRetry }: { onRetry: () => void }) {
       <AlertTitle>{t("common:overview.failed")}</AlertTitle>
       <AlertDescription>
         <Button variant="outline" onClick={onRetry}>
-          {t("common:navigation.retry")}
+          {t("common:action.retry")}
         </Button>
       </AlertDescription>
     </Alert>

@@ -22,6 +22,10 @@ import {
   createDataTableColumnHelper,
 } from "@/components/thread-ui/data-table";
 import { Page } from "@/components/thread-ui/page";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
 import { graphql } from "@/gql";
 import {
   getListSearch,
@@ -104,7 +108,7 @@ function AdminUsersPage() {
   const filters: Array<DataFilterField> = useMemo(
     () => [
       {
-        label: t("admin:users.table.name"),
+        label: t("common:field.name"),
         field: "name",
         type: "input",
         maxLength: 255,
@@ -112,7 +116,7 @@ function AdminUsersPage() {
         defaultOperator: "$eq",
       },
       {
-        label: t("admin:users.table.email"),
+        label: t("common:field.email"),
         field: "email",
         type: "input",
         maxLength: 255,
@@ -120,7 +124,7 @@ function AdminUsersPage() {
         defaultOperator: "$eq",
       },
       {
-        label: t("admin:users.table.created_at"),
+        label: t("common:field.created_at"),
         field: "created_at",
         type: "date-picker",
         max: dayjs().toISOString(),
@@ -133,6 +137,7 @@ function AdminUsersPage() {
 
   return (
     <Page
+      variant="full"
       title={t("admin:users.title")}
       description={t("admin:users.description")}
       primaryAction={
@@ -144,111 +149,122 @@ function AdminUsersPage() {
           : undefined
       }
     >
-      <Card>
-        <CardContent>
-          <div className="space-y-4">
-            <DataFilter
-              sort={sort}
-              filters={filters}
-              loading={loading}
-              value={{ orderBy: search.orderBy, filter: filterValues, query }}
-              search={{ placeholder: t("admin:users.search") }}
-              onChange={(value) => {
-                navigate({
-                  to: "/admin/users",
-                  search: getListSearch(adminUserSearchSchema, value),
-                });
-              }}
-            />
+      <PageLayout>
+        <PageLayoutSection>
+          <Card>
+            <CardContent>
+              <div className="space-y-4">
+                <DataFilter
+                  sort={sort}
+                  filters={filters}
+                  loading={loading}
+                  value={{
+                    orderBy: search.orderBy,
+                    filter: filterValues,
+                    query,
+                  }}
+                  search={{ placeholder: t("admin:users.search") }}
+                  onChange={(value) => {
+                    navigate({
+                      to: "/admin/users",
+                      search: getListSearch(adminUserSearchSchema, value),
+                    });
+                  }}
+                />
 
-            {error && <ListReadError error={error} retry={refetch} />}
-            <DataTable
-              empty={error ? false : loading ? <QueryLoading /> : undefined}
-              locale={i18n.resolvedLanguage}
-              data={users}
-              columns={usersColumnHelper.columns([
-                usersColumnHelper.column("name", {
-                  header: t("admin:users.table.name"),
-                  render: (props, { row }) => (
-                    <div {...props}>
-                      <p className="font-medium">{row.original.name}</p>
-                      <p className="text-muted-foreground text-xs">
-                        {row.original.email}
-                      </p>
-                    </div>
-                  ),
-                }),
-                usersColumnHelper.column("emailVerified", {
-                  header: t("admin:users.table.email_status"),
-                  render: (props, { row }) => (
-                    <Badge
-                      {...props}
-                      color={row.original.emailVerified ? "green" : "gray"}
-                    >
-                      {t(
-                        row.original.emailVerified
-                          ? "admin:users.verified"
-                          : "admin:users.unverified",
-                      )}
-                    </Badge>
-                  ),
-                }),
-                usersColumnHelper.column("banned", {
-                  header: t("admin:users.table.status"),
-                  render: (props, { row }) => (
-                    <Badge
-                      {...props}
-                      color={row.original.banned ? "red" : "green"}
-                    >
-                      {t(
-                        row.original.banned
-                          ? "admin:users.banned"
-                          : "admin:users.active",
-                      )}
-                    </Badge>
-                  ),
-                }),
-                usersColumnHelper.column("createdAt", {
-                  header: t("admin:users.table.created_at"),
-                  type: "date",
-                }),
-              ])}
-              onRowClick={(row) => {
-                if (
-                  !ability.can(
-                    "read",
-                    createAbilitySubject("User", row.original),
-                  )
-                )
-                  return;
-                navigate({
-                  to: "/admin/users/$userId",
-                  params: { userId: row.original.id },
-                });
-              }}
-              pagination={{
-                hasPreviousPage: data?.users.pageInfo.hasPreviousPage ?? false,
-                hasNextPage: data?.users.pageInfo.hasNextPage ?? false,
-                onPreviousPage: () =>
-                  navigate({
-                    to: "/admin/users",
-                    search: getPreviousSearch(search, data?.users.pageInfo),
-                  }),
-                onNextPage: () =>
-                  navigate({
-                    to: "/admin/users",
-                    search: getNextSearch(search, data?.users.pageInfo),
-                  }),
-              }}
-            />
-            {loading ? (
-              <p className="text-muted-foreground mt-3 text-sm">
-                {t("admin:users.loading")}
-              </p>
-            ) : null}
-          </div>
-        </CardContent>
-      </Card>
+                {error && <ListReadError error={error} retry={refetch} />}
+                <DataTable
+                  empty={error ? false : loading ? <QueryLoading /> : undefined}
+                  locale={i18n.resolvedLanguage}
+                  data={users}
+                  columns={usersColumnHelper.columns([
+                    usersColumnHelper.column("name", {
+                      listSlot: "primary",
+                      header: t("common:field.name"),
+                      render: (props, { row }) => (
+                        <div {...props}>
+                          <p className="font-medium">{row.original.name}</p>
+                          <p className="text-muted-foreground text-xs">
+                            {row.original.email}
+                          </p>
+                        </div>
+                      ),
+                    }),
+                    usersColumnHelper.column("emailVerified", {
+                      header: t("common:field.email"),
+                      render: (props, { row }) => (
+                        <Badge
+                          {...props}
+                          color={row.original.emailVerified ? "green" : "gray"}
+                        >
+                          {t(
+                            row.original.emailVerified
+                              ? "admin:users.verified"
+                              : "admin:users.unverified",
+                          )}
+                        </Badge>
+                      ),
+                    }),
+                    usersColumnHelper.column("banned", {
+                      listSlot: "inline",
+                      header: t("common:field.status"),
+                      render: (props, { row }) => (
+                        <Badge
+                          {...props}
+                          color={row.original.banned ? "red" : "green"}
+                        >
+                          {t(
+                            row.original.banned
+                              ? "admin:users.banned"
+                              : "admin:users.active",
+                          )}
+                        </Badge>
+                      ),
+                    }),
+                    usersColumnHelper.column("createdAt", {
+                      header: t("common:field.created_at"),
+                      type: "date",
+                    }),
+                  ])}
+                  onRowClick={(row) => {
+                    if (
+                      !ability.can(
+                        "read",
+                        createAbilitySubject("User", row.original),
+                      )
+                    )
+                      return;
+                    navigate({
+                      to: "/admin/users/$userId",
+                      params: { userId: row.original.id },
+                    });
+                  }}
+                  pagination={{
+                    hasPreviousPage:
+                      data?.users.pageInfo.hasPreviousPage ?? false,
+                    hasNextPage: data?.users.pageInfo.hasNextPage ?? false,
+                    onPreviousPage: () =>
+                      navigate({
+                        to: "/admin/users",
+                        search: getPreviousSearch(search, data?.users.pageInfo),
+                      }),
+                    onNextPage: () =>
+                      navigate({
+                        to: "/admin/users",
+                        search: getNextSearch(search, data?.users.pageInfo),
+                      }),
+                  }}
+                />
+                {loading ? (
+                  <p className="text-muted-foreground mt-3 text-sm">
+                    {t("admin:users.loading")}
+                  </p>
+                ) : null}
+              </div>
+            </CardContent>
+          </Card>
+        </PageLayoutSection>
+      </PageLayout>
     </Page>
   );
 }

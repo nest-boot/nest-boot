@@ -93,7 +93,10 @@ export type InternalColumn<TData extends object> = ColumnDef<
   typeof features,
   TData
 > &
-  Pick<DataTableColumnProps<TData>, "pinned" | "align" | "hidden">;
+  Pick<
+    DataTableColumnProps<TData>,
+    "pinned" | "align" | "hidden" | "listSlot"
+  > & { listLabel?: ReactNode };
 
 export function publicRow<TData extends object>(
   row: Row<typeof features, TData>,
@@ -155,6 +158,13 @@ export function useTableColumns<TData extends object, TValue>({
           maxSize: column.maxSize,
           pinned: column.pinned,
           hidden: column.hidden,
+          listSlot: column.listSlot,
+          listLabel:
+            typeof column.header === "function" ? (
+              <RenderContent render={column.header} state={{ column }} />
+            ) : (
+              column.header
+            ),
           align: getColumnAlign(column),
           header: () =>
             typeof column.header === "function" ? (

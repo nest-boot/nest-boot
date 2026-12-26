@@ -52,7 +52,7 @@ export function IssueParentSelect({
     ? page.pageInfo.endCursor
     : null;
   const options = new Map<string, string>([
-    ["none", t("no_parent")],
+    ["none", t("parent.none")],
     ...(parent
       ? ([[parent.id, `#${parent.number} · ${parent.title}`]] as const)
       : []),
@@ -83,7 +83,7 @@ export function IssueParentSelect({
   return (
     <div className="space-y-2">
       <Select<string>
-        label={t("parent_issue")}
+        label={t("parent.label")}
         value={value}
         disabled={disabled || loading}
         items={[...options].map(([id, label]) => ({ value: id, label }))}

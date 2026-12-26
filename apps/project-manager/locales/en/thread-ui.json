@@ -31,21 +31,7 @@
     "sort": "Sort",
     "sortField": "Sort field",
     "ascending": "Ascending",
-    "descending": "Descending",
-    "fields": {
-      "CREATED_AT": "Created at",
-      "ID": "ID",
-      "NAME": "Name",
-      "FILENAME": "Filename",
-      "LAST_USED_AT": "Last used",
-      "REVOKED_AT": "Revoked at",
-      "UPDATED_AT": "Updated at",
-      "PRIORITY": "Priority",
-      "ESTIMATE": "Estimate",
-      "DUE_DATE": "Due date",
-      "POSITION": "Manual order",
-      "NUMBER": "Issue number"
-    }
+    "descending": "Descending"
   },
   "dataTable": {
     "allSelected": "All selected",

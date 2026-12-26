@@ -17,7 +17,7 @@ export function ApiKeyMetadata({ apiKey }: ApiKeyMetadataProps) {
     <dl className="grid gap-4 sm:grid-cols-2">
       <div>
         <dt className="text-muted-foreground text-sm">
-          {t("api-key:table.status")}
+          {t("common:field.status")}
         </dt>
         <dd>
           <ApiKeyStatusBadge apiKey={apiKey} />
@@ -25,13 +25,13 @@ export function ApiKeyMetadata({ apiKey }: ApiKeyMetadataProps) {
       </div>
       <div>
         <dt className="text-muted-foreground text-sm">
-          {t("api-key:table.created_at")}
+          {t("common:field.created_at")}
         </dt>
         <dd>{dayjs(apiKey.createdAt).format("YYYY-MM-DD HH:mm")}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground text-sm">
-          {t("api-key:table.last_used")}
+          {t("common:field.last_used_at")}
         </dt>
         <dd>
           {apiKey.lastUsedAt
@@ -41,7 +41,7 @@ export function ApiKeyMetadata({ apiKey }: ApiKeyMetadataProps) {
       </div>
       <div>
         <dt className="text-muted-foreground text-sm">
-          {t("api-key:table.expires_at")}
+          {t("common:field.expires_at")}
         </dt>
         <dd>
           {apiKey.expiresAt

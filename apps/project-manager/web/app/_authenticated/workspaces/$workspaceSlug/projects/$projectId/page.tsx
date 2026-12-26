@@ -2,6 +2,16 @@ import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.js";
+import {
+  DataTable,
+  createDataTableColumnHelper,
+} from "@/components/thread-ui/data-table/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
@@ -10,24 +20,22 @@ import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 import { Button } from "@/components/thread-ui/button";
 import { Link } from "@/components/link";
 import { Page } from "@/components/thread-ui/page";
-import {
-  PageLayout,
-  PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import { DetailLayout } from "../../components/detail-layout.js";
+import {
+  DetailProperties,
+  PriorityProperty,
+} from "../../components/detail-properties.js";
+import { IssueTitle } from "../../issues/components/issue-title.js";
 import { Comments } from "../../components/comments";
 import { ProjectForm } from "../components/project-form";
 import { ProjectLabels } from "../components/project-labels";
 import { ProjectStatusLabel } from "../components/project-status-label";
 import { WorkspaceDate } from "../../components/workspace-date";
 import { useWorkspaceToday } from "../../hooks/use-workspace-today";
-import { ConnectionNavigation } from "../../components/connection-navigation";
+import { connectionPagination } from "../../components/connection-navigation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
-import {
-  unsetPriority,
-  usePriorityOptions,
-} from "../../hooks/use-priority-options";
 
 const projectQuery = graphql(`
   query WorkspaceProject(
@@ -126,7 +134,6 @@ function ProjectDetails({
     searchSchema: projectSearchSchema,
   });
   const ability = useAbility();
-  const priority = usePriorityOptions();
   const [editing, setEditing] = useState(false);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [membersFailed, setMembersFailed] = useState(false);
@@ -164,10 +171,8 @@ function ProjectDetails({
       setMembersFailed(true);
     }
   }
-  const selectedPriority = priority.options.find(
-    ({ value }) => value === String(project?.priority ?? unsetPriority),
-  );
-
+  const issues = project?.issues.edges.map(({ node }) => node) ?? [];
+  const issueColumns = createDataTableColumnHelper<(typeof issues)[number]>();
   return (
     <Page
       breadcrumbActions={[
@@ -183,110 +188,101 @@ function ProjectDetails({
         },
       ]}
       title={project?.name ?? t("title")}
-      description={project?.description ?? undefined}
       primaryAction={
         project &&
         !project.archivedAt &&
         !project.trashedAt &&
         !editing &&
         ability.can("update", "Project")
-          ? { label: t("edit_project"), onAction: () => setEditing(true) }
+          ? { label: t("edit"), onAction: () => setEditing(true) }
           : undefined
       }
     >
-      <PageLayout>
-        <PageLayoutSection>
-          {loading && <p role="status">{t("loading")}</p>}
-          {error && <p role="alert">{t("load_failed")}</p>}
-          {!loading && !error && !project && <p>{t("not_found")}</p>}
-          {project && (
-            <>
-              <dl className="flex flex-wrap gap-4 text-sm">
-                <div className="flex gap-2">
-                  <dt className="font-medium">{t("status")}</dt>
+      <DetailLayout
+        editor={
+          project &&
+          !project.archivedAt &&
+          !project.trashedAt &&
+          ability.can("update", "Project") &&
+          editing && (
+            <ProjectForm
+              project={project}
+              onCancel={() => setEditing(false)}
+              onSaved={async () => {
+                setEditing(false);
+                await refreshAfterMutation(refetch);
+              }}
+            />
+          )
+        }
+        properties={
+          project && (
+            <DetailProperties>
+              <div>
+                <dt>{t("common:field.status")}</dt>
+                <dd>
+                  <ProjectStatusLabel status={project.status} />
+                </dd>
+              </div>
+              <PriorityProperty value={project.priority} />
+              {project.startDate && (
+                <div>
+                  <dt>{t("common:field.start_date")}</dt>
                   <dd>
-                    <ProjectStatusLabel status={project.status} />
+                    <WorkspaceDate value={project.startDate} />
                   </dd>
                 </div>
-                <div className="flex gap-2">
-                  <dt className="font-medium">{priority.label}</dt>
-                  <dd>{selectedPriority?.label}</dd>
+              )}
+              {project.targetDate && (
+                <div>
+                  <dt>{t("target_date")}</dt>
+                  <dd>
+                    <WorkspaceDate
+                      value={project.targetDate}
+                      overdue={
+                        project.targetDate < today &&
+                        !project.archivedAt &&
+                        !project.trashedAt &&
+                        !["COMPLETED", "CANCELED"].includes(project.status.type)
+                      }
+                    />
+                  </dd>
                 </div>
-                {project.startDate && (
-                  <div className="flex gap-2">
-                    <dt className="font-medium">{t("start_date")}</dt>
+              )}
+              {members && (
+                <>
+                  <div>
+                    <dt>{t("leader")}</dt>
+                    <dd>{project.leader?.name ?? t("no_leader")}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("members")}</dt>
                     <dd>
-                      <WorkspaceDate value={project.startDate} />
+                      {members.edges.map(({ node }) => node.name).join(", ") ||
+                        t("no_members")}
+                      {members.pageInfo.hasNextPage && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={loading}
+                          onClick={() => void loadMembers()}
+                        >
+                          {t("more_project_members")}
+                        </Button>
+                      )}
+                      {membersFailed && (
+                        <span role="alert">{t("members_failed")}</span>
+                      )}
                     </dd>
                   </div>
-                )}
-                {project.targetDate && (
-                  <div className="flex gap-2">
-                    <dt className="font-medium">{t("target_date")}</dt>
-                    <dd>
-                      <WorkspaceDate
-                        value={project.targetDate}
-                        overdue={
-                          project.targetDate < today &&
-                          !project.archivedAt &&
-                          !project.trashedAt &&
-                          !["COMPLETED", "CANCELED"].includes(
-                            project.status.type,
-                          )
-                        }
-                      />
-                    </dd>
-                  </div>
-                )}
-                {members && (
-                  <>
-                    <div className="flex gap-2">
-                      <dt className="font-medium">{t("leader")}</dt>
-                      <dd>{project.leader?.name ?? t("no_leader")}</dd>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <dt className="font-medium">{t("members")}</dt>
-                      <dd>
-                        {members.edges
-                          .map(({ node }) => node.name)
-                          .join(", ") || t("no_members")}
-                        {members.pageInfo.hasNextPage && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={loading}
-                            onClick={() => void loadMembers()}
-                          >
-                            {t("more_project_members")}
-                          </Button>
-                        )}
-                        {membersFailed && (
-                          <span role="alert">{t("members_failed")}</span>
-                        )}
-                      </dd>
-                    </div>
-                  </>
-                )}
-              </dl>
-              {project.trashedAt && (
-                <p role="status">{t("project_in_trash")}</p>
+                </>
               )}
-              {!project.trashedAt && project.archivedAt && (
-                <p role="status">{t("project_archived")}</p>
-              )}
-              {!project.archivedAt &&
-                !project.trashedAt &&
-                ability.can("update", "Project") &&
-                editing && (
-                  <ProjectForm
-                    project={project}
-                    onCancel={() => setEditing(false)}
-                    onSaved={async () => {
-                      setEditing(false);
-                      await refreshAfterMutation(refetch);
-                    }}
-                  />
-                )}
+            </DetailProperties>
+          )
+        }
+        related={
+          project && (
+            <>
               {ability.can("read", "ProjectLabel") && (
                 <ProjectLabels
                   projectId={project.id}
@@ -297,53 +293,71 @@ function ProjectDetails({
                   }
                 />
               )}
-              <h2 className="font-medium">{t("issues")}</h2>
-              {project.issues.edges.length === 0 ? (
-                <p>{t("no_issues")}</p>
-              ) : (
-                <ul
-                  aria-label={t("issues")}
-                  className="divide-y rounded-md border"
-                >
-                  {project.issues.edges.map(({ node }) => (
-                    <li
-                      className="flex flex-wrap gap-3 px-4 py-2 text-sm"
-                      key={node.id}
-                    >
-                      <span className="text-muted-foreground">
-                        #{node.number}
-                      </span>
-                      <Link
-                        className="flex-1 hover:underline"
-                        to="/workspaces/$workspaceSlug/issues/$issueId"
-                        params={{
-                          workspaceSlug: workspace.slug,
-                          issueId: node.id,
-                        }}
-                      >
-                        {node.title}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <ConnectionNavigation
-                cursors={cursors}
-                setCursors={setCursors}
-                pageInfo={project.issues.pageInfo}
-              />
-              {ability.can("read", "ProjectComment") && (
-                <Comments
-                  subject="ProjectComment"
-                  ownerId={project.id}
-                  key={project.id}
-                  writable={!project.archivedAt && !project.trashedAt}
-                />
-              )}
             </>
-          )}
-        </PageLayoutSection>
-      </PageLayout>
+          )
+        }
+        discussion={
+          project &&
+          ability.can("read", "ProjectComment") && (
+            <Comments
+              subject="ProjectComment"
+              ownerId={project.id}
+              key={project.id}
+              writable={!project.archivedAt && !project.trashedAt}
+            />
+          )
+        }
+      >
+        {loading && <p role="status">{t("common:query.loading")}</p>}
+        {error && <p role="alert">{t("load_failed")}</p>}
+        {!loading && !error && !project && <p>{t("not_found")}</p>}
+        {project && (
+          <>
+            {project.trashedAt && <p role="status">{t("trash.notice")}</p>}
+            {!project.trashedAt && project.archivedAt && (
+              <p role="status">{t("archived")}</p>
+            )}
+            {project.description && (
+              <Card>
+                <CardContent>
+                  <p className="wrap-anywhere whitespace-pre-wrap">
+                    {project.description}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  <h2>{t("issue:title")}</h2>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <DataTable
+                  data={issues}
+                  columns={issueColumns.columns([
+                    issueColumns.column("title", {
+                      listSlot: "primary",
+                      header: t("issue:field.title"),
+                      render: (props, { row }) => (
+                        <div {...props}>
+                          <IssueTitle issue={row.original} />
+                        </div>
+                      ),
+                    }),
+                  ])}
+                  empty={<p>{t("no_issues")}</p>}
+                  pagination={connectionPagination({
+                    cursors,
+                    setCursors,
+                    pageInfo: project.issues.pageInfo,
+                  })}
+                />
+              </CardContent>
+            </Card>{" "}
+          </>
+        )}
+      </DetailLayout>
     </Page>
   );
 }

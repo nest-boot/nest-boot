@@ -65,6 +65,8 @@ export const Route = createFileRoute(
       }),
       i18n.loadNamespaces([
         "agent",
+        "comment",
+        "custom-field",
         "cycle",
         "file",
         "issue",
@@ -103,7 +105,7 @@ function WorkspaceLayout() {
           <Layout>
             <WorkspaceSidebar workspace={selectedWorkspace} />
 
-            <LayoutContent>
+            <LayoutContent mobileTitle={selectedWorkspace.name}>
               <Outlet />
             </LayoutContent>
           </Layout>

@@ -62,7 +62,7 @@ test("validates service account names and preserves grants when creation is retr
 });
 
 for (const language of ["en", "zh"]) {
-  test(`shows localized TanStack length validation in ${language}`, async ({
+  test(`shows localized account name validation in ${language}`, async ({
     page,
   }) => {
     await registerUser(page, {
@@ -80,9 +80,20 @@ for (const language of ["en", "zh"]) {
     await page.goto(
       `/workspaces/${workspace.slug}/members/create-service-account`,
     );
-    const name = page.getByLabel(language === "en" ? "Name" : "姓名", {
+    const name = page.getByLabel(language === "en" ? "Name" : "名称", {
       exact: true,
     });
+    await name.fill("   ");
+    const create = page.getByRole("button", {
+      name: language === "en" ? "Create" : "创建",
+      exact: true,
+    });
+    await create.click();
+    await expect(
+      page.getByText(language === "en" ? "Name is required" : "名称不能为空", {
+        exact: true,
+      }),
+    ).toBeVisible();
     // Bypass the native maxlength to exercise TanStack's schema validation.
     await name.evaluate((input: HTMLInputElement, value) => {
       const setValue = Object.getOwnPropertyDescriptor(
@@ -93,12 +104,7 @@ for (const language of ["en", "zh"]) {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }, "a".repeat(256));
     await expect(name).toHaveValue("a".repeat(256));
-    await page
-      .getByRole("button", {
-        name: language === "en" ? "Create" : "创建",
-        exact: true,
-      })
-      .click();
+    await expect(create).toBeDisabled();
     await expect(
       page.getByText(
         language === "en"

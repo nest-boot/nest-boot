@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { registerUser, registerUserByApi } from "./utils/auth";
+import {
+  accountMenuButton,
+  registerUser,
+  registerUserByApi,
+} from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import {
   addWorkspaceMemberByApi,
@@ -46,7 +50,7 @@ test.describe("workspace management", () => {
     await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
     await page.reload();
     await expect(
-      page.getByLabel("工作空间网址标识", { exact: true }),
+      page.getByLabel("工作区网址标识", { exact: true }),
     ).toHaveValue(nextSlug);
   });
 
@@ -119,7 +123,7 @@ test.describe("workspace management", () => {
     const seed = uniqueSeed("workspace-ownership");
     const ownerEmail = `${seed}-owner@example.com`;
     const memberEmail = `${seed}-member@example.com`;
-    const workspaceName = `所有权工作空间 ${seed}`;
+    const workspaceName = `所有权工作区 ${seed}`;
     const memberName = `New Owner ${seed}`;
     const memberContext = await browser.newContext({
       locale: "en-US",
@@ -204,11 +208,7 @@ test.describe("workspace management", () => {
       ).toBeVisible();
 
       // Prime the switcher so leaving must replace a previously cached connection.
-      await page
-        .getByRole("button", {
-          name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-        })
-        .click();
+      await accountMenuButton(page).click();
       await expect(
         page.getByRole("menuitemradio", { name: workspaceName, exact: true }),
       ).toBeVisible();
@@ -238,11 +238,7 @@ test.describe("workspace management", () => {
       });
       await expect(page).toHaveURL(/\/user\/workspaces(?:\?.*)?$/);
       await expect(page.getByText("You left the workspace")).toBeVisible();
-      await page
-        .getByRole("button", {
-          name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-        })
-        .click();
+      await accountMenuButton(page).click();
       await expect(
         page.getByText("Loading workspaces…", { exact: true }),
       ).toHaveCount(0);
@@ -260,8 +256,8 @@ test.describe("workspace management", () => {
     page,
   }) => {
     const seed = uniqueSeed("workspace");
-    const workspaceName = `前端工作空间 ${seed}`;
-    const renamedWorkspaceName = `重命名工作空间 ${seed}`;
+    const workspaceName = `前端工作区 ${seed}`;
+    const renamedWorkspaceName = `重命名工作区 ${seed}`;
 
     await registerUser(page, {
       email: `${seed}@example.com`,
@@ -279,11 +275,7 @@ test.describe("workspace management", () => {
     await expect(nameInput).toHaveValue(renamedWorkspaceName);
 
     // The normalized Workspace cache must refresh without a page reload.
-    await expect(
-      page.getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      }),
-    ).toContainText(renamedWorkspaceName);
+    await expect(accountMenuButton(page)).toContainText(renamedWorkspaceName);
 
     await page.reload();
     await expect(nameInput).toHaveValue(renamedWorkspaceName);
@@ -332,11 +324,7 @@ test.describe("workspace management", () => {
     expect(secondPage.edges).toHaveLength(1);
 
     await page.goto(`/workspaces/${firstWorkspaceSlug}/settings`);
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     // The selected workspace is pinned even when it is outside the first page.
     const visibleIds = new Set([
       firstWorkspaceId,
@@ -354,11 +342,7 @@ test.describe("workspace management", () => {
       .click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${target.slug}$`));
 
-    await page
-      .getByRole("button", {
-        name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-      })
-      .click();
+    await accountMenuButton(page).click();
     await expect(
       page.getByText("Recent workspaces", { exact: true }),
     ).toBeVisible();

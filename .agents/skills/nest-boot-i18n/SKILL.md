@@ -17,8 +17,12 @@ Configure `I18nModule.forRoot` with all server languages and namespaces (default
 
 Ship `locales/<language>/<namespace>.json` beside `dist/`. Start the server and CLI from the app root because Nest reads resources from the working directory. Vite imports the shared files for the browser, so keep them public. Check namespace loading, regional fallback and request headers when UI and API disagree.
 
+## Choose the message owner
+
+Use a domain namespace when the wording belongs to a feature and a nested group for related actions. Reuse a common label when the meaning is identical across screens. Project Manager uses `common:trash.move` for both actions and distinct `issue:trash.description` and `project:trash.description` messages. Follow its [namespace map](https://github.com/nest-boot/nest-boot/tree/main/apps/project-manager#translations) for casing, terminology and loading. Run `pnpm i18next:check` from the app after changing calls and catalogs.
+
 ## Preserve dynamic keys during extraction
 
-Use literal calls for fixed messages. The extractor cannot infer concrete keys from `t(option.name)`. Keep automatic deletion enabled. Derive exact `extract.preservePatterns` from the same values and key builder as the application. In Project Manager, regenerate GraphQL types and preserve both `name` and `description` from `getPermissionOption(value)` for each active `authPermissionValues` entry.
+Use literal calls for fixed messages. The extractor cannot infer concrete keys from `t(option.name)`. Keep automatic deletion enabled. Derive exact `extract.preservePatterns` from the same values and key builder as the application. In Project Manager, regenerate GraphQL types and preserve both `name` and `description` from `getPermissionOption(value)` for each generated `Permission` value. Invitation errors cover every `WorkspaceInvitationStatus` except `PENDING`.
 
-Preservation only protects existing keys. Add translations in every locale. Preview `pnpm exec i18next-cli status --unused` and `pnpm exec i18next-cli extract --dry-run`. Verify active keys survive, removed members lose protection and the UI renders translated text.
+Preservation only protects existing keys. In Project Manager, run `pnpm test:web:unit web/lib/i18n.spec.ts web/lib/permissions.spec.ts` to check raw catalogs for missing or blank dynamic messages without fallback. Add translations in every locale. Preview `pnpm exec i18next-cli status --unused` and `pnpm exec i18next-cli extract --dry-run`. Verify active keys survive, removed members lose protection and the UI renders translated text.

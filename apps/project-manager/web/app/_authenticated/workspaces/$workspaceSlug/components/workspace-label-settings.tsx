@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import {
   FormLayout,
   FormLayoutItem,
@@ -62,7 +63,7 @@ export function WorkspaceLabelSettings({
   const ability = useAbility();
   if (!ability.can("read", subject))
     return (
-      <Page title={title}>
+      <Page variant="compact" title={title}>
         <p>{t("read_denied")}</p>
       </Page>
     );
@@ -132,6 +133,7 @@ function WorkspaceLabels({
 
   return (
     <Page
+      variant="compact"
       title={title}
       primaryAction={
         ability.can("create", subject)
@@ -145,70 +147,76 @@ function WorkspaceLabels({
     >
       <PageLayout>
         <PageLayoutSection>
-          <div className="space-y-3">
-            {editing !== undefined && (
-              <LabelForm
-                key={editing?.id ?? "new"}
-                label={editing}
-                documents={documents}
-                cancel={() => setEditing(undefined)}
-                saved={async () => {
-                  setEditing(undefined);
-                  await refresh();
-                }}
-              />
-            )}
-            {loading && <QueryLoading />}
-            {error && <ListReadError error={error} retry={refetch} />}
-            {failed && <p role="alert">{t("delete_failed")}</p>}
-            {data && (
-              <>
-                {data.labels.edges.length === 0 && <Empty title={t("empty")} />}
-                <ul className="divide-y rounded-md border empty:hidden">
-                  {data.labels.edges.map(({ node }) => (
-                    <li
-                      className="flex flex-wrap items-center justify-between gap-3 p-3"
-                      key={node.id}
-                    >
-                      <div className="space-y-1">
-                        <LabelChip label={node} />
-                        {node.description && (
-                          <p className="text-muted-foreground text-sm wrap-anywhere">
-                            {node.description}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex gap-1">
-                        {ability.can("update", subject) && (
-                          <Button
-                            variant="ghost"
-                            disabled={editing !== undefined || removing}
-                            onClick={() => setEditing(node)}
-                          >
-                            {t("common:action.edit")}
-                          </Button>
-                        )}
-                        {ability.can("delete", subject) && (
-                          <Button
-                            variant="ghost"
-                            disabled={removing || editing !== undefined}
-                            onClick={() => void removeLabel(node)}
-                          >
-                            {t("common:action.delete")}
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <ConnectionNavigation
-                  cursors={cursors}
-                  setCursors={setCursors}
-                  pageInfo={data.labels.pageInfo}
-                />
-              </>
-            )}
-          </div>
+          {editing !== undefined && (
+            <LabelForm
+              key={editing?.id ?? "new"}
+              label={editing}
+              documents={documents}
+              cancel={() => setEditing(undefined)}
+              saved={async () => {
+                setEditing(undefined);
+                await refresh();
+              }}
+            />
+          )}
+          <Card size="sm">
+            <CardContent>
+              <div className="space-y-3">
+                {loading && <QueryLoading />}
+                {error && <ListReadError error={error} retry={refetch} />}
+                {failed && <p role="alert">{t("delete_failed")}</p>}
+                {data && (
+                  <>
+                    {data.labels.edges.length === 0 && (
+                      <Empty title={t("empty")} />
+                    )}
+                    <ul className="divide-y empty:hidden">
+                      {data.labels.edges.map(({ node }) => (
+                        <li
+                          className="flex flex-wrap items-center justify-between gap-3 p-3"
+                          key={node.id}
+                        >
+                          <div className="space-y-1">
+                            <LabelChip label={node} />
+                            {node.description && (
+                              <p className="text-muted-foreground text-sm wrap-anywhere">
+                                {node.description}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex gap-1">
+                            {ability.can("update", subject) && (
+                              <Button
+                                variant="ghost"
+                                disabled={editing !== undefined || removing}
+                                onClick={() => setEditing(node)}
+                              >
+                                {t("common:action.edit")}
+                              </Button>
+                            )}
+                            {ability.can("delete", subject) && (
+                              <Button
+                                variant="ghost"
+                                disabled={removing || editing !== undefined}
+                                onClick={() => void removeLabel(node)}
+                              >
+                                {t("common:action.delete")}
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <ConnectionNavigation
+                      cursors={cursors}
+                      setCursors={setCursors}
+                      pageInfo={data.labels.pageInfo}
+                    />
+                  </>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </PageLayoutSection>
       </PageLayout>
     </Page>
@@ -234,7 +242,6 @@ function LabelForm({
   const { pending, failed, submit } = useFormRequest();
   return (
     <form
-      className="max-w-xl rounded-md border p-4"
       onSubmit={(event) =>
         void submit(event, async (data) => {
           const input = {
@@ -248,43 +255,56 @@ function LabelForm({
         })
       }
     >
-      <FieldSet disabled={pending}>
-        <FormLayout>
-          <FormLayoutItem span="1/2">
-            <Input
-              name="name"
-              label={t("name")}
-              defaultValue={label?.name}
-              maxLength={120}
-              required
-            />
-          </FormLayoutItem>
-          <FormLayoutItem span="1/2">
-            <Input
-              name="color"
-              label={t("color")}
-              className="w-24"
-              type="color"
-              defaultValue={label?.color ?? "#64748b"}
-            />
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Textarea
-              name="description"
-              label={t("description")}
-              defaultValue={label?.description ?? ""}
-              maxLength={5000}
-            />
-          </FormLayoutItem>
-        </FormLayout>
-        {failed && <p role="alert">{t("save_failed")}</p>}
-        <div className="flex gap-2">
-          <Button type="submit">{t("common:action.save")}</Button>
-          <Button type="button" variant="outline" onClick={cancel}>
-            {t("common:action.cancel")}
-          </Button>
-        </div>
-      </FieldSet>
+      <Card>
+        <CardContent>
+          <FieldSet disabled={pending}>
+            <FormLayout>
+              <FormLayoutItem span="1/2">
+                <Input
+                  name="name"
+                  label={t("name")}
+                  defaultValue={label?.name}
+                  maxLength={120}
+                  required
+                />
+              </FormLayoutItem>
+              <FormLayoutItem span="1/2">
+                <Input
+                  name="color"
+                  label={t("color")}
+                  className="w-24"
+                  type="color"
+                  defaultValue={label?.color ?? "#64748b"}
+                />
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Textarea
+                  name="description"
+                  label={t("common:field.description")}
+                  defaultValue={label?.description ?? ""}
+                  maxLength={5000}
+                />
+              </FormLayoutItem>
+            </FormLayout>
+            {failed && <p role="alert">{t("save_failed")}</p>}
+          </FieldSet>
+        </CardContent>
+        <CardFooter>
+          <div className="flex gap-2">
+            <Button type="submit" loading={pending}>
+              {t("common:action.save")}
+            </Button>
+            <Button
+              type="button"
+              disabled={pending}
+              variant="outline"
+              onClick={cancel}
+            >
+              {t("common:action.cancel")}
+            </Button>
+          </div>
+        </CardFooter>
+      </Card>
     </form>
   );
 }

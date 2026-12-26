@@ -26,18 +26,13 @@
   "settings": {
     "saved": "Workspace updated",
     "save_failed": "Unable to save the workspace. Please try again.",
-    "dangerZone": {
-      "deleteButton": "Delete Workspace",
+    "danger_zone": {
+      "delete_button": "Delete Workspace",
       "description": "Permanently delete this workspace, its memberships, invitations and member API keys. This cannot be undone. User accounts will be retained.",
       "title": "Danger Zone"
     },
     "description": "Update your workspace name and other settings.",
     "form": {
-      "name": {
-        "label": "Name",
-        "placeholder": "My Workspace",
-        "required": "Workspace name is required"
-      },
       "slug": {
         "label": "Workspace slug",
         "format": "Use 3–30 lowercase letters, digits, or single hyphens. Start with a letter and end with a letter or digit."
@@ -51,24 +46,33 @@
       "failed": "Failed to leave the workspace",
       "success": "You left the workspace",
       "title": "Leave workspace"
-    }
+    },
+    "title": "Settings"
   },
-  "title": "Settings",
   "overview": {
     "description": "An overview of {{name}}.",
-    "members": "Members of this workspace.",
-    "api_keys": "API keys belonging to this workspace.",
-    "manage_members": "Manage members"
+    "manage_members": "Manage members",
+    "projects": "Projects in progress",
+    "issues": "Open issues, including backlog and triage",
+    "view_projects": "View projects",
+    "view_issues": "View issues"
   },
   "create": {
     "title": "Create Workspace",
     "description": "Create a new workspace to start managing your projects.",
-    "failed": "Could not create the workspace. Please try again.",
-    "form": {
-      "name": {
-        "label": "Name",
-        "placeholder": "My Workspace"
-      }
+    "failed": "Could not create the workspace. Please try again."
+  },
+  "switcher": {
+    "manage": "Manage workspaces",
+    "loading": "Loading workspaces…",
+    "retry": "Retry loading workspaces",
+    "load_failed": "Unable to load workspaces"
+  },
+  "title": "Workspace",
+  "form": {
+    "name": {
+      "placeholder": "My Workspace",
+      "required": "Workspace name is required"
     }
   }
 }

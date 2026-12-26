@@ -16,17 +16,17 @@ export function CustomFieldInputs({
 }: {
   fields: ReturnType<typeof useCustomFieldForm>;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation("custom-field");
   if (fields.error)
     return (
       <div role="alert">
-        {t("custom_fields.load_failed")}{" "}
+        {t("load_failed")}{" "}
         <Button type="button" variant="outline" onClick={fields.retry}>
-          {t("action.retry")}
+          {t("common:action.retry")}
         </Button>
       </div>
     );
-  if (!fields.ready) return <p role="status">{t("custom_fields.loading")}</p>;
+  if (!fields.ready) return <p role="status">{t("loading")}</p>;
   if (!fields.definitions?.length) return null;
   return (
     <div className="col-span-full grid gap-4">
@@ -54,16 +54,16 @@ function CustomFieldInput({
     inputs: Array<string>,
   ) => void;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation("custom-field");
   const { id, name, type, description } = definition;
   const rules = definition.validations;
   const messages = {
-    invalid: () => t("custom_fields.invalid"),
-    required: () => t("custom_fields.required"),
-    min: () => t("custom_fields.min", { min: rules.min }),
-    max: () => t("custom_fields.max", { max: rules.max }),
-    regex: () => t("custom_fields.regex", { regex: rules.regex }),
-    options: () => t("custom_fields.options"),
+    invalid: () => t("invalid"),
+    required: () => t("required"),
+    min: () => t("min", { min: rules.min }),
+    max: () => t("max", { max: rules.max }),
+    regex: () => t("regex", { regex: rules.regex }),
+    options: () => t("options"),
   };
   const props = {
     name: id,
@@ -75,15 +75,15 @@ function CustomFieldInput({
   if (type === "BOOLEAN" || rules.options) {
     const multiple = type === "TEXT_LIST";
     const options = rules.options ?? [
-      { id: "true", label: t("custom_fields.yes") },
-      { id: "false", label: t("custom_fields.no") },
+      { id: "true", label: t("yes") },
+      { id: "false", label: t("no") },
     ];
     const items = options.map((option) => ({
       value: option.id,
       label: option.label,
     }));
     if (!multiple && !rules.required)
-      items.unshift({ value: "", label: t("custom_fields.select") });
+      items.unshift({ value: "", label: t("select") });
     return (
       <div onInvalidCapture={() => validate(definition, [])}>
         <Select<string, boolean>
@@ -93,7 +93,7 @@ function CustomFieldInput({
             validate(definition, Array.isArray(value) ? value : [value ?? ""])
           }
           multiple={multiple}
-          placeholder={t("custom_fields.select")}
+          placeholder={t("select")}
         />
       </div>
     );
@@ -101,11 +101,11 @@ function CustomFieldInput({
   if (type === "TEXTAREA" || type === "JSON" || type.endsWith("_LIST")) {
     const hint =
       type === "JSON"
-        ? t("custom_fields.json")
+        ? t("json")
         : type === "DATETIME_LIST"
-          ? t("custom_fields.timestamps")
+          ? t("timestamps")
           : type.endsWith("_LIST")
-            ? t("custom_fields.lines")
+            ? t("lines")
             : undefined;
     return (
       <Textarea

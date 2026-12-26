@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { Button } from "@/components/thread-ui/button";
+import { FilePicker } from "./file-picker.js";
 import { useWorkspaceFileCreate } from "./use-workspace-file-create";
 import { Markdown } from "./markdown";
 
@@ -71,16 +71,11 @@ export function MarkdownField({
         onChange={(event) => setValue(event.currentTarget.value)}
       />
       {canUpload && (
-        <Input
+        <FilePicker
           label={t("insert_image")}
-          type="file"
           accept={imageTypes.join(",")}
           disabled={uploading || !!pendingFile}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void addImage(file);
-          }}
+          onFile={(file) => void addImage(file)}
         />
       )}
       {uploading && <p role="status">{t("uploading")}</p>}

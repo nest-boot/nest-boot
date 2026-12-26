@@ -342,7 +342,7 @@ export function ApiKeyFormPage({
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
                           id={`${formId}-name`}
-                          label={t("api-key:form.name.label")}
+                          label={t("common:field.name")}
                           placeholder={t("api-key:form.name.placeholder")}
                           disabled={
                             isRevoked ||

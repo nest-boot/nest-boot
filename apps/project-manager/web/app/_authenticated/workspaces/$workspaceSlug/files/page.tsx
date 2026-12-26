@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import {
   FormLayout,
   FormLayoutItem,
@@ -29,6 +30,7 @@ import {
   DataTable,
   createDataTableColumnHelper,
 } from "@/components/thread-ui/data-table/index.js";
+import { FilePicker } from "../components/file-picker.js";
 import { useWorkspaceFileCreate } from "../components/use-workspace-file-create";
 import {
   formValue,
@@ -103,7 +105,7 @@ function FilesPage() {
   const workspace = useSelectedWorkspaceContext();
   if (!ability.can("read", "WorkspaceFile"))
     return (
-      <Page title={t("title")}>
+      <Page variant="full" title={t("title")}>
         <p>{t("read_denied")}</p>
       </Page>
     );
@@ -173,6 +175,7 @@ function WorkspaceFiles() {
 
   return (
     <Page
+      variant="full"
       title={t("title")}
       primaryAction={
         ability.can("create", "WorkspaceFile")
@@ -186,127 +189,135 @@ function WorkspaceFiles() {
     >
       <PageLayout>
         <PageLayoutSection>
-          <div className="space-y-3">
-            <DataFilter
-              filters={[
-                {
-                  type: "checkbox",
-                  field: "used",
-                  label: t("usage"),
-                  operators: ["$eq"],
-                  checkedLabel: t("in_use"),
-                  uncheckedLabel: t("unused"),
-                },
-              ]}
-              sort={sort}
-              loading={loading}
-              search={{
-                "aria-label": t("search_files"),
-                placeholder: t("search_files"),
-              }}
-              value={{
-                query: search.query ?? "",
-                filter: search.filter ?? {},
-                orderBy: search.orderBy,
-              }}
-              onChange={(value) => {
-                setCursors([null]);
-                void navigate({
-                  replace: true,
-                  search: getListSearch(fileSearchSchema, value),
-                });
+          {editing !== undefined && (
+            <FileForm
+              key={editing?.id ?? "new"}
+              file={editing}
+              close={() => setEditing(undefined)}
+              saved={async () => {
+                setEditing(undefined);
+                await refresh();
               }}
             />
-            {editing !== undefined && (
-              <FileForm
-                key={editing?.id ?? "new"}
-                file={editing}
-                close={() => setEditing(undefined)}
-                saved={async () => {
-                  setEditing(undefined);
-                  await refresh();
-                }}
-              />
-            )}
-            {loading && <QueryLoading />}
-            {error && <ListReadError error={error} retry={refetch} />}
-            {removeFailed && <p role="alert">{t("delete_failed")}</p>}
-            {files && (
-              <DataTable
-                locale={i18n.resolvedLanguage}
-                data={files.edges.map(({ node }) => node)}
-                getRowId={(row) => row.id}
-                empty={<Empty title={t("empty")} />}
-                columns={columns.columns([
-                  columns.column("filename", {
-                    header: t("filename"),
-                    render: (props, { row }) => (
-                      <a
-                        {...props}
-                        href={row.original.url ?? undefined}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="wrap-anywhere underline"
-                      >
-                        {row.original.filename}
-                      </a>
-                    ),
-                  }),
-                  columns.column("mimeType", { header: t("mime_type") }),
-                  columns.column("size", {
-                    header: t("size"),
-                    render: (props, { row }) => (
-                      <span {...props}>
-                        {row.original.size == null
-                          ? null
-                          : sizeFormat.format(row.original.size / 1000)}
-                      </span>
-                    ),
-                  }),
-                  columns.column("used", {
-                    header: t("usage"),
-                    render: (props, { row }) => (
-                      <span {...props}>
-                        {row.original.used ? t("in_use") : t("unused")}
-                      </span>
-                    ),
-                  }),
-                ])}
-                rowActions={
-                  canEdit || canDelete
-                    ? ({ original }) => [
-                        ...(canEdit
-                          ? [
-                              {
-                                label: t("common:action.edit"),
-                                disabled: busy,
-                                onClick: () => setEditing(original),
-                              },
-                            ]
-                          : []),
-                        ...(canDelete
-                          ? [
-                              {
-                                label: t("common:action.delete"),
-                                disabled: busy,
-                                onClick: () => removeFile(original),
-                              },
-                            ]
-                          : []),
-                      ]
-                    : undefined
-                }
-                pagination={{
-                  hasPreviousPage: cursors.length > 1,
-                  hasNextPage: !!next,
-                  onPreviousPage: () => setCursors(cursors.slice(0, -1)),
-                  onNextPage: () => {
-                    if (next) setCursors([...cursors, next]);
-                  },
-                }}
-              />
-            )}
-          </div>
+          )}
+          <Card size="sm">
+            <CardContent>
+              <div className="space-y-3">
+                <DataFilter
+                  filters={[
+                    {
+                      type: "checkbox",
+                      field: "used",
+                      label: t("usage"),
+                      operators: ["$eq"],
+                      checkedLabel: t("in_use"),
+                      uncheckedLabel: t("unused"),
+                    },
+                  ]}
+                  sort={sort}
+                  loading={loading}
+                  search={{
+                    "aria-label": t("search_files"),
+                    placeholder: t("search_files"),
+                  }}
+                  value={{
+                    query: search.query ?? "",
+                    filter: search.filter ?? {},
+                    orderBy: search.orderBy,
+                  }}
+                  onChange={(value) => {
+                    setCursors([null]);
+                    void navigate({
+                      replace: true,
+                      search: getListSearch(fileSearchSchema, value),
+                    });
+                  }}
+                />
+                {loading && <QueryLoading />}
+                {error && <ListReadError error={error} retry={refetch} />}
+                {removeFailed && <p role="alert">{t("delete_failed")}</p>}
+                {files && (
+                  <DataTable
+                    locale={i18n.resolvedLanguage}
+                    data={files.edges.map(({ node }) => node)}
+                    getRowId={(row) => row.id}
+                    empty={<Empty title={t("empty")} />}
+                    columns={columns.columns([
+                      columns.column("filename", {
+                        listSlot: "primary",
+                        header: t("common:field.filename"),
+                        render: (props, { row }) => (
+                          <a
+                            {...props}
+                            href={row.original.url ?? undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="wrap-anywhere underline"
+                          >
+                            {row.original.filename}
+                          </a>
+                        ),
+                      }),
+                      columns.column("mimeType", {
+                        listSlot: "secondary",
+                        header: t("mime_type"),
+                      }),
+                      columns.column("size", {
+                        header: t("size"),
+                        render: (props, { row }) => (
+                          <span {...props}>
+                            {row.original.size == null
+                              ? null
+                              : sizeFormat.format(row.original.size / 1000)}
+                          </span>
+                        ),
+                      }),
+                      columns.column("used", {
+                        header: t("usage"),
+                        render: (props, { row }) => (
+                          <span {...props}>
+                            {row.original.used ? t("in_use") : t("unused")}
+                          </span>
+                        ),
+                      }),
+                    ])}
+                    rowActions={
+                      canEdit || canDelete
+                        ? ({ original }) => [
+                            ...(canEdit
+                              ? [
+                                  {
+                                    label: t("common:action.edit"),
+                                    disabled: busy,
+                                    onClick: () => setEditing(original),
+                                  },
+                                ]
+                              : []),
+                            ...(canDelete
+                              ? [
+                                  {
+                                    label: t("common:action.delete"),
+                                    disabled: busy,
+                                    onClick: () => removeFile(original),
+                                  },
+                                ]
+                              : []),
+                          ]
+                        : undefined
+                    }
+                    pagination={{
+                      hasPreviousPage: cursors.length > 1,
+                      hasNextPage: !!next,
+                      onPreviousPage: () => setCursors(cursors.slice(0, -1)),
+                      onNextPage: () => {
+                        if (next) setCursors([...cursors, next]);
+                      },
+                    }}
+                  />
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </PageLayoutSection>
       </PageLayout>
     </Page>
@@ -325,6 +336,7 @@ function FileForm({
   const { t } = useTranslation(["file", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
+  const [selectedFile, setSelectedFile] = useState<File>();
   const { workspaceFileCreate, pendingFile } = useWorkspaceFileCreate();
   const [workspaceFileUpdate] = useMutation(workspaceFileUpdateMutation, {
     context,
@@ -333,7 +345,7 @@ function FileForm({
 
   return (
     <form
-      className="max-w-xl rounded-md border p-4"
+      className="max-w-xl"
       onSubmit={(event) =>
         void submit(event, async (data) => {
           const filename = formValue(data, "filename");
@@ -342,65 +354,73 @@ function FileForm({
             await workspaceFileUpdate({
               variables: { id: file.id, input: { filename, alt } },
             });
-          } else if (pendingFile) {
-            await workspaceFileCreate();
           } else {
-            const source = data.get("file");
-            if (!(source instanceof File) || !source.name)
-              throw new Error("No file selected");
-            await workspaceFileCreate(source, alt);
+            await workspaceFileCreate(selectedFile, alt);
           }
           await saved();
         })
       }
     >
-      <FieldSet disabled={pending}>
-        <FormLayout>
-          <FormLayoutItem>
-            {file ? (
-              <Input
-                name="filename"
-                label={t("filename")}
-                defaultValue={file.filename}
-                required
-              />
-            ) : (
-              <Input
-                name="file"
-                label={t("select_file")}
-                type="file"
-                required
-                disabled={!!pendingFile}
-              />
+      <Card>
+        <CardContent>
+          <FieldSet disabled={pending}>
+            <FormLayout>
+              <FormLayoutItem>
+                {file ? (
+                  <Input
+                    name="filename"
+                    label={t("common:field.filename")}
+                    defaultValue={file.filename}
+                    required
+                  />
+                ) : (
+                  <FilePicker
+                    label={t("select_file")}
+                    filename={selectedFile?.name}
+                    onFile={setSelectedFile}
+                    disabled={!!pendingFile}
+                  />
+                )}
+              </FormLayoutItem>
+              <FormLayoutItem>
+                <Input
+                  name="alt"
+                  label={t("alt_text")}
+                  defaultValue={file?.alt ?? ""}
+                  disabled={!!pendingFile}
+                />
+              </FormLayoutItem>
+            </FormLayout>
+            {failed && (
+              <p role="alert">
+                {pendingFile ? t("import_accepted") : t("save_failed")}
+              </p>
             )}
-          </FormLayoutItem>
-          <FormLayoutItem>
-            <Input
-              name="alt"
-              label={t("alt_text")}
-              defaultValue={file?.alt ?? ""}
-              disabled={!!pendingFile}
-            />
-          </FormLayoutItem>
-        </FormLayout>
-        {failed && (
-          <p role="alert">
-            {pendingFile ? t("import_accepted") : t("save_failed")}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button type="submit">
-            {pending
-              ? t("common:action.saving")
-              : pendingFile
-                ? t("check_status")
-                : t("common:action.save")}
-          </Button>
-          <Button type="button" variant="outline" onClick={close}>
-            {t("common:action.cancel")}
-          </Button>
-        </div>
-      </FieldSet>
+          </FieldSet>
+        </CardContent>
+        <CardFooter>
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              disabled={pending || (!file && !selectedFile && !pendingFile)}
+            >
+              {pending
+                ? t("common:action.saving")
+                : pendingFile
+                  ? t("check_status")
+                  : t("common:action.save")}
+            </Button>
+            <Button
+              type="button"
+              disabled={pending}
+              variant="outline"
+              onClick={close}
+            >
+              {t("common:action.cancel")}
+            </Button>
+          </div>
+        </CardFooter>
+      </Card>
     </form>
   );
 }

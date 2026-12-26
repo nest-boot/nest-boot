@@ -21,8 +21,14 @@ describe("permission options", () => {
           .sort(),
       ).toEqual(keys);
       for (const key of keys) {
-        expect(locale).toHaveProperty(`${key}.name`, expect.any(String));
-        expect(locale).toHaveProperty(`${key}.description`, expect.any(String));
+        expect(locale).toHaveProperty(
+          `${key}.name`,
+          expect.stringMatching(/\S/),
+        );
+        expect(locale).toHaveProperty(
+          `${key}.description`,
+          expect.stringMatching(/\S/),
+        );
       }
     }
   });

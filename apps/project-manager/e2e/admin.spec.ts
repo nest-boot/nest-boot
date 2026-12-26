@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { getPermissionCheckbox } from "./utils/permissions";
 
 import {
+  accountMenuButton,
   e2eAdministratorEmail,
   registerUserByApi,
   signInAsE2eAdministrator,
@@ -105,11 +106,7 @@ for (const change of [
         await expect(
           page.getByRole("heading", { name: "Workspaces", exact: true }),
         ).toBeVisible();
-        await page
-          .getByRole("button", {
-            name: /^(Account:|Workspace and account:|账号：|工作空间与账号：)/,
-          })
-          .click();
+        await accountMenuButton(page).click();
         await expect(
           page.getByRole("menuitem", { name: "Administration", exact: true }),
         ).toHaveCount(0);

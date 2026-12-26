@@ -27,9 +27,9 @@ function Overview() {
     >
       <PageLayout>
         {canReadUsers && (
-          <PageLayoutSection>
+          <PageLayoutSection span="1/3">
             <OverviewCard
-              title={t("sidebar:admin.users")}
+              title={t("admin:users.title")}
               description={t("admin:overview.users")}
               icon={<UsersRound />}
               action={
@@ -41,7 +41,7 @@ function Overview() {
           </PageLayoutSection>
         )}
         {ability.can("read", "SystemApiKey") && (
-          <PageLayoutSection>
+          <PageLayoutSection span="1/3">
             <OverviewCard
               title={t("api-key:title")}
               description={t("admin:system_accounts.keys_description")}
@@ -58,7 +58,7 @@ function Overview() {
           </PageLayoutSection>
         )}
         {ability.can("read", "SystemAccount") && (
-          <PageLayoutSection>
+          <PageLayoutSection span="1/3">
             <OverviewCard
               title={t("admin:system_accounts.title")}
               description={t("admin:system_accounts.overview")}

@@ -142,7 +142,7 @@ export function WorkspaceChat({
         <p role="alert">{t("load_history_failed")}</p>
       )}
       {messages.length > 0 && (
-        <div className="h-[min(50dvh,32rem)] overflow-hidden rounded-lg border">
+        <div className="h-[min(50dvh,32rem)] overflow-hidden">
           <MessageScrollerProvider autoScroll defaultScrollPosition="end">
             <MessageScroller>
               <MessageScrollerViewport>

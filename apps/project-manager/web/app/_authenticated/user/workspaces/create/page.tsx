@@ -72,7 +72,7 @@ function CreateWorkspaceComponent() {
         name: z
           .string()
           .trim()
-          .min(1, t("workspace:settings.form.name.required"))
+          .min(1, t("workspace:form.name.required"))
           .max(255, t("common:validation.max_length", { max: 255 })),
       }),
     },
@@ -151,10 +151,8 @@ function CreateWorkspaceComponent() {
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
                           id="name"
-                          label={t("workspace:create.form.name.label")}
-                          placeholder={t(
-                            "workspace:create.form.name.placeholder",
-                          )}
+                          label={t("common:field.name")}
+                          placeholder={t("workspace:form.name.placeholder")}
                           required
                         />
                       )}

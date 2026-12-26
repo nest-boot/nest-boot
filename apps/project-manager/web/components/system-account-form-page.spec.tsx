@@ -121,6 +121,28 @@ describe("SystemAccountFormPage field authorization", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it.each([
+    ["   ", "Name is required"],
+    ["x".repeat(256), "Use at most 255 characters."],
+  ])("reports account name validation as $1", async (name, message) => {
+    const onSave = vi.fn();
+    render(
+      <SystemAccountFormPage
+        account={account}
+        {...access(["name"])}
+        options={[]}
+        onSave={onSave}
+      />,
+      { wrapper },
+    );
+    fireEvent.change(screen.getByLabelText(common.field.name), {
+      target: { value: name },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save$/ }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("saves an editable name without exposing a forbidden toggle", async () => {
     const onSave = vi.fn();
     render(
@@ -133,7 +155,7 @@ describe("SystemAccountFormPage field authorization", () => {
       />,
       { wrapper },
     );
-    fireEvent.change(screen.getByLabelText(admin.users.table.name), {
+    fireEvent.change(screen.getByLabelText(common.field.name), {
       target: { value: "Renamed account" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Save$/ }));
