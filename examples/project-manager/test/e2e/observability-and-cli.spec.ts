@@ -8,10 +8,10 @@ import request from 'supertest';
 
 import {
   createPostgresE2eContext,
-  createServerEnv,
   expectNoGraphQLErrors,
   toCookieHeader,
 } from '../postgres-server.fixture.js';
+import { createServerEnv } from '../server-runtime.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
 const execFileAsync = promisify(execFile);
