@@ -67,11 +67,24 @@ jobs:
       - name: Validate agent skills
         run: pnpm skills:check
 
-      - name: Verify client E2E coverage matrix
+      - name: Check that each Project Manager spec is collected once
+        shell: bash
+        run: |
+          pnpm exec vitest list --filesOnly apps/project-manager/ --json |
+            jq -r '.[].file' | sort > "$RUNNER_TEMP/specs"
+          pnpm --filter @nest-boot/project-manager exec vitest list --filesOnly --json |
+            jq -r '.[].file' | sort | diff -u "$RUNNER_TEMP/specs" -
+          pnpm --filter @nest-boot/project-manager exec playwright test --list --reporter=json > "$RUNNER_TEMP/playwright.json"
+          jq -e 'all(.config.projects[]; .testMatch == ["**/*.spec.ts"])' "$RUNNER_TEMP/playwright.json"
+          jq -r '.config.rootDir as $root | .suites[] | $root + "/" + .file' "$RUNNER_TEMP/playwright.json" >> "$RUNNER_TEMP/specs"
+          git ls-files 'apps/project-manager/*.spec.*' | sort > "$RUNNER_TEMP/expected"
+          sed "s|^$PWD/||" "$RUNNER_TEMP/specs" | sort | diff -u "$RUNNER_TEMP/expected" -
+
+      - name: Verify Project Manager Playwright coverage matrix
         run: pnpm --filter @nest-boot/project-manager test:e2e:coverage
 
   client-tests:
-    name: Client tests (unit & browser)
+    name: Web unit and integration tests + TanStack Start
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -116,7 +129,7 @@ jobs:
       - name: Test TanStack Start in development and production
         run: pnpm --filter @nest-boot/example-tanstack-start test:e2e
 
-      - name: Test Project Manager client with coverage
+      - name: Test Project Manager web units and browser integrations with coverage
         run: pnpm --filter @nest-boot/project-manager test:web:cov
 
       - name: Upload client coverage to Codecov
@@ -320,7 +333,7 @@ jobs:
       - name: Build Project Manager server and dependencies
         run: pnpm turbo run build --filter=@nest-boot/project-manager...
 
-      - name: Verify Project Manager server integration with coverage
+      - name: Test Project Manager server units, integrations and API E2E with coverage
         # Keep PostgreSQL, PGlite and the compiler fixtures from competing for the runner's CPUs during coverage.
         run: pnpm --filter @nest-boot/project-manager test:server:cov --maxWorkers=1
         env:
@@ -339,7 +352,7 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   browser-e2e:
-    name: Browser E2E (${{ matrix.shard }})
+    name: Project Manager full-stack Playwright (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -428,7 +441,7 @@ jobs:
             pnpm --filter @nest-boot/project-manager exec playwright install --with-deps --only-shell chromium
           fi
 
-      - name: Verify browser flows (${{ matrix.shard }})
+      - name: Verify full-stack flows (${{ matrix.shard }})
         id: browser-e2e
         run: pnpm --filter @nest-boot/project-manager test:e2e --shard=${{ matrix.shard }}
         env:

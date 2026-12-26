@@ -1,5 +1,5 @@
 {
-  "include": ["web/**/*.ts", "web/**/*.tsx"],
+  "include": ["web/**/*.ts", "web/**/*.tsx", "e2e/**/*.ts"],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",

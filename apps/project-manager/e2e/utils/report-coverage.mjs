@@ -106,7 +106,7 @@ async function validateCoverageItems(items) {
 }
 
 function printReport(summary, items) {
-  console.log("Client e2e functional coverage");
+  console.log("Full-stack Playwright functional coverage");
   console.log("");
   console.log(
     `Covered: ${summary.covered}/${summary.total} (${summary.coveredPercent})`,

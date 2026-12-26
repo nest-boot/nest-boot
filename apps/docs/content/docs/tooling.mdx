@@ -38,6 +38,17 @@ Include the Vite config in the application type check. The [quick start](/docs) 
 }
 ```
 
+## Project Manager test layout
+
+From `apps/project-manager`, run `pnpm test:server` for server Vitest projects and `pnpm test:web` for web Vitest projects. Use `pnpm test:unit` or `pnpm test:integration` to run one layer across both. Keep unit specs next to their implementation.
+
+| Behavior                                  | Directory               | Command                        |
+| ----------------------------------------- | ----------------------- | ------------------------------ |
+| Nest module integration                   | `test/integration/`     | `pnpm test:server:integration` |
+| GraphQL API and persistence               | `test/e2e/`             | `pnpm test:server:e2e`         |
+| Mounted components in Vitest Browser Mode | `web/test/integration/` | `pnpm test:web:integration`    |
+| Full-stack flows in Playwright            | `e2e/`                  | `pnpm test:e2e`                |
+
 ## `@nest-boot/eslint` Presets
 
 | Entry Point                                          | When to Use                                                                                                                                                                                                                              |
@@ -50,7 +61,7 @@ Include the Vite config in the application type check. The [quick start](/docs) 
 
 Application and library entry points (controllers, resolvers, queue processors, commands and schedulers) and Mastra providers call domain services for persistence. Both presets flag database handles and repository classes, including Nest Boot and MikroORM repositories re-exported by other packages. Entries can import services and model types. For example, `import type * as Models from "./models.js"` may use `Models.Task` even if the same module also exports `TaskRepository`. Using `Models.TaskRepository` as a dependency is reported.
 
-ESLint counts code lines, excluding blank lines and comment-only lines. The default limit is 500. Only JavaScript and TypeScript files with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 lines. For example, `test/e2e/users.spec.ts` gets 1,000 lines, while `test/fixtures/users.fixture.ts` and `web/e2e/utils/start-server.ts` get 500.
+ESLint counts code lines, excluding blank lines and comment-only lines. The default limit is 500. Only JavaScript and TypeScript files with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 lines. For example, `test/e2e/users.spec.ts` gets 1,000 lines, while `test/fixtures/users.fixture.ts` and `e2e/utils/start-e2e-backend.ts` get 500.
 
 For an existing frontend preset, import the default export from `@nest-boot/eslint/max-lines` as `maxLines` and add `...maxLines` after the preset in the ESLint flat config array.
 

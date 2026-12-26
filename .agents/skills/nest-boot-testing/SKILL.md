@@ -19,6 +19,15 @@ Split long suites by observable behavior. Only test cases with `.spec`, `.spec-d
 - Use co-located Vitest unit `src/**/*.spec.ts` tests for pure transformations, rules, calculations and isolated collaborators without real I/O. Use `it.each` for named scenarios with the same assertion.
 - Exercise module wiring, GraphQL schema generation and in-memory PGlite (`driver: PgliteDriver, dbName: "memory://"`) persistence in process under `test/integration/*.spec.ts`. Use `test/e2e/*.spec.ts` when the claim depends on HTTP/SSE transport, CLI process startup or external PostgreSQL, Redis or S3 services. Verify the intended cases actually ran.
 
+### Project Manager
+
+From `apps/project-manager`, choose the runner by the behavior under test.
+
+- `pnpm test:server` runs `server-unit`, `server-integration` and `server-e2e`. For one API flow, run `pnpm test:server:e2e test/e2e/cycle-sequences.spec.ts`.
+- `pnpm test:web` runs `web-unit` beside web code and local lint rules, plus `web-integration` in `web/test/integration/` for components mounted in Chromium.
+- `pnpm test:e2e` runs Playwright against the running application. Use `e2e/**/*.spec.ts` for these flows, e.g. `pnpm test:e2e e2e/cycles.spec.ts`.
+- `pnpm test:unit` and `pnpm test:integration` each run one layer across both Vitest configurations. For a single side use `pnpm test:server:unit`, `pnpm test:web:unit`, `pnpm test:server:integration` or `pnpm test:web:integration`.
+
 ## Use @nestjs/testing for container behavior
 
 Create multi-provider, persistence and GraphQL suites in `test/integration` and `test/e2e` with `Test.createTestingModule` instead of manually `new`-ing `@Injectable()` services, repositories, resolvers or `Object.create(*.prototype)` stubs—manual graphs bypass `*Module.forRoot`, `@Repository` entity discovery, `DiscoveryService` scanning and SDL checks. Override unrelated external boundaries before `compile()`, keeping the providers, guards and registration under test real.

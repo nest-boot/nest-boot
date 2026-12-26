@@ -21,4 +21,4 @@ Follow `components/workspace-label-settings.tsx` into `web/lib/refresh-after-mut
 | Write accepted                  | Finish the edit once. Refresh affected reads.                                                                         |
 | Refresh failed after acceptance | Explain that the change was saved. Offer one read retry. Use `retryInPage: true` when the page already exposes retry. |
 
-Pass only repeatable reads to the retry callback. Keep mutation calls, draft resets and navigation outside it. For destructive actions cancel before sending any request. Check `web/e2e/workspace-interactions.spec.ts` for a failed poll during composition, a delayed dialog save and a deletion followed by a failed read. Assert the mutation count remains one after retry.
+Pass only repeatable reads to the retry callback. Keep mutation calls, draft resets and navigation outside it. For destructive actions cancel before sending any request. Check `apps/project-manager/e2e/workspace-interactions.spec.ts` for a failed poll during composition, a delayed dialog save and a deletion followed by a failed read. Assert the mutation count remains one after retry.

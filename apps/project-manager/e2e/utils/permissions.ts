@@ -1,4 +1,4 @@
-import labels from "../../../locales/en/permission.json" with { type: "json" };
+import labels from "../../locales/en/permission.json" with { type: "json" };
 import type { Page } from "@playwright/test";
 
 export function getPermissionCheckbox(page: Page, permission: string) {

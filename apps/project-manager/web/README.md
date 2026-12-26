@@ -35,7 +35,7 @@ matching Base UI toaster. Keep `i18next` as a runtime dependency and
 
 Check a registry update in a disposable copy before overwriting local source.
 Preserve the text filter's `maxLength`, boolean labels and the exported
-`useStoredResourceSearch` hook. Run `web/e2e/workspace-interactions.spec.ts`
+`useStoredResourceSearch` hook. Run [the workspace interactions suite](../e2e/workspace-interactions.spec.ts)
 to check these flows alongside the affected feature tests.
 
 Use Thread UI `Input` with native date and number types when a form relies on
@@ -394,6 +394,11 @@ pnpm --filter @nest-boot/project-manager codegen
 ```
 
 ## Verification
+
+Put unit specs next to their implementation. Use `web/test/integration/` for
+components mounted in Vitest Browser Mode. Use [Playwright](../e2e/README.md)
+for flows that exercise the running application. Run `test:web:unit` or
+`test:web:integration` to focus on one layer.
 
 ```bash
 pnpm --filter @nest-boot/project-manager build

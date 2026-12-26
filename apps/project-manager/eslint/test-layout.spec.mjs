@@ -1,13 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { ESLint, Linter } from "eslint";
 import { describe, expect, it } from "vitest";
 import rule from "./test-layout.mjs";
 
 const testConfig = [
   {
-    files: ["**/*.{js,jsx,mjs,cjs}"],
+    files: ["**/*.{js,jsx,mjs,cjs,ts}"],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { client: { rules: { "test-layout": rule } } },
     rules: { "client/test-layout": "error" },
@@ -17,13 +17,13 @@ const testConfig = [
 describe("client/test-layout rule", () => {
   const createTempDir = () => mkdtempSync(join(tmpdir(), "client-layout-"));
 
-  it("accepts co-located unit specs, test/integration, test/e2e, Playwright e2e specs, benchmarks, and helpers", () => {
+  it("accepts co-located unit specs, web integration specs, Playwright specs, benchmarks, and helpers", () => {
     const cwd = createTempDir();
     try {
       mkdirSync(join(cwd, "src/components"), { recursive: true });
       mkdirSync(join(cwd, "eslint"), { recursive: true });
-      mkdirSync(join(cwd, "test/integration"), { recursive: true });
-      mkdirSync(join(cwd, "test/fixtures"), { recursive: true });
+      mkdirSync(join(cwd, "web/test/integration"), { recursive: true });
+      mkdirSync(join(cwd, "web/test/fixtures"), { recursive: true });
       mkdirSync(join(cwd, "e2e/utils"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
       writeFileSync(
@@ -40,13 +40,13 @@ describe("client/test-layout rule", () => {
         ["src/components/button.spec.jsx", "export const ok = true;"],
         ["src/components/button.variants.spec.jsx", "export const ok = true;"],
         ["eslint/card-structure.spec.mjs", "export const ok = true;"],
-        ["test/integration/form.spec.jsx", "export const ok = true;"],
+        ["web/test/integration/form.spec.jsx", "export const ok = true;"],
         [
-          "test/integration/setup.js",
+          "web/test/integration/setup.js",
           'import { afterEach } from "vitest"; afterEach(() => {});',
         ],
         [
-          "test/fixtures/helper.js",
+          "web/test/fixtures/helper.js",
           'import { it } from "vitest"; export function customIt(name, fn) { it(name, fn); }',
         ],
         [
@@ -69,7 +69,7 @@ describe("client/test-layout rule", () => {
           "src/bench-only.js",
           'import { bench } from "vitest"; bench("fast", () => {});',
         ],
-        ["e2e/auth.spec.mjs", "export const ok = true;"],
+        ["e2e/auth.spec.ts", "export const ok = true;"],
       ]) {
         expect(
           linter.verify(source, testConfig, {
@@ -84,8 +84,8 @@ describe("client/test-layout rule", () => {
   });
 
   it.each([
-    ["test/root.spec.jsx", "export const x = 1;", "testDirectory"],
-    ["test/root.spec-d.js", "export const x = 1;", "typeTestDirectory"],
+    ["web/test/root.spec.jsx", "export const x = 1;", "testDirectory"],
+    ["web/test/root.spec-d.js", "export const x = 1;", "typeTestDirectory"],
     ["src/orphan.spec.jsx", "export const x = 1;", "missingUnitImplementation"],
     [
       "src/button.a.b.spec.jsx",
@@ -114,7 +114,7 @@ describe("client/test-layout rule", () => {
       "export const x = 1;",
       "missingTypeTestImplementation",
     ],
-    ["test/e2e/foo.e2e-spec.mjs", "export const x = 1;", "e2eSpecSuffix"],
+    ["e2e/foo.e2e-spec.mjs", "export const x = 1;", "e2eSpecSuffix"],
     ["src/foo.test-d.js", "export const x = 1;", "typeTestSuffix"],
     ["src/foo.type-test.js", "export const x = 1;", "typeTestSuffix"],
     [
@@ -146,7 +146,7 @@ describe("client/test-layout rule", () => {
     const cwd = createTempDir();
     try {
       mkdirSync(join(cwd, "src"), { recursive: true });
-      mkdirSync(join(cwd, "test/e2e"), { recursive: true });
+      mkdirSync(join(cwd, "web/test/e2e"), { recursive: true });
       mkdirSync(join(cwd, "e2e"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
       writeFileSync(join(cwd, "src/button.jsx"), "export default null;");
@@ -166,13 +166,28 @@ describe("client/test-layout rule", () => {
       rmSync(cwd, { recursive: true, force: true });
     }
   });
+});
+
+describe("project ESLint configuration", () => {
+  const eslint = new ESLint({ cwd: resolve(import.meta.dirname, "..") });
+
+  it.each([
+    ["web/e2e/auth.spec.mjs", "testDirectory"],
+    ["web/test/e2e/auth.spec.mjs", "testDirectory"],
+    ["web/e2e/stale.test.mjs", "testSuffix"],
+    ["web/e2e/stale.test.js", "testSuffix"],
+    ["e2e/modal.spec.tsx", "e2eSpecSuffix"],
+    ["e2e/auth.spec.mjs", "e2eSpecSuffix"],
+  ])("rejects %s in the actual project config", async (filePath, messageId) => {
+    const [result] = await eslint.lintText("export const ok = true;\n", {
+      filePath,
+    });
+    expect(result.messages).toContainEqual(
+      expect.objectContaining({ ruleId: "client/test-layout", messageId }),
+    );
+  });
 
   it("enforces test-layout in the web app while ignoring generated/vendor directories", async () => {
-    const clientRoot = resolve(dirname(import.meta.filename), "..");
-    const eslint = new ESLint({
-      cwd: clientRoot,
-    });
-
     for (const ignoredPath of [
       "web/gql/graphql.ts",
       "web/components/ui/button.tsx",
@@ -189,6 +204,9 @@ describe("client/test-layout rule", () => {
     );
     expect(tsxConfig.rules["client/test-layout"]).toEqual([2]);
 
+    const playwright = await eslint.calculateConfigForFile("e2e/admin.spec.ts");
+    expect(playwright?.rules["client/test-layout"]).toEqual([2]);
+
     const [mjsResult] = await eslint.lintText("export const orphan = true;\n", {
       filePath: "eslint/orphan.spec.mjs",
     });
@@ -199,17 +217,14 @@ describe("client/test-layout rule", () => {
       }),
     ]);
   });
-});
 
-describe("project file line limits", () => {
-  const eslint = new ESLint({ cwd: resolve(import.meta.dirname, "..") });
   it.each([
     ["src/main.ts", 500],
     ["test/fixtures/auth.fixture.ts", 500],
     ["test/e2e/auth.spec.ts", 1000],
     ["web/app/page.tsx", 500],
-    ["web/e2e/utils/start-e2e-backend.ts", 500],
-    ["web/e2e/admin.spec.ts", 1000],
+    ["e2e/utils/start-e2e-backend.ts", 500],
+    ["e2e/admin.spec.ts", 1000],
     ["web/hooks/use-resource-navigation.search.spec.tsx", 1000],
     ["eslint/test-layout.mjs", 500],
     ["eslint/test-layout.spec.mjs", 1000],

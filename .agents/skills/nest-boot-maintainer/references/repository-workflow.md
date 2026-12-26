@@ -37,7 +37,7 @@ pnpm --filter @nest-boot/docs lint
 pnpm build:docs
 ```
 
-When `apps/project-manager/`, `examples/` or their shared dependencies change, also run:
+When `apps/project-manager/`, `examples/` or their shared dependencies change, also run the affected suites below. Project Manager reports separate server and web Vitest coverage. Playwright runs full-stack flows. When changing discovery, compare `pnpm exec vitest list --filesOnly apps/project-manager/` with `pnpm --filter @nest-boot/project-manager exec vitest list --filesOnly`. Both should list the same five projects. Check their files together with `pnpm --filter @nest-boot/project-manager exec playwright test --list` against the tracked specs as in CI.
 
 ```bash
 pnpm --filter @nest-boot/example-tanstack-start test:e2e

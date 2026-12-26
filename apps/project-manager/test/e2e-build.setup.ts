@@ -87,7 +87,7 @@ async function dropSharedDatabase(databaseName: string): Promise<void> {
 
 /**
  * Prepares the shared runtime manifest path, records the scheduled e2e suite count, and builds the example server once before e2e suites run.
- * @param project - Active Vitest `e2e` project context.
+ * @param project - Active Vitest `server-e2e` project context.
  */
 export async function setup(project: TestProject): Promise<void> {
   runtimeManifestPath = join(

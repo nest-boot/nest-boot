@@ -179,13 +179,13 @@ export default {
     type: "problem",
     schema: [],
     messages: {
-      e2eSpecSuffix: "Use test/e2e/**/*.spec.* instead of *.e2e-spec.*.",
+      e2eSpecSuffix: "Use e2e/**/*.spec.ts for Playwright tests.",
       typeTestSuffix: "Use the *.spec-d.* naming convention for type tests.",
       testSuffix: "Use the *.spec.* naming convention instead of *.test.*.",
       typeTestDirectory:
-        "Place type tests under test/ in test/integration/ or test/e2e/.",
+        "Place web type tests beside the implementation or in web/test/integration/.",
       testDirectory:
-        "Place tests under test/ in test/integration/ or test/e2e/.",
+        "Place web integration tests in web/test/integration/ and Playwright tests in e2e/.",
       missingTypeTestImplementation:
         "Co-located type tests must share the filename stem of an adjacent implementation file.",
       missingUnitImplementation:
@@ -239,23 +239,27 @@ export default {
           const projectRoot = findProjectRoot(context.cwd, physicalFilename);
           const relPosix = relative(projectRoot, physicalFilename)
             .split(sep)
-            .join("/")
-            .replace(/^web\//, "");
+            .join("/");
 
           if (isSpec && relPosix.startsWith("e2e/")) {
+            if (!entryName.endsWith(".spec.ts")) {
+              context.report({ node, messageId: "e2eSpecSuffix" });
+            }
             return;
           }
 
-          if (relPosix.startsWith("test/")) {
-            if (
-              !relPosix.startsWith("test/integration/") &&
-              !relPosix.startsWith("test/e2e/")
-            ) {
-              context.report({
-                node,
-                messageId: isTypeTest ? "typeTestDirectory" : "testDirectory",
-              });
-            }
+          if (relPosix.startsWith("web/test/integration/")) {
+            return;
+          }
+
+          if (
+            relPosix.startsWith("web/test/") ||
+            relPosix.startsWith("web/e2e/")
+          ) {
+            context.report({
+              node,
+              messageId: isTypeTest ? "typeTestDirectory" : "testDirectory",
+            });
             return;
           }
 
