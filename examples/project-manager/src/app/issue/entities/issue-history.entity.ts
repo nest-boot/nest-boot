@@ -16,7 +16,7 @@ import { Issue } from './issue.entity.js';
 })
 @Entity()
 export class IssueHistory extends createHistoryEntity(Issue, {
-  exclude: ['lastModifiedAt', 'lastModifiedBy'],
+  exclude: ['lastModifiedAt', 'lastModifiedBy', 'trashSourceId'],
 }) {
   @Field(() => ID, { description: 'The unique ID of this snapshot.' })
   declare id: Opt<string>;

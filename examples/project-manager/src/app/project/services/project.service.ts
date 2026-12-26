@@ -18,6 +18,7 @@ import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
+import { IssueLifecycleService } from '@/app/issue/services/issue-lifecycle.service.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectLabelService } from '@/app/project-label/services/project-label.service.js';
 import { ProjectStatusService } from '@/app/project-status/services/project-status.service.js';
@@ -35,6 +36,7 @@ import { ProjectMemberService } from './project-member.service.js';
 @Injectable()
 export class ProjectService {
   constructor(
+    private readonly issueLifecycleService: IssueLifecycleService,
     private readonly em: EntityManager,
     private readonly projectRepository: ProjectRepository,
     private readonly projectLabelService: ProjectLabelService,
@@ -111,9 +113,16 @@ export class ProjectService {
     });
   }
 
+  private checkDates(start?: string | null, target?: string | null) {
+    if (start && target && start > target) {
+      throw new BadRequestException(t('project:date_order'));
+    }
+  }
+
   @PreAuthorize('create', Project)
   async create(workspace: Workspace | null, input: ProjectCreateInput) {
     const { id: workspaceId } = requireWorkspace(workspace);
+    this.checkDates(input.startDate, input.targetDate);
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor();
       const {
@@ -188,6 +197,19 @@ export class ProjectService {
             labelIdsToRemove,
             ...fields
           } = input;
+          if (
+            fields.startDate !== undefined ||
+            fields.targetDate !== undefined
+          ) {
+            this.checkDates(
+              fields.startDate === undefined
+                ? project.startDate
+                : fields.startDate,
+              fields.targetDate === undefined
+                ? project.targetDate
+                : fields.targetDate,
+            );
+          }
           await this.projectMemberService.apply(project, {
             leaderId,
             memberIdsToAdd,
@@ -239,13 +261,19 @@ export class ProjectService {
 
   @PreAuthorize('update', Project)
   async archiveProject(workspace: Workspace | null, id: string) {
-    const { id: workspaceId } = requireWorkspace(workspace);
+    const current = requireWorkspace(workspace);
+    const workspaceId = current.id;
     return await this.em.transactional(async () => {
       const project = await this.findForWrite(workspaceId, id);
       if (project.trashedAt) {
         throw new ConflictException('Restore this project before archiving it');
       }
       if (!project.archivedAt) {
+        await this.issueLifecycleService.changeProjectIssues(
+          current,
+          project.id,
+          'archive',
+        );
         const actor = getAuditActor();
         project.archivedAt = new Date();
         project.archivedBy = actor;
@@ -258,10 +286,16 @@ export class ProjectService {
 
   @PreAuthorize('delete', Project)
   async deleteProject(workspace: Workspace | null, id: string) {
-    const { id: workspaceId } = requireWorkspace(workspace);
+    const current = requireWorkspace(workspace);
+    const workspaceId = current.id;
     return await this.em.transactional(async () => {
       const project = await this.findForWrite(workspaceId, id);
       if (!project.trashedAt) {
+        await this.issueLifecycleService.changeProjectIssues(
+          current,
+          project.id,
+          'trash',
+        );
         const actor = getAuditActor();
         project.trashedAt = new Date();
         project.trashedBy = actor;
@@ -277,7 +311,8 @@ export class ProjectService {
       ability.can('update', Project) || ability.can('delete', Project),
   )
   async unarchiveProject(workspace: Workspace | null, id: string) {
-    const { id: workspaceId } = requireWorkspace(workspace);
+    const current = requireWorkspace(workspace);
+    const workspaceId = current.id;
     return await this.em.transactional(async () => {
       const project = await this.findForWrite(workspaceId, id);
       authorize(project.trashedAt ? 'delete' : 'update', Project);
@@ -285,6 +320,11 @@ export class ProjectService {
         throw new ConflictException('The project recovery period has expired');
       }
       if (project.trashedAt || project.archivedAt) {
+        await this.issueLifecycleService.changeProjectIssues(
+          current,
+          project.id,
+          'restore',
+        );
         const status = await this.projectStatusService.statusForRestore(
           workspaceId,
           project.status.id,

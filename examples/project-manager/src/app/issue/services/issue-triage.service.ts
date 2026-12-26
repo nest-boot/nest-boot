@@ -18,12 +18,14 @@ import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueTriageAction } from '../enums/issue-triage-action.enum.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
+import { CycleAssignmentService } from './cycle-assignment.service.js';
 import { IssueRelationService } from './issue-relation.service.js';
 
 @Injectable()
 export class IssueTriageService {
   constructor(
     private readonly em: EntityManager,
+    private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly issueRepository: IssueRepository,
     private readonly issueStatusService: IssueStatusService,
     private readonly issueRelationService: IssueRelationService,
@@ -58,6 +60,7 @@ export class IssueTriageService {
     }
     return await this.em.transactional(
       async () => {
+        await this.cycleAssignmentService.lockSchedule(current.id);
         const issue = await this.issueRepository.findOne(
           { id, workspace: current.id },
           {
@@ -86,18 +89,19 @@ export class IssueTriageService {
           action === IssueTriageAction.ACCEPT ||
           action === IssueTriageAction.DECLINE
         ) {
-          const status = await this.issueStatusService.findFirstByTypes(
+          const status = await this.issueStatusService.requireFirst(
             current.id,
             action === IssueTriageAction.ACCEPT
-              ? [IssueStatusType.BACKLOG, IssueStatusType.UNSTARTED]
-              : [IssueStatusType.CANCELED],
+              ? IssueStatusType.BACKLOG
+              : IssueStatusType.CANCELED,
           );
-          if (!status) {
-            throw new ConflictException(
-              'No active destination status for this decision',
-            );
-          }
           this.issueRepository.assign(issue, {
+            cycle: await this.cycleAssignmentService.resolve(
+              current,
+              status.type,
+              undefined,
+              issue,
+            ),
             status,
             ...resolveIssueLifecycleTimestamps(status.type, issue, now),
           });

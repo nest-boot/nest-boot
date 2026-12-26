@@ -110,7 +110,9 @@ type AgentConversation {
     orderBy: AgentMessageOrder
 
     """
-    Optional search query string for agent messages (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `created_at`
     """
     query: String
   ): AgentMessageConnection!
@@ -1159,34 +1161,212 @@ enum CustomViewResourceType {
 
 """A recurring period for planning issues in a workspace."""
 type Cycle {
+  """Time the cycle was archived and detached from its issues."""
+  archivedAt: DateTime
+
   """
-  When the worker finished rolling open issues into the next cycle, or null before rollover.
+  Upcoming capacity in issues or points, based on recent throughput or five units per active user per scheduled week. Requires history access and member access for the fallback.
   """
+  capacity: Float
+
+  """
+  Whether the upcoming capacity is estimated from active workspace users instead of cycle history.
+  """
+  capacityBasedOnMembers: Boolean!
+
+  """When the cycle was closed by the scheduler or a workspace action."""
   closedAt: DateTime
+
+  """
+  Daily completed issue count through the last completed local day or cycle closure. Requires issue history access.
+  """
+  completedIssueCountHistory: [Int!]!
+
+  """Completed units at closure or at the time of the query."""
+  completedScope: Int!
+
+  """
+  Daily completed units through the last completed local day or cycle closure. Requires issue history access.
+  """
+  completedScopeHistory: [Int!]!
 
   """When the resource was created, in UTC."""
   createdAt: DateTime!
 
-  """Number of weeks in this cycle, from one to eight."""
+  """Current weight for unestimated work, or null for issue counts."""
+  defaultIssueEstimate: Int
+
+  """Optional cycle focus and goals."""
+  description: String
+
+  """Scheduled duration in weeks before individual date adjustments."""
   durationWeeks: Int!
 
   """Last day, inclusive, in the workspace time zone."""
   endDate: Date!
 
-  """Exclusive end instant at midnight after the final workspace day."""
+  """Exclusive end instant, including an immediate early close."""
   endsAt: DateTime!
 
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
+  """Work in progress at closure or at the time of the query."""
+  inProgressScope: Int!
+
+  """
+  Daily in-progress units through the last completed local day or cycle closure. Requires issue history access.
+  """
+  inProgressScopeHistory: [Int!]!
+
+  """Contains today and has not closed."""
+  isActive: Boolean!
+
+  """Starts after today."""
+  isFuture: Boolean!
+
+  """First upcoming period."""
+  isNext: Boolean!
+
+  """Has ended or closed early."""
+  isPast: Boolean!
+
+  """Most recently ended period."""
+  isPrevious: Boolean!
+
+  """
+  Daily issue count through the last completed local day or cycle closure. Requires issue history access.
+  """
+  issueCountHistory: [Int!]!
+
+  """Issues currently assigned to this cycle."""
+  issues(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
+    """
+    includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
+    """
+    includeTrashed: Boolean! = false
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+
+    """
+    Restricts results to the specified triage queue. Always excludes archived and trashed issues.
+    """
+    triage: IssueTriageView
+  ): IssueConnection!
+
+  """Optional cycle name."""
+  name: String
+
   """Sequential workspace cycle number, starting at one."""
   number: Int!
+
+  """
+  Fraction of scope achieved, counting started work at one quarter of its estimate.
+  """
+  progress: Float!
+
+  """
+  Total scope in issues or points at closure or at the time of the query.
+  """
+  scope: Int!
+
+  """
+  Daily total units through the last completed local day or cycle closure. Requires issue history access.
+  """
+  scopeHistory: [Int!]!
 
   """First day in the workspace time zone."""
   startDate: Date!
 
-  """Inclusive start instant at midnight on the first workspace day."""
+  """Inclusive workspace start instant, respecting same-day re-enablement."""
   startsAt: DateTime!
+
+  """
+  Current issues recorded as unfinished when the cycle closed, including those since moved. Requires issue history access.
+  """
+  uncompletedIssuesUponClose(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
+    """
+    includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
+    """
+    includeTrashed: Boolean! = false
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+
+    """
+    Restricts results to the specified triage queue. Always excludes archived and trashed issues.
+    """
+    triage: IssueTriageView
+  ): IssueConnection!
 
   """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
@@ -1233,13 +1413,43 @@ enum CycleOrderField {
   NUMBER
 }
 
+"""
+Move a future cycle and every subsequent cycle by the same number of local days.
+"""
+input CycleShiftAllInput {
+  """Signed number of days, from -365 to 365."""
+  daysToShift: Int!
+
+  """First future cycle to move."""
+  id: ID!
+}
+
+"""
+Changes to cycle details or future dates, including the active cycle end.
+"""
+input CycleUpdateInput {
+  """New description, or null to clear."""
+  description: String
+
+  """Last day inclusive, before the following cycle ends."""
+  endDate: Date
+
+  """New name, or null to clear."""
+  name: String
+
+  """
+  First day in the workspace time zone, today or later and at least two days after the previous start.
+  """
+  startDate: Date
+}
+
 """Start a repeating cycle schedule for the current workspace."""
 input CyclesEnableInput {
   """Number of weeks per cycle, from one to eight."""
   durationWeeks: Int!
 
   """
-  First day of cycle one, today or within the next year in the workspace time zone.
+  First day of the new schedule, today or within the next year in the workspace time zone.
   """
   startDate: Date!
 }
@@ -1514,9 +1724,7 @@ type Issue implements HasCustomFields {
   """The issue due date in YYYY-MM-DD format, or null if unset."""
   dueDate: Date
 
-  """
-  Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated.
-  """
+  """Stored estimate from 0 to 64. Null means unestimated."""
   estimate: Int
 
   """
@@ -1690,7 +1898,7 @@ type Issue implements HasCustomFields {
   ): IssueRelationConnection!
 
   """
-  When the issue first entered a started or completed issue status, in UTC. Cleared when moved back to triage, backlog, or an unstarted status.
+  When the issue entered a started status, in UTC. Null if completed without a recorded start. Cleared when moved back to triage, backlog, or an unstarted status.
   """
   startedAt: DateTime
 
@@ -2012,7 +2220,7 @@ input IssueCreateInput {
   dueDate: Date
 
   """
-  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
+  Integer from 0 to 64, rounded to the nearest workspace level with ties rounded up. Zero requires explicit permission in settings. Null clears the estimate.
   """
   estimate: Int
 
@@ -2035,7 +2243,7 @@ input IssueCreateInput {
   projectId: ID
 
   """
-  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
+  Issue status UUID. Creation defaults to Unstarted with a cycle, otherwise Triage or Backlog. Assigning a cycle to Backlog without a status moves it to Unstarted.
   """
   statusId: ID
 
@@ -2052,6 +2260,24 @@ type IssueEdge {
 
   """The item at the end of IssueEdge."""
   node: Issue!
+}
+
+"""Workspace scale for estimating issue effort."""
+enum IssueEstimationType {
+  """Powers of two starting at one."""
+  EXPONENTIAL
+
+  """Fibonacci points starting at one and two."""
+  FIBONACCI
+
+  """Consecutive integer points starting at one."""
+  LINEAR
+
+  """Hide estimates and count issues in cycles."""
+  NOT_USED
+
+  """T-shirt sizes stored as Fibonacci points."""
+  T_SHIRT
 }
 
 """
@@ -2458,7 +2684,7 @@ type IssueRelationConnection {
 }
 
 """
-The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled issue status.
+The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue to the reserved Duplicate status.
 """
 input IssueRelationCreateInput {
   """
@@ -2523,7 +2749,7 @@ enum IssueRelationType {
   BLOCKS
 
   """
-  Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue into a duplicate or canceled issue status.
+  Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue to the reserved Duplicate status.
   """
   DUPLICATE
 
@@ -2680,7 +2906,7 @@ input IssueStatusCreateInput {
   name: String!
 
   """
-  The lifecycle category for the new issue status. Cannot be changed after creation.
+  The immutable category for the new issue status. DUPLICATE is reserved.
   """
   type: IssueStatusType!
 }
@@ -2747,7 +2973,7 @@ enum IssueStatusType {
   CANCELED
 
   """
-  Closed finished category for resolved work; records `completedAt` (and `startedAt` if not already set) and clears `canceledAt`.
+  Records `completedAt`, preserves any known `startedAt` and clears `canceledAt`.
   """
   COMPLETED
 
@@ -2794,13 +3020,13 @@ input IssueStatusUpdateInput {
 
 """A decision on an active issue in the workspace triage inbox."""
 enum IssueTriageAction {
-  """Move to the first active backlog or unstarted status."""
+  """Move to the first active Backlog status."""
   ACCEPT
 
   """Move to the first active canceled status."""
   DECLINE
 
-  """Link to an original issue and move to duplicate or canceled."""
+  """Link to an original issue and move to the reserved Duplicate status."""
   DUPLICATE
 
   """Hide from the ready queue until a future time."""
@@ -2832,7 +3058,7 @@ enum IssueTriageView {
 }
 
 """
-The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `cycleId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.
+The changes to apply to an existing active issue. Omitted estimates are rounded to the current workspace scale. Omit other fields to keep their current values; pass null on nullable associations or attributes (`description`, `projectId`, `cycleId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.
 """
 input IssueUpdateInput {
   """
@@ -2859,7 +3085,7 @@ input IssueUpdateInput {
   dueDate: Date
 
   """
-  Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
+  Integer from 0 to 64, rounded to the nearest workspace level with ties rounded up. Zero requires explicit permission in settings. Null clears the estimate.
   """
   estimate: Int
 
@@ -2885,7 +3111,7 @@ input IssueUpdateInput {
   projectId: ID
 
   """
-  Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.
+  Issue status UUID. Creation defaults to Unstarted with a cycle, otherwise Triage or Backlog. Assigning a cycle to Backlog without a status moves it to Unstarted.
   """
   statusId: ID
 
@@ -3089,8 +3315,45 @@ type Mutation {
     input: CustomFieldDefinitionUpdateInput!
   ): CustomFieldDefinition!
 
+  """Archive a cycle and detach its issues without deleting them."""
+  cycleArchive(
+    """Workspace cycle ID."""
+    id: ID!
+  ): Cycle!
+
+  """End the active cycle at the end of today in workspace time."""
+  cycleEndToday(
+    """Workspace cycle ID."""
+    id: ID!
+  ): Cycle!
+
   """
-  Starts recurring cycles in the current workspace and returns cycle one. Requires `cycle:write`.
+  Move a future cycle and every later cycle by the same offset. Updates the workspace start weekday.
+  """
+  cycleShiftAll(
+    """Starting cycle and day offset."""
+    input: CycleShiftAllInput!
+  ): Cycle!
+
+  """Start the next cycle immediately and roll open work forward."""
+  cycleStartToday(
+    """Workspace cycle ID."""
+    id: ID!
+  ): Cycle!
+
+  """
+  Edit details, future dates or the active end date. Extending a period can shorten the next one.
+  """
+  cycleUpdate(
+    """Workspace cycle ID."""
+    id: ID!
+
+    """Fields to change."""
+    input: CycleUpdateInput!
+  ): Cycle!
+
+  """
+  Starts recurring cycles in the current workspace and returns the first new cycle. Requires `cycle:write`.
   """
   cyclesEnable(
     """First day and length of the recurring cycles."""
@@ -3098,7 +3361,7 @@ type Mutation {
   ): Cycle!
 
   """
-  Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `issueUnarchive`. Fails if the issue is currently in the trash.
+  Archives an issue and its active descendants. Restore them with `issueUnarchive`. Fails if the issue is currently in the trash.
   """
   issueArchive(
     """The UUID of the issue to archive."""
@@ -3155,7 +3418,7 @@ type Mutation {
   ): Issue!
 
   """
-  Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires `issue:manage`) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.
+  Moves an issue and its descendants to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires `issue:manage`) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.
   """
   issueDelete(
     """The UUID of the issue to delete."""
@@ -3204,7 +3467,7 @@ type Mutation {
   ): Issue!
 
   """
-  Creates a typed relationship between two distinct active issues in the workspace.
+  Links two active issues. RELATED is symmetric and idempotent. Reversing BLOCKS replaces the direction unless it would create a cycle.
   """
   issueRelationCreate(
     """The source issue, target issue, and relation type."""
@@ -3212,7 +3475,7 @@ type Mutation {
   ): IssueRelation!
 
   """
-  Removes an issue relation by UUID without reverting the issue status of either issue, and returns the deleted relation UUID.
+  Removes a relation and returns its UUID. Removing DUPLICATE returns an issue still marked Duplicate to Backlog and preserves its cycle.
   """
   issueRelationDelete(
     """The UUID of the issue relation to delete."""
@@ -3272,7 +3535,7 @@ type Mutation {
   ): Issue!
 
   """
-  Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.
+  Restores a recoverable issue, descendants trashed with it and archived descendants outside inactive projects.
   """
   issueUnarchive(
     """The UUID of the archived or trashed issue to restore."""
@@ -3291,7 +3554,7 @@ type Mutation {
   ): Issue!
 
   """
-  Archives an active project so it is hidden from default project lists while remaining restorable via `projectUnarchive`. Fails if the project is currently in the trash.
+  Archives the project and its active issues. Fails if the project is in the trash or has open issues.
   """
   projectArchive(
     """The UUID of the project to archive."""
@@ -3346,7 +3609,7 @@ type Mutation {
   ): Project!
 
   """
-  Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `projectUnarchive` during the retention window; once purged, associated issues remain intact with `project` cleared to null.
+  Archives active issues, moves the project to trash for 30 days and returns its UUID. You can restore it with `projectUnarchive` during the retention window; once purged, associated issues remain intact with `project` cleared to null.
   """
   projectDelete(
     """The UUID of the project to delete."""
@@ -3425,7 +3688,7 @@ type Mutation {
   ): ProjectStatus!
 
   """
-  Restores an archived project or a trashed project still within the 30-day retention period back to active project lists.
+  Restores a recoverable project and its archived issues unless an inactive parent blocks restoration.
   """
   projectUnarchive(
     """The UUID of the archived or trashed project to restore."""
@@ -3829,6 +4092,14 @@ type Mutation {
     """Partial workspace member fields to update."""
     input: WorkspaceMemberUpdateInput!
   ): WorkspaceMemberUpdatePayload
+
+  """
+  Changing the cadence adjusts the schedule. Disabling closes the current cycle and removes future cycles. Requires cycle:write.
+  """
+  workspaceSettingsUpdate(
+    """Settings to change in the current workspace."""
+    input: WorkspaceSettingsUpdateInput!
+  ): WorkspaceSettingsUpdatePayload!
 
   """
   Updates a workspace by ID. Requires workspace:update on the selected workspace or admin.workspace:update.
@@ -5387,7 +5658,9 @@ type Query {
     orderBy: AgentConversationOrder
 
     """
-    Optional search query string for agent conversations (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `updated_at`
     """
     query: String
   ): AgentConversationConnection!
@@ -5506,6 +5779,12 @@ type Query {
     query: String
   ): CustomFieldDefinitionConnection!
 
+  """Find a workspace cycle by ID."""
+  cycle(
+    """Workspace cycle ID."""
+    id: ID!
+  ): Cycle!
+
   """
   Lists workspace cycles, newest first by default. Filter issues by cycle_id to read their work.
   """
@@ -5523,6 +5802,9 @@ type Query {
     Returns up to the first `n` elements from the list. Use a value from 1 to 100.
     """
     first: Int
+
+    """Include archived cycles."""
+    includeArchived: Boolean! = false
 
     """
     Returns up to the last `n` elements from the list. Use a value from 1 to 100.
@@ -5880,7 +6162,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `enabled`
+    `name`, `enabled`, `created_at`
     """
     query: String
   ): SystemAccountConnection!
@@ -5994,7 +6276,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `email`
+    `name`, `email`, `created_at`
     """
     query: String
   ): UserConnection!
@@ -6009,7 +6291,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `email`
+    `name`, `email`, `created_at`
     """
     query: String
   ): Count!
@@ -6717,7 +6999,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `provider_id`
+    `created_at`, `provider_id`
     """
     query: String
   ): AccountConnection!
@@ -6861,7 +7143,9 @@ type User {
     orderBy: SessionOrder
 
     """
-    Optional search query string for sessions (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `created_at`
     """
     query: String
   ): SessionConnection!
@@ -7314,6 +7598,11 @@ An isolated multi-tenant workspace containing members, invitations, files, and d
 """
 type Workspace {
   """
+  The cycle containing today in the workspace time zone, or null outside a running cycle.
+  """
+  activeCycle: Cycle
+
+  """
   Workspace-shared AI assistant skills available to all members of this workspace.
   """
   agentSkills(
@@ -7357,6 +7646,39 @@ type Workspace {
 
   """When the workspace was created, in UTC."""
   createdAt: DateTime!
+
+  """Scheduled and past cycles of this workspace, newest first by default."""
+  cycles(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter cycles using MongoDB query syntax."""
+    filter: CycleFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """Include archived cycles."""
+    includeArchived: Boolean! = false
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned cycles."""
+    orderBy: CycleOrder
+
+    """
+    Optional search query string for cycles (no search filter parameters are configured on this connection).
+    """
+    query: String
+  ): CycleConnection!
 
   """
   Finds a managed file owned by this workspace by ID, or returns null if not found.
@@ -7561,6 +7883,9 @@ type Workspace {
     """
     query: String
   ): ProjectStatusConnection!
+
+  """Planning settings of the authenticated workspace. Requires cycle:read."""
+  settings: WorkspaceSettings!
 
   """Unique URL-safe slug identifying the workspace in URLs and headers."""
   slug: String!
@@ -8584,6 +8909,118 @@ type WorkspaceRoleOption {
 
   """Workspace role represented by this option."""
   role: WorkspaceRole!
+}
+
+"""Planning settings for a workspace."""
+type WorkspaceSettings {
+  """Weeks between cycles, from 0 to 3."""
+  cycleCooldownTime: Int!
+
+  """Length of recurring cycles in weeks, from 1 to 8."""
+  cycleDuration: Int!
+
+  """Assign on completion, bringing future work into the current cycle."""
+  cycleIssueAutoAssignCompleted: Boolean!
+
+  """
+  Assign unscheduled issues entering Started to the current cycle when available.
+  """
+  cycleIssueAutoAssignStarted: Boolean!
+
+  """Require Unstarted and Started issues to belong to a cycle."""
+  cycleLockToActive: Boolean!
+
+  """
+  First weekday of each cycle, from Sunday (0) to Saturday (6). Enabling by weekday starts strictly after today.
+  """
+  cycleStartDay: Int!
+
+  """
+  Disabling closes the current cycle and removes future cycles without deleting issues.
+  """
+  cyclesEnabled: Boolean!
+
+  """Weight of unestimated work in point totals, either zero or one."""
+  defaultIssueEstimate: Float!
+
+  """Allow explicit zero-point estimates."""
+  issueEstimationAllowZero: Boolean!
+
+  """Enable two additional levels on the estimation scale."""
+  issueEstimationExtended: Boolean!
+
+  """Available numeric choices in order. Empty when estimates are hidden."""
+  issueEstimationScale: [Int!]!
+
+  """
+  Existing estimates remain unchanged until the next issue edit rounds them to the new scale.
+  """
+  issueEstimationType: IssueEstimationType!
+
+  """
+  Number of upcoming cycles to schedule: 1, 2, 3, 4, 6, 8, 10, 12, or 15.
+  """
+  upcomingCycleCount: Int!
+}
+
+"""
+Changes to workspace planning settings. Omit a field to keep its value.
+"""
+input WorkspaceSettingsUpdateInput {
+  """Weeks between cycles, from 0 to 3."""
+  cycleCooldownTime: Int
+
+  """Length of recurring cycles in weeks, from 1 to 8."""
+  cycleDuration: Int
+
+  """Assign on completion, bringing future work into the current cycle."""
+  cycleIssueAutoAssignCompleted: Boolean
+
+  """Assign on start. Omit while cycleLockToActive is enabled."""
+  cycleIssueAutoAssignStarted: Boolean
+
+  """Require Unstarted and Started issues to belong to a cycle."""
+  cycleLockToActive: Boolean
+
+  """
+  First weekday of each cycle, from Sunday (0) to Saturday (6). Enabling by weekday starts strictly after today.
+  """
+  cycleStartDay: Int
+
+  """
+  Disabling closes the current cycle and removes future cycles without deleting issues.
+  """
+  cyclesEnabled: Boolean
+
+  """Weight of unestimated work in point totals, either zero or one."""
+  defaultIssueEstimate: Float
+
+  """Allow explicit zero-point estimates."""
+  issueEstimationAllowZero: Boolean
+
+  """Enable two additional levels on the estimation scale."""
+  issueEstimationExtended: Boolean
+
+  """
+  Existing estimates remain unchanged until the next issue edit rounds them to the new scale.
+  """
+  issueEstimationType: IssueEstimationType
+
+  """
+  When enabling cycleLockToActive, omit to leave existing issues unchanged, pass true to move unscheduled active issues to Backlog or false to schedule them.
+  """
+  moveUnscheduledToBacklog: Boolean
+
+  """
+  Number of upcoming cycles to schedule: 1, 2, 3, 4, 6, 8, 10, 12, or 15.
+  """
+  upcomingCycleCount: Int
+}
+
+"""The result of updating workspace settings."""
+type WorkspaceSettingsUpdatePayload {
+  """The saved settings."""
+  settings: WorkspaceSettings!
 }
 
 """

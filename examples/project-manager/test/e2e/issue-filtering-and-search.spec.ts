@@ -1,376 +1,28 @@
-import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { setupIssueWorkflow } from '../issue-workflow.fixture.js';
 import {
   createPostgresE2eContext,
   expectNoGraphQLErrors,
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
-describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
+describe('Issue filtering and search (e2e)', () => {
   const ctx = createPostgresE2eContext();
   const { gql } = ctx;
-  const {
-    createAuthenticatedUser,
-    createWorkspace,
-    workspaceIssueStatuses,
-    addWorkspaceMember,
-    createWorkspaceApiKey,
-  } = createWorkspaceAuthHelpers(ctx);
-
-  it('isolates project archives, issue assignments and filters, and workflow changes by workspace', async () => {
-    const owner = await createAuthenticatedUser('Workflow owner');
-    const peer = await createAuthenticatedUser('Workflow member');
-    const home = await createWorkspace(owner, 'Workflow home');
-    const foreign = await createWorkspace(owner, 'Workflow outside');
-    const assignee = await addWorkspaceMember(owner, home.id, peer.email);
-    const scope = { workspaceId: home.id, cookies: owner.cookies };
-    const outside = { workspaceId: foreign.id, cookies: owner.cookies };
-    const foreignMembership = await gql(
-      'query { currentWorkspaceMember { id } }',
-      outside,
-    );
-    const foreignId = foreignMembership.body.data.currentWorkspaceMember
-      .id as string;
-    const statuses = await workspaceIssueStatuses(scope);
-    const todo = statuses.find((status) => status.type === 'UNSTARTED');
-    assert.ok(todo, 'Expected the default Todo issue status');
-    const createState =
-      'mutation ($input: IssueStatusCreateInput!) { issueStatusCreate(input: $input) { id name type color description createdAt updatedAt archivedAt } }';
-    const input = {
-      type: 'UNSTARTED',
-      name: 'Ready for review',
-      color: '#2563eb',
-      description: 'Ready for a first review.',
-    };
-    const refused = await gql(createState, {
-      workspaceId: home.id,
-      cookies: peer.cookies,
-      variables: { input },
-    });
-    expect(refused.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
-    const created = await gql(createState, { ...scope, variables: { input } });
-    expectNoGraphQLErrors(created);
-    const statusId = created.body.data.issueStatusCreate.id as string;
-    expect(created.body.data.issueStatusCreate).toMatchObject({
-      color: input.color,
-      description: input.description,
-      createdAt: expect.any(String),
-      updatedAt: expect.any(String),
-      archivedAt: null,
-    });
-    const updateState =
-      'mutation ($id: ID!, $input: IssueStatusUpdateInput!) { issueStatusUpdate(id: $id, input: $input) { id name color description createdAt updatedAt } }';
-    const rename = {
-      id: statusId,
-      input: { name: 'Ready', description: null },
-    };
-    expect(
-      (await gql(updateState, { ...outside, variables: rename })).body
-        .errors?.[0].extensions.code,
-    ).toBe('NOT_FOUND');
-    const renamed = await gql(updateState, { ...scope, variables: rename });
-    expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.issueStatusUpdate).toMatchObject({
-      color: input.color,
-      description: null,
-      createdAt: created.body.data.issueStatusCreate.createdAt,
-    });
-    expect(
-      Date.parse(renamed.body.data.issueStatusUpdate.updatedAt),
-    ).toBeGreaterThan(
-      Date.parse(created.body.data.issueStatusCreate.updatedAt),
-    );
-    const move =
-      'mutation ($id: ID!, $input: IssueStatusMoveInput!) { issueStatusMove(id: $id, input: $input) { id position } }';
-    const moved = await gql(move, {
-      ...scope,
-      variables: { id: statusId, input: { beforeId: todo.id } },
-    });
-    expectNoGraphQLErrors(moved);
-    expect(moved.body.data.issueStatusMove).toEqual({
-      id: statusId,
-      position: expect.any(String),
-    });
-    const otherType = statuses.find(({ type }) => type === 'BACKLOG');
-    const invalidMove = await gql(move, {
-      ...scope,
-      variables: { id: statusId, input: { beforeId: otherType?.id } },
-    });
-    expect(invalidMove.body.errors?.[0].extensions.code).toBe('BAD_REQUEST');
-    expect(
-      (await workspaceIssueStatuses(scope))
-        .filter(({ type }) => type === 'UNSTARTED')
-        .map(({ name }) => name),
-    ).toEqual(['Ready', 'Todo']);
-    const repeatedMove = await gql(move, {
-      ...scope,
-      variables: { id: statusId, input: { beforeId: todo.id } },
-    });
-    expectNoGraphQLErrors(repeatedMove);
-    expect(repeatedMove.body.data.issueStatusMove).toEqual(
-      moved.body.data.issueStatusMove,
-    );
-    const movedAfter = await gql(move, {
-      ...scope,
-      variables: { id: statusId, input: { afterId: todo.id } },
-    });
-    expectNoGraphQLErrors(movedAfter);
-    expect(
-      (await workspaceIssueStatuses(scope))
-        .filter(({ type }) => type === 'UNSTARTED')
-        .map(({ name }) => name),
-    ).toEqual(['Todo', 'Ready']);
-
-    // Adjacent Base 94 digits require an extra character between them.
-    await ctx.migrationOrm.em.execute(
-      'update issue_status set position = ? where workspace_id = ? and id = ?',
-      ['!"', home.id, otherType?.id],
-    );
-    await ctx.migrationOrm.em.execute(
-      'update issue_status set position = ? where workspace_id = ? and id = ?',
-      ['!#', home.id, statusId],
-    );
-    const positionsQuery =
-      'select id::text, position from issue_status where workspace_id = ? order by id';
-    const beforeMove = await ctx.migrationOrm.em.execute<
-      { id: string; position: string }[]
-    >(positionsQuery, [home.id]);
-    const movedBetween = await gql(move, {
-      ...scope,
-      variables: { id: todo.id, input: { beforeId: statusId } },
-    });
-    expectNoGraphQLErrors(movedBetween);
-    expect(movedBetween.body.data.issueStatusMove).toEqual({
-      id: todo.id,
-      position: '!"P',
-    });
-    expect(
-      await ctx.migrationOrm.em.execute(positionsQuery, [home.id]),
-    ).toEqual(
-      beforeMove.map((item) =>
-        item.id === todo.id ? { ...item, position: '!"P' } : item,
-      ),
-    );
-    expect(
-      (await workspaceIssueStatuses(scope)).map(({ name }) => name),
-    ).toEqual(['Backlog', 'Todo', 'Ready', 'In progress', 'Done', 'Canceled']);
-    const firstPage = await gql(
-      'query { selectedWorkspace { issueStatuses(first: 2, orderBy: { field: POSITION, direction: ASC }) { edges { node { name position } } pageInfo { endCursor } } } }',
+  const { createWorkspaceApiKey } = createWorkspaceAuthHelpers(ctx);
+  it('filters and searches workspace issues and comments', async () => {
+    const {
+      owner,
+      home,
       scope,
-    );
-    expectNoGraphQLErrors(firstPage);
-    const page = firstPage.body.data.selectedWorkspace.issueStatuses;
-    expect(page.edges).toEqual([
-      { node: { name: 'Backlog', position: '!"' } },
-      { node: { name: 'Todo', position: '!"P' } },
-    ]);
-    const nextPage = await gql(
-      'query ($after: String!) { selectedWorkspace { issueStatuses(first: 2, after: $after, orderBy: { field: POSITION, direction: ASC }) { edges { node { name } } } } }',
-      { ...scope, variables: { after: page.pageInfo.endCursor } },
-    );
-    expectNoGraphQLErrors(nextPage);
-    expect(
-      nextPage.body.data.selectedWorkspace.issueStatuses.edges.map(
-        ({ node }: { node: { name: string } }) => node.name,
-      ),
-    ).toEqual(['Ready', 'In progress']);
-
-    for (const [type, name] of [
-      ['TRIAGE', 'Triage'],
-      ['DUPLICATE', 'Duplicate'],
-    ] as const) {
-      const response = await gql(createState, {
-        ...scope,
-        variables: { input: { type, name } },
-      });
-      expectNoGraphQLErrors(response);
-      expect(response.body.data.issueStatusCreate).toMatchObject({
-        type,
-        name,
-      });
-    }
-    const orderedTypes = (await workspaceIssueStatuses(scope)).map(
-      ({ type }) => type,
-    );
-    expect(orderedTypes.at(0)).toBe('TRIAGE');
-    expect(orderedTypes.at(-1)).toBe('DUPLICATE');
-
-    const backlogStatus = statuses.find((status) => status.type === 'BACKLOG');
-    const inProgressStatus = statuses.find(
-      (status) => status.type === 'STARTED',
-    );
-    const doneStatus = statuses.find((status) => status.type === 'COMPLETED');
-    const canceledStatus = statuses.find(
-      (status) => status.type === 'CANCELED',
-    );
-    assert.ok(
-      backlogStatus && inProgressStatus && doneStatus && canceledStatus,
-      'Expected default issue statuses',
-    );
-    const project = await gql(
-      'mutation { projectCreate(input: { name: "Launch" }) { id } }',
-      scope,
-    );
-    expectNoGraphQLErrors(project);
-    const projectId = project.body.data.projectCreate.id as string;
-    const issueCreate =
-      'mutation($input: IssueCreateInput!) { issueCreate(input: $input) { id estimate dueDate startedAt completedAt canceledAt assignee { id } } }';
-    const fields = {
-      title: 'Review 100% rollout',
-      priority: 0,
-      estimate: 5,
-      dueDate: '2027-02-28',
+      assignee,
+      fields,
+      issueCreate,
+      issueId,
       statusId,
-      projectId,
-    };
-    for (const badEstimate of [0, -1, 101]) {
-      const invalidEstimate = await gql(issueCreate, {
-        ...scope,
-        variables: { input: { ...fields, estimate: badEstimate } },
-      });
-      expect(invalidEstimate.body.errors?.[0].extensions.code).toBe(
-        'BAD_USER_INPUT',
-      );
-    }
-    const wrongAssignee = await gql(issueCreate, {
-      ...scope,
-      variables: { input: { ...fields, assigneeId: foreignId } },
-    });
-    expect(wrongAssignee.body.errors?.[0].extensions.code).toBe('BAD_REQUEST');
-    const issue = await gql(issueCreate, {
-      ...scope,
-      variables: { input: { ...fields, assigneeId: assignee.id } },
-    });
-    expectNoGraphQLErrors(issue);
-    const issueId = issue.body.data.issueCreate.id as string;
-    expect(issue.body.data.issueCreate).toEqual({
-      id: issueId,
-      estimate: 5,
-      dueDate: '2027-02-28',
-      startedAt: null,
-      completedAt: null,
-      canceledAt: null,
-      assignee: { id: assignee.id },
-    });
-    await expect(
-      ctx.migrationOrm.em.execute(
-        'update issue set estimate = 0 where id = ?',
-        [issueId],
-      ),
-    ).rejects.toThrow('issue_estimate_check');
-    const started = await gql(
-      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
-      {
-        ...scope,
-        variables: { id: issueId, input: { statusId: inProgressStatus.id } },
-      },
-    );
-    expectNoGraphQLErrors(started);
-    expect(started.body.data.issueUpdate).toEqual({
-      estimate: 5,
-      startedAt: expect.any(String),
-      completedAt: null,
-      canceledAt: null,
-    });
-    const startedAt = started.body.data.issueUpdate.startedAt as string;
-    const completed = await gql(
-      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
-      {
-        ...scope,
-        variables: { id: issueId, input: { statusId: doneStatus.id } },
-      },
-    );
-    expectNoGraphQLErrors(completed);
-    expect(completed.body.data.issueUpdate).toEqual({
-      estimate: 5,
-      startedAt,
-      completedAt: expect.any(String),
-      canceledAt: null,
-    });
-    const reopened = await gql(
-      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
-      {
-        ...scope,
-        variables: { id: issueId, input: { statusId: inProgressStatus.id } },
-      },
-    );
-    expectNoGraphQLErrors(reopened);
-    expect(reopened.body.data.issueUpdate).toEqual({
-      startedAt,
-      completedAt: null,
-      canceledAt: null,
-    });
-    const canceled = await gql(
-      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
-      {
-        ...scope,
-        variables: { id: issueId, input: { statusId: canceledStatus.id } },
-      },
-    );
-    expectNoGraphQLErrors(canceled);
-    expect(canceled.body.data.issueUpdate).toEqual({
-      startedAt,
-      completedAt: null,
-      canceledAt: expect.any(String),
-    });
-    const resetBacklog = await gql(
-      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
-      {
-        ...scope,
-        variables: { id: issueId, input: { statusId: backlogStatus.id } },
-      },
-    );
-    expectNoGraphQLErrors(resetBacklog);
-    expect(resetBacklog.body.data.issueUpdate).toEqual({
-      startedAt: null,
-      completedAt: null,
-      canceledAt: null,
-    });
-    const directCanceled = await gql(
-      'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
-      {
-        ...scope,
-        variables: { id: issueId, input: { statusId: canceledStatus.id } },
-      },
-    );
-    expectNoGraphQLErrors(directCanceled);
-    expect(directCanceled.body.data.issueUpdate).toEqual({
-      startedAt: null,
-      completedAt: null,
-      canceledAt: expect.any(String),
-    });
-    const preservedCanceledAt = directCanceled.body.data.issueUpdate
-      .canceledAt as string;
-    const archivedIssue = await gql(
-      'mutation ($id: ID!) { issueArchive(id: $id) { startedAt completedAt canceledAt } }',
-      { ...scope, variables: { id: issueId } },
-    );
-    expectNoGraphQLErrors(archivedIssue);
-    expect(archivedIssue.body.data.issueArchive).toEqual({
-      startedAt: null,
-      completedAt: null,
-      canceledAt: preservedCanceledAt,
-    });
-    const unarchivedIssue = await gql(
-      'mutation ($id: ID!) { issueUnarchive(id: $id) { startedAt completedAt canceledAt } }',
-      { ...scope, variables: { id: issueId } },
-    );
-    expectNoGraphQLErrors(unarchivedIssue);
-    expect(unarchivedIssue.body.data.issueUnarchive).toEqual({
-      startedAt: null,
-      completedAt: null,
-      canceledAt: preservedCanceledAt,
-    });
-    expectNoGraphQLErrors(
-      await gql(
-        'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { startedAt completedAt canceledAt } }',
-        {
-          ...scope,
-          variables: { id: issueId, input: { statusId } },
-        },
-      ),
-    );
+      inProgressStatus,
+    } = await setupIssueWorkflow(ctx);
     const rollout100xRes = await gql(issueCreate, {
       ...scope,
       variables: {
@@ -605,15 +257,6 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       updated: { edges: [{ node: { id: commentId } }] },
     });
 
-    const projectSearchRes = await gql(
-      'query ($q: String!) { projects(first: 10, query: $q) { edges { node { id } } } projectsCount(query: $q) { count } }',
-      { ...scope, variables: { q: 'Launch' } },
-    );
-    expectNoGraphQLErrors(projectSearchRes);
-    expect(projectSearchRes.body.data.projects.edges).toEqual([
-      { node: { id: projectId } },
-    ]);
-    expect(projectSearchRes.body.data.projectsCount.count).toBe(1);
     const cleared = await gql(
       'mutation ($id: ID!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { assignee { id } dueDate estimate } }',
       {
@@ -630,7 +273,20 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       dueDate: null,
       estimate: null,
     });
+  });
 
+  it('updates project search results and isolates archive and restore by workspace', async () => {
+    const { scope, outside, projectId, issueId, doneStatus } =
+      await setupIssueWorkflow(ctx);
+    const projectSearchRes = await gql(
+      'query ($q: String!) { projects(first: 10, query: $q) { edges { node { id } } } projectsCount(query: $q) { count } }',
+      { ...scope, variables: { q: 'Launch' } },
+    );
+    expectNoGraphQLErrors(projectSearchRes);
+    expect(projectSearchRes.body.data.projects.edges).toEqual([
+      { node: { id: projectId } },
+    ]);
+    expect(projectSearchRes.body.data.projectsCount.count).toBe(1);
     const edit =
       'mutation ($id: ID!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { name } }';
     const change = {
@@ -656,6 +312,12 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       (await gql(archive, { ...outside, variables: { id: projectId } })).body
         .errors?.[0].extensions.code,
     ).toBe('NOT_FOUND');
+    expectNoGraphQLErrors(
+      await gql(
+        `mutation { issueUpdate(id:"${issueId}",input:{statusId:"${doneStatus.id}"}){id} }`,
+        scope,
+      ),
+    );
     const archived = await gql(archive, {
       ...scope,
       variables: { id: projectId },

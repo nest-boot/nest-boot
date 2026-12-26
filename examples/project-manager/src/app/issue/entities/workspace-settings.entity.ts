@@ -1,0 +1,73 @@
+import { type Opt, t } from '@mikro-orm/core';
+import {
+  Check,
+  Entity,
+  Enum,
+  Property,
+  Unique,
+} from '@mikro-orm/decorators/legacy';
+import { mixinWorkspace } from '@nest-boot/auth';
+import { BaseEntity } from '@nest-boot/database';
+
+import { IssueEstimationType } from '../enums/issue-estimation-type.enum.js';
+import { estimationScale } from '../utils/estimation-scale.util.js';
+
+@Entity()
+@Check({
+  name: 'workspace_settings_default_issue_estimate_check',
+  expression: 'default_issue_estimate in (0,1)',
+})
+@Unique({ properties: ['workspace'] })
+@Check({
+  name: 'workspace_settings_cycle_schedule_check',
+  expression:
+    'cycle_duration between 1 and 8 and cycle_cooldown_time between 0 and 3 and cycle_start_day between 0 and 6 and upcoming_cycle_count in (1, 2, 3, 4, 6, 8, 10, 12, 15)',
+})
+export class WorkspaceSettings extends mixinWorkspace(BaseEntity) {
+  @Enum({
+    items: () => IssueEstimationType,
+    default: IssueEstimationType.NOT_USED,
+  })
+  issueEstimationType!: IssueEstimationType;
+
+  @Property({ type: t.boolean, default: false })
+  issueEstimationAllowZero: Opt<boolean> = false;
+
+  @Property({ type: t.boolean, default: false })
+  issueEstimationExtended: Opt<boolean> = false;
+
+  @Property({ type: t.integer, default: 1 })
+  defaultIssueEstimate: Opt<number> = 1;
+
+  get issueEstimationScale(): Opt<number[]> {
+    return estimationScale(
+      this.issueEstimationType,
+      this.issueEstimationExtended,
+      this.issueEstimationAllowZero,
+    );
+  }
+
+  @Property({ type: t.boolean, default: false })
+  cyclesEnabled: Opt<boolean> = false;
+
+  @Property({ type: t.integer, default: 2 })
+  cycleDuration: Opt<number> = 2;
+
+  @Property({ type: t.integer, default: 0 })
+  cycleCooldownTime: Opt<number> = 0;
+
+  @Property({ type: t.integer, default: 1 })
+  cycleStartDay: Opt<number> = 1;
+
+  @Property({ type: t.integer, default: 2 })
+  upcomingCycleCount: Opt<number> = 2;
+
+  @Property({ type: t.boolean, default: true })
+  cycleIssueAutoAssignStarted: Opt<boolean> = true;
+
+  @Property({ type: t.boolean, default: true })
+  cycleIssueAutoAssignCompleted: Opt<boolean> = true;
+
+  @Property({ type: t.boolean, default: false })
+  cycleLockToActive: Opt<boolean> = false;
+}

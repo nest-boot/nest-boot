@@ -15,7 +15,7 @@ export const issueQueryToolFilterSchema = z.strictObject({
   labelId: uuidIdSchema.nullable().optional(),
   createdById: uuidIdSchema.optional(),
   priority: prioritySchema.nullish(),
-  estimate: z.number().int().min(1).max(100).nullable().optional(),
+  estimate: z.number().int().min(0).max(64).nullable().optional(),
   includeArchived: z.boolean().default(false),
   includeTrashed: z.boolean().default(false),
 });

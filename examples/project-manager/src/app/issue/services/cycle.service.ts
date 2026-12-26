@@ -1,41 +1,101 @@
-import { EntityManager, LockMode, ref } from '@mikro-orm/core';
+import { EntityManager, LockMode } from '@mikro-orm/core';
 import {
-  authorize,
   PreAuthorize,
   type Workspace,
   WorkspaceRepository,
 } from '@nest-boot/auth';
 import { OrderDirection } from '@nest-boot/graphql-connection';
+import { RequestContext } from '@nest-boot/request-context';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 
+import { createOnce } from '@/app/common/utils/create-once.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import { CycleConnection } from '../dtos/cycle.connection.js';
 import type { CycleConnectionArgs } from '../dtos/cycle-connection.args.js';
 import type { CyclesEnableInput } from '../dtos/cycles-enable.input.js';
+import type { WorkspaceSettingsUpdateInput } from '../dtos/workspace-settings-update.input.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { CycleRepository } from '../repositories/cycle.repository.js';
-import { IssueRepository } from '../repositories/issue.repository.js';
+import { WorkspaceSettingsRepository } from '../repositories/workspace-settings.repository.js';
 import { addCycleDays } from '../utils/add-cycle-days.util.js';
 import { cycleDate } from '../utils/cycle-date.util.js';
+import { nextCycleStart } from '../utils/next-cycle-start.util.js';
+import { CycleAssignmentService } from './cycle-assignment.service.js';
+import { CycleScheduleService } from './cycle-schedule.service.js';
 
-const UPCOMING_CYCLES = 3;
+const nextSlot = Symbol('nextCycle');
+const previousSlot = Symbol('previousCycle');
 
 @Injectable()
 export class CycleService {
   constructor(
     private readonly em: EntityManager,
+    private readonly cycleScheduleService: CycleScheduleService,
+    private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly workspaceRepository: WorkspaceRepository,
     private readonly cycleRepository: CycleRepository,
-    private readonly issueRepository: IssueRepository,
+    private readonly workspaceSettingsRepository: WorkspaceSettingsRepository,
   ) {}
 
   @PreAuthorize('read', Cycle)
-  async list(workspace: Workspace | null, args: CycleConnectionArgs) {
+  async neighbor(workspace: Workspace | null, next: boolean) {
+    const { id, timezone } = requireWorkspace(workspace);
+    const today = cycleDate(timezone).format('YYYY-MM-DD');
+    return await createOnce(
+      next ? nextSlot : previousSlot,
+      async () =>
+        await this.cycleRepository.findOne(
+          {
+            workspace: id,
+            archivedAt: null,
+            ...(next
+              ? { closedAt: null, startDate: { $gt: today } }
+              : {
+                  $or: [
+                    { closedAt: { $ne: null } },
+                    { endDate: { $lt: today } },
+                  ],
+                }),
+          },
+          { orderBy: { number: next ? 'asc' : 'desc' } },
+        ),
+    );
+  }
+
+  @PreAuthorize('read', Cycle)
+  async get(workspace: Workspace | null, id: string) {
+    return await this.cycleRepository.findOneOrFail({
+      workspace: requireWorkspace(workspace).id,
+      id,
+    });
+  }
+
+  // A mutation can return a reference owned by its already committed transaction.
+  async loadAssignment(id: string) {
+    const cycle = this.cycleRepository.getReference(id, { wrapped: true });
+    return await cycle.load({ dataloader: true });
+  }
+
+  async lock(id: string) {
+    RequestContext.delete(nextSlot);
+    RequestContext.delete(previousSlot);
+    return await this.workspaceRepository.findOneOrFail(id, {
+      lockMode: LockMode.PESSIMISTIC_WRITE,
+    });
+  }
+
+  @PreAuthorize('read', Cycle)
+  async list(
+    workspace: Workspace | null,
+    args: CycleConnectionArgs,
+    parentId = workspace?.id,
+  ) {
     const { id } = requireWorkspace(workspace);
     return await CycleConnection.find(
       {
@@ -45,8 +105,158 @@ export class CycleService {
           direction: OrderDirection.DESC,
         },
       },
-      { where: { workspace: id } },
+      {
+        where: {
+          $and: [{ workspace: id }, { workspace: parentId }],
+          ...(!args.includeArchived && { archivedAt: null }),
+        },
+      },
     );
+  }
+
+  @PreAuthorize('read', Cycle)
+  async activeCycle(workspace: Workspace | null, parentId: string) {
+    const current = requireWorkspace(workspace);
+    if (
+      current.id !== parentId ||
+      !(await this.workspaceSettingsRepository.findOne({
+        workspace: current.id,
+        cyclesEnabled: true,
+      }))
+    ) {
+      return null;
+    }
+    const today = cycleDate(current.timezone).format('YYYY-MM-DD');
+    return await this.cycleRepository.findOne({
+      workspace: current.id,
+      archivedAt: null,
+      closedAt: null,
+      startDate: { $lte: today },
+      endDate: { $gte: today },
+    });
+  }
+
+  @PreAuthorize('read', Cycle)
+  async getSettings(workspace: Workspace | null, parentId: string) {
+    const { id } = requireWorkspace(workspace);
+    if (id !== parentId) {
+      throw new ForbiddenException(
+        'Select this workspace to read its settings',
+      );
+    }
+    return (
+      (await this.workspaceSettingsRepository.findOne({ workspace: id })) ??
+      this.workspaceSettingsRepository.createDefault(id)
+    );
+  }
+
+  @PreAuthorize('write', Cycle)
+  async updateSettings(
+    workspace: Workspace | null,
+    input: WorkspaceSettingsUpdateInput,
+  ) {
+    const { id } = requireWorkspace(workspace);
+    return await this.em.transactional(async () => {
+      const locked = await this.lock(id);
+      const settings = await this.loadOrCreateSettings(id);
+      const wasLocked = settings.cyclesEnabled && settings.cycleLockToActive;
+      const { moveUnscheduledToBacklog, ...changes } = input;
+      const replan =
+        (changes.cycleDuration !== undefined &&
+          changes.cycleDuration !== settings.cycleDuration) ||
+        (changes.cycleCooldownTime !== undefined &&
+          changes.cycleCooldownTime !== settings.cycleCooldownTime);
+      const scheduleChanged =
+        !settings.cyclesEnabled ||
+        (changes.upcomingCycleCount !== undefined &&
+          changes.upcomingCycleCount !== settings.upcomingCycleCount);
+      const shrink =
+        changes.upcomingCycleCount !== undefined &&
+        changes.upcomingCycleCount < settings.upcomingCycleCount;
+      this.workspaceSettingsRepository.assign(settings, changes);
+      if (settings.cycleLockToActive) {
+        if (changes.cycleIssueAutoAssignStarted !== undefined) {
+          throw new BadRequestException(
+            'Cannot set started assignment while active issues require a cycle',
+          );
+        }
+        settings.cycleIssueAutoAssignStarted = false;
+      }
+      const enableLock =
+        !wasLocked && settings.cyclesEnabled && settings.cycleLockToActive;
+      if (moveUnscheduledToBacklog !== undefined && !enableLock) {
+        throw new BadRequestException(
+          'Move to backlog only when enabling the active cycle requirement',
+        );
+      }
+      const today = cycleDate(locked.timezone).format('YYYY-MM-DD');
+      if (settings.cyclesEnabled && (scheduleChanged || replan || enableLock)) {
+        const pending = await this.cycleRepository.find(
+          { workspace: id, archivedAt: null, closedAt: null },
+          { orderBy: { number: 'asc' } },
+        );
+        if (!pending.length && scheduleChanged) {
+          pending.push(
+            await this.cycleScheduleService.first(locked, {
+              startDate: nextCycleStart(
+                addCycleDays(today, 1),
+                settings.cycleStartDay,
+              ),
+              durationWeeks: settings.cycleDuration,
+            }),
+          );
+        } else {
+          if (shrink) {
+            await this.cycleScheduleService.trim(pending, settings, today);
+          }
+          if (replan) {
+            this.cycleScheduleService.replan(pending, settings, today);
+          }
+        }
+        if (scheduleChanged) {
+          await this.cycleScheduleService.plan(pending, settings, today);
+        }
+        if (enableLock && moveUnscheduledToBacklog !== undefined) {
+          await this.cycleAssignmentService.applyActiveLock(
+            locked,
+            pending,
+            moveUnscheduledToBacklog,
+          );
+        }
+      } else if (input.cyclesEnabled === false) {
+        const pending = await this.cycleRepository.find({
+          workspace: id,
+          archivedAt: null,
+          closedAt: null,
+        });
+        const future = pending.filter((cycle) => cycle.startDate > today);
+        await this.cycleAssignmentService.detach(id, future);
+        for (const cycle of pending) {
+          if (cycle.startDate > today) {
+            this.em.remove(cycle);
+          } else {
+            if (cycle.endDate > today) {
+              cycle.endDate = today;
+            }
+            this.cycleScheduleService.close(cycle, locked.timezone, new Date());
+          }
+        }
+      }
+      return settings;
+    });
+  }
+
+  // Call only while holding the workspace write lock, including on first use.
+  private async loadOrCreateSettings(id: string) {
+    const existing = await this.workspaceSettingsRepository.findOne({
+      workspace: id,
+    });
+    if (existing) {
+      return existing;
+    }
+    const settings = this.workspaceSettingsRepository.createDefault(id);
+    this.em.persist(settings);
+    return settings;
   }
 
   @PreAuthorize('write', Cycle)
@@ -56,9 +266,7 @@ export class CycleService {
   ): Promise<Cycle> {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(async () => {
-      const locked = await this.workspaceRepository.findOneOrFail(current.id, {
-        lockMode: LockMode.PESSIMISTIC_WRITE,
-      });
+      const locked = await this.lock(current.id);
       const today = cycleDate(locked.timezone).format('YYYY-MM-DD');
       if (
         input.startDate < today ||
@@ -68,53 +276,28 @@ export class CycleService {
           'Choose today or a start date within the next 365 days',
         );
       }
-      if (await this.cycleRepository.findOne({ workspace: locked.id })) {
+      if (
+        await this.cycleRepository.findOne({
+          workspace: locked.id,
+          archivedAt: null,
+          closedAt: null,
+        })
+      ) {
         throw new ConflictException('Cycles are already enabled');
       }
-      const first = this.createCycle(locked.id, 1, input);
-      let next = first;
-      for (let i = 0; i < UPCOMING_CYCLES; i++) {
-        next = this.appendCycle(next);
-      }
+      const settings = await this.loadOrCreateSettings(locked.id);
+      settings.cyclesEnabled = true;
+      settings.cycleDuration = input.durationWeeks;
+      settings.cycleStartDay = new Date(input.startDate).getUTCDay();
+      const first = await this.cycleScheduleService.first(locked, input);
+      const pending = [first];
+      await this.cycleScheduleService.plan(pending, settings, today);
       return first;
     });
   }
 
-  async requireAssignable(workspace: Workspace, id?: string | null) {
-    if (id === undefined) {
-      return null;
-    }
-    authorize('read', Cycle);
-    if (id === null) {
-      return null;
-    }
-    const cycle = await this.cycleRepository.findOne(
-      {
-        workspace: workspace.id,
-        id,
-        closedAt: null,
-        endDate: { $gte: cycleDate(workspace.timezone).format('YYYY-MM-DD') },
-      },
-      { lockMode: LockMode.PESSIMISTIC_READ },
-    );
-    if (!cycle) {
-      throw new BadRequestException('Cycle is unavailable in this workspace');
-    }
-    return cycle;
-  }
-
   async rollOverDueCycles(now = new Date()): Promise<void> {
-    // A workspace can already be a calendar day ahead of UTC.
-    const candidates = await this.cycleRepository.find(
-      {
-        closedAt: null,
-        endDate: { $lte: cycleDate('UTC', now).format('YYYY-MM-DD') },
-      },
-      { fields: ['workspace'] },
-    );
-    const workspaceIds = new Set(
-      candidates.map(({ workspace }) => workspace.id),
-    );
+    const workspaceIds = await this.cycleRepository.dueWorkspaceIds(now);
     for (const id of workspaceIds) {
       await this.em.transactional(
         async () => {
@@ -124,69 +307,41 @@ export class CycleService {
           if (!workspace) {
             return;
           }
+          const settings = await this.workspaceSettingsRepository.findOne({
+            workspace: id,
+          });
+          if (!settings?.cyclesEnabled) {
+            return;
+          }
           const today = cycleDate(workspace.timezone, now).format('YYYY-MM-DD');
           const pending = await this.cycleRepository.find(
-            { workspace: id, closedAt: null },
+            { workspace: id, archivedAt: null, closedAt: null },
             {
               orderBy: { number: 'asc' },
               lockMode: LockMode.PESSIMISTIC_WRITE,
             },
           );
-          // Catch up after downtime in one transaction, recording one issue change.
-          const expired: Cycle[] = [];
-          while (pending.length && pending[0].endDate < today) {
-            const closing = pending[0];
-            closing.closedAt = now;
-            expired.push(closing);
-            pending.push(this.appendCycle(pending[pending.length - 1]));
-            pending.shift();
-          }
-          if (!expired.length) {
+          const last = pending.at(-1);
+          if (
+            !last ||
+            (last.endDate >= today &&
+              !pending.some((c) => !c.startedAt && c.startDate <= today))
+          ) {
             return;
           }
-          const active = pending[0];
-          const issues = await this.issueRepository.find(
-            {
-              workspace: id,
-              cycle: { $in: expired.map((cycle) => cycle.id) },
-              archivedAt: null,
-              trashedAt: null,
-              completedAt: null,
-              canceledAt: null,
-            },
-            { orderBy: { id: 'asc' }, lockMode: LockMode.PESSIMISTIC_WRITE },
-          );
-          for (const issue of issues) {
-            issue.cycle = ref(active);
-            issue.lastModifiedAt = now;
-            issue.lastModifiedBy = null;
+          await this.cycleScheduleService.plan(pending, settings, today);
+          const target = pending.findLast((c) => c.startDate <= today);
+          if (target) {
+            await this.cycleScheduleService.start(
+              workspace,
+              target,
+              now,
+              false,
+            );
           }
         },
         { clear: true },
       );
     }
-  }
-
-  private appendCycle(previous: Cycle): Cycle {
-    return this.createCycle(previous.workspace.id, previous.number + 1, {
-      startDate: addCycleDays(previous.endDate, 1),
-      durationWeeks: previous.durationWeeks,
-    });
-  }
-
-  private createCycle(
-    workspace: string,
-    number: number,
-    { startDate, durationWeeks }: CyclesEnableInput,
-  ): Cycle {
-    const cycle = this.cycleRepository.create({
-      workspace,
-      number,
-      durationWeeks,
-      startDate,
-      endDate: addCycleDays(startDate, durationWeeks * 7 - 1),
-    });
-    this.em.persist(cycle);
-    return cycle;
   }
 }

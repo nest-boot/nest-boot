@@ -4,6 +4,7 @@ import { ConflictException } from '@nestjs/common';
 
 import { Issue } from '../entities/issue.entity.js';
 import type { IssueRepository } from '../repositories/issue.repository.js';
+import type { CycleAssignmentService } from './cycle-assignment.service.js';
 import { IssueLifecycleService } from './issue-lifecycle.service.js';
 
 vi.mock('@nest-boot/auth', async (importOriginal) => {
@@ -33,6 +34,10 @@ describe('IssueLifecycleService', () => {
     };
     const service = new IssueLifecycleService(
       em as unknown as EntityManager,
+      {
+        resolve: vi.fn(),
+        lockSchedule: vi.fn(),
+      } as unknown as CycleAssignmentService,
       issueRepository as unknown as IssueRepository,
     );
     return { service, em, issueRepository };

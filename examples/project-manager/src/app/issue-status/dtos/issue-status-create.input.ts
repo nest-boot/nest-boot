@@ -11,7 +11,7 @@ import { IssueStatusFieldsInput } from './issue-status-fields.input.js';
 export class IssueStatusCreateInput extends IssueStatusFieldsInput {
   @Field(() => IssueStatusType, {
     description:
-      'The lifecycle category for the new issue status. Cannot be changed after creation.',
+      'The immutable category for the new issue status. DUPLICATE is reserved.',
   })
   @ZodField((z) => z.enum(IssueStatusType))
   type!: IssueStatusType;

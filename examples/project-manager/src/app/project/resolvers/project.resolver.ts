@@ -208,7 +208,7 @@ export class ProjectResolver extends mixinTrashResolver(
   @PreAuthorize('update', Project)
   @Mutation(() => Project, {
     description:
-      'Archives an active project so it is hidden from default project lists while remaining restorable via `projectUnarchive`. Fails if the project is currently in the trash.',
+      'Archives the project and its active issues. Fails if the project is in the trash or has open issues.',
   })
   async projectArchive(
     @AuthWorkspace() workspace: Workspace | null,
@@ -225,7 +225,7 @@ export class ProjectResolver extends mixinTrashResolver(
   @PreAuthorize('delete', Project)
   @Mutation(() => ID, {
     description:
-      'Moves a project to the trash for 30-day retention and returns its UUID. You can restore it with `projectUnarchive` during the retention window; once purged, associated issues remain intact with `project` cleared to null.',
+      'Archives active issues, moves the project to trash for 30 days and returns its UUID. You can restore it with `projectUnarchive` during the retention window; once purged, associated issues remain intact with `project` cleared to null.',
   })
   async projectDelete(
     @AuthWorkspace() workspace: Workspace | null,
@@ -241,7 +241,7 @@ export class ProjectResolver extends mixinTrashResolver(
 
   @Mutation(() => Project, {
     description:
-      'Restores an archived project or a trashed project still within the 30-day retention period back to active project lists.',
+      'Restores a recoverable project and its archived issues unless an inactive parent blocks restoration.',
   })
   async projectUnarchive(
     @AuthWorkspace() workspace: Workspace | null,

@@ -17,6 +17,7 @@ const defaultStatuses = [
   { name: 'In progress', type: IssueStatusType.STARTED },
   { name: 'Done', type: IssueStatusType.COMPLETED },
   { name: 'Canceled', type: IssueStatusType.CANCELED },
+  { name: 'Duplicate', type: IssueStatusType.DUPLICATE },
 ];
 const defaultPositions = generatePositions(
   undefined,

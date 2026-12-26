@@ -13,7 +13,8 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @MastraAuthorize('update', Issue)
 @Injectable()
 export class DeleteIssueRelationTool extends BaseTool({
-  description: 'Remove an issue relation by its relation ID.',
+  description:
+    'Remove a relation. Unlinking a duplicate reopens it in Backlog.',
   inputSchema,
   outputSchema: z.object({ id: uuidIdSchema }),
 }) {

@@ -27,6 +27,7 @@ import { IssueSequenceRepository } from '../repositories/issue-sequence.reposito
 import { assertValidIssueRelationFilter } from '../utils/assert-valid-issue-relation-filter.util.js';
 import { canonicalizeIssueRelation } from '../utils/canonicalize-issue-relation.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
+import { DuplicateEffectsService } from './duplicate-effects.service.js';
 
 @Injectable()
 export class IssueRelationService {
@@ -36,6 +37,7 @@ export class IssueRelationService {
     private readonly issueRelationRepository: IssueRelationRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly issueStatusService: IssueStatusService,
+    private readonly duplicateEffectsService: DuplicateEffectsService,
   ) {}
 
   @PreAuthorize('read', Issue)
@@ -101,21 +103,48 @@ export class IssueRelationService {
           const { sourceIssue, targetIssue, canonicalType } =
             canonicalizeIssueRelation(subjectIssue, otherIssue, input.type);
 
+          const existing =
+            canonicalType === IssueRelationType.DUPLICATE
+              ? null
+              : await this.issueRelationRepository.findOne(
+                  {
+                    workspace: current.id,
+                    type: canonicalType,
+                    issue:
+                      canonicalType === IssueRelationType.BLOCKS
+                        ? targetIssue.id
+                        : sourceIssue.id,
+                    relatedIssue:
+                      canonicalType === IssueRelationType.BLOCKS
+                        ? sourceIssue.id
+                        : targetIssue.id,
+                  },
+                  { lockMode: LockMode.PESSIMISTIC_WRITE },
+                );
+          if (existing && canonicalType === IssueRelationType.RELATED) {
+            return existing;
+          }
           await this.validateAndApplyRelationEffects(
             current.id,
             sourceIssue,
             targetIssue,
             canonicalType,
+            existing?.id,
           );
-          if (
-            options?.requireTriage &&
-            subjectIssue.status.getEntity().type === IssueStatusType.TRIAGE
-          ) {
-            throw new ConflictException(
-              'No active destination status for this decision',
+          if (existing) {
+            return this.issueRelationRepository.assign(existing, {
+              issue: sourceIssue,
+              relatedIssue: targetIssue,
+              lastModifiedAt: new Date(),
+              lastModifiedBy: getAuditActor(),
+            });
+          }
+          if (options?.requireTriage) {
+            await this.duplicateEffectsService.moveAttachments(
+              sourceIssue,
+              targetIssue,
             );
           }
-
           const actor = getAuditActor();
           const relation = this.issueRelationRepository.create({
             workspace: current.id,
@@ -191,6 +220,16 @@ export class IssueRelationService {
             relation.id,
           );
 
+          if (
+            relation.type === IssueRelationType.DUPLICATE &&
+            (canonicalType !== IssueRelationType.DUPLICATE ||
+              existingSource.id !== sourceIssue.id)
+          ) {
+            await this.duplicateEffectsService.undo(
+              current.id,
+              existingSource.id,
+            );
+          }
           this.issueRelationRepository.assign(relation, {
             type: canonicalType,
             issue: sourceIssue,
@@ -209,6 +248,7 @@ export class IssueRelationService {
   async deleteIssueRelation(workspace: Workspace | null, id: string) {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(async (em) => {
+      await this.requireLockedWorkspace(current.id);
       const relation = await this.issueRelationRepository.findOne(
         { id, workspace: current.id },
         {
@@ -227,6 +267,9 @@ export class IssueRelationService {
         throw new ConflictException('Restore this issue before editing it');
       }
       authorize('update', sourceInactive ? target : source);
+      if (relation.type === IssueRelationType.DUPLICATE) {
+        await this.duplicateEffectsService.undo(current.id, source.id);
+      }
       em.remove(relation);
       return relation.id;
     });
@@ -333,17 +376,11 @@ export class IssueRelationService {
         );
       }
 
-      const targetStatus = await this.issueStatusService.findFirstByTypes(
-        workspaceId,
-        [IssueStatusType.DUPLICATE, IssueStatusType.CANCELED],
-      );
-      const currentStatusType = sourceIssue.status.getEntity().type;
-      if (
-        targetStatus &&
-        currentStatusType !== IssueStatusType.DUPLICATE &&
-        (targetStatus.type === IssueStatusType.DUPLICATE ||
-          currentStatusType !== IssueStatusType.CANCELED)
-      ) {
+      if (sourceIssue.status.getEntity().type !== IssueStatusType.DUPLICATE) {
+        const targetStatus = await this.issueStatusService.requireFirst(
+          workspaceId,
+          IssueStatusType.DUPLICATE,
+        );
         const now = new Date();
         this.issueRepository.assign(sourceIssue, {
           status: targetStatus,

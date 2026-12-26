@@ -16,7 +16,7 @@ describeEnumType(IssueRelationType, {
     },
     DUPLICATE: {
       description:
-        'Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue into a duplicate or canceled issue status.',
+        'Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue to the reserved Duplicate status.',
     },
     RELATED: {
       description:

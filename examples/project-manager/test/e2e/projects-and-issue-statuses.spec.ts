@@ -298,12 +298,13 @@ describe('Projects and issue statuses (e2e)', () => {
       'In progress',
       'Done',
       'Canceled',
+      'Duplicate',
     ];
     expect(alphaStates.map(({ name }) => name)).toEqual(expectedNames);
     expect(betaStates.map(({ name }) => name)).toEqual(expectedNames);
     expect(
       new Set([...alphaStates, ...betaStates].map(({ id }) => id)).size,
-    ).toBe(10);
+    ).toBe(12);
 
     const page = `query ($after: String) {
       selectedWorkspace { issueStatuses(first: 2, after: $after) {
