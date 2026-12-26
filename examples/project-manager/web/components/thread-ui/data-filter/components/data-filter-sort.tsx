@@ -16,11 +16,7 @@ import {
   getDataFilterSortOptionByKey,
 } from "../utils";
 import type { FC } from "react";
-import type {
-  DataFilterSortDirection,
-  DataFilterSortOptions,
-  DataFilterSortValue,
-} from "../types";
+import type { DataFilterSortOptions, DataFilterSortValue } from "../types";
 
 export interface DataFilterSortProps {
   options: Array<DataFilterSortOptions>;
@@ -33,11 +29,17 @@ interface DataFilterSortViewProps extends DataFilterSortProps {
 
 export const DataFilterSort: FC<DataFilterSortViewProps> = ({
   options,
-  selected,
+  selected: committed,
   onChange,
 }) => {
   const { t } = useTranslation("thread-ui");
-  const [open, setOpen] = useState(false);
+  // A route change can still be pending when the user picks a direction.
+  const [draft, setDraft] = useState<DataFilterSortValue>();
+  const selected = draft ?? committed;
+  function choose({ field, direction }: DataFilterSortValue) {
+    setDraft({ field, direction });
+    onChange?.({ field, direction });
+  }
 
   const selectedKey = selected?.field ?? "";
   const selectedDirection = selected?.direction ?? "DESC";
@@ -62,24 +64,16 @@ export const DataFilterSort: FC<DataFilterSortViewProps> = ({
       return;
     }
 
-    onChange?.({
-      field: option.field,
-      direction: option.direction,
-    });
-  };
-
-  const handleDirectionChange = (direction: DataFilterSortDirection) => {
-    const match = options.find(
-      (o) => o.field === selectedKey && o.direction === direction,
-    );
-    if (match) {
-      onChange?.({ field: selectedKey, direction });
-    }
+    choose(option);
   };
 
   return (
     <div className="flex" data-slot="data-filter-sort">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        onOpenChange={(open) => {
+          if (!open) setDraft(undefined);
+        }}
+      >
         <PopoverTrigger
           render={
             <Button
@@ -107,7 +101,7 @@ export const DataFilterSort: FC<DataFilterSortViewProps> = ({
               />
             </div>
 
-            {directionChoices.length > 0 && (
+            {directionChoices.length > 1 && (
               <>
                 <Separator />
                 <div className="p-1">
@@ -117,6 +111,7 @@ export const DataFilterSort: FC<DataFilterSortViewProps> = ({
                       <button
                         key={`${option.field}:${option.direction}`}
                         disabled={option.disabled}
+                        aria-pressed={isActive}
                         type="button"
                         className={cn(
                           "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm transition-colors",
@@ -125,7 +120,7 @@ export const DataFilterSort: FC<DataFilterSortViewProps> = ({
                             ? "bg-accent text-accent-foreground"
                             : "hover:bg-accent/50 text-muted-foreground",
                         )}
-                        onClick={() => handleDirectionChange(option.direction)}
+                        onClick={() => choose(option)}
                       >
                         {option.direction === "ASC" ? (
                           <ArrowUp className="size-3.5" />

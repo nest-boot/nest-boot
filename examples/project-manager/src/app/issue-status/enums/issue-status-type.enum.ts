@@ -33,7 +33,7 @@ describeEnumType(IssueStatusType, {
     },
     COMPLETED: {
       description:
-        'Closed finished category for resolved work; records `completedAt` (and `startedAt` if not already set) and clears `canceledAt`.',
+        'Records `completedAt`, preserves any known `startedAt` and clears `canceledAt`.',
     },
     CANCELED: {
       description:

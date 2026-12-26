@@ -56,6 +56,9 @@ export class IssueStatusService {
 
   async create(workspace: Workspace | null, input: IssueStatusCreateInput) {
     return await this.editStatuses(workspace, (em, statuses, workspaceId) => {
+      if (input.type === IssueStatusType.DUPLICATE) {
+        throw new ConflictException('Duplicate is a reserved status');
+      }
       if (statuses.length >= 50) {
         throw new ConflictException(
           'A workspace can have up to 50 issue statuses',
@@ -159,55 +162,51 @@ export class IssueStatusService {
     });
   }
 
-  async resolveForCreation(
-    workspaceId: string,
-    statusId?: string,
+  async resolveForIssue(
+    workspace: string,
+    statusId: string | undefined,
+    cycleId: string | null | undefined,
+    current?: IssueStatus,
   ): Promise<IssueStatus> {
     if (statusId !== undefined) {
-      return await this.requireInWorkspace(workspaceId, statusId);
-    }
-    const triage = await this.findFirstByTypes(workspaceId, [
-      IssueStatusType.TRIAGE,
-    ]);
-    if (!triage) {
-      throw new BadRequestException(
-        'Configure a triage status or specify a status ID',
-      );
-    }
-    return triage;
-  }
-
-  async requireInWorkspace(
-    workspaceId: string,
-    id: string,
-  ): Promise<IssueStatus> {
-    const status = await this.issueStatusRepository.findOne({
-      workspace: workspaceId,
-      id,
-    });
-    if (!status) {
-      throw new BadRequestException('State does not belong to this workspace');
-    }
-    return status;
-  }
-
-  async findFirstByTypes(
-    workspaceId: string,
-    types: readonly IssueStatusType[],
-  ): Promise<IssueStatus | null> {
-    const statuses = await this.issueStatusRepository.find(
-      {
-        workspace: workspaceId,
+      const status = await this.issueStatusRepository.findOne({
+        workspace,
+        id: statusId,
         archivedAt: null,
-        type: { $in: [...types] },
-      },
+      });
+      if (!status) {
+        throw new BadRequestException(
+          'Status is unavailable in this workspace',
+        );
+      }
+      return status;
+    }
+    if (cycleId && (!current || current.type === IssueStatusType.BACKLOG)) {
+      return await this.requireFirst(workspace, IssueStatusType.UNSTARTED);
+    }
+    if (current) {
+      return current;
+    }
+    // Categories are ordered by the workflow, with Triage before Backlog.
+    return await this.requireFirst(
+      workspace,
+      IssueStatusType.TRIAGE,
+      IssueStatusType.BACKLOG,
+    );
+  }
+
+  async requireFirst(
+    workspace: string,
+    ...types: IssueStatusType[]
+  ): Promise<IssueStatus> {
+    const status = await this.issueStatusRepository.findOne(
+      { workspace, archivedAt: null, type: { $in: types } },
       { orderBy: { position: 'asc', id: 'asc' } },
     );
-    return (
-      types
-        .map((type) => statuses.find((status) => status.type === type))
-        .find((status) => status !== undefined) ?? null
-    );
+    if (!status) {
+      throw new ConflictException('No active issue status for this action');
+    }
+    return status;
   }
 
   private requireAvailableName(statuses: IssueStatus[], name: string): void {

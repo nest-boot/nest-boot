@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sortList } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { createWorkspaceByApi } from "./utils/workspace";
@@ -89,10 +90,6 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
 });
 
 test("deletes used and unused workspace files", async ({ page }) => {
-  test.skip(
-    !process.env.S3_ENDPOINT_URL,
-    "Requires an S3-compatible endpoint and its test bucket.",
-  );
   const image = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aZkAAAAASUVORK5CYII=",
     "base64",
@@ -121,7 +118,10 @@ test("deletes used and unused workspace files", async ({ page }) => {
 
   const issueUrl = page.url();
   await page.goto(`/workspaces/${workspace.slug}/files`);
-  await expect(page.getByText(/image\/png.*In use/)).toBeVisible();
+  const used = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: png.name, exact: true }) });
+  await expect(used.getByText(/image\/png.*In use/)).toBeVisible();
   await page.getByRole("button", { name: "Upload file" }).click();
   await page
     .getByLabel("Select file")
@@ -131,10 +131,15 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .getByRole("listitem")
     .filter({ has: page.getByRole("link", { name: "unused.png" }) });
   await expect(unused.getByText(/image\/png.*Unused/)).toBeVisible();
-  const usage = page.getByRole("combobox", { name: "File usage" });
-  await usage.click();
-  await page.getByRole("option", { name: "Unused", exact: true }).click();
-  await expect(page.getByText(/image\/png.*In use/)).toHaveCount(0);
+  await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
+    "Upload file",
+  );
+  await sortList(page, "Filename", "Ascending");
+  await page.getByRole("button", { name: "Add Filter" }).click();
+  await page.getByRole("menuitem", { name: "File usage" }).click();
+  await page.getByRole("button", { name: "Unused", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(used).toHaveCount(0);
   await expect(unused).toBeVisible();
   await unused.getByRole("button", { name: "Delete", exact: true }).click();
   await page
@@ -143,9 +148,11 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .click();
   await expect(unused).toHaveCount(0);
 
-  await usage.click();
-  await page.getByRole("option", { name: "In use", exact: true }).click();
-  const used = page.getByRole("listitem").filter({ hasText: "In use" });
+  await page.getByRole("button", { name: /File usage is Unused/ }).click();
+  await page.getByRole("button", { name: "In use", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(used.getByText(/image\/png.*In use/)).toBeVisible();
+  await expect(unused).toHaveCount(0);
   await used.getByRole("button", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText(

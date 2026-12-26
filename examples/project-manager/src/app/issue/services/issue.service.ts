@@ -41,7 +41,8 @@ import { IssueSequenceRepository } from '../repositories/issue-sequence.reposito
 import { issuesWhere } from '../utils/issues-where.util.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
-import { CycleService } from './cycle.service.js';
+import { CycleAssignmentService } from './cycle-assignment.service.js';
+import { IssueEstimationService } from './issue-estimation.service.js';
 import { IssueOrderService } from './issue-order.service.js';
 
 @Injectable()
@@ -52,11 +53,12 @@ export class IssueService {
     private readonly issueRepository: IssueRepository,
     private readonly issueRelationRepository: IssueRelationRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
+    private readonly issueEstimationService: IssueEstimationService,
     private readonly issueOrderService: IssueOrderService,
     private readonly issueLabelService: IssueLabelService,
     private readonly customFieldService: CustomFieldService,
     private readonly fileMarkdownService: FileMarkdownService,
-    private readonly cycleService: CycleService,
+    private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly projectService: ProjectService,
     private readonly issueStatusService: IssueStatusService,
   ) {}
@@ -166,9 +168,11 @@ export class IssueService {
             labelIdsToAdd,
             ...fields
           } = input;
-          const status = await this.issueStatusService.resolveForCreation(
+          await this.cycleAssignmentService.lockSchedule(id);
+          const status = await this.issueStatusService.resolveForIssue(
             id,
             statusId,
+            cycleId,
           );
           const project = await this.projectService.requireAssignable(
             id,
@@ -201,12 +205,19 @@ export class IssueService {
             lastModifiedAt: now,
             lastModifiedBy: actor,
             ...fields,
-            estimate: fields.estimate ?? null,
+            estimate: await this.issueEstimationService.normalize(
+              id,
+              fields.estimate ?? null,
+            ),
             ...lifecycle,
             description: content.markdown,
             workspace: id,
             status,
-            cycle: await this.cycleService.requireAssignable(current, cycleId),
+            cycle: await this.cycleAssignmentService.resolve(
+              current,
+              status.type,
+              cycleId,
+            ),
             project,
             parent,
             subIssuePosition,
@@ -241,6 +252,8 @@ export class IssueService {
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
+          // Even a title-only edit can rescale a previously stored estimate.
+          await this.cycleAssignmentService.lockSchedule(current.id);
           if (
             input.parentId !== undefined &&
             !(await this.issueSequenceRepository.lockWorkspace(current.id))
@@ -269,13 +282,12 @@ export class IssueService {
             labelIdsToRemove,
             ...fields
           } = input;
-          const nextStatus =
-            statusId === undefined
-              ? issue.status.getEntity()
-              : await this.issueStatusService.requireInWorkspace(
-                  current.id,
-                  statusId,
-                );
+          const nextStatus = await this.issueStatusService.resolveForIssue(
+            current.id,
+            statusId,
+            cycleId,
+            issue.status.getEntity(),
+          );
           const project =
             projectId === undefined || projectId === (issue.project?.id ?? null)
               ? issue.project
@@ -325,6 +337,11 @@ export class IssueService {
             issue,
             now,
           );
+          fields.estimate = await this.issueEstimationService.normalize(
+            current.id,
+            fields.estimate,
+            issue.estimate,
+          );
           this.issueRepository.assign(
             issue,
             {
@@ -333,13 +350,16 @@ export class IssueService {
               description: content.markdown,
               status: nextStatus,
               cycle:
-                cycleId === undefined
-                  ? issue.cycle
-                  : await this.cycleService.requireAssignable(current, cycleId),
-              triageSnoozedUntil:
-                nextStatus.type === IssueStatusType.TRIAGE
-                  ? issue.triageSnoozedUntil
-                  : null,
+                cycleId !== undefined ||
+                nextStatus.type !== issue.status.getEntity().type
+                  ? await this.cycleAssignmentService.resolve(
+                      current,
+                      nextStatus.type,
+                      cycleId,
+                      issue,
+                    )
+                  : issue.cycle,
+              triageSnoozedUntil: null,
               project,
               parent: parentChanged ? resolvedParent : issue.parent,
               subIssuePosition,

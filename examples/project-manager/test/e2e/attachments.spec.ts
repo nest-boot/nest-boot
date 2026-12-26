@@ -44,6 +44,49 @@ describe('Workspace attachments (e2e)', () => {
     return { id, url: '/files/' + key };
   }
 
+  it('transfers independent attachments in triage and deduplicates shared files', async () => {
+    const owner = await createAuthenticatedUser('Triage files');
+    const { id: workspaceId } = await createWorkspace(owner, 'Triage files');
+    const scope = { workspaceId, cookies: owner.cookies };
+    const run = async (query: string) => {
+      const res = await gql(query, scope);
+      expectNoGraphQLErrors(res);
+      return res.body.data;
+    };
+    const {
+      original,
+      duplicate,
+    }: { original: { id: string }; duplicate: { id: string } } = await run(
+      'mutation {original:issueCreate(input:{title:"First"}){id} issueStatusCreate(input:{type:TRIAGE,name:"Triage"}){id} duplicate:issueCreate(input:{title:"Again"}){id}}',
+    );
+    const file = await seedFile(workspaceId);
+    const shared = await seedFile(workspaceId);
+    for (const [issueId, fileId] of [
+      [original.id, shared.id],
+      [duplicate.id, shared.id],
+      [duplicate.id, file.id],
+    ]) {
+      await run(
+        `mutation {issueAttachmentCreate(input:{issueId:"${issueId}",fileId:"${fileId}"}){id}}`,
+      );
+    }
+    await run(
+      `mutation {issueTriage(id:"${duplicate.id}",input:{action:DUPLICATE,relatedIssueId:"${original.id}"}){id}}`,
+    );
+    const files = async (id: string) =>
+      (
+        await run(
+          `{issue(id:"${id}"){attachments(first:5){edges{node{file{id}}}}}}`,
+        )
+      ).issue.attachments.edges.map(
+        ({ node }: { node: { file: { id: string } } }) => node.file.id,
+      );
+    expect(await files(duplicate.id)).toEqual([]);
+    expect((await files(original.id)).sort()).toEqual(
+      [file.id, shared.id].sort(),
+    );
+  });
+
   it('charges one point per selected used field and settles against the returned files', async () => {
     const owner = await createAuthenticatedUser('Usage cost');
     const { id: workspaceId } = await createWorkspace(owner, 'Usage cost');

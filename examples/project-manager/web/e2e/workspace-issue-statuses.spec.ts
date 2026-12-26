@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addListFilter } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
@@ -63,10 +64,19 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     "#2563eb",
   );
 
-  for (const category of ["Triage", "Duplicate"]) {
+  await expect(
+    page
+      .getByRole("region", { name: "Duplicate", exact: true })
+      .getByRole("listitem"),
+  ).toContainText("Duplicate");
+  {
+    const category = "Triage";
     await page.getByRole("button", { name: "New status" }).click();
     await page.getByLabel("Status name").fill(category);
     await page.getByRole("combobox", { name: "Category", exact: true }).click();
+    await expect(
+      page.getByRole("option", { name: "Duplicate", exact: true }),
+    ).toHaveCount(0);
     await page.getByRole("option", { name: category, exact: true }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
@@ -80,6 +90,12 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await page.goto(`${base}/issues`);
   await page.getByRole("button", { name: "New issue" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Review release notes");
+  const initial = page.getByRole("combobox", { name: "Status", exact: true });
+  await expect(initial).toContainText("Triage");
+  await initial.click();
+  await page
+    .getByRole("option", { name: "Ready for review", exact: true })
+    .click();
   const deadline = page.getByLabel("Due date", { exact: true });
   await page.getByRole("button", { name: "Set Due date to today" }).click();
   await expect(deadline).toHaveValue("2027-03-15");
@@ -126,13 +142,12 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   );
   await page.reload();
 
-  await page.getByRole("combobox", { name: "Filter by label" }).click();
-  await page.getByRole("option", { name: "Release", exact: true }).click();
+  await addListFilter(page, "Label", "Release");
   await page.getByLabel("Search issues").fill("no match");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByLabel("Search issues").press("Enter");
   await expect(issue).toHaveCount(0);
   await page.getByLabel("Search issues").fill("release notes");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByLabel("Search issues").press("Enter");
   await expect(issue).toBeVisible();
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
 

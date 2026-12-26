@@ -43,6 +43,7 @@ import { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.a
 import { IssueUpdateInput } from '../dtos/issue-update.input.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { Issue } from '../entities/issue.entity.js';
+import { CycleService } from '../services/cycle.service.js';
 import { IssueService } from '../services/issue.service.js';
 import { IssueHistoryService } from '../services/issue-history.service.js';
 import { IssueLifecycleService } from '../services/issue-lifecycle.service.js';
@@ -54,6 +55,7 @@ export class IssueResolver extends mixinTrashResolver(
   mixinArchiveResolver(mixinAuditResolver()),
 ) {
   constructor(
+    private readonly cycleService: CycleService,
     private readonly issueService: IssueService,
     private readonly issueHistoryService: IssueHistoryService,
     private readonly issueLifecycleService: IssueLifecycleService,
@@ -130,7 +132,9 @@ export class IssueResolver extends mixinTrashResolver(
       'The planning cycle assigned to the issue, or null when unscheduled.',
   })
   async cycle(@Parent() issue: Issue): Promise<Cycle | null> {
-    return (await issue.cycle?.load({ dataloader: true })) ?? null;
+    return issue.cycle
+      ? await this.cycleService.loadAssignment(issue.cycle.id)
+      : null;
   }
 
   @PreAuthorize('read', Project)
@@ -338,7 +342,7 @@ export class IssueResolver extends mixinTrashResolver(
   @PreAuthorize('update', Issue)
   @Mutation(() => Issue, {
     description:
-      'Archives an active issue so it is hidden from default issue lists while remaining available for restoration via `issueUnarchive`. Fails if the issue is currently in the trash.',
+      'Archives an issue and its active descendants. Restore them with `issueUnarchive`. Fails if the issue is currently in the trash.',
   })
   async issueArchive(
     @AuthWorkspace() workspace: Workspace | null,
@@ -355,7 +359,7 @@ export class IssueResolver extends mixinTrashResolver(
   @PreAuthorize('update', Issue)
   @Mutation(() => Issue, {
     description:
-      'Restores an archived issue or a trashed issue still within the 30-day retention period back to active issue lists.',
+      'Restores a recoverable issue, descendants trashed with it and archived descendants outside inactive projects.',
   })
   async issueUnarchive(
     @AuthWorkspace() workspace: Workspace | null,
@@ -375,7 +379,7 @@ export class IssueResolver extends mixinTrashResolver(
   @PreAuthorize('delete', Issue)
   @Mutation(() => ID, {
     description:
-      'Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires `issue:manage`) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.',
+      'Moves an issue and its descendants to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires `issue:manage`) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue.',
   })
   async issueDelete(
     @AuthWorkspace() workspace: Workspace | null,

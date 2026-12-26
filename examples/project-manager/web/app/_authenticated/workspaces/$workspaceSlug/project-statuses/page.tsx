@@ -99,21 +99,17 @@ function ProjectStatusesPage() {
   const ability = useAbility();
   const workspace = useSelectedWorkspaceContext();
 
+  if (!ability.can("read", "ProjectStatus"))
+    return (
+      <Page title={t("status_settings.title")}>
+        <p>{t("status_settings.read_denied")}</p>
+      </Page>
+    );
   return (
-    <Page title={t("status_settings.title")}>
-      <PageLayout>
-        <PageLayoutSection>
-          {ability.can("read", "ProjectStatus") ? (
-            <ProjectStatusSettings
-              key={workspace.id}
-              canEdit={ability.can("write", "ProjectStatus")}
-            />
-          ) : (
-            <p>{t("status_settings.read_denied")}</p>
-          )}
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
+    <ProjectStatusSettings
+      key={workspace.id}
+      canEdit={ability.can("write", "ProjectStatus")}
+    />
   );
 }
 
@@ -174,236 +170,251 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-4">
-      {loading && <p role="status">{t("loading")}</p>}
-      {error && <p role="alert">{t("status_settings.load_failed")}</p>}
-      {actionError && (
-        <p role="alert">
-          {actionError === "archive"
-            ? t("status_settings.archive_failed")
-            : t("status_settings.save_failed")}
-        </p>
-      )}
-      {canEdit && data && editing === undefined && (
-        <Button
-          disabled={actionPending || statuses.length >= 50}
-          onClick={() => {
-            setCategory(ProjectStatusType.PLANNED);
-            setEditing(null);
-          }}
-        >
-          {t("status_settings.new_status")}
-        </Button>
-      )}
-      {canEdit && editing !== undefined && (
-        <form
-          key={editing ?? "new"}
-          className="rounded-md border p-4"
-          onSubmit={(event) =>
-            void submit(event, async (values) => {
-              const input = {
-                name: formValue(values, "name"),
-                description: formValue(values, "description").trim() || null,
-                color: formValue(values, "color"),
-                indefinite: values.has("indefinite"),
-              };
-              if (edited) {
-                await projectStatusUpdate({
-                  variables: { id: edited.id, input },
-                });
-              } else {
-                await projectStatusCreate({
-                  variables: { input: { ...input, type: category } },
-                });
-              }
-              await refetch();
-              setEditing(undefined);
-            })
-          }
-        >
-          <FieldSet disabled={pending}>
-            <Input
-              name="name"
-              label={t("status_settings.name")}
-              defaultValue={edited?.name}
-              maxLength={120}
-              required
-            />
-            <Input
-              name="color"
-              label={t("status_settings.color")}
-              type="color"
-              className="w-24"
-              defaultValue={edited?.color ?? "#64748b"}
-            />
-            <Textarea
-              name="description"
-              label={t("description")}
-              defaultValue={edited?.description ?? ""}
-              maxLength={5000}
-            />
-            {!edited && (
-              <Select<ProjectStatusType>
-                label={t("status_settings.category")}
-                items={categoryOptions}
-                value={category}
-                onValueChange={(value) => {
-                  if (value) setCategory(value);
-                }}
-              />
+    <Page
+      title={t("status_settings.title")}
+      primaryAction={
+        canEdit && data && editing === undefined
+          ? {
+              label: t("status_settings.new_status"),
+              disabled: actionPending || statuses.length >= 50,
+              onAction: () => {
+                setCategory(ProjectStatusType.PLANNED);
+                setEditing(null);
+              },
+            }
+          : undefined
+      }
+    >
+      <PageLayout>
+        <PageLayoutSection>
+          <div className="max-w-3xl space-y-4">
+            {loading && <p role="status">{t("loading")}</p>}
+            {error && <p role="alert">{t("status_settings.load_failed")}</p>}
+            {actionError && (
+              <p role="alert">
+                {actionError === "archive"
+                  ? t("status_settings.archive_failed")
+                  : t("status_settings.save_failed")}
+              </p>
             )}
-            <Field orientation="horizontal">
-              <Checkbox
-                id="project-status-indefinite"
-                name="indefinite"
-                defaultChecked={edited?.indefinite}
-              />
-              <FieldLabel htmlFor="project-status-indefinite">
-                {t("status_settings.indefinite")}
-              </FieldLabel>
-            </Field>
-            {failed && <p role="alert">{t("status_settings.save_failed")}</p>}
-            <div className="flex gap-2">
-              <Button type="submit">{t("common:action.save")}</Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditing(undefined)}
+            {canEdit && editing !== undefined && (
+              <form
+                key={editing ?? "new"}
+                className="rounded-md border p-4"
+                onSubmit={(event) =>
+                  void submit(event, async (values) => {
+                    const input = {
+                      name: formValue(values, "name"),
+                      description:
+                        formValue(values, "description").trim() || null,
+                      color: formValue(values, "color"),
+                      indefinite: values.has("indefinite"),
+                    };
+                    if (edited) {
+                      await projectStatusUpdate({
+                        variables: { id: edited.id, input },
+                      });
+                    } else {
+                      await projectStatusCreate({
+                        variables: { input: { ...input, type: category } },
+                      });
+                    }
+                    await refetch();
+                    setEditing(undefined);
+                  })
+                }
               >
-                {t("common:action.cancel")}
-              </Button>
-            </div>
-          </FieldSet>
-        </form>
-      )}
-      {categoryOptions.map(({ value: type, label }) => {
-        const group = statuses.filter(
-          (status) => status.type === type && !status.archivedAt,
-        );
-        if (!group.length) return null;
-        return (
-          <section key={type} className="space-y-2" aria-label={label}>
-            <h2 className="font-medium">{label}</h2>
-            <ul className="divide-y rounded-md border">
-              {group.map((status, index) => {
-                const { id } = status;
-                const previous = group[index - 1];
-                const next = group[index + 1];
-                const disabled = actionPending || editing !== undefined;
-                return (
-                  <li
-                    key={id}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2"
-                  >
-                    <div>
-                      <ProjectStatusLabel status={status} />
-                      {status.description && (
-                        <p className="text-muted-foreground text-sm">
-                          {status.description}
-                        </p>
-                      )}
-                    </div>
-                    {canEdit && (
-                      <div className="flex flex-wrap gap-1">
-                        {previous && (
-                          <Button
-                            variant="ghost"
-                            disabled={disabled}
-                            onClick={() =>
-                              void runAction(() =>
-                                projectStatusMove({
-                                  variables: {
-                                    id,
-                                    input: { beforeId: previous.id },
-                                  },
-                                }),
-                              )
-                            }
-                          >
-                            {t("status_settings.move_up")}
-                          </Button>
-                        )}
-                        {next && (
-                          <Button
-                            variant="ghost"
-                            disabled={disabled}
-                            onClick={() =>
-                              void runAction(() =>
-                                projectStatusMove({
-                                  variables: {
-                                    id,
-                                    input: { afterId: next.id },
-                                  },
-                                }),
-                              )
-                            }
-                          >
-                            {t("status_settings.move_down")}
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          disabled={disabled}
-                          onClick={() => setEditing(id)}
-                        >
-                          {t("status_settings.edit")}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          disabled={disabled || group.length === 1}
-                          onClick={() =>
-                            void runAction(
-                              () => projectStatusArchive({ variables: { id } }),
-                              "archive",
-                            )
-                          }
-                        >
-                          {t("status_settings.archive")}
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-      {statuses.some((status) => status.archivedAt) && (
-        <section
-          className="space-y-2"
-          aria-label={t("status_settings.archived")}
-        >
-          <h2 className="font-medium">{t("status_settings.archived")}</h2>
-          <ul className="divide-y rounded-md border">
-            {statuses
-              .filter((status) => status.archivedAt)
-              .map((status) => (
-                <li
-                  key={status.id}
-                  className="flex items-center justify-between gap-2 p-2"
-                >
-                  <ProjectStatusLabel status={status} />
-                  {canEdit && (
-                    <Button
-                      variant="ghost"
-                      disabled={actionPending || editing !== undefined}
-                      onClick={() =>
-                        void runAction(() =>
-                          projectStatusUnarchive({
-                            variables: { id: status.id },
-                          }),
-                        )
-                      }
-                    >
-                      {t("status_settings.restore")}
-                    </Button>
+                <FieldSet disabled={pending}>
+                  <Input
+                    name="name"
+                    label={t("status_settings.name")}
+                    defaultValue={edited?.name}
+                    maxLength={120}
+                    required
+                  />
+                  <Input
+                    name="color"
+                    label={t("status_settings.color")}
+                    type="color"
+                    className="w-24"
+                    defaultValue={edited?.color ?? "#64748b"}
+                  />
+                  <Textarea
+                    name="description"
+                    label={t("description")}
+                    defaultValue={edited?.description ?? ""}
+                    maxLength={5000}
+                  />
+                  {!edited && (
+                    <Select<ProjectStatusType>
+                      label={t("status_settings.category")}
+                      items={categoryOptions}
+                      value={category}
+                      onValueChange={(value) => {
+                        if (value) setCategory(value);
+                      }}
+                    />
                   )}
-                </li>
-              ))}
-          </ul>
-        </section>
-      )}
-    </div>
+                  <Field orientation="horizontal">
+                    <Checkbox
+                      id="project-status-indefinite"
+                      name="indefinite"
+                      defaultChecked={edited?.indefinite}
+                    />
+                    <FieldLabel htmlFor="project-status-indefinite">
+                      {t("status_settings.indefinite")}
+                    </FieldLabel>
+                  </Field>
+                  {failed && (
+                    <p role="alert">{t("status_settings.save_failed")}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button type="submit">{t("common:action.save")}</Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setEditing(undefined)}
+                    >
+                      {t("common:action.cancel")}
+                    </Button>
+                  </div>
+                </FieldSet>
+              </form>
+            )}
+            {categoryOptions.map(({ value: type, label }) => {
+              const group = statuses.filter(
+                (status) => status.type === type && !status.archivedAt,
+              );
+              if (!group.length) return null;
+              return (
+                <section key={type} className="space-y-2" aria-label={label}>
+                  <h2 className="font-medium">{label}</h2>
+                  <ul className="divide-y rounded-md border">
+                    {group.map((status, index) => {
+                      const { id } = status;
+                      const previous = group[index - 1];
+                      const next = group[index + 1];
+                      const disabled = actionPending || editing !== undefined;
+                      return (
+                        <li
+                          key={id}
+                          className="flex flex-wrap items-center justify-between gap-2 p-2"
+                        >
+                          <div>
+                            <ProjectStatusLabel status={status} />
+                            {status.description && (
+                              <p className="text-muted-foreground text-sm">
+                                {status.description}
+                              </p>
+                            )}
+                          </div>
+                          {canEdit && (
+                            <div className="flex flex-wrap gap-1">
+                              {previous && (
+                                <Button
+                                  variant="ghost"
+                                  disabled={disabled}
+                                  onClick={() =>
+                                    void runAction(() =>
+                                      projectStatusMove({
+                                        variables: {
+                                          id,
+                                          input: { beforeId: previous.id },
+                                        },
+                                      }),
+                                    )
+                                  }
+                                >
+                                  {t("status_settings.move_up")}
+                                </Button>
+                              )}
+                              {next && (
+                                <Button
+                                  variant="ghost"
+                                  disabled={disabled}
+                                  onClick={() =>
+                                    void runAction(() =>
+                                      projectStatusMove({
+                                        variables: {
+                                          id,
+                                          input: { afterId: next.id },
+                                        },
+                                      }),
+                                    )
+                                  }
+                                >
+                                  {t("status_settings.move_down")}
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                disabled={disabled}
+                                onClick={() => setEditing(id)}
+                              >
+                                {t("status_settings.edit")}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                disabled={disabled || group.length === 1}
+                                onClick={() =>
+                                  void runAction(
+                                    () =>
+                                      projectStatusArchive({
+                                        variables: { id },
+                                      }),
+                                    "archive",
+                                  )
+                                }
+                              >
+                                {t("status_settings.archive")}
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
+            {statuses.some((status) => status.archivedAt) && (
+              <section
+                className="space-y-2"
+                aria-label={t("status_settings.archived")}
+              >
+                <h2 className="font-medium">{t("status_settings.archived")}</h2>
+                <ul className="divide-y rounded-md border">
+                  {statuses
+                    .filter((status) => status.archivedAt)
+                    .map((status) => (
+                      <li
+                        key={status.id}
+                        className="flex items-center justify-between gap-2 p-2"
+                      >
+                        <ProjectStatusLabel status={status} />
+                        {canEdit && (
+                          <Button
+                            variant="ghost"
+                            disabled={actionPending || editing !== undefined}
+                            onClick={() =>
+                              void runAction(() =>
+                                projectStatusUnarchive({
+                                  variables: { id: status.id },
+                                }),
+                              )
+                            }
+                          >
+                            {t("status_settings.restore")}
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
   );
 }

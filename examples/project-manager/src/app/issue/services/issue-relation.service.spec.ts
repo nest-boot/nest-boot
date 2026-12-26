@@ -2,7 +2,6 @@ import { type EntityManager } from '@mikro-orm/core';
 import { authorize, Workspace } from '@nest-boot/auth';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
-import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 import type { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 
 import type { Issue } from '../entities/issue.entity.js';
@@ -11,6 +10,7 @@ import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import type { IssueRepository } from '../repositories/issue.repository.js';
 import type { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import type { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
+import type { DuplicateEffectsService } from './duplicate-effects.service.js';
 import { IssueRelationService } from './issue-relation.service.js';
 
 vi.mock('@nest-boot/auth', async (importOriginal) => {
@@ -30,23 +30,8 @@ describe('IssueRelationService', () => {
   const issueBId = '0195b6f0-0000-7000-8000-000000000020';
   const relationId = '0195b6f0-0000-7000-8000-000000000099';
 
-  const makeIssue = (
-    id: string,
-    statusType: IssueStatusType = IssueStatusType.UNSTARTED,
-    overrides: Partial<Issue> = {},
-  ) =>
-    ({
-      id,
-      archivedAt: null,
-      trashedAt: null,
-      startedAt: null,
-      completedAt: null,
-      canceledAt: null,
-      status: {
-        getEntity: () => ({ id: `status-${statusType}`, type: statusType }),
-      },
-      ...overrides,
-    }) as unknown as Issue;
+  const makeIssue = (id: string, overrides: Partial<Issue> = {}) =>
+    ({ id, archivedAt: null, trashedAt: null, ...overrides }) as Issue;
 
   const createHarness = () => {
     const em = {
@@ -56,37 +41,29 @@ describe('IssueRelationService', () => {
     };
     const issueRepository = {
       find: vi.fn(),
-      assign: vi.fn((target: object, patch: object) =>
-        Object.assign(target, patch),
-      ),
     };
     const issueRelationRepository = {
       findOne: vi.fn(),
-      create: vi.fn((data: object) => ({ id: relationId, ...data })),
       assign: vi.fn((target: object, patch: object) =>
         Object.assign(target, patch),
       ),
-      hasDirectedPath: vi.fn().mockResolvedValue(false),
     };
     const issueSequenceRepository = {
       lockWorkspace: vi.fn().mockResolvedValue(true),
-    };
-    const issueStatusService = {
-      findFirstByTypes: vi.fn(),
     };
     const service = new IssueRelationService(
       em as unknown as EntityManager,
       issueRepository as unknown as IssueRepository,
       issueRelationRepository as unknown as IssueRelationRepository,
       issueSequenceRepository as unknown as IssueSequenceRepository,
-      issueStatusService as unknown as IssueStatusService,
+      {} as IssueStatusService,
+      {} as DuplicateEffectsService,
     );
     return {
       service,
       em,
       issueRepository,
       issueRelationRepository,
-      issueStatusService,
     };
   };
 
@@ -132,42 +109,9 @@ describe('IssueRelationService', () => {
     expect(issueRelationRepository.assign).not.toHaveBeenCalled();
   });
 
-  it('falls back to CANCELED status when marking DUPLICATE in a workspace without a DUPLICATE status', async () => {
-    const {
-      service,
-      issueRepository,
-      issueRelationRepository,
-      issueStatusService,
-    } = createHarness();
-    const issueA = makeIssue(issueAId, IssueStatusType.STARTED);
-    const issueB = makeIssue(issueBId, IssueStatusType.UNSTARTED);
-    const canceledStatus = {
-      id: 'status-canceled',
-      type: IssueStatusType.CANCELED,
-    };
-
-    issueRepository.find.mockResolvedValueOnce([issueA, issueB]);
-    issueRelationRepository.findOne.mockResolvedValue(null);
-    issueStatusService.findFirstByTypes.mockResolvedValueOnce(canceledStatus);
-
-    await service.createIssueRelation(workspace, {
-      issueId: issueAId,
-      relatedIssueId: issueBId,
-      type: IssueRelationType.DUPLICATE,
-    });
-
-    expect(issueRepository.assign).toHaveBeenCalledWith(
-      issueA,
-      expect.objectContaining({
-        status: canceledStatus,
-        canceledAt: expect.any(Date),
-      }),
-    );
-  });
-
   it('authorizes against the active endpoint on deleteIssueRelation when one endpoint is archived and rejects when both are inactive', async () => {
     const { service, em, issueRelationRepository } = createHarness();
-    const archivedSource = makeIssue(issueAId, IssueStatusType.UNSTARTED, {
+    const archivedSource = makeIssue(issueAId, {
       archivedAt: new Date(),
     });
     const activeTarget = makeIssue(issueBId);
@@ -183,7 +127,7 @@ describe('IssueRelationService', () => {
     expect(authorize).toHaveBeenCalledExactlyOnceWith('update', activeTarget);
     expect(em.remove).toHaveBeenCalledOnce();
 
-    const trashedTarget = makeIssue(issueBId, IssueStatusType.UNSTARTED, {
+    const trashedTarget = makeIssue(issueBId, {
       trashedAt: new Date(),
     });
     issueRelationRepository.findOne.mockResolvedValueOnce({

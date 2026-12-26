@@ -9,7 +9,8 @@ import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Check, X } from "lucide-react";
-import { isEmpty } from "lodash-es";
+import { useListSort } from "@/hooks/use-list-sort.js";
+
 import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
@@ -38,7 +39,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { graphql } from "@/gql";
-import { getNextSearch, getPreviousSearch } from "@/lib/graphql-connection";
+import {
+  getListSearch,
+  getNextSearch,
+  getPreviousSearch,
+} from "@/lib/graphql-connection";
 import { getRolesLabel } from "@/utils/get-role-label";
 import type { DataFilterField } from "@/components/thread-ui/data-filter";
 
@@ -137,6 +142,7 @@ export const Route = createFileRoute("/_authenticated/user/workspaces/")({
 });
 
 function UserWorkspacesComponent() {
+  const sort = useListSort();
   const { t, i18n } = useTranslation();
   const search = Route.useSearch();
   const currentUser = useAuthUserContext();
@@ -377,20 +383,19 @@ function UserWorkspacesComponent() {
             <CardContent>
               <div className="space-y-4">
                 <DataFilter
+                  sort={sort}
                   filters={filters}
                   loading={loading}
-                  value={{ filter: filterValues, query }}
+                  value={{
+                    orderBy: search.orderBy,
+                    filter: filterValues,
+                    query,
+                  }}
                   search={{ placeholder: t("user:workspaces.search") }}
                   onChange={(value) => {
                     navigate({
                       to: "/user/workspaces",
-                      search: {
-                        query: value.query || undefined,
-                        filter: isEmpty(value.filter)
-                          ? undefined
-                          : value.filter,
-                        orderBy: search.orderBy,
-                      },
+                      search: getListSearch(workspaceSearchSchema, value),
                     });
                   }}
                 />

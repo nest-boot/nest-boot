@@ -53,6 +53,7 @@ import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
+import { EstimationSettings } from "./estimation-settings";
 
 const WORKSPACE_UPDATE_FROM_SETTINGS_ROUTE = graphql(`
   mutation workspaceUpdateFromSettingsRoute(
@@ -340,6 +341,11 @@ function SettingsComponent() {
             </CardFooter>
           </Card>
         </PageLayoutSection>
+        {ability.can("read", "Cycle") && (
+          <PageLayoutSection>
+            <EstimationSettings />
+          </PageLayoutSection>
+        )}
 
         <PageLayoutSection>
           <Card>

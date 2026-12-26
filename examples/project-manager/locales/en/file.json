@@ -6,7 +6,6 @@
   "load_failed": "Could not load files.",
   "empty": "No files match this view.",
   "usage": "File usage",
-  "all_files": "All files",
   "in_use": "In use",
   "unused": "Unused",
   "new_file": "Upload file",
@@ -22,5 +21,6 @@
   "uploading": "Uploading image…",
   "upload_failed": "Could not insert the image. Check the file and the length of the text.",
   "import_accepted": "The import was accepted. You can check its status again.",
-  "check_status": "Check status"
+  "check_status": "Check status",
+  "search_files": "Search files"
 }

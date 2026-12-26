@@ -48,12 +48,11 @@ import type { IssueHistory } from './issue-history.entity.js';
 @Check({ name: 'issue_priority_check', expression: 'priority between 0 and 3' })
 @Check({
   name: 'issue_estimate_check',
-  expression: 'estimate is null or (estimate >= 1 and estimate <= 100)',
+  expression: 'estimate is null or (estimate >= 0 and estimate <= 64)',
 })
 @Check({
   name: 'issue_lifecycle_timestamps_check',
-  expression:
-    'not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null)',
+  expression: 'not (completed_at is not null and canceled_at is not null)',
 })
 @Check({
   name: 'issue_no_self_parent_check',
@@ -74,6 +73,10 @@ export class Issue extends mixinCustomFields(
     mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
   ),
 ) {
+  @HideField()
+  @Property({ type: t.uuid, nullable: true })
+  trashSourceId: string | null = null;
+
   @Field(() => Int, {
     description:
       'Sequential issue number unique within the workspace, starting at 1.',
@@ -112,8 +115,7 @@ export class Issue extends mixinCustomFields(
 
   @Field(() => Int, {
     nullable: true,
-    description:
-      'Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated.',
+    description: 'Stored estimate from 0 to 64. Null means unestimated.',
   })
   @Property({ type: t.integer, nullable: true })
   estimate: number | null = null;
@@ -128,7 +130,7 @@ export class Issue extends mixinCustomFields(
   @Field(() => Date, {
     nullable: true,
     description:
-      'When the issue first entered a started or completed issue status, in UTC. Cleared when moved back to triage, backlog, or an unstarted status.',
+      'When the issue entered a started status, in UTC. Null if completed without a recorded start. Cleared when moved back to triage, backlog, or an unstarted status.',
   })
   @Property({ type: t.datetime, length: 3, nullable: true })
   startedAt: Date | null = null;

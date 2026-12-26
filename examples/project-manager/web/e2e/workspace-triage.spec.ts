@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sortList } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { createWorkspaceByApi } from "./utils/workspace";
@@ -23,6 +24,18 @@ test("reviews inbound issues in the workspace triage inbox", async ({
   }
 
   const original = await submit("Login fails on mobile");
+  await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
+    "New issue",
+  );
+  await sortList(page, "Issue number", "Descending");
+  await expect(original).toBeVisible();
+  const search = page.getByLabel("Search issues", { exact: true });
+  await search.fill("unrelated");
+  await search.press("Enter");
+  await expect(page.getByRole("button", { name: "Ready (0)" })).toBeVisible();
+  await search.clear();
+  await search.press("Enter");
+  await expect(original).toBeVisible();
   await original.getByRole("button", { name: "Snooze" }).click();
   await original
     .getByLabel("Snooze until (local time)")
@@ -56,7 +69,7 @@ test("reviews inbound issues in the workspace triage inbox", async ({
   ).toBeVisible();
   await page.goto(`${base}/issues`);
   await expect(original).toContainText("Backlog");
-  await expect(copy).toContainText("Canceled");
+  await expect(copy).toContainText("Duplicate");
   await expect(other).toContainText("Canceled");
 
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));

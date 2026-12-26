@@ -35,7 +35,7 @@ export function resolveIssueLifecycleTimestamps(
       };
     case IssueStatusType.COMPLETED:
       return {
-        startedAt: current.startedAt ?? now,
+        startedAt: current.startedAt,
         completedAt: current.completedAt ?? now,
         canceledAt: null,
       };

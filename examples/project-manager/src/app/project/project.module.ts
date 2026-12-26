@@ -9,6 +9,7 @@ import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
+import { IssueLifecycleModule } from '@/app/issue-lifecycle/issue-lifecycle.module.js';
 import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 
@@ -48,6 +49,7 @@ const tools = [
 @Module({
   imports: [
     DatabaseModule,
+    IssueLifecycleModule,
     GraphQLConnectionModule,
     HistoryModule.forFeature([ProjectHistory]),
     CustomFieldModule.forFeature([Project]),

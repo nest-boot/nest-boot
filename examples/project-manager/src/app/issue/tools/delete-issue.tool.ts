@@ -13,7 +13,7 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @MastraAuthorize('delete', Issue)
 @Injectable()
 export class DeleteIssueTool extends BaseTool({
-  description: 'Move an issue to the trash by ID.',
+  description: 'Move an issue and its sub-issues to trash.',
   inputSchema,
   outputSchema: z.object({ id: uuidIdSchema }),
 }) {

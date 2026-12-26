@@ -13,6 +13,7 @@ import { graphql } from "@/gql";
 import { Markdown } from "../../components/markdown";
 import { WorkspaceDate } from "../../components/workspace-date";
 import { workspaceRequest } from "../../components/workspace-form";
+import { useEstimation } from "../components/use-estimation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
 import { useWorkspaceToday } from "../../hooks/use-workspace-today";
 import { TriageActions } from "../../triage/triage-actions";
@@ -93,6 +94,7 @@ function IssuePage() {
 
 function IssueDetails({ issueId }: { issueId: string }) {
   const { t, i18n } = useTranslation("issue");
+  const estimation = useEstimation();
   const today = useWorkspaceToday();
   const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
@@ -185,10 +187,10 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   </dd>
                 </div>
               )}
-              {issue.estimate != null && (
+              {estimation.enabled && issue.estimate != null && (
                 <div>
                   <dt className="text-muted-foreground">{t("estimate")}</dt>
-                  <dd>{t("estimate_points", { count: issue.estimate })}</dd>
+                  <dd>{estimation.label(issue.estimate)}</dd>
                 </div>
               )}
               {issue.dueDate && (

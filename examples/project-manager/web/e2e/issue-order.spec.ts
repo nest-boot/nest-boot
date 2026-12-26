@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sortList } from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
@@ -32,12 +33,15 @@ test("reorders issues by dragging or using row controls", async ({ page }) => {
   const rows = page.getByRole("listitem").filter({
     has: page.getByRole("link", { name: /^(First|Second|Third) task$/ }),
   });
-  const sort = page.getByRole("combobox", { name: "Sort issues" });
-  await expect(sort.getByText("Issue number", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
+    "New issue",
+  );
   await expect(rows).toHaveText([/Third task/, /Second task/, /First task/]);
-  await sort.click();
-  await page.getByRole("option", { name: "Manual order" }).click();
-
+  await sortList(page, "Issue number", "Ascending");
+  await expect(rows).toHaveText([/First task/, /Second task/, /Third task/]);
+  await page.reload();
+  await expect(rows).toHaveText([/First task/, /Second task/, /Third task/]);
+  await sortList(page, "Manual order");
   const first = rows.filter({ hasText: "First task" });
   const third = rows.filter({ hasText: "Third task" });
   await first.getByTitle("Drag to reorder").dragTo(third, {
@@ -50,8 +54,9 @@ test("reorders issues by dragging or using row controls", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
   await page.goto(url);
   await expect(rows).toHaveText([/Third task/, /Second task/, /First task/]);
-  await page.getByRole("combobox", { name: "任务排序" }).click();
-  await page.getByRole("option", { name: "手动排序" }).click();
+  await page.getByRole("button", { name: "排序", exact: true }).click();
+  await page.getByRole("radio", { name: "手动排序" }).click();
+  await page.keyboard.press("Escape");
   await expect(rows).toHaveText([/Third task/, /First task/, /Second task/]);
   await expect(first.getByRole("button", { name: "上移 #1" })).toBeVisible();
 });

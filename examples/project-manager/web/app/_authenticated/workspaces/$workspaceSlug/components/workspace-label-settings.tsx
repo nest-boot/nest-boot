@@ -53,31 +53,30 @@ export function WorkspaceLabelSettings({
   const { t } = useTranslation("label");
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
+  if (!ability.can("read", subject))
+    return (
+      <Page title={title}>
+        <p>{t("read_denied")}</p>
+      </Page>
+    );
   return (
-    <Page title={title}>
-      <PageLayout>
-        <PageLayoutSection>
-          {ability.can("read", subject) ? (
-            <WorkspaceLabels
-              key={workspace.id}
-              subject={subject}
-              deleteDescription={deleteDescription}
-              documents={documents}
-            />
-          ) : (
-            <p>{t("read_denied")}</p>
-          )}
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
+    <WorkspaceLabels
+      key={workspace.id}
+      title={title}
+      subject={subject}
+      deleteDescription={deleteDescription}
+      documents={documents}
+    />
   );
 }
 
 function WorkspaceLabels({
+  title,
   subject,
   deleteDescription,
   documents,
 }: {
+  title: string;
   subject: "IssueLabel" | "ProjectLabel";
   deleteDescription: string;
   documents: LabelDocuments;
@@ -123,69 +122,82 @@ function WorkspaceLabels({
   }
 
   return (
-    <div className="space-y-3">
-      {ability.can("create", subject) && (
-        <Button onClick={() => setEditing(null)}>{t("new_label")}</Button>
-      )}
-      {editing !== undefined && (
-        <LabelForm
-          key={editing?.id ?? "new"}
-          label={editing}
-          documents={documents}
-          cancel={() => setEditing(undefined)}
-          saved={async () => {
-            setEditing(undefined);
-            await refresh();
-          }}
-        />
-      )}
-      {loading && <p role="status">{t("loading")}</p>}
-      {error && <p role="alert">{t("load_failed")}</p>}
-      {failed && <p role="alert">{t("delete_failed")}</p>}
-      {data && (
-        <>
-          {data.labels.edges.length === 0 && <p>{t("empty")}</p>}
-          <ul className="divide-y rounded-md border empty:hidden">
-            {data.labels.edges.map(({ node }) => (
-              <li
-                className="flex flex-wrap items-center justify-between gap-3 p-3"
-                key={node.id}
-              >
-                <div className="space-y-1">
-                  <LabelChip label={node} />
-                  {node.description && (
-                    <p className="text-muted-foreground text-sm wrap-anywhere">
-                      {node.description}
-                    </p>
-                  )}
-                </div>
-                <div className="flex gap-1">
-                  {ability.can("update", subject) && (
-                    <Button variant="ghost" onClick={() => setEditing(node)}>
-                      {t("common:action.edit")}
-                    </Button>
-                  )}
-                  {ability.can("delete", subject) && (
-                    <Button
-                      variant="ghost"
-                      disabled={removing}
-                      onClick={() => void removeLabel(node)}
+    <Page
+      title={title}
+      primaryAction={
+        ability.can("create", subject)
+          ? { label: t("new_label"), onAction: () => setEditing(null) }
+          : undefined
+      }
+    >
+      <PageLayout>
+        <PageLayoutSection>
+          <div className="space-y-3">
+            {editing !== undefined && (
+              <LabelForm
+                key={editing?.id ?? "new"}
+                label={editing}
+                documents={documents}
+                cancel={() => setEditing(undefined)}
+                saved={async () => {
+                  setEditing(undefined);
+                  await refresh();
+                }}
+              />
+            )}
+            {loading && <p role="status">{t("loading")}</p>}
+            {error && <p role="alert">{t("load_failed")}</p>}
+            {failed && <p role="alert">{t("delete_failed")}</p>}
+            {data && (
+              <>
+                {data.labels.edges.length === 0 && <p>{t("empty")}</p>}
+                <ul className="divide-y rounded-md border empty:hidden">
+                  {data.labels.edges.map(({ node }) => (
+                    <li
+                      className="flex flex-wrap items-center justify-between gap-3 p-3"
+                      key={node.id}
                     >
-                      {t("common:action.delete")}
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <ConnectionNavigation
-            cursors={cursors}
-            setCursors={setCursors}
-            pageInfo={data.labels.pageInfo}
-          />
-        </>
-      )}
-    </div>
+                      <div className="space-y-1">
+                        <LabelChip label={node} />
+                        {node.description && (
+                          <p className="text-muted-foreground text-sm wrap-anywhere">
+                            {node.description}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex gap-1">
+                        {ability.can("update", subject) && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => setEditing(node)}
+                          >
+                            {t("common:action.edit")}
+                          </Button>
+                        )}
+                        {ability.can("delete", subject) && (
+                          <Button
+                            variant="ghost"
+                            disabled={removing}
+                            onClick={() => void removeLabel(node)}
+                          >
+                            {t("common:action.delete")}
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <ConnectionNavigation
+                  cursors={cursors}
+                  setCursors={setCursors}
+                  pageInfo={data.labels.pageInfo}
+                />
+              </>
+            )}
+          </div>
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
   );
 }
 

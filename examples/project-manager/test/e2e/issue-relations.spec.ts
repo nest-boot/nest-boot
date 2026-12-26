@@ -58,14 +58,8 @@ describe('Typed issue relations (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId: home.id };
     const foreignScope = { cookies: owner.cookies, workspaceId: foreign.id };
 
-    const createDupState = await gql(
-      'mutation { issueStatusCreate(input: { type: DUPLICATE, name: "Duplicate" }) { id type } }',
-      scope,
-    );
-    expectNoGraphQLErrors(createDupState);
-    const dupStatusId = createDupState.body.data.issueStatusCreate.id as string;
-
     const statuses = await workspaceIssueStatuses(scope);
+    const dupStatusId = requireStatusByType(statuses, 'DUPLICATE').id;
     const [foreignStatus] = await workspaceIssueStatuses(foreignScope);
     const todoStatus = requireStatusByType(statuses, 'UNSTARTED');
 
@@ -193,7 +187,6 @@ describe('Typed issue relations (e2e)', () => {
     );
     for (const cycleInput of [
       { issueId: issueC.id, relatedIssueId: issueA.id, type: 'BLOCKS' },
-      { issueId: issueB.id, relatedIssueId: issueA.id, type: 'BLOCKS' },
       { issueId: issueA.id, relatedIssueId: issueA.id, type: 'BLOCKS' },
     ]) {
       const rejected = await gql(createRelationMutation, {
@@ -233,7 +226,8 @@ describe('Typed issue relations (e2e)', () => {
         },
       },
     });
-    expect(reverseDupRel.body.errors?.[0].extensions.code).toBe('CONFLICT');
+    expectNoGraphQLErrors(reverseDupRel);
+    expect(reverseDupRel.body.data.issueRelationCreate.id).toBe(adRelationId);
 
     // Updating RELATED(A, D) into C BLOCKS A fails due to cycle A -> B -> C -> A
     const cycleUpdate = await gql(updateRelationMutation, {

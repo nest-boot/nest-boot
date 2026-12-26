@@ -47,7 +47,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
         initialNow,
       ),
     ).toEqual({
-      startedAt: initialNow,
+      startedAt: null,
       completedAt: initialNow,
       canceledAt: null,
     });

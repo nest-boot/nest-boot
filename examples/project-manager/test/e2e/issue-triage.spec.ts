@@ -30,15 +30,18 @@ describe('Workspace issue triage (e2e)', () => {
     snoozedCount: issuesCount(triage: SNOOZED) { count }
   }`;
 
-  it('routes inbound submissions only after setup and enforces workspace, permission and decision boundaries', async () => {
+  it('routes submissions to backlog before triage setup and enforces workspace, permission and decision boundaries', async () => {
     const owner = await createAuthenticatedUser('Intake owner');
     const workspace = await createWorkspace(owner, 'Triage intake');
     const other = await createWorkspace(owner, 'Other intake');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const outside = { workspaceId: other.id, cookies: owner.cookies };
-    expect((await gql(submit, scope)).body.errors?.[0].extensions.code).toBe(
-      'BAD_REQUEST',
+    const initial = await gql(
+      'mutation { issueCreate(input: {title: "Default"}) { status { type } } }',
+      scope,
     );
+    expectNoGraphQLErrors(initial);
+    expect(initial.body.data.issueCreate.status.type).toBe('BACKLOG');
     const [backlog] = await workspaceIssueStatuses(scope);
     expectNoGraphQLErrors(await gql(enable, scope));
     const explicit = await gql(
@@ -61,7 +64,7 @@ describe('Workspace issue triage (e2e)', () => {
     });
     expectNoGraphQLErrors(inbound);
     const id = inbound.body.data.issueCreate.id as string;
-    expect(inbound.body.data.issueCreate.number).toBe(2);
+    expect(inbound.body.data.issueCreate.number).toBe(3);
     const inbox = await gql(queues, scope);
     expectNoGraphQLErrors(inbox);
     expect(inbox.body.data.ready.edges).toEqual([{ node: { id } }]);
@@ -106,7 +109,7 @@ describe('Workspace issue triage (e2e)', () => {
     expect((await gql(queues, scope)).body.data.readyCount.count).toBe(0);
   });
 
-  it('keeps snoozes shared and historical, returns them on expiry or comment, and records a decline', async () => {
+  it('keeps snoozes shared and historical, wakes on expiry, edit or comment, and records a decline', async () => {
     const owner = await createAuthenticatedUser('Review owner');
     const workspace = await createWorkspace(owner, 'Review later');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
@@ -157,7 +160,11 @@ describe('Workspace issue triage (e2e)', () => {
       { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(edited);
-    expect(edited.body.data.issueUpdate.triageSnoozedUntil).toBe(until);
+    expect(edited.body.data.issueUpdate.triageSnoozedUntil).toBeNull();
+    expect((await gql(queues, scope)).body.data.ready.edges).toEqual([
+      { node: { id } },
+    ]);
+    expectNoGraphQLErrors(await review(snooze));
     // Move the deadline into the past without changing the server clock.
     await ctx.migrationOrm.em.execute(
       "update issue set triage_snoozed_until = now() - interval '1 second' where id = ?",
@@ -227,7 +234,7 @@ describe('Workspace issue triage (e2e)', () => {
     ).toHaveLength(1);
   });
 
-  it('reuses duplicate links and excludes archived issues even with expanded list flags', async () => {
+  it('marks and unlinks duplicates and excludes archived issues from triage', async () => {
     const owner = await createAuthenticatedUser('Duplicate owner');
     const workspace = await createWorkspace(owner, 'Duplicate review');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
@@ -241,28 +248,30 @@ describe('Workspace issue triage (e2e)', () => {
         ...scope,
         variables: { id, input: { action: 'DUPLICATE', relatedIssueId } },
       });
-    // A failed decision must leave no duplicate link that blocks a retry.
-    await ctx.migrationOrm.em.execute(
-      "update issue_status set archived_at = now() where workspace_id = ? and type in ('CANCELED', 'DUPLICATE')",
-      [workspace.id],
-    );
-    const unavailable = await markDuplicate();
-    expect(unavailable.body.errors?.[0]?.extensions.code).toBe('CONFLICT');
-    await ctx.migrationOrm.em.execute(
-      "update issue_status set archived_at = null where workspace_id = ? and type = 'CANCELED'",
-      [workspace.id],
-    );
     const marked = await markDuplicate();
     expectNoGraphQLErrors(marked);
-    expect(marked.body.data.issueTriage.status.type).toBe('CANCELED');
+    expect(marked.body.data.issueTriage.status.type).toBe('DUPLICATE');
     const linked = await gql(
-      'query ($id: ID!) { issue(id: $id) { relations(first: 1) { edges { node { type relatedIssue { id } } } } } }',
+      'query ($id: ID!) { issue(id: $id) { relations(first: 1) { edges { node { id type relatedIssue { id } } } } } }',
       { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(linked);
-    expect(linked.body.data.issue.relations.edges[0].node).toEqual({
+    const relation: { id: string } =
+      linked.body.data.issue.relations.edges[0].node;
+    expect(relation).toMatchObject({
       type: 'DUPLICATE',
       relatedIssue: { id: relatedIssueId },
+    });
+    expectNoGraphQLErrors(
+      await gql(`mutation{issueRelationDelete(id:"${relation.id}")}`, scope),
+    );
+    const undone = await gql(
+      `{issue(id:"${id}"){status{type} canceledAt}}`,
+      scope,
+    );
+    expect(undone.body.data.issue).toEqual({
+      status: { type: 'BACKLOG' },
+      canceledAt: null,
     });
     expectNoGraphQLErrors(
       await gql('mutation ($id: ID!) { issueArchive(id: $id) { id } }', {

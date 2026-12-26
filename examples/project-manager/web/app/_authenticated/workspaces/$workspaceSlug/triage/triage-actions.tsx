@@ -54,20 +54,25 @@ export function TriageActions({
 
   if (mode === "duplicate") {
     return (
-      <IssueRelationForm
-        issueId={issueId}
-        relation={null}
-        onDuplicate={async (relatedIssueId) => {
-          await issueTriage({
-            variables: {
-              id: issueId,
-              input: { action: "DUPLICATE", relatedIssueId },
-            },
-          });
-        }}
-        onSaved={refresh}
-        onCancel={() => setMode(null)}
-      />
+      <div className="space-y-2">
+        <p className="text-muted-foreground text-sm">
+          {t("triage.transfer_attachments")}
+        </p>
+        <IssueRelationForm
+          issueId={issueId}
+          relation={null}
+          onDuplicate={async (relatedIssueId) => {
+            await issueTriage({
+              variables: {
+                id: issueId,
+                input: { action: "DUPLICATE", relatedIssueId },
+              },
+            });
+          }}
+          onSaved={refresh}
+          onCancel={() => setMode(null)}
+        />
+      </div>
     );
   }
 

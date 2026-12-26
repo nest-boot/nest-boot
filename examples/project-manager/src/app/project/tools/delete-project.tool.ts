@@ -13,7 +13,7 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @MastraAuthorize('delete', Project)
 @Injectable()
 export class DeleteProjectTool extends BaseTool({
-  description: 'Move a project to the trash by ID.',
+  description: 'Move a project to trash and archive its active issues.',
   inputSchema,
   outputSchema: z.object({ id: uuidIdSchema }),
 }) {

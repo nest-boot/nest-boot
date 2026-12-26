@@ -79,21 +79,17 @@ function IssueStatusesPage() {
   const ability = useAbility();
   const workspace = useSelectedWorkspaceContext();
 
+  if (!ability.can("read", "IssueStatus"))
+    return (
+      <Page title={t("status_settings.title")}>
+        <p>{t("status_settings.read_denied")}</p>
+      </Page>
+    );
   return (
-    <Page title={t("status_settings.title")}>
-      <PageLayout>
-        <PageLayoutSection>
-          {ability.can("read", "IssueStatus") ? (
-            <WorkspaceIssueStatusSettings
-              key={workspace.id}
-              canEdit={ability.can("write", "IssueStatus")}
-            />
-          ) : (
-            <p>{t("status_settings.read_denied")}</p>
-          )}
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
+    <WorkspaceIssueStatusSettings
+      key={workspace.id}
+      canEdit={ability.can("write", "IssueStatus")}
+    />
   );
 }
 
@@ -148,206 +144,235 @@ function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
   }
 
   return (
-    <div className="max-w-3xl space-y-4">
-      {loading && <p role="status">{t("loading")}</p>}
-      {error && <p role="alert">{t("status_settings.load_failed")}</p>}
-      {reorderFailed && <p role="alert">{t("status_settings.save_failed")}</p>}
-      {canEdit && data && editing === undefined && (
-        <Button
-          disabled={statuses.length >= 50}
-          onClick={() => setEditing(null)}
-        >
-          {t("status_settings.new_status")}
-        </Button>
-      )}
-      {canEdit && editing !== undefined && (
-        <form
-          key={editing ?? "new"}
-          className="rounded-md border p-4"
-          onSubmit={(event) =>
-            void submit(event, async (values) => {
-              const input = {
-                name: formValue(values, "name"),
-                color: formValue(values, "color"),
-                description: formValue(values, "description").trim() || null,
-              };
-              if (editedStatus)
-                await issueStatusUpdate({
-                  variables: { id: editedStatus.id, input },
-                });
-              else
-                await issueStatusCreate({
-                  variables: { input: { ...input, type: category } },
-                });
-              setEditing(undefined);
-              await refetch();
-            })
-          }
-        >
-          <FieldSet disabled={pending}>
-            <Input
-              name="name"
-              label={t("status_settings.name")}
-              defaultValue={editedStatus?.name}
-              maxLength={120}
-              required
-            />
-            <Input
-              name="color"
-              label={t("status_settings.color")}
-              type="color"
-              className="w-24"
-              defaultValue={editedStatus?.color ?? "#64748b"}
-            />
-            <Textarea
-              name="description"
-              label={t("status_settings.description")}
-              defaultValue={editedStatus?.description ?? ""}
-              maxLength={5000}
-            />
-            {!editedStatus && (
-              <Select<IssueStatusType>
-                label={t("status_settings.category")}
-                items={categories}
-                value={category}
-                onValueChange={(value) => {
-                  if (value) setCategory(value);
-                }}
-              />
+    <Page
+      title={t("status_settings.title")}
+      primaryAction={
+        canEdit && data && editing === undefined
+          ? {
+              label: t("status_settings.new_status"),
+              disabled: statuses.length >= 50,
+              onAction: () => setEditing(null),
+            }
+          : undefined
+      }
+    >
+      <PageLayout>
+        <PageLayoutSection>
+          <div className="max-w-3xl space-y-4">
+            {loading && <p role="status">{t("loading")}</p>}
+            {error && <p role="alert">{t("status_settings.load_failed")}</p>}
+            {reorderFailed && (
+              <p role="alert">{t("status_settings.save_failed")}</p>
             )}
-            {failed && <p role="alert">{t("status_settings.save_failed")}</p>}
-            <div className="flex gap-2">
-              <Button type="submit">{t("common:action.save")}</Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditing(undefined)}
+            {canEdit && editing !== undefined && (
+              <form
+                key={editing ?? "new"}
+                className="rounded-md border p-4"
+                onSubmit={(event) =>
+                  void submit(event, async (values) => {
+                    const input = {
+                      name: formValue(values, "name"),
+                      color: formValue(values, "color"),
+                      description:
+                        formValue(values, "description").trim() || null,
+                    };
+                    if (editedStatus)
+                      await issueStatusUpdate({
+                        variables: { id: editedStatus.id, input },
+                      });
+                    else
+                      await issueStatusCreate({
+                        variables: { input: { ...input, type: category } },
+                      });
+                    setEditing(undefined);
+                    await refetch();
+                  })
+                }
               >
-                {t("common:action.cancel")}
-              </Button>
-            </div>
-          </FieldSet>
-        </form>
-      )}
-      {data &&
-        categories.map(({ value: type, label }) => {
-          const group = statuses.filter((status) => status.type === type);
-          if (group.length === 0) return null;
-          return (
-            <section key={type} className="space-y-2" aria-label={label}>
-              <h2 className="font-medium">{label}</h2>
-              <ul className="divide-y rounded-md border">
-                {group.map((status, index) => (
-                  <li
-                    key={status.id}
-                    className="flex flex-wrap items-center justify-between gap-2 p-2"
-                    onDragOver={(event) => {
-                      if (
-                        !moving &&
-                        dragging?.type === type &&
-                        dragging.id !== status.id
-                      ) {
-                        event.preventDefault();
-                        event.dataTransfer.dropEffect = "move";
-                      }
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (
-                        moving ||
-                        dragging?.type !== type ||
-                        dragging.id === status.id
-                      )
-                        return;
-                      const row = event.currentTarget.getBoundingClientRect();
-                      const before = event.clientY < row.top + row.height / 2;
-                      void move(
-                        dragging.id,
-                        before
-                          ? { beforeId: status.id }
-                          : { afterId: status.id },
-                      );
-                      setDragging(undefined);
-                    }}
-                  >
-                    <div className="min-w-0 space-y-1 px-2">
-                      <span className="flex items-center gap-2">
-                        {canEdit && group.length > 1 && (
-                          <span
-                            draggable={!moving && !pending}
-                            className="cursor-grab active:cursor-grabbing"
-                            title={t("status_settings.drag_to_reorder")}
-                            onDragStart={(event) => {
-                              event.dataTransfer.effectAllowed = "move";
-                              event.dataTransfer.setData(
-                                "text/plain",
-                                status.id,
-                              );
-                              setDragging({ id: status.id, type });
-                            }}
-                            onDragEnd={() => setDragging(undefined)}
-                          >
-                            <GripVertical
-                              className="text-muted-foreground size-4"
-                              aria-hidden
-                            />
-                          </span>
-                        )}
-                        <svg aria-hidden className="size-3" viewBox="0 0 8 8">
-                          <circle cx="4" cy="4" r="4" fill={status.color} />
-                        </svg>
-                        {status.name}
-                      </span>
-                      {status.description && (
-                        <p className="text-muted-foreground text-sm wrap-anywhere">
-                          {status.description}
-                        </p>
+                <FieldSet disabled={pending}>
+                  <Input
+                    name="name"
+                    label={t("status_settings.name")}
+                    defaultValue={editedStatus?.name}
+                    maxLength={120}
+                    required
+                  />
+                  <Input
+                    name="color"
+                    label={t("status_settings.color")}
+                    type="color"
+                    className="w-24"
+                    defaultValue={editedStatus?.color ?? "#64748b"}
+                  />
+                  <Textarea
+                    name="description"
+                    label={t("status_settings.description")}
+                    defaultValue={editedStatus?.description ?? ""}
+                    maxLength={5000}
+                  />
+                  {!editedStatus && (
+                    <Select<IssueStatusType>
+                      label={t("status_settings.category")}
+                      items={categories.filter(
+                        ({ value }) => value !== IssueStatusType.DUPLICATE,
                       )}
-                    </div>
-                    {canEdit && (
-                      <div className="flex flex-wrap gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={moving || pending}
-                          onClick={() => setEditing(status.id)}
+                      value={category}
+                      onValueChange={(value) => {
+                        if (value) setCategory(value);
+                      }}
+                    />
+                  )}
+                  {failed && (
+                    <p role="alert">{t("status_settings.save_failed")}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button type="submit">{t("common:action.save")}</Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setEditing(undefined)}
+                    >
+                      {t("common:action.cancel")}
+                    </Button>
+                  </div>
+                </FieldSet>
+              </form>
+            )}
+            {data &&
+              categories.map(({ value: type, label }) => {
+                const group = statuses.filter((status) => status.type === type);
+                if (group.length === 0) return null;
+                return (
+                  <section key={type} className="space-y-2" aria-label={label}>
+                    <h2 className="font-medium">{label}</h2>
+                    <ul className="divide-y rounded-md border">
+                      {group.map((status, index) => (
+                        <li
+                          key={status.id}
+                          className="flex flex-wrap items-center justify-between gap-2 p-2"
+                          onDragOver={(event) => {
+                            if (
+                              !moving &&
+                              dragging?.type === type &&
+                              dragging.id !== status.id
+                            ) {
+                              event.preventDefault();
+                              event.dataTransfer.dropEffect = "move";
+                            }
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault();
+                            if (
+                              moving ||
+                              dragging?.type !== type ||
+                              dragging.id === status.id
+                            )
+                              return;
+                            const row =
+                              event.currentTarget.getBoundingClientRect();
+                            const before =
+                              event.clientY < row.top + row.height / 2;
+                            void move(
+                              dragging.id,
+                              before
+                                ? { beforeId: status.id }
+                                : { afterId: status.id },
+                            );
+                            setDragging(undefined);
+                          }}
                         >
-                          {t("common:action.edit")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={index === 0 || moving || pending}
-                          onClick={() =>
-                            void move(status.id, {
-                              beforeId: group[index - 1].id,
-                            })
-                          }
-                        >
-                          {t("status_settings.move_up")}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={
-                            index === group.length - 1 || moving || pending
-                          }
-                          onClick={() =>
-                            void move(status.id, {
-                              afterId: group[index + 1].id,
-                            })
-                          }
-                        >
-                          {t("status_settings.move_down")}
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-    </div>
+                          <div className="min-w-0 space-y-1 px-2">
+                            <span className="flex items-center gap-2">
+                              {canEdit && group.length > 1 && (
+                                <span
+                                  draggable={!moving && !pending}
+                                  className="cursor-grab active:cursor-grabbing"
+                                  title={t("status_settings.drag_to_reorder")}
+                                  onDragStart={(event) => {
+                                    event.dataTransfer.effectAllowed = "move";
+                                    event.dataTransfer.setData(
+                                      "text/plain",
+                                      status.id,
+                                    );
+                                    setDragging({ id: status.id, type });
+                                  }}
+                                  onDragEnd={() => setDragging(undefined)}
+                                >
+                                  <GripVertical
+                                    className="text-muted-foreground size-4"
+                                    aria-hidden
+                                  />
+                                </span>
+                              )}
+                              <svg
+                                aria-hidden
+                                className="size-3"
+                                viewBox="0 0 8 8"
+                              >
+                                <circle
+                                  cx="4"
+                                  cy="4"
+                                  r="4"
+                                  fill={status.color}
+                                />
+                              </svg>
+                              {status.name}
+                            </span>
+                            {status.description && (
+                              <p className="text-muted-foreground text-sm wrap-anywhere">
+                                {status.description}
+                              </p>
+                            )}
+                          </div>
+                          {canEdit && (
+                            <div className="flex flex-wrap gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={moving || pending}
+                                onClick={() => setEditing(status.id)}
+                              >
+                                {t("common:action.edit")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={index === 0 || moving || pending}
+                                onClick={() =>
+                                  void move(status.id, {
+                                    beforeId: group[index - 1].id,
+                                  })
+                                }
+                              >
+                                {t("status_settings.move_up")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={
+                                  index === group.length - 1 ||
+                                  moving ||
+                                  pending
+                                }
+                                onClick={() =>
+                                  void move(status.id, {
+                                    afterId: group[index + 1].id,
+                                  })
+                                }
+                              >
+                                {t("status_settings.move_down")}
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+          </div>
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
   );
 }

@@ -7,7 +7,7 @@
   "create_failed": "创建项目失败。请检查项目名称后重试。",
   "create_project": "创建项目",
   "delete_project": "删除项目",
-  "delete_project_description": "你可以在 30 天内恢复项目。关联的问题仍会保留在工作区。",
+  "delete_project_description": "删除项目会归档其中的任务。30 天内恢复项目时，之前单独归档的任务也会恢复，但父任务仍在归档或回收站中的除外。",
   "delete_project_title": "删除 {{name}}？",
   "deleted_projects": "最近删除的项目",
   "description": "描述",
@@ -29,7 +29,6 @@
   "project_in_trash": "此项目在回收站中。",
   "read_denied": "你没有访问项目的权限。",
   "restore_project": "恢复项目",
-  "search_action": "搜索",
   "search_projects": "搜索项目",
   "title": "项目",
   "edit_project": "编辑项目",
@@ -39,8 +38,6 @@
   "archive_project": "归档项目",
   "project_archived": "此项目已归档。",
   "status": "状态",
-  "filter_by_status": "按状态筛选",
-  "all_statuses": "全部状态",
   "default_status": "默认待规划状态",
   "status_backlog": "待规划",
   "status_planned": "已规划",
@@ -67,8 +64,7 @@
   },
   "label_settings": {
     "title": "项目标签",
-    "delete_description": "使用此标签的项目也会移除该标签。",
-    "filter": "按项目标签筛选"
+    "delete_description": "使用此标签的项目也会移除该标签。"
   },
   "leader": "项目负责人",
   "no_leader": "未指定",
@@ -78,5 +74,7 @@
   "more_workspace_members": "加载更多工作区成员",
   "members_failed": "无法加载成员。",
   "load_before_edit": "请先在上方加载全部项目成员，再编辑成员。",
-  "leader_help": "负责人自动加入项目。更换负责人后，原负责人仍是项目成员。"
+  "leader_help": "负责人自动加入项目。更换负责人后，原负责人仍是项目成员。",
+  "open_issues": "请先处理所有未完成的任务，再归档项目。",
+  "date_order": "开始日期不能晚于目标日期。"
 }

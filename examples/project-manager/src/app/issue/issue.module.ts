@@ -11,6 +11,7 @@ import { Module } from '@nestjs/common';
 
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
+import { IssueLifecycleModule } from '@/app/issue-lifecycle/issue-lifecycle.module.js';
 import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 
@@ -18,6 +19,7 @@ import { IssueConnection } from './dtos/issue.connection.js';
 import { Issue } from './entities/issue.entity.js';
 import { IssueDescriptionFile } from './entities/issue-description-file.entity.js';
 import { IssueHistory } from './entities/issue-history.entity.js';
+import { IssueEstimationType } from './enums/issue-estimation-type.enum.js';
 import { IssueRelationType } from './enums/issue-relation-type.enum.js';
 import { IssueTriageAction } from './enums/issue-triage-action.enum.js';
 import { IssueTriageView } from './enums/issue-triage-view.enum.js';
@@ -25,19 +27,26 @@ import { CycleRepository } from './repositories/cycle.repository.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from './repositories/issue-sequence.repository.js';
+import { WorkspaceSettingsRepository } from './repositories/workspace-settings.repository.js';
 import { CycleResolver } from './resolvers/cycle.resolver.js';
+import { CycleReportResolver } from './resolvers/cycle-report.resolver.js';
 import { IssueResolver } from './resolvers/issue.resolver.js';
 import { IssueHistoryResolver } from './resolvers/issue-history.resolver.js';
 import { IssueRelationResolver } from './resolvers/issue-relation.resolver.js';
 import { IssueStatusIssuesResolver } from './resolvers/issue-status-issues.resolver.js';
 import { IssueTriageResolver } from './resolvers/issue-triage.resolver.js';
 import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
+import { WorkspaceSettingsResolver } from './resolvers/workspace-settings.resolver.js';
 import { CycleScheduler } from './schedulers/cycle.scheduler.js';
 import { IssueRetentionScheduler } from './schedulers/issue-retention.scheduler.js';
 import { CycleService } from './services/cycle.service.js';
+import { CycleManagementService } from './services/cycle-management.service.js';
+import { CycleReportService } from './services/cycle-report.service.js';
+import { CycleScheduleService } from './services/cycle-schedule.service.js';
+import { DuplicateEffectsService } from './services/duplicate-effects.service.js';
 import { IssueService } from './services/issue.service.js';
+import { IssueEstimationService } from './services/issue-estimation.service.js';
 import { IssueHistoryService } from './services/issue-history.service.js';
-import { IssueLifecycleService } from './services/issue-lifecycle.service.js';
 import { IssueOrderService } from './services/issue-order.service.js';
 import { IssueRelationService } from './services/issue-relation.service.js';
 import { IssueTriageService } from './services/issue-triage.service.js';
@@ -80,7 +89,12 @@ const tools = [
 @Module({
   imports: [
     GraphQLModule.forFeature({
-      enums: [IssueRelationType, IssueTriageAction, IssueTriageView],
+      enums: [
+        IssueEstimationType,
+        IssueRelationType,
+        IssueTriageAction,
+        IssueTriageView,
+      ],
     }),
     DatabaseModule,
     GraphQLConnectionModule,
@@ -92,22 +106,30 @@ const tools = [
     IssueLabelModule,
     FileMarkdownModule,
     ProjectModule,
+    IssueLifecycleModule,
     ScheduleModule,
     IssueStatusModule,
   ],
   providers: [
-    CycleRepository,
     CycleResolver,
+    CycleReportResolver,
+    CycleReportService,
+    CycleManagementService,
+    WorkspaceSettingsResolver,
     CycleScheduler,
     CycleService,
+    CycleScheduleService,
     IssueRepository,
-    IssueRelationRepository,
     IssueSequenceRepository,
+    CycleRepository,
+    WorkspaceSettingsRepository,
+    IssueRelationRepository,
+    IssueEstimationService,
     IssueService,
     IssueHistoryService,
-    IssueLifecycleService,
     IssueOrderService,
     IssueRelationService,
+    DuplicateEffectsService,
     IssueResolver,
     IssueTriageResolver,
     IssueTriageService,
@@ -118,12 +140,6 @@ const tools = [
     IssueRetentionScheduler,
     ...tools,
   ],
-  exports: [
-    IssueService,
-    IssueLifecycleService,
-    IssueOrderService,
-    IssueRelationService,
-    ...tools,
-  ],
+  exports: [IssueService, IssueOrderService, IssueRelationService, ...tools],
 })
 export class IssueModule {}

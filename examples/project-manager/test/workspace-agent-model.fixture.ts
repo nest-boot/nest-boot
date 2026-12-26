@@ -24,6 +24,7 @@ const toolCallSchema = z.object({
   name: z.string(),
   arguments: z.record(z.string(), z.unknown()),
 });
+export type ScriptCall = z.infer<typeof toolCallSchema>;
 const scriptedScenario = z.object({
   scriptId: z.string(),
   calls: z.array(toolCallSchema),

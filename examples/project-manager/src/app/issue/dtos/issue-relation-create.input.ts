@@ -7,7 +7,7 @@ import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 
 @InputType({
   description:
-    'The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled issue status.',
+    'The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue to the reserved Duplicate status.',
 })
 export class IssueRelationCreateInput {
   @Field(() => ID, {

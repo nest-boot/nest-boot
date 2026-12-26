@@ -181,6 +181,9 @@ storage prefix, including any configured storage root.
 
 ## Project members
 
+When both project dates are present, the start date must be on or before
+the target date. Updating one date validates it against the other saved date.
+
 Both `projectCreate` and `projectUpdate` accept `leaderId` and `memberIdsToAdd`.
 Use `memberIdsToRemove` on update. Each list accepts up to 100 workspace member IDs.
 Only active users in the current workspace can join. Selecting a leader adds
@@ -457,21 +460,167 @@ Both history types implement `HasCustomFields`. Use `customField(key:)` or `cust
 
 On creation, `changedFields` lists all tracked properties. On update, it lists only tracked properties in the current MikroORM change set. Each snapshot still contains the full persisted state of the tracked properties. Label assignments and direct SQL updates do not produce snapshots. Moving an issue or project to the trash preserves its history. Permanent deletion removes its snapshots. The API offers no separate snapshot update or delete mutation.
 
+## Issue estimates
+
+In **Workspace settings → Issue estimates**, choose a scale with `cycle:write`.
+Estimates work independently of the cycle schedule. Query
+`currentWorkspace { settings { issueEstimationType issueEstimationScale issueEstimationAllowZero issueEstimationExtended defaultIssueEstimate } }`
+with `cycle:read`. The numeric choices come from `issueEstimationScale`.
+
+| `issueEstimationType` | Standard choices            | Extra choices with `issueEstimationExtended` |
+| --------------------- | --------------------------- | -------------------------------------------- |
+| `NOT_USED` (default)  | Hidden, cycles count issues | —                                            |
+| `LINEAR`              | 1, 2, 3, 4, 5               | 6, 7                                         |
+| `FIBONACCI`           | 1, 2, 3, 5, 8               | 13, 21                                       |
+| `EXPONENTIAL`         | 1, 2, 4, 8, 16              | 32, 64                                       |
+| `T_SHIRT`             | XS, S, M, L, XL             | XXL, XXXL                                    |
+
+T-shirt sizes use Fibonacci values. Send integers from 0 through 64 in
+`issueCreate` and `issueUpdate`. The server picks the nearest available level,
+rounding ties up. Disabled estimation preserves the supplied integer. Changing
+the scale leaves stored values untouched until the next `issueUpdate`. Even
+a title-only edit rounds an existing estimate to the current scale. An old
+zero becomes the lowest available level if zero is now disabled. Send
+`null` to clear the estimate. The optional `issueEstimationAllowZero`
+setting permits explicit zero, which never adds points. `defaultIssueEstimate`
+controls whether unestimated issues add one point (default) or zero.
+
 ## Workspace cycles
+
+See the [cycle decision tables](CYCLES.md) for Linear observations, scheduling rules and deliberate differences.
 
 Open **Cycles** as an owner or admin and choose the first day and duration
 (1–8 weeks). Each workspace can enable one repeating schedule with
 `cyclesEnable(input: { startDate, durationWeeks })`. Pick today or a day in
-the next 365 days, using the workspace time zone. Enabling cycles creates
-the first period and the next three. The schedule is fixed once enabled.
+the next 365 days, using the workspace time zone. The default schedule keeps
+two future periods. A first period starting after today counts toward that
+total. Its start date determines
+the weekday used for subsequent periods. Choose **Set up by weekday** to
+configure breaks, the number of upcoming cycles, and assignment rules
+before creating the first period. Open **Cycle settings** on the Cycles page
+to change these options or disable and re-enable cycles. Members with only
+`cycle:read` can inspect the settings. The issue editor previews automatic
+assignments as you change the status.
 
-Use `cycles(first: 20)` to list the latest periods. Each cycle has a
+Read `currentWorkspace { settings { cyclesEnabled cycleDuration cycleStartDay
+cycleCooldownTime upcomingCycleCount } }` with `cycle:read`. A workspace
+without saved settings returns defaults without creating a database row.
+Use `workspaceSettingsUpdate` with `cycle:write` to change individual values.
+
+```graphql
+mutation {
+  workspaceSettingsUpdate(
+    input: {
+      cyclesEnabled: true
+      cycleDuration: 2
+      cycleStartDay: 1
+      cycleCooldownTime: 0
+      upcomingCycleCount: 2
+    }
+  ) {
+    settings {
+      cyclesEnabled
+      cycleDuration
+      cycleStartDay
+      cycleCooldownTime
+      upcomingCycleCount
+    }
+  }
+}
+```
+
+These are the defaults except that scheduling starts disabled. On first
+enablement through settings, the first cycle starts on the selected weekday
+(0 Sunday through 6 Saturday) strictly after today. Selecting today's weekday
+starts the first cycle in seven days. Use **Start cycle today** to begin earlier. New cycles start on that
+weekday after a break of 0–3 full weeks. Choose 1, 2, 3, 4, 6, 8, 10, 12 or 15
+upcoming cycles. Reducing the count removes trailing cycles up to the last
+one with assigned issues. Changing the duration or break recalculates the
+active end date and future dates in place. A weekday-only change leaves
+existing dates intact. Disabling cycles closes the current
+period immediately and removes future periods. Their issues become unscheduled.
+Past cycles and their assignments stay available. Re-enabling continues the
+numbering after the last retained cycle. A weekday restart also skips today. To resume immediately, pass today's date explicitly to
+`cyclesEnable`. The new cycle starts at the previous closing instant.
+
+### Manage a cycle
+
+Select a cycle and open **Cycle actions** with `cycle:write`. Moving or
+detaching existing issues also requires permission to update those issues.
+The issue’s project is independent of its cycle and stays unchanged.
+
+- **Edit cycle** uses `cycleUpdate(id, input)`. Set or clear `name` and
+  `description` on any cycle. Numbered names such as **Release 009** or
+  **Sprint-01** continue on later unnamed cycles and names in the same
+  series. Other names are skipped without consuming a number. Renaming preserves
+  `Cycle.number`. Upcoming cycles accept both dates. An active cycle
+  accepts a new `endDate` from today onward. An upcoming cycle can
+  start today or later. Its new start must be at least two calendar days
+  after the previous start. Extending its end can shorten the next cycle to
+  one day. Shortening a cycle leaves a gap. The original scheduled
+  `durationWeeks` stays intact. Use the dates for the actual interval.
+- **Shift cycles** uses `cycleShiftAll(input: { id, daysToShift })`. Move an
+  upcoming cycle and every subsequent one by up to 365 calendar days in
+  either direction. The first shifted cycle must start today or later
+  and after the previous cycle ends. The weekly start day follows the shift.
+- **Archive cycle** uses `cycleArchive(id)`. It unschedules the issues,
+  preserves their statuses and removes the cycle from the default list.
+  Archiving leaves a gap. Starting a cycle early consumes a future slot.
+  Saving unrelated settings leaves the schedule unchanged.
+  Changing the upcoming count rebuilds the schedule,
+  including when all periods were archived.
+  The hourly worker replenishes future periods at a scheduled start or
+  when the last remaining period ends. New numbers skip archived cycles.
+  Use `cycles(includeArchived: true)` to include archived periods.
+- **End cycle today** uses `cycleEndToday(id)`. Work stays in this cycle
+  through the end of the workspace day. The next start date stays fixed.
+- **Start cycle today** uses `cycleStartToday(id)` for the next cycle only.
+  It closes the active cycle or ends the break immediately, moves unfinished
+  work forward, and keeps the newly started cycle’s original end date.
+  It is unavailable if a cycle already started on the same workspace day.
+
+Query `isActive`, `isFuture`, `isPast`, `isNext` and `isPrevious` on
+`Cycle` for workspace-local status across pages.
+
+Read `currentWorkspace { activeCycle { id } cycles(first: 20) { edges { node { id } } } }`
+with `cycle:read`. The active cycle is null before the first period, during
+cooldown and while scheduling is disabled. The root `cycles(first: 20)` query
+remains available. Each cycle has a
 workspace-local `number`, inclusive calendar dates `startDate` and `endDate`,
-and absolute boundaries `startsAt` (inclusive) and `endsAt` (exclusive) in the
-current workspace time zone. Select a period on the **Cycles** page to see
-its assigned issues and completed count.
+and absolute boundaries `startsAt` (inclusive) and `endsAt` (exclusive) based on the
+workspace time zone. Recorded start and close times stay fixed. Select a period on the **Cycles** page to see
+its assigned issues and completed count. Query `cycle(id)` for one period.
+
+Progress counts completed work in full and started work at 25%. It uses
+issue counts when estimation is disabled or total points are zero. With
+estimates enabled, unestimated work counts for `defaultIssueEstimate`
+points. Progress stays at 99.9% when all points are complete but zero-weight
+issues remain open. Canceled, duplicate, archived and trashed issues are excluded. With `issue-history:read`, the graph shows
+daily scope, completed and in-progress points in the workspace time zone.
+The dotted target advances on weekdays. Only the active cycle appends a
+live point to the graph. During cooldown the graph stops at the last
+scheduled day.
+
+Upcoming capacity uses the average completed issues or points from the last
+three closed cycles under the current weighting. Without history,
+the example budgets five units per active user per scheduled week. This is a
+local estimate based on [Linear's member-based fallback](https://linear.app/docs/use-cycles).
+It excludes service accounts and disabled members. The fallback requires
+permission to read workspace members. `capacityBasedOnMembers` identifies
+this estimate so the UI can distinguish it from measured throughput.
+
+Closed reports reconstruct membership and estimates from issue history at
+the exclusive end. Reports use current estimation settings and the current
+workspace time zone for daily buckets. Permanent deletion removes an issue
+from this history. Switch between **Assigned issues** and **Unfinished at close**
+to compare current membership with the original outstanding work.
+`Cycle.uncompletedIssuesUponClose` returns the current readable records
+for those IDs, so links follow issues even after reassignment.
 
 Choose a current or upcoming cycle when creating or editing an issue.
+Completed and canceled issues can also target past cycles. A cycle-only
+edit can assign an existing issue to a past cycle. New active work aimed
+at a past cycle goes to the current or next cycle when available.
 In GraphQL, pass `cycleId` to `issueCreate` or `issueUpdate`, omit it to
 preserve an assignment, or pass `null` to clear it. Read `Issue.cycle` and
 `IssueHistory.cycleId`. Filter `issues` and `issuesCount` by `cycle_id`,
@@ -480,12 +629,55 @@ Members have `cycle:read` by default. API keys need it to read cycles,
 filter by cycle or change assignments, in addition to the applicable issue
 permissions. Enabling cycles requires `cycle:write`, which includes `cycle:read`.
 
+### Automatic assignment
+
+Set the following flags through `workspaceSettingsUpdate`. They apply
+while scheduling is enabled. The API applies assignment rules within the
+write transaction so the response already includes the resulting cycle.
+
+| Flag                            | Default | Behavior                                                                        |
+| ------------------------------- | ------- | ------------------------------------------------------------------------------- |
+| `cycleIssueAutoAssignStarted`   | On      | Assign unscheduled work on entry to Started. Preserve future plans.             |
+| `cycleIssueAutoAssignCompleted` | On      | Bring work completed early into the active cycle, including future assignments. |
+| `cycleLockToActive`             | Off     | Assign Unstarted and Started issues to the current or next cycle.               |
+
+The Started and Completed rules apply only when a cycle is active.
+Before kickoff and during breaks they preserve the existing assignment,
+including an empty one. The active requirement can schedule work in the
+next cycle. With no available cycle, work remains unscheduled.
+
+Status rules run when creating an issue or changing its status category.
+Submitting the same category preserves manual choices, including an explicit
+clear. Submitting Backlog with a cycle ID clears the assignment. Assigning a
+cycle to a Backlog issue without sending a status moves it to Unstarted.
+Changing the status back before saving preserves the original cycle or the
+user's explicit selection.
+Reopening a finished issue from a past cycle moves it to the current or
+next cycle when scheduling is enabled. Restoring an archived active issue
+keeps its existing assignment. The active requirement can place restored
+unscheduled work into the current or next cycle.
+
+Enabling the active requirement turns off the Started rule. Omit
+`cycleIssueAutoAssignStarted` while the requirement is enabled. A cycle-only
+update can still clear an assignment. Editing the title or estimate preserves
+that choice. The issue editor sends the status only when it changes. Enabling the rule alone leaves existing
+work unchanged. The settings dialog offers three choices for unscheduled
+active issues. Omit `moveUnscheduledToBacklog` to keep them unchanged, pass
+`false` to schedule them in the current or next cycle, or pass `true` to
+move them to Backlog. This choice applies once when enabling the rule. Changing existing issues requires permission to update them.
+Archived and trashed issues are excluded from this bulk action.
+
 Run the [schedule worker](#archive-and-trash) alongside the server.
-Every hour it closes expired cycles, schedules replacements and moves open,
-unarchived issues outside the trash to the current cycle. Completed, canceled
-and duplicate issues stay in their original cycle. The worker catches up
-after downtime in one transaction per workspace. Each reassignment creates
-a history snapshot with a null actor.
+The hourly job waits until the next cycle starts before rolling unfinished
+work forward. During cooldown, work stays on the ended cycle. Issues in
+Backlog or Triage at the end of a break stay there, as do completed,
+canceled and duplicate issues. Archived and trashed work is skipped.
+Disabling scheduling closes the current period and removes future plans.
+The next actual start transfers eligible work since the preceding start
+once, including after downtime or repeated restarts. A same-day restart
+begins no earlier than the previous close. The worker processes each
+workspace in one transaction. The recorded start prevents repeat transfers.
+Each automatic rollover creates a history snapshot with a null actor.
 
 ## Archive and trash
 
@@ -494,9 +686,23 @@ and allows recovery for 30 days. `issueUnarchive(id)` restores archived issues
 and issues still within the recovery period. Pass `permanentlyDelete: true`
 with `issue:manage` to delete an issue immediately.
 
-`projectDelete(id)` allows recovery for 30 days. `projectUnarchive(id)`
-restores the project and its associations. Cleanup removes project links from
-issues and preserves the issues.
+Archiving or trashing a parent also affects its descendants, including those
+in other projects. Restoring the parent also restores independently archived
+descendants unless their project is archived or in trash. A separate deletion
+is preserved. Permanent deletion of a parent
+detaches direct children without permanently deleting them.
+
+`projectArchive(id)` requires every visible issue to be Completed, Canceled,
+or Duplicate. Triage, Backlog, Unstarted, and Started issues block archiving.
+`projectDelete(id)` also accepts open work. Both operations archive active
+issues in the project. Only the project moves to trash on deletion.
+`projectUnarchive(id)` restores archived issues, including those archived
+independently, unless a parent remains archived or trashed. Project recovery
+lasts 30 days.
+Cleanup removes project links and preserves the issues.
+
+Cascades check permissions on each affected issue and run in one transaction.
+A denied change rolls back the whole operation.
 
 `Issue.archivedBy` and `Issue.trashedBy` identify the workspace members
 who archived or trashed the issue. Projects also expose `trashedBy`.
@@ -525,9 +731,10 @@ During the recovery period, the ordinary lists omitted all three deleted
 resources. The same lists with `includeArchived: true` returned them without
 an ID filter, and their single-resource queries also returned them. This
 observed behavior differed from the published schema description, which says
-that `includeArchived` excludes deleted resources. Linear's `IssueFilter` and
-`ProjectFilter` rejected filtering on `trashed`; third-party clients can select
-that field and filter the returned records locally.
+that `includeArchived` excludes deleted resources. A follow-up check on 2026-12-25 confirmed that
+`issues(includeArchived: true, filter: { trashed: { eq: true } })` works.
+`ProjectFilter` still rejects `trashed`. The `projects` query exposes
+`includeArchived` and `includeTrashed` as list arguments.
 [Public schema](https://github.com/linear/linear/blob/2ca00918e3ae699a0aa1a6b07330b433397cd201/packages/sdk/src/schema.graphql#L34313-L34336)
 
 Linear's web client uses `POST /sync/archived_models` with
@@ -541,7 +748,7 @@ uses the internal `ArchivedTeamsQuery` and selects `archivedTeams`.
 
 Lists return active records by default. Both the workspace `issues` query
 and `Project.issues` accept `includeArchived` and `includeTrashed`, each
-defaulting to `false`. `projects` accepts `includeTrashed`.
+defaulting to `false`. `projects` accepts both arguments as well.
 An issue with both timestamps set is treated as deleted.
 
 The trash view supplies `includeTrashed: true` and passes
@@ -611,7 +818,15 @@ Each created workspace receives its default issue statuses in the workspace
 creation transaction. Issue creation increments the workspace's `IssueSequence`
 row in the same transaction as the insert. The displayed number starts at
 `#1`, is unique per workspace, and remains allocated after deletion.
-`Issue.estimate` accepts an optional integer effort value from `1` to `100`.
+See [Issue estimates](#issue-estimates) for scale and rounding rules.
+Completing work without a recorded start leaves `startedAt` null.
+
+Every workspace includes the reserved Duplicate status. Removing a duplicate
+link returns a Duplicate issue to Backlog, clears cancellation and preserves
+the assigned cycle.
+A manual status change takes precedence. Repeated RELATED links resolve to
+the same relation. Reversing BLOCKS changes the direction in place, subject
+to the cycle check.
 Issue and Project priorities are nullable integers. Values `0` through `3`
 mean Urgent, High, Medium, and Low. Omit priority on create to leave it
 unset. On update, omit it to keep the current value or pass `null` to clear it.
@@ -635,9 +850,10 @@ mutation ReportSubmit {
 ```
 
 The first active triage status in workspace order receives the report. If the
-workspace has no active triage status, supply an explicit `statusId` or enable
-triage first. Explicit status choices and the regular issue form keep their
-existing behavior.
+workspace has no active triage status, the first active Backlog status is
+used. Supplying a cycle without a status selects Unstarted even with triage
+enabled. Explicit status choices take precedence. Selecting Backlog when
+creating an issue clears the cycle.
 
 Use `issues(first: 20, triage: READY)` and `issuesCount(triage: READY)` for
 pending reviews. Use `SNOOZED` for deferred reports. Both views exclude
@@ -645,13 +861,13 @@ archived and trashed issues. Open an issue to read the description and comment.
 With `issue:write`, use `issueTriage(id: $id, input: $input)` to act on an
 active triage issue.
 
-| Action      | Effect                                                                                  |
-| ----------- | --------------------------------------------------------------------------------------- |
-| `ACCEPT`    | Move to the first active backlog status, falling back to an unstarted status.           |
-| `DECLINE`   | Move to the first active canceled status.                                               |
-| `DUPLICATE` | Set `relatedIssueId` to link the original and move the report to duplicate or canceled. |
-| `SNOOZE`    | Set `until` to a future date and time to defer review for the whole workspace.          |
-| `UNSNOOZE`  | Return the report to the ready queue immediately.                                       |
+| Action      | Effect                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| `ACCEPT`    | Move to the first active Backlog status.                                                    |
+| `DECLINE`   | Move to the first active canceled status.                                                   |
+| `DUPLICATE` | Link the original with `relatedIssueId` and transfer independent attachments once per file. |
+| `SNOOZE`    | Set `until` to a future date and time to defer review for the whole workspace.              |
+| `UNSNOOZE`  | Return the report to the ready queue immediately.                                           |
 
 The server checks `triageSnoozedUntil` at query time. The inbox refreshes every
 30 seconds. An issue update or a new comment by someone who can edit the issue
@@ -754,31 +970,80 @@ The example enables administration, workspaces and all three API key owners in `
 
 ## TODO
 
-Planned Linear-parity capabilities, ordered by domain dependencies and daily workflow priority. By design, `Workspace` unifies the tenant and delivery-team boundary (no separate `Team` entity):
+The Linear comparison keeps three intentional product decisions.
 
-### P0: Issue filtering, search, and execution model
+- `Workspace` covers both workspace and team responsibilities.
+- Issue and project priorities use `null` for no priority and `0` for urgent.
+- Issue and project comments support three levels. Deeper replies stay at level three.
+
+For each behavior change, add GraphQL regression tests and cover affected user flows in Playwright.
+
+### P0 — Archive, recovery, and duplicate issues
+
+- [x] **Project archive** — Block open work, show the reason in the UI, and archive resolved issues.
+- [x] **Project trash and recovery** — Archive active issues and restore archived issues unless a parent remains inactive.
+- [x] **Sub-issue lifecycle** — Cascade through nested and cross-project descendants in one authorized transaction. Respect inactive projects and independent deletions.
+- [x] **Undo duplicate** — Return duplicate work to Backlog and clear cancellation while retaining the cycle. Cover manual status changes and history.
+
+### P1 — Workflow defaults and edge cases
+
+- [x] **Issue creation** — Default scheduled work to Unstarted and other work to Triage or Backlog. Respect explicit selections.
+- [x] **Status timestamps** — Preserve recorded start times and leave unknown starts empty on completion.
+- [x] **Duplicate status and triage** — Reserve Duplicate for every workspace and transfer independent attachments without duplicating files.
+- [x] **Relation direction** — Reuse symmetric links and reverse blocking edges while rejecting longer cycles.
+- [x] **Estimates** — Apply workspace scales, zero-point rules and unestimated weights to editing and cycle reporting.
+- [x] **Project editing** — Validate date ranges and cover combined leader and membership changes.
+- [x] **Cycle assignment** — Separate the active-work rule from one-time scheduling or moving existing issues to Backlog.
+- [x] **Cycle boundaries** — Cover explicit and weekday restarts, cooldown, daylight saving changes, and worker catch-up.
+- [x] **Comment deletion** — Promote replies to preserve other authors’ comments. Keep three-level threading.
+- [x] **Trash documentation** — Distinguish the two Linear filters from list arguments in the [archive comparison](#linear-reference-for-archive-and-trash).
+
+### Completed issue foundations
 
 - [x] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `status_id`, `status_type`, `assignee_id`, `project_id`, `label_id`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `created_by_id`, `created_at`, and `updated_at`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, `IssueComment`, and `ProjectComment` (plus `#<number>` lookup).
 - [x] **Estimation and status lifecycle timestamps**: Add `estimate` on `Issue` and automatically maintain `startedAt`, `completedAt`, and `canceledAt` when transitioning across `IssueStatus.type` categories.
 - [x] **Sub-issues and issue relations**: Add self-referential `parent` / `children` hierarchy (with cycle detection and decoupled `subIssuePosition` ordering via `subIssueMove`) and typed issue relations (`BLOCKS`, `RELATED`, and `DUPLICATE` linked to `IssueStatusType.DUPLICATE`, exposed via `relations` / `inverseRelations` and supporting create, in-place update, and delete).
 
-### P1: Activity history and collaboration notifications
+### P2 — Activity history and collaboration notifications
 
-- [ ] **Immutable activity timeline (`IssueHistory`)**: Record actor-attributed field transitions (status, assignee, priority, due date, labels, project, parent) to render alongside comments on issue details.
+- [x] **History snapshots** — [Issue and project history](#issue-and-project-history) exposes immutable snapshots and tracked field changes.
+- [ ] **Activity timeline** — Show existing issue and project history alongside comments. Capture label and relation changes, distinguish automated actions, and respect history permissions.
+- [ ] **Comment resolution** — Support resolving and reopening threads on issues and projects.
 - [ ] **Subscribers, `@mention` parsing, and `Inbox` notifications**: Auto-subscribe creators, assignees, commenters, and `@`-mentioned members; add workspace-scoped `Inbox` notifications (unread/read, archive, snooze) with asynchronous email delivery via `@nest-boot/queue` and `@nest-boot/mailer`.
 - [ ] **Reactions** — Add emoji reactions to issue and project comments.
 
-### P2: Project planning, cycles, and documents
+### P2 — Planning, cycles, and workflow management
+
+- [x] **Cycle reporting** — Show progress, scope changes, and unfinished issues at close.
+- [ ] **Status management** — Support archiving issue statuses with a replacement for affected issues. Evaluate a paused project status category.
+- [ ] **Issue relations** — Evaluate a SIMILAR relation alongside existing types.
+- [ ] **Label lifecycle** — Support retiring and restoring labels while preserving historical assignments.
 
 - [ ] **Expanded `Project` planning model**: Add completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
 - [x] **[Workspace cycles](#workspace-cycles)** use recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) and an hourly `@nest-boot/schedule` job to create upcoming cycles and roll over unfinished issues.
 - [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `FileModule.forFeature([DocumentFile])` for tracked file references.
 
-### P3: Saved views, favorites, label groups, and triage
+### P2 — Saved views, favorites and label groups
 
-- [ ] **`CustomView` and `Favorite`**: Persist filter and sort presets as personal or workspace-shared views (following `AgentSkill`'s personal-by-default / `shared: true` RLS model) with sidebar favorites.
-- [x] **Workspace triage** supports inbound API submissions, acceptance, decline, duplicate links and shared snoozing.
+- [x] **Saved view API** — `WorkspaceCustomView` persists personal and shared filter and sort presets.
+- [ ] **Saved view UI** — Create, open, edit, share, and delete views from lists. Add sidebar favorites and verify visibility across members.
 - [ ] **Label groups** will support mutually exclusive parent groups for `IssueLabel`.
+
+### Cycle follow-up
+
+- [ ] Verify the member-based capacity estimate before the first cycle closes and the exact target curve after a scope change against [Linear Cycles](https://linear.app/docs/use-cycles).
+- [ ] Add calendar export and subscription, including access revocation and time zone coverage.
+
+### Triage follow-up
+
+Track [Linear Triage](https://linear.app/docs/triage) separately from cycles. Keep routing within a workspace.
+
+- [x] **Manual review** — Accept, decline, link a duplicate, snooze and wake on expiry, edits or comments. Test shared visibility and attachment transfer.
+- [ ] **P0 · Intake** — Add an explicit workspace toggle. Distinguish ordinary member creation, inbox submissions and integrations. Test explicit status precedence and what happens to pending reports on disable.
+- [ ] **P0 · Priority** — Verify Linear’s UI behavior before implementing `requirePriorityToLeaveTriage`. The API probe allowed an unprioritized issue to leave despite this setting. In this example `null` means unset and `0` means urgent.
+- [ ] **P1 · Review tools** — Offer a reason on decline and keyboard shortcuts. Verify snooze behavior for other activity and display who snoozed a report.
+- [ ] **P1 · Responsibility and rules** — Notify or rotate eligible reviewers. Apply ordered routing rules, show conflicts and record decisions in history.
+- [ ] **P2 · [Triage Intelligence](https://linear.app/docs/triage-intelligence)** — Suggest duplicates, labels and assignees with explanations. Allow manual approval or dismissal and keep manual triage usable without a model.
 
 ### P4: Realtime sync, webhooks, and Git integration
 

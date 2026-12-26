@@ -13,7 +13,7 @@ import { ZodField } from '@nest-boot/validator';
 export class CyclesEnableInput {
   @Field(() => GraphQLDate, {
     description:
-      'First day of cycle one, today or within the next year in the workspace time zone.',
+      'First day of the new schedule, today or within the next year in the workspace time zone.',
   })
   @ZodField(calendarDateSchema)
   startDate!: string;

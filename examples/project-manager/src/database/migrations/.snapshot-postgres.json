@@ -2194,6 +2194,23 @@
       "name": "cycle",
       "schema": "public",
       "columns": {
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "closed_at": {
           "name": "closed_at",
           "type": "timestamptz(3)",
@@ -2227,6 +2244,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "duration_weeks": {
           "name": "duration_weeks",
@@ -2279,6 +2313,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "name": {
+          "name": "name",
+          "type": "varchar(120)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 120,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
         "number": {
           "name": "number",
           "type": "int",
@@ -2312,6 +2363,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "date"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "updated_at": {
           "name": "updated_at",
@@ -2385,8 +2453,8 @@
       "checks": [
         {
           "name": "cycle_duration_check",
-          "expression": "end_date = start_date + (duration_weeks * 7 - 1) and duration_weeks between 1 and 8",
-          "definition": "check (end_date = start_date + (duration_weeks * 7 - 1) and duration_weeks between 1 and 8)"
+          "expression": "end_date >= start_date and duration_weeks between 1 and 8",
+          "definition": "check (end_date >= start_date and duration_weeks between 1 and 8)"
         }
       ],
       "triggers": [
@@ -3276,6 +3344,23 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "trash_source_id": {
+          "name": "trash_source_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "trashed_at": {
           "name": "trashed_at",
           "type": "timestamptz(6)",
@@ -3458,13 +3543,13 @@
       "checks": [
         {
           "name": "issue_estimate_check",
-          "expression": "estimate is null or (estimate >= 1 and estimate <= 100)",
-          "definition": "check (estimate is null or (estimate >= 1 and estimate <= 100))"
+          "expression": "estimate is null or (estimate >= 0 and estimate <= 64)",
+          "definition": "check (estimate is null or (estimate >= 0 and estimate <= 64))"
         },
         {
           "name": "issue_lifecycle_timestamps_check",
-          "expression": "not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null)",
-          "definition": "check (not (completed_at is not null and canceled_at is not null) and (completed_at is null or started_at is not null))"
+          "expression": "not (completed_at is not null and canceled_at is not null)",
+          "definition": "check (not (completed_at is not null and canceled_at is not null))"
         },
         {
           "name": "issue_no_self_parent_check",
@@ -13157,6 +13242,365 @@
           "type": "permissive",
           "roles": ["authenticated"],
           "using": "\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
+    },
+    {
+      "name": "workspace_settings",
+      "schema": "public",
+      "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "cycle_cooldown_time": {
+          "name": "cycle_cooldown_time",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "cycle_duration": {
+          "name": "cycle_duration",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "2",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "cycle_issue_auto_assign_completed": {
+          "name": "cycle_issue_auto_assign_completed",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "true",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "cycle_issue_auto_assign_started": {
+          "name": "cycle_issue_auto_assign_started",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "true",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "cycle_lock_to_active": {
+          "name": "cycle_lock_to_active",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "cycle_start_day": {
+          "name": "cycle_start_day",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "1",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "cycles_enabled": {
+          "name": "cycles_enabled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "default_issue_estimate": {
+          "name": "default_issue_estimate",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "1",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "issue_estimation_allow_zero": {
+          "name": "issue_estimation_allow_zero",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "issue_estimation_extended": {
+          "name": "issue_estimation_extended",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "issue_estimation_type": {
+          "name": "issue_estimation_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'NOT_USED'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "NOT_USED",
+            "LINEAR",
+            "FIBONACCI",
+            "EXPONENTIAL",
+            "T_SHIRT"
+          ],
+          "mappedType": "enum"
+        },
+        "upcoming_cycle_count": {
+          "name": "upcoming_cycle_count",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "2",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "workspace_settings_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "workspace_settings_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "workspace_settings_workspace_id_unique",
+          "primary": false,
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "workspace_settings_cycle_schedule_check",
+          "expression": "cycle_duration between 1 and 8 and cycle_cooldown_time between 0 and 3 and cycle_start_day between 0 and 6 and upcoming_cycle_count in (1, 2, 3, 4, 6, 8, 10, 12, 15)",
+          "definition": "check (cycle_duration between 1 and 8 and cycle_cooldown_time between 0 and 3 and cycle_start_day between 0 and 6 and upcoming_cycle_count in (1, 2, 3, 4, 6, 8, 10, 12, 15))"
+        },
+        {
+          "name": "workspace_settings_default_issue_estimate_check",
+          "expression": "default_issue_estimate in (0,1)",
+          "definition": "check (default_issue_estimate in (0,1))"
+        },
+        {
+          "name": "workspace_settings_issue_estimation_type_check",
+          "expression": "\"issue_estimation_type\" in ('NOT_USED', 'LINEAR', 'FIBONACCI', 'EXPONENTIAL', 'T_SHIRT')",
+          "definition": "check (\"issue_estimation_type\" in ('NOT_USED', 'LINEAR', 'FIBONACCI', 'EXPONENTIAL', 'T_SHIRT'))",
+          "columnName": "issue_estimation_type"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        }
+      ],
+      "foreignKeys": {
+        "workspace_settings_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "workspace_settings_workspace_id_foreign",
+          "localTableName": "public.workspace_settings",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "workspace_settings_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
         }
       ],
       "rlsEnabled": true

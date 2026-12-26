@@ -48,7 +48,7 @@ export class IssueRelationResolver extends mixinAuditResolver() {
   @PreAuthorize('update', Issue)
   @Mutation(() => IssueRelation, {
     description:
-      'Creates a typed relationship between two distinct active issues in the workspace.',
+      'Links two active issues. RELATED is symmetric and idempotent. Reversing BLOCKS replaces the direction unless it would create a cycle.',
   })
   async issueRelationCreate(
     @AuthWorkspace() workspace: Workspace | null,
@@ -94,7 +94,7 @@ export class IssueRelationResolver extends mixinAuditResolver() {
   @PreAuthorize('update', Issue)
   @Mutation(() => ID, {
     description:
-      'Removes an issue relation by UUID without reverting the issue status of either issue, and returns the deleted relation UUID.',
+      'Removes a relation and returns its UUID. Removing DUPLICATE returns an issue still marked Duplicate to Backlog and preserves its cycle.',
   })
   async issueRelationDelete(
     @AuthWorkspace() workspace: Workspace | null,

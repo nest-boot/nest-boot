@@ -1,6 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { useListSort } from "@/hooks/use-list-sort.js";
 import { graphql } from "@/gql";
 import { Page } from "@/components/thread-ui/page";
 import {
@@ -14,7 +15,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { OverviewError } from "@/components/overview-card";
 import { useAbility } from "@/contexts/ability-context";
 import { createAbilitySubject } from "@/lib/ability";
-import { getNextSearch, getPreviousSearch } from "@/lib/graphql-connection";
+import {
+  getListSearch,
+  getNextSearch,
+  getPreviousSearch,
+} from "@/lib/graphql-connection";
 import { systemAccountSearchSchema } from "@/schemas/system-account-search-schema";
 import { useResourceNavigation } from "@/hooks/use-resource-navigation";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
@@ -61,6 +66,7 @@ export const Route = createFileRoute("/_authenticated/admin/system-accounts/")({
   validateSearch: systemAccountSearchSchema,
 });
 function Accounts() {
+  const sort = useListSort();
   const { t, i18n } = useTranslation();
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -101,6 +107,7 @@ function Accounts() {
           <CardContent>
             <div className="space-y-4">
               <DataFilter
+                sort={sort}
                 loading={loading}
                 filters={[
                   {
@@ -112,6 +119,7 @@ function Accounts() {
                   },
                 ]}
                 value={{
+                  orderBy: search.orderBy,
                   query: search.query ?? "",
                   filter: search.filter ?? {},
                 }}
@@ -119,13 +127,7 @@ function Accounts() {
                 onChange={(value) => {
                   void navigate({
                     to: "/admin/system-accounts",
-                    search: {
-                      query: value.query || undefined,
-                      filter: Object.keys(value.filter).length
-                        ? value.filter
-                        : undefined,
-                      orderBy: search.orderBy,
-                    },
+                    search: getListSearch(systemAccountSearchSchema, value),
                   });
                 }}
               />

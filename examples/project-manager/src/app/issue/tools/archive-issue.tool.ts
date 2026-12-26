@@ -16,7 +16,7 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @MastraAuthorize('update', Issue)
 @Injectable()
 export class ArchiveIssueTool extends BaseTool({
-  description: 'Archive an issue by ID.',
+  description: 'Archive an issue and all active sub-issues.',
   inputSchema,
   outputSchema: issueToolResultSchema,
 }) {

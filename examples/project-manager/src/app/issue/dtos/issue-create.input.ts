@@ -33,7 +33,7 @@ export class IssueCreateInput extends mixinCustomFieldsInput() {
   @Field(() => ID, {
     nullable: true,
     description:
-      'Issue status UUID. Omit on creation to submit to the first active triage status. Omit on update to keep the status.',
+      'Issue status UUID. Creation defaults to Unstarted with a cycle, otherwise Triage or Backlog. Assigning a cycle to Backlog without a status moves it to Unstarted.',
   })
   @ZodField(uuidIdSchema.optional())
   statusId?: string;
@@ -89,9 +89,9 @@ export class IssueCreateInput extends mixinCustomFieldsInput() {
   @Field(() => Int, {
     nullable: true,
     description:
-      'Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.',
+      'Integer from 0 to 64, rounded to the nearest workspace level with ties rounded up. Zero requires explicit permission in settings. Null clears the estimate.',
   })
-  @ZodField((z) => z.number().int().min(1).max(100).nullish())
+  @ZodField((z) => z.number().int().min(0).max(64).nullish())
   estimate?: number | null;
 
   @Field(() => [ID], {

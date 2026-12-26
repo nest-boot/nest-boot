@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
-import { isEmpty } from "lodash-es";
+import { useListSort } from "@/hooks/use-list-sort.js";
 
 import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { ApiKeyStatusBadge } from "@/components/api-key-status-badge";
@@ -14,10 +14,15 @@ import {
 } from "@/components/thread-ui/data-table";
 import { Page } from "@/components/thread-ui/page";
 import { Card, CardContent } from "@/components/ui/card";
-import { getNextSearch, getPreviousSearch } from "@/lib/graphql-connection";
-import type { createAbility } from "@/lib/ability";
-import type { PageInfo } from "@/lib/graphql-connection";
+import {
+  getListSearch,
+  getNextSearch,
+  getPreviousSearch,
+} from "@/lib/graphql-connection";
+import { apiKeySearchSchema } from "@/schemas/api-key-search-schema";
 import type { ApiKeySearch } from "@/schemas/api-key-search-schema";
+import type { PageInfo } from "@/lib/graphql-connection";
+import type { createAbility } from "@/lib/ability";
 import type { DataFilterField } from "@/components/thread-ui/data-filter";
 import type { ComponentProps } from "react";
 import type { GetUserApiKeysQuery } from "@/gql/graphql";
@@ -76,6 +81,7 @@ export function ApiKeysPage({
   ownerPath,
   detailPath,
 }: ApiKeysPageProps) {
+  const sort = useListSort(["CREATED_AT", "LAST_USED_AT", "REVOKED_AT", "ID"]);
   const { t, i18n } = useTranslation();
   const apiKeysColumnHelper =
     createDataTableColumnHelper<(typeof apiKeys)[number]>();
@@ -130,15 +136,13 @@ export function ApiKeysPage({
         <CardContent>
           <div className="space-y-4">
             <DataFilter
+              sort={sort}
               filters={filters}
-              value={{ filter: filterValues, query }}
+              value={{ orderBy: search.orderBy, filter: filterValues, query }}
               onChange={(value) => {
                 navigate({
                   to: location.pathname,
-                  search: {
-                    ...(value.query ? { query: value.query } : {}),
-                    ...(!isEmpty(value.filter) ? { filter: value.filter } : {}),
-                  },
+                  search: getListSearch(apiKeySearchSchema, value),
                 });
               }}
               search={{

@@ -18,7 +18,8 @@ const resultSchema = z.object({
 @MastraAuthorize('update', Project)
 @Injectable()
 export class ArchiveProjectTool extends BaseTool({
-  description: 'Archive a workspace project without deleting it.',
+  description:
+    'Archive a project and its issues after resolving all open issues.',
   inputSchema,
   outputSchema: resultSchema,
 }) {

@@ -1,8 +1,12 @@
+import { z } from "zod";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useListSort } from "@/hooks/use-list-sort.js";
+import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
+import { getListSearch } from "@/lib/graphql-connection.js";
 
 import { Link } from "@/components/link";
 import { Button } from "@/components/thread-ui/button";
@@ -26,7 +30,12 @@ import { TriageActions } from "./triage-actions";
 import type { IssueTriageView } from "@/gql/graphql";
 
 const inboxQuery = graphql(`
-  query WorkspaceTriage($view: IssueTriageView!, $after: String) {
+  query WorkspaceTriage(
+    $view: IssueTriageView!
+    $after: String
+    $query: String
+    $orderBy: IssueOrder!
+  ) {
     selectedWorkspace {
       id
       issueStatuses(first: 50) {
@@ -43,7 +52,8 @@ const inboxQuery = graphql(`
       triage: $view
       first: 20
       after: $after
-      orderBy: { field: NUMBER, direction: ASC }
+      orderBy: $orderBy
+      query: $query
     ) {
       edges {
         node {
@@ -63,11 +73,11 @@ const inboxQuery = graphql(`
         endCursor
       }
     }
-    ready: issuesCount(triage: READY) {
+    ready: issuesCount(triage: READY, query: $query) {
       count
       precision
     }
-    snoozed: issuesCount(triage: SNOOZED) {
+    snoozed: issuesCount(triage: SNOOZED, query: $query) {
       count
       precision
     }
@@ -90,35 +100,40 @@ const issueSubmitToTriageMutation = graphql(`
   }
 `);
 
+const triageSearchSchema = z.object({
+  query: z.string().trim().max(240).optional(),
+  orderBy: z
+    .object({
+      field: z.enum(["NUMBER", "PRIORITY", "CREATED_AT"]),
+      direction: z.enum(["ASC", "DESC"]),
+    })
+    .default({ field: "NUMBER", direction: "ASC" }),
+});
 export const Route = createFileRoute(
   "/_authenticated/workspaces/$workspaceSlug/triage/",
-)({ component: TriagePage });
+)({ validateSearch: triageSearchSchema, component: TriagePage });
 
 function TriagePage() {
   const { t } = useTranslation("issue");
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
 
-  return (
-    <Page title={t("status_triage")} description={t("triage.description")}>
-      <PageLayout>
-        <PageLayoutSection>
-          {ability.can("read", "Issue") &&
-          ability.can("read", "IssueStatus") ? (
-            <WorkspaceTriage key={workspace.id} />
-          ) : (
-            <p>{t("read_denied")}</p>
-          )}
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
-  );
+  if (!(ability.can("read", "Issue") && ability.can("read", "IssueStatus")))
+    return (
+      <Page title={t("status_triage")} description={t("triage.description")}>
+        <p>{t("read_denied")}</p>
+      </Page>
+    );
+  return <WorkspaceTriage key={workspace.id} />;
 }
 
 function WorkspaceTriage() {
   const { t, i18n } = useTranslation("issue");
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const sort = useListSort(["NUMBER", "PRIORITY", "CREATED_AT"]);
   const statusName = useIssueStatusName();
   const context = workspaceRequest(workspace.slug);
   const [view, setView] = useState<IssueTriageView>("READY");
@@ -134,9 +149,9 @@ function WorkspaceTriage() {
   const [issueSubmitToTriage] = useMutation(issueSubmitToTriageMutation, {
     context,
   });
-  const { data, error, refetch } = useQuery(inboxQuery, {
+  const { data, previousData, error, refetch } = useQuery(inboxQuery, {
     context,
-    variables: { view, after: cursors.at(-1) },
+    variables: { ...search, view, after: cursors.at(-1) },
     fetchPolicy: "no-cache",
     pollInterval: 30_000,
   });
@@ -155,165 +170,221 @@ function WorkspaceTriage() {
 
   if (error) {
     return (
-      <div role="alert">
-        <p>{t("load_failed")}</p>
-        <Button
-          variant="outline"
-          onClick={() => void refresh().catch(() => undefined)}
-        >
-          {t("retry")}
-        </Button>
-      </div>
+      <Page title={t("status_triage")} description={t("triage.description")}>
+        <div role="alert">
+          <p>{t("load_failed")}</p>
+          <Button
+            variant="outline"
+            onClick={() => void refresh().catch(() => undefined)}
+          >
+            {t("retry")}
+          </Button>
+        </div>
+      </Page>
     );
   }
-  if (!data) return <p role="status">{t("loading")}</p>;
-  const enabled = data.selectedWorkspace?.issueStatuses.edges.some(
+  const inbox = data ?? previousData;
+  if (!inbox)
+    return (
+      <Page title={t("status_triage")} description={t("triage.description")}>
+        <p role="status">{t("loading")}</p>
+      </Page>
+    );
+  const enabled = inbox.selectedWorkspace?.issueStatuses.edges.some(
     ({ node }) => node.type === "TRIAGE" && !node.archivedAt,
   );
   if (!enabled) {
     return (
-      <div className="space-y-3 rounded-md border p-4">
-        <p>{t("triage.setup")}</p>
-        {ability.can("write", "IssueStatus") && (
-          <Button
-            loading={enabling.loading}
-            onClick={() =>
-              void workspaceTriageEnable()
-                .then(refresh)
-                .catch(() => undefined)
-            }
-          >
-            {t("triage.enable")}
-          </Button>
-        )}
-        {enabling.error && (
-          <p role="alert">{t("status_settings.save_failed")}</p>
-        )}
-        <div>
-          <Link
-            className="text-sm underline"
-            to="/workspaces/$workspaceSlug/issue-statuses"
-            params={{ workspaceSlug: workspace.slug }}
-          >
-            {t("status_settings.title")}
-          </Link>
+      <Page title={t("status_triage")} description={t("triage.description")}>
+        <div className="space-y-3 rounded-md border p-4">
+          <p>{t("triage.setup")}</p>
+          {ability.can("write", "IssueStatus") && (
+            <Button
+              loading={enabling.loading}
+              onClick={() =>
+                void workspaceTriageEnable()
+                  .then(refresh)
+                  .catch(() => undefined)
+              }
+            >
+              {t("triage.enable")}
+            </Button>
+          )}
+          {enabling.error && (
+            <p role="alert">{t("status_settings.save_failed")}</p>
+          )}
+          <div>
+            <Link
+              className="text-sm underline"
+              to="/workspaces/$workspaceSlug/issue-statuses"
+              params={{ workspaceSlug: workspace.slug }}
+            >
+              {t("status_settings.title")}
+            </Link>
+          </div>
         </div>
-      </div>
+      </Page>
     );
   }
 
-  const { edges, pageInfo } = data.issues;
+  const { edges, pageInfo } = inbox.issues;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant={view === "READY" ? "secondary" : "ghost"}
-          aria-pressed={view === "READY"}
-          onClick={() => selectView("READY")}
-        >
-          {t("triage.ready")} ({data.ready.count}
-          {data.ready.precision === "AT_LEAST" && "+"})
-        </Button>
-        <Button
-          variant={view === "SNOOZED" ? "secondary" : "ghost"}
-          aria-pressed={view === "SNOOZED"}
-          onClick={() => selectView("SNOOZED")}
-        >
-          {t("triage.snoozed")} ({data.snoozed.count}
-          {data.snoozed.precision === "AT_LEAST" && "+"})
-        </Button>
-        {ability.can("create", "Issue") && !creating && (
-          <Button onClick={() => setCreating(true)}>
-            <Plus />
-            {t("new_issue")}
-          </Button>
-        )}
-      </div>
-      {creating && (
-        <form
-          className="space-y-3 rounded-md border p-4"
-          onSubmit={(event) =>
-            void submit(event, async (values) => {
-              await issueSubmitToTriage({
-                variables: { title: formValue(values, "title") },
-              });
-              setCreating(false);
-              if (view === "READY" && cursors.length === 1) await refresh();
-              else selectView("READY");
-            })
-          }
-        >
-          <Input
-            name="title"
-            label={t("issue_title")}
-            maxLength={240}
-            required
-            disabled={pending}
-          />
-          {failed && <p role="alert">{t("save_failed")}</p>}
-          <div className="flex gap-2">
-            <Button type="submit" loading={pending}>
-              {t("triage.submit")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => setCreating(false)}
-            >
-              {t("cancel")}
-            </Button>
-          </div>
-        </form>
-      )}
-      {edges.length === 0 ? (
-        <div className="text-muted-foreground flex items-center gap-2 rounded-md border p-4 text-sm">
-          <Inbox className="size-4" />
-          {view === "READY" ? t("triage.empty") : t("triage.none_snoozed")}
-        </div>
-      ) : (
-        <ul className="divide-y rounded-md border">
-          {edges.map(({ node }) => (
-            <li
-              key={node.id}
-              className="flex flex-wrap items-center gap-3 p-3 text-sm"
-            >
-              <div className="min-w-0 flex-1 basis-60 space-y-1">
-                <Link
-                  className="font-medium wrap-break-word hover:underline"
-                  to="/workspaces/$workspaceSlug/issues/$issueId"
-                  params={{ workspaceSlug: workspace.slug, issueId: node.id }}
-                >
-                  #{node.number} · {node.title}
-                </Link>
-                <div className="text-muted-foreground flex flex-wrap gap-2 text-xs">
-                  {statusName(node.status)}
-                  {view === "SNOOZED" && node.triageSnoozedUntil && (
-                    <time dateTime={node.triageSnoozedUntil}>
-                      {t("triage.returns", {
-                        time: format.format(new Date(node.triageSnoozedUntil)),
-                        zone: workspace.timezone,
-                      })}
-                    </time>
-                  )}
-                </div>
-              </div>
-              {ability.can("update", "Issue") && (
-                <TriageActions
-                  issueId={node.id}
-                  snoozed={view === "SNOOZED"}
-                  refresh={refresh}
+    <Page
+      title={t("status_triage")}
+      description={t("triage.description")}
+      primaryAction={
+        ability.can("create", "Issue") && !creating
+          ? {
+              label: t("new_issue"),
+              icon: <Plus />,
+              onAction: () => setCreating(true),
+            }
+          : undefined
+      }
+    >
+      <PageLayout>
+        <PageLayoutSection>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant={view === "READY" ? "secondary" : "ghost"}
+                aria-pressed={view === "READY"}
+                onClick={() => selectView("READY")}
+              >
+                {t("triage.ready")} ({inbox.ready.count}
+                {inbox.ready.precision === "AT_LEAST" && "+"})
+              </Button>
+              <Button
+                variant={view === "SNOOZED" ? "secondary" : "ghost"}
+                aria-pressed={view === "SNOOZED"}
+                onClick={() => selectView("SNOOZED")}
+              >
+                {t("triage.snoozed")} ({inbox.snoozed.count}
+                {inbox.snoozed.precision === "AT_LEAST" && "+"})
+              </Button>
+            </div>
+            <DataFilter
+              loading={!data}
+              filters={[]}
+              sort={sort}
+              value={{
+                query: search.query ?? "",
+                orderBy: search.orderBy,
+                filter: {},
+              }}
+              search={{
+                placeholder: t("search_issues"),
+                "aria-label": t("search_issues"),
+                maxLength: 240,
+              }}
+              onChange={(value) => {
+                setCursors([null]);
+                void navigate({
+                  replace: true,
+                  search: getListSearch(triageSearchSchema, value),
+                });
+              }}
+            />
+            {creating && (
+              <form
+                className="space-y-3 rounded-md border p-4"
+                onSubmit={(event) =>
+                  void submit(event, async (values) => {
+                    await issueSubmitToTriage({
+                      variables: { title: formValue(values, "title") },
+                    });
+                    setCreating(false);
+                    if (view === "READY" && cursors.length === 1)
+                      await refresh();
+                    else selectView("READY");
+                  })
+                }
+              >
+                <Input
+                  name="title"
+                  label={t("issue_title")}
+                  maxLength={240}
+                  required
+                  disabled={pending}
                 />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <ConnectionNavigation
-        cursors={cursors}
-        setCursors={setCursors}
-        pageInfo={pageInfo}
-      />
-    </div>
+                {failed && <p role="alert">{t("save_failed")}</p>}
+                <div className="flex gap-2">
+                  <Button type="submit" loading={pending}>
+                    {t("triage.submit")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => setCreating(false)}
+                  >
+                    {t("cancel")}
+                  </Button>
+                </div>
+              </form>
+            )}
+            {!data ? (
+              <p role="status">{t("loading")}</p>
+            ) : edges.length === 0 ? (
+              <div className="text-muted-foreground flex items-center gap-2 rounded-md border p-4 text-sm">
+                <Inbox className="size-4" />
+                {view === "READY"
+                  ? t("triage.empty")
+                  : t("triage.none_snoozed")}
+              </div>
+            ) : (
+              <ul className="divide-y rounded-md border">
+                {edges.map(({ node }) => (
+                  <li
+                    key={node.id}
+                    className="flex flex-wrap items-center gap-3 p-3 text-sm"
+                  >
+                    <div className="min-w-0 flex-1 basis-60 space-y-1">
+                      <Link
+                        className="font-medium wrap-break-word hover:underline"
+                        to="/workspaces/$workspaceSlug/issues/$issueId"
+                        params={{
+                          workspaceSlug: workspace.slug,
+                          issueId: node.id,
+                        }}
+                      >
+                        #{node.number} · {node.title}
+                      </Link>
+                      <div className="text-muted-foreground flex flex-wrap gap-2 text-xs">
+                        {statusName(node.status)}
+                        {view === "SNOOZED" && node.triageSnoozedUntil && (
+                          <time dateTime={node.triageSnoozedUntil}>
+                            {t("triage.returns", {
+                              time: format.format(
+                                new Date(node.triageSnoozedUntil),
+                              ),
+                              zone: workspace.timezone,
+                            })}
+                          </time>
+                        )}
+                      </div>
+                    </div>
+                    {ability.can("update", "Issue") && (
+                      <TriageActions
+                        issueId={node.id}
+                        snoozed={view === "SNOOZED"}
+                        refresh={refresh}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data && (
+              <ConnectionNavigation
+                cursors={cursors}
+                setCursors={setCursors}
+                pageInfo={pageInfo}
+              />
+            )}
+          </div>
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
   );
 }
