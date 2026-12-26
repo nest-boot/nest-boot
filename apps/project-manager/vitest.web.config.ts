@@ -33,7 +33,7 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: 'unit',
+          name: 'web-unit',
           include: [
             'web/{app,components,contexts,graphql,hooks,lib,schemas,utils}/**/*.spec.{ts,tsx}',
             'eslint/**/*.spec.mjs',
@@ -52,7 +52,7 @@ export default defineConfig({
           include: ['vitest-browser-react', '@apollo/client'],
         },
         test: {
-          name: 'integration',
+          name: 'web-integration',
           include: ['web/test/integration/**/*.spec.{ts,tsx}'],
           setupFiles: ['./web/test/integration/setup.ts'],
           fileParallelism: false,

@@ -222,7 +222,7 @@ out
 # StrykerJS
 .stryker-tmp/
 packages/*/reports/
-examples/project-manager/reports/
+apps/project-manager/reports/
 
 # Turborepo
 .turbo
@@ -298,7 +298,7 @@ dist
 
 # graphql
 schema.gql
-!examples/project-manager/schema.gql
+!apps/project-manager/schema.gql
 
 # Local Git worktrees
 .worktrees/

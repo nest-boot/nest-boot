@@ -1,6 +1,6 @@
-# Example client
+# Project Manager client
 
-TanStack Start client for the Nest Boot full-stack example. It uses Apollo
+TanStack Start client for the Nest Boot reference application. It uses Apollo
 Client and GraphQL for browser authentication and application APIs, including
 social and generic OAuth authorization flows. Better Auth remains an internal
 server implementation detail. The UI uses shadcn, internationalization, and
@@ -17,7 +17,7 @@ the current address before verifying the new address.
 
 ## Run locally
 
-Follow the [project manager setup](../README.md#run-locally) to run the UI and backend together at `http://localhost:3000`. Run the shadcn commands below from `examples/project-manager`.
+Follow the [project manager setup](../README.md#run-locally) to run the UI and backend together at `http://localhost:3000`. Run the shadcn commands below from `apps/project-manager`.
 
 ## UI components
 
@@ -387,17 +387,17 @@ ignore for generated `web/components/ui` source remains in place.
 ## Generated GraphQL types
 
 The checked-in GraphQL client types are generated from
-`examples/project-manager/schema.gql`:
+`apps/project-manager/schema.gql`:
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager codegen
+pnpm --filter @nest-boot/project-manager codegen
 ```
 
 ## Verification
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager build
-pnpm --filter @nest-boot/example-project-manager lint
-pnpm --filter @nest-boot/example-project-manager test:web
-pnpm --filter @nest-boot/example-project-manager test:e2e
+pnpm --filter @nest-boot/project-manager build
+pnpm --filter @nest-boot/project-manager lint
+pnpm --filter @nest-boot/project-manager test:web
+pnpm --filter @nest-boot/project-manager test:e2e
 ```

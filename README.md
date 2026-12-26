@@ -22,6 +22,8 @@ for development and production builds. Follow the [quick start](apps/docs/conten
 or run the [standalone API](examples/README.md#standalone-nest-api).
 Add [TanStack Start](apps/docs/content/docs/tanstack-start.mdx) for a React frontend.
 
+See [Project Manager](apps/project-manager/) for a full-stack reference application with workspaces, permissions, GraphQL and a React client.
+
 ## AI Agent Skills
 
 Official AI Agent Skills for `@nest-boot/*` v8 and Node.js engineering live under [`.agents/skills/`](.agents/skills/) in this repository (superseding the deprecated `nest-boot/skills` repository).

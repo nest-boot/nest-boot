@@ -5,7 +5,7 @@
 ## Workspace Topology
 
 - `packages/*` — Publishable `@nest-boot/*` packages use `@nest-boot/eslint/library` by default. The ESLint package uses `@nest-boot/eslint/eslint-plugin` and the TSConfig package combines the base and recommended presets.
-- `examples/project-manager` — Before working here, read its [AGENTS.md](examples/project-manager/AGENTS.md) for the Nest Boot API, TanStack Start client, product decisions and verification commands.
+- `apps/project-manager` — Full-stack reference application. Before working here, read its [AGENTS.md](apps/project-manager/AGENTS.md) for the Nest Boot API, TanStack Start client, product decisions and verification commands.
 - `examples/vite` — Standalone Nest Express API with server hot reload and a Node production build.
 - `examples/tanstack-start` — Single-process Nest Express + TanStack Start example with `src/app/`, `web/`, and server functions backed by RequestContext.
 - `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs + TanStack Start documentation site (`/llms.txt`, `/llms-full.txt`).
@@ -28,7 +28,7 @@
 pnpm turbo run build typecheck lint --filter=@nest-boot/<pkg> --force && pnpm --filter @nest-boot/<pkg> test
 
 # Repository static & snippet gates (mirrors .github/workflows/verify.yml)
-pnpm build:packages --force && pnpm build:examples && pnpm typecheck && pnpm lint && pnpm format:check && pnpm skills:check
+pnpm build:packages --force && pnpm build:apps && pnpm build:examples && pnpm typecheck && pnpm lint && pnpm format:check && pnpm skills:check
 
 # Documentation gates (keep en & zh-Hans pages and meta*.json 1:1 synchronized)
 pnpm --filter @nest-boot/docs typecheck && pnpm --filter @nest-boot/docs lint && pnpm build:docs && pnpm --filter @nest-boot/docs test

@@ -1,4 +1,4 @@
-# Project manager
+# Project Manager
 
 Nest Boot hosts the [TanStack Start web app](web/) and the project management API on one port. It provides workspaces,
 issues, issue labels, issue statuses, cycles, projects, project labels, and project statuses through GraphQL. It uses Auth permissions,
@@ -11,17 +11,23 @@ and run the application from the repository root.
 
 ```bash
 docker compose up -d postgresql mailpit valkey rustfs-init
-cp examples/project-manager/.env.example examples/project-manager/.env
-pnpm turbo run build --filter=@nest-boot/example-project-manager^...
-pnpm --filter @nest-boot/example-project-manager nb database migration up
-pnpm --filter @nest-boot/example-project-manager dev
+cp apps/project-manager/.env.example apps/project-manager/.env
+pnpm turbo run build --filter=@nest-boot/project-manager^...
+pnpm --filter @nest-boot/project-manager nb database migration up
+pnpm --filter @nest-boot/project-manager dev
 ```
 
-Open `http://localhost:3000`. The `nestBoot()` Vite plugin loads `src/main.ts`
+Open `http://localhost:3000` and check verification emails in [Mailpit](http://localhost:38025).
+Create a workspace to try **Issues** and **Projects**. Workspace pages use the slug in
+the URL and the `x-workspace` header. The API also accepts a workspace ID in this
+header. For file imports and scheduled jobs, [start the workers](#archive-and-trash)
+in a second terminal.
+
+The `nestBoot()` Vite plugin loads `src/main.ts`
 on demand and reloads Nest after backend edits. Vite handles frontend HMR
 and runs GraphQL Codegen at startup, when `schema.gql` changes, and when you
 add or edit files containing GraphQL operations under `web/`. After deleting
-an operation file, run `pnpm codegen` in the example directory to refresh
+an operation file, run `pnpm codegen` in the application directory to refresh
 `web/gql/` immediately or wait for the next generation.
 The `tanstackStart()` plugin connects the client-rendered UI to Nest. Static files take priority, followed by
 Nest routes and then the TanStack Start handler.
@@ -42,7 +48,7 @@ Run `pnpm i18next:status` in this directory to check both source trees.
 
 ## Production
 
-`pnpm --filter @nest-boot/example-project-manager build` runs Vite and checks
+`pnpm --filter @nest-boot/project-manager build` runs Vite and checks
 the server and web TypeScript projects. Vite writes the HTTP entry to
 `dist/server/server.js` and browser assets to `dist/client/`. The `nestBoot()`
 plugin builds `src/cli.ts` as `dist/cli.js`, including the
@@ -53,14 +59,14 @@ MikroORM uses explicit entity metadata, so the image needs no application
 source or TypeScript declarations. Deploy `dist/` and `locales/` side by side with
 `package.json` and production dependencies. Start the server and CLI from that directory.
 
-From the example directory, set `NODE_ENV=production`, configure the external
+From the application directory, set `NODE_ENV=production`, configure the external
 services and run `node dist/cli.js database migration up`. Start the HTTP
 server with `node dist/server/server.js`. The [Dockerfile](Dockerfile) uses
 the same entry and listens on port 3000. The image includes `nb` on `PATH` so you can run
 `nb database migration up` in a container. Build it from the repository root.
 
 ```bash
-docker build -f examples/project-manager/Dockerfile -t nest-boot-project-manager .
+docker build -f apps/project-manager/Dockerfile -t nest-boot-project-manager .
 ```
 
 ## HTTP routes
@@ -353,14 +359,14 @@ when that membership is available to the caller.
 
 `src/cli.ts` passes `AppModule`, `DatabaseModule.forFeature({ migrations })` and
 `ReplModule` to `CommandFactory.run()`. Only the CLI loads the REPL.
-Run `pnpm nb repl` from the example directory. In development,
+Run `pnpm nb repl` from the application directory. In development,
 `nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
 `dist/cli.js`. Enter `.exit` to close the session.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager nb --help
-pnpm --filter @nest-boot/example-project-manager nb database migration up
-pnpm --filter @nest-boot/example-project-manager nb database migration check
+pnpm --filter @nest-boot/project-manager nb --help
+pnpm --filter @nest-boot/project-manager nb database migration up
+pnpm --filter @nest-boot/project-manager nb database migration check
 ```
 
 Set `NODE_ENV=production` in a compiled deployment. GraphQL builds its schema
@@ -369,8 +375,8 @@ writes `schema.gql` for the web client's code generator. Use the same commands
 through `nb` or run the compiled entry directly.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager build
-cd examples/project-manager
+pnpm --filter @nest-boot/project-manager build
+cd apps/project-manager
 export NODE_ENV=production
 node dist/cli.js database migration up
 node dist/cli.js database migration check
@@ -713,7 +719,7 @@ Run the file and schedule workers alongside the API to import files, dispatch ou
 It uses the Redis connection configured in `REDIS_URL`.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager nb queue start --queue file --queue schedule
+pnpm --filter @nest-boot/project-manager nb queue start --queue file --queue schedule
 ```
 
 For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule`.
@@ -779,7 +785,7 @@ root mutation field costs 10 points plus its selection. See [Shopify Admin API r
 
 Requests with a cost above 1,000 points or beyond the available budget receive
 HTTP 429 with GraphQL error code `TOO_MANY_REQUESTS`. Connection lists require
-exactly one of `first` or `last`. The example client explicitly requests pages
+exactly one of `first` or `last`. The Project Manager client explicitly requests pages
 of 30 for issues, projects, and issue statuses.
 
 `GET /metrics` exposes the default process metrics in Prometheus format. It
@@ -881,7 +887,7 @@ creating a project selects the first active backlog status. Project lists and co
 and leaving another active status in the same category. Restoring a project whose status was
 archived selects the first active status in that category.
 
-`Project.startDate`, `Project.targetDate`, and `Issue.dueDate` use the GraphQL `Date` scalar. It accepts and returns `YYYY-MM-DD` strings, which are stored in PostgreSQL `date` columns. The example client uses the workspace time zone to choose today's date and flag overdue items.
+`Project.startDate`, `Project.targetDate`, and `Issue.dueDate` use the GraphQL `Date` scalar. It accepts and returns `YYYY-MM-DD` strings, which are stored in PostgreSQL `date` columns. The Project Manager client uses the workspace time zone to choose today's date and flag overdue items.
 
 Project labels are defined at the workspace level. Use `projectLabels` to list
 them and `Project.labels` to read assignments. `label_id` filters both project lists and counts.
@@ -918,8 +924,8 @@ If the application connects as a different role from the migration
 role, grant it membership in `anonymous` and `authenticated` separately.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager nb database migration up
-pnpm --filter @nest-boot/example-project-manager nb database migration create
+pnpm --filter @nest-boot/project-manager nb database migration up
+pnpm --filter @nest-boot/project-manager nb database migration create
 ```
 
 ## Verification
@@ -941,11 +947,16 @@ When a field uses another domain's query service, put its resolver in that
 domain, as in `issue-status/resolvers/workspace-issue-statuses.resolver.ts`.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager build
-pnpm --filter @nest-boot/example-project-manager lint
-pnpm --filter @nest-boot/example-project-manager test
-pnpm --filter @nest-boot/example-project-manager test:server:e2e
+pnpm --filter @nest-boot/project-manager build
+pnpm --filter @nest-boot/project-manager lint
+pnpm --filter @nest-boot/project-manager test
+pnpm --filter @nest-boot/project-manager test:server:e2e
 ```
+
+To check test discovery from the repository root, run
+`pnpm exec vitest list --filesOnly apps/project-manager/`. The server projects
+use `unit`, `integration` and `e2e`. The client uses `web-unit` and
+`web-integration` so Vitest can load both configurations together.
 
 Give each E2E scenario its own workspace and seed data. Share setup through
 `test/*.fixture.ts`. Keep operations that depend on each other, such as a
@@ -967,7 +978,7 @@ when no S3 endpoint is configured. The API and file worker run in separate
 processes and share this bucket. Set `S3_ENDPOINT_URL` and the corresponding
 bucket and credentials to exercise external storage.
 
-The example client manages system keys under `/admin/api-keys` and accounts under `/admin/system-accounts`. Administrator sessions can create a key for an existing enabled account or automatically create an account using the key name and selected permissions. Account pages manage permission ceilings and enabled state. Secrets are displayed once and are kept out of browser storage and URLs.
+The Project Manager client manages system keys under `/admin/api-keys` and accounts under `/admin/system-accounts`. Administrator sessions can create a key for an existing enabled account or automatically create an account using the key name and selected permissions. Account pages manage permission ceilings and enabled state. Secrets are displayed once and are kept out of browser storage and URLs.
 
 GraphQL key queries and lifecycle mutations use scoped `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` objects, connections, and `*ApiKeyCreateResult` payloads. Credential lists are available from `User`, `WorkspaceMember`, and `SystemAccount`, with `workspaceApiKeys` and `systemApiKeys` providing aggregates. Each key exposes its permission-checked owner relation (`user`, `member`, or `systemAccount`) and Exclusive Arc audit relations (`createdBy`, `lastModifiedBy`, `revokedBy`, alongside `lastModifiedAt`) without a generic owner union or raw `createdById` scalar.
 

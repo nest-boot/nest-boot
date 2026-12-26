@@ -75,7 +75,7 @@ export class ProjectService {
 
 ## Filter development logs
 
-In `examples/project-manager`, use a shell pipeline to narrow the output without changing application logging. Pass a minimum level to the existing `pino-pretty` step in `pnpm dev`.
+In `apps/project-manager`, use a shell pipeline to narrow the output without changing application logging. Pass a minimum level to the existing `pino-pretty` step in `pnpm dev`.
 
 ```bash
 pnpm dev --minimumLevel warn

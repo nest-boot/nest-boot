@@ -1,6 +1,6 @@
 # Project Manager
 
-Use this guide for changes under `examples/project-manager/`. The [repository guide](../../AGENTS.md) covers shared Nest Boot conventions and skills. Run the commands below from this directory. For initial setup, follow [Run locally](README.md#run-locally) from the repository root.
+Use this guide for changes under `apps/project-manager/`. The [repository guide](../../AGENTS.md) covers shared Nest Boot conventions and skills. Run the commands below from this directory. For initial setup, follow [Run locally](README.md#run-locally) from the repository root.
 
 ## Find the relevant code
 
@@ -37,7 +37,7 @@ Give each end-to-end scenario its own workspace and data. Keep dependent steps s
 | Server and web logic        | `pnpm test:unit`, `pnpm test:integration` |
 | GraphQL and persistence     | `pnpm test:server:e2e`                    |
 | Web logic and browser flows | `pnpm test:web`, `pnpm test:e2e`          |
-| Full example                | `pnpm build`, `pnpm lint`, `pnpm test`    |
+| Full application            | `pnpm build`, `pnpm lint`, `pnpm test`    |
 
 For a focused cycle change, run the relevant cases from [reporting and verification](CYCLES.md#reporting-and-verification).
 

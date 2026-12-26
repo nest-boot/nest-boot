@@ -98,7 +98,7 @@ MCP 将任务和多轮请求绑定到 OAuth 客户端 ID 与工作区成员 ID�
 
 在 `AuthModule` 开启 `features.workspace.enabled` 和 `features.oauthProvider.enabled`。`MastraMcpModule.forRoot()` 和 `forRootAsync()` 会自动注册 MCP 资源。Auth 根据 `APP_URL`、Nest 全局前缀和控制器的 `path` 生成公开地址。该资源沿用 OAuth 提供方的权限和令牌有效期。示例客户端连接 `${APP_URL}/mcp`，授权时使用同一地址作为资源标识。授权页默认为 `/oauth/consent`。通过 `features.oauthProvider.allowedPermissions` 指定可委托的工作区权限，通过 `features.oauthProvider.defaultPermissions` 将初始授权请求限制为只读。开启后生成并执行数据库迁移。
 
-使用 Nest 全局前缀时，为支持服务发现，请排除 `/.well-known/{*path}`。项目管理示例未配置全局前缀，可参考 `examples/project-manager/web` 下的 `/oauth/consent` 路由。登录跳转时保留完整的签名查询字符串及重复键。向 `POST /api/auth/oauth2/consent` 提交原始查询字符串 `oauth_query`、`accept` 和以空格分隔的 `scope`，并通过 `x-workspace` 请求头传入所选工作区 UUID。
+使用 Nest 全局前缀时，为支持服务发现，请排除 `/.well-known/{*path}`。项目管理示例未配置全局前缀，可参考 `apps/project-manager/web` 下的 `/oauth/consent` 路由。登录跳转时保留完整的签名查询字符串及重复键。向 `POST /api/auth/oauth2/consent` 提交原始查询字符串 `oauth_query`、`accept` 和以空格分隔的 `scope`，并通过 `x-workspace` 请求头传入所选工作区 UUID。
 
 在 `AppModule` 中注册一次 `JwtModule.forRoot()`，并将 JWKS 路径排除在全局前缀之外。OAuth 发现文档的 `jwks_uri` 使用此路径，默认为 `/.well-known/jwks.json`。内部 `jwt()` 插件通过 `@nest-boot/jwt` 签发 `at+jwt` 访问令牌，验签时直接在进程内读取公钥。请配置 `APP_URL` 或 JWT 签发者，以及用于加密私钥的 `CRYPT_SECRET` 或 `APP_SECRET`。
 

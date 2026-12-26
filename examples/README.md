@@ -47,40 +47,6 @@ With `nestBoot()` and `tanstackStart()`, one `vite build` produces browser asset
 
 The image sets `HOST=0.0.0.0` and `PORT=3101`. Outside Docker the example defaults to `127.0.0.1:3101`.
 
-## Project manager
+## Project Manager
 
-The [project manager](project-manager/) runs Nest Boot and TanStack Start in one process. Nest serves GraphQL, authentication, files and the [web UI](project-manager/web/) on the same port.
-
-Run these commands from the repository root.
-
-```bash
-pnpm install --frozen-lockfile
-docker compose up -d postgresql mailpit valkey rustfs-init
-cp examples/project-manager/.env.example examples/project-manager/.env
-pnpm turbo run build --filter=@nest-boot/example-project-manager^...
-pnpm --filter @nest-boot/example-project-manager nb database migration up
-pnpm --filter @nest-boot/example-project-manager dev
-```
-
-Open `http://localhost:3000`. Read account verification emails in Mailpit at `http://localhost:38025`.
-
-To manage issues, create a workspace and open **Issues** in its
-sidebar. Auth generates the workspace slug, which owners can edit in **Settings**.
-Create issues directly in the workspace. Numbers start at `#1` and increase
-within the workspace. Each new workspace has Backlog, Todo, In progress, Done,
-and Canceled statuses. Open **Issue statuses** to customize them. The issue
-editor reads them from `Workspace.issueStatuses`.
-
-Open **Projects** to create a project. Choose a project in the issue editor to
-associate the issue with it. The project page lists its issues.
-
-The **Issues** page has Active, Archived, and Trash views. Open **Recently
-deleted projects** from the **Projects** page. Deleted records can be restored
-for 30 days. Archived issues can be restored at any time.
-Run `pnpm --filter @nest-boot/example-project-manager nb queue start --queue file --queue schedule`
-in a separate terminal to process file imports and purge expired records.
-
-Workspace pages use the Auth workspace slug in the URL and send it in the
-`x-workspace` request header. The API also accepts a workspace ID in that
-header. Auth resolves either value to the workspace ID used for membership and
-row-level policies.
+For a full-stack reference, see [Project Manager](../apps/project-manager/README.md#run-locally) and its [web client](../apps/project-manager/web/README.md). The application includes workspaces, issue and project workflows, GraphQL, file storage and background workers.

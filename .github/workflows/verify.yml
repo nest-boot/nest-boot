@@ -49,6 +49,9 @@ jobs:
       - name: Build packages
         run: pnpm build:packages --force
 
+      - name: Build applications
+        run: pnpm build:apps
+
       - name: Build examples
         run: pnpm build:examples
 
@@ -65,7 +68,7 @@ jobs:
         run: pnpm skills:check
 
       - name: Verify client E2E coverage matrix
-        run: pnpm --filter @nest-boot/example-project-manager test:e2e:coverage
+        run: pnpm --filter @nest-boot/project-manager test:e2e:coverage
 
   client-tests:
     name: Client tests (unit & browser)
@@ -93,7 +96,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build project manager dependencies and the TanStack Start example
-        run: pnpm turbo run build --filter=@nest-boot/example-project-manager^... --filter=@nest-boot/example-tanstack-start
+        run: pnpm turbo run build --filter=@nest-boot/project-manager^... --filter=@nest-boot/example-tanstack-start
 
       - name: Cache Playwright headless shell
         id: playwright-cache
@@ -105,22 +108,22 @@ jobs:
       - name: Install Chromium headless shell for Vitest Browser
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm --filter @nest-boot/example-project-manager exec playwright install-deps chromium
+            pnpm --filter @nest-boot/project-manager exec playwright install-deps chromium
           else
-            pnpm --filter @nest-boot/example-project-manager exec playwright install --with-deps --only-shell chromium
+            pnpm --filter @nest-boot/project-manager exec playwright install --with-deps --only-shell chromium
           fi
 
       - name: Test TanStack Start in development and production
         run: pnpm --filter @nest-boot/example-tanstack-start test:e2e
 
-      - name: Test example client with coverage
-        run: pnpm --filter @nest-boot/example-project-manager test:web:cov
+      - name: Test Project Manager client with coverage
+        run: pnpm --filter @nest-boot/project-manager test:web:cov
 
       - name: Upload client coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
-          directory: examples/project-manager/coverage/web
-          flags: examples
+          directory: apps/project-manager/coverage/web
+          flags: project-manager
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
@@ -247,7 +250,7 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   server-tests:
-    name: Example server tests
+    name: Project Manager server tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -314,12 +317,12 @@ jobs:
             turbo-${{ runner.os }}-${{ github.sha }}-
             turbo-${{ runner.os }}-
 
-      - name: Build example server and dependencies
-        run: pnpm turbo run build --filter=@nest-boot/example-project-manager...
+      - name: Build Project Manager server and dependencies
+        run: pnpm turbo run build --filter=@nest-boot/project-manager...
 
-      - name: Verify full example server integration with coverage
+      - name: Verify Project Manager server integration with coverage
         # Keep PostgreSQL, PGlite and the compiler fixtures from competing for the runner's CPUs during coverage.
-        run: pnpm --filter @nest-boot/example-project-manager test:server:cov --maxWorkers=1
+        run: pnpm --filter @nest-boot/project-manager test:server:cov --maxWorkers=1
         env:
           E2E_SKIP_BUILD: "1"
           SERVER_E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
@@ -330,8 +333,8 @@ jobs:
       - name: Upload server coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
-          directory: examples/project-manager/coverage/server
-          flags: examples
+          directory: apps/project-manager/coverage/server
+          flags: project-manager
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
@@ -408,7 +411,7 @@ jobs:
             turbo-${{ runner.os }}-
 
       - name: Build the full-stack project manager
-        run: pnpm turbo run build --filter=@nest-boot/example-project-manager...
+        run: pnpm turbo run build --filter=@nest-boot/project-manager...
 
       - name: Cache Playwright headless shell
         id: playwright-cache
@@ -420,14 +423,14 @@ jobs:
       - name: Install Chromium headless shell for Playwright
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-            pnpm --filter @nest-boot/example-project-manager exec playwright install-deps chromium
+            pnpm --filter @nest-boot/project-manager exec playwright install-deps chromium
           else
-            pnpm --filter @nest-boot/example-project-manager exec playwright install --with-deps --only-shell chromium
+            pnpm --filter @nest-boot/project-manager exec playwright install --with-deps --only-shell chromium
           fi
 
       - name: Verify browser flows (${{ matrix.shard }})
         id: browser-e2e
-        run: pnpm --filter @nest-boot/example-project-manager test:e2e --shard=${{ matrix.shard }}
+        run: pnpm --filter @nest-boot/project-manager test:e2e --shard=${{ matrix.shard }}
         env:
           E2E_SKIP_BUILD: "1"
           SERVER_E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
@@ -441,7 +444,7 @@ jobs:
         with:
           name: playwright-failure-${{ strategy.job-index }}
           path: |
-            examples/project-manager/playwright-report/
-            examples/project-manager/test-results/
+            apps/project-manager/playwright-report/
+            apps/project-manager/test-results/
           if-no-files-found: ignore
           retention-days: 7
