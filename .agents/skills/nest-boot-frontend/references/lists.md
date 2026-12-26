@@ -21,4 +21,4 @@ Reload with a label from page two and inspect the closed tag and outgoing variab
 
 Pair the list with `issues/$issueId/page.tsx`. The example's `web/hooks/use-resource-navigation.ts` exports `useStoredResourceSearch` for a list without adjacent-record navigation. Scope the key by user ID, workspace ID and resource. Record the new validated criteria when the user applies them so an immediate click cannot outrun a route effect. Pass the stored search to the parent link in `Page.breadcrumbActions`. With no saved visit, use the list defaults. For previous and next record links, inspect the full `useResourceNavigation` hook and its cursor contract.
 
-Check a quick search → open → return, a directly opened detail, and the same route in another workspace. See `e2e/workspace-interactions.spec.ts` and `e2e/project.spec.ts`.
+Check a quick search → open → return, a directly opened detail, and the same route in another workspace. See `../e2e/workspace-interactions.spec.ts` and `../e2e/project.spec.ts`.

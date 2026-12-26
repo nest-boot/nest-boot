@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import permissions from "../../locales/en/permission.json" with { type: "json" };
+import permissions from "../locales/en/permission.json" with { type: "json" };
 import { registerUserByApi, testPassword } from "./utils/auth";
 import { uniqueSeed } from "./utils/unique";
 import { createWorkspaceByApi } from "./utils/workspace";

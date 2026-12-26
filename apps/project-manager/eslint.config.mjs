@@ -26,21 +26,10 @@ export default defineConfig([
     extends: app,
   },
   {
-    files: ['eslint/**/*.mjs'],
-    extends: maxLines,
-  },
-  {
-    files: ['web/**/*.{ts,tsx}', 'eslint/**/*.mjs'],
-    plugins: { client: { rules: { 'test-layout': testLayout } } },
-    rules: { 'client/test-layout': 'error' },
-  },
-  {
-    basePath: 'web',
+    files: ['web/**/*.{ts,tsx}', 'e2e/**/*.ts'],
     extends: [
       ...tanstackConfig,
-      ...maxLines,
       {
-        files: ['**/*.{js,ts,tsx}'],
         languageOptions: {
           parserOptions: {
             project: './tsconfig.web.json',
@@ -54,6 +43,20 @@ export default defineConfig([
           'no-shadow': 'off',
         },
       },
+    ],
+  },
+  {
+    files: [
+      '{web,e2e}/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',
+      'eslint/**/*.mjs',
+    ],
+    extends: maxLines,
+    plugins: { client: { rules: { 'test-layout': testLayout } } },
+    rules: { 'client/test-layout': 'error' },
+  },
+  {
+    basePath: 'web',
+    extends: [
       {
         files: [
           '{app,components,contexts,graphql,hooks,lib,schemas,utils}/**/*.{ts,tsx}',

@@ -72,7 +72,7 @@ The [sequence tests](test/e2e/cycle-sequences.spec.ts) exercise retries,
 downtime and the order of settings changes against PostgreSQL. Use
 `advanceCycleDays` in the [UTC fixture](test/cycle-automation.fixture.ts)
 to move a workspace's calendar, recorded boundaries and issue revisions
-together. The [browser tests](web/e2e/cycles.spec.ts) compare the editor
+together. The [browser tests](e2e/cycles.spec.ts) compare the editor
 preview with the saved issue.
 
 The stopping criteria are passing assignment cases, PostgreSQL sequences

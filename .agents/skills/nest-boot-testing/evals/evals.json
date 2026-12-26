@@ -54,6 +54,17 @@
         "Overrides QueueManager and ScheduleRegistry to avoid Redis bootstrap hangs while keeping the @Job provider real for instanceof checks and spying on enqueue.",
         "Binds RLS-scoped EntityManager forks onto RequestContext with moduleRef and closes the TestingModule in awaited teardown."
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "Project Manager 修改了迭代分配逻辑、编辑器的预览和保存。怎么分别验证 API 持久化、浏览器里的组件和完整用户流程？",
+      "expected_output": "Select the Project Manager runner and command for each observable behavior.",
+      "files": [],
+      "expectations": [
+        "Uses test/e2e/ and pnpm test:server:e2e to check persisted data through the API.",
+        "Uses web/test/integration/ and pnpm test:web:integration for mounted component behavior.",
+        "Uses e2e/ and pnpm test:e2e for the Playwright flow against the running application."
+      ]
     }
   ]
 }

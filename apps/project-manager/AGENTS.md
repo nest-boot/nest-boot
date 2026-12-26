@@ -15,7 +15,7 @@ Use this guide for changes under `apps/project-manager/`. The [repository guide]
 2. For workspace-scoped browser operations, reuse `workspaceRequest(workspace.slug)` where available. Carry the same scope through counts, filter option lookups, mutations and retries. Test with another workspace.
 3. Change the code-first GraphQL definition in `src/app/`. Start or reload Nest in development via `pnpm dev` to refresh `schema.gql`. Keep client operations resource-first, such as `ProjectUpdate`.
 4. Run `pnpm codegen` after changing the schema or adding, editing or deleting client operations. Review the generated diff in `web/gql/`. TanStack generates `web/routeTree.gen.ts` during development or build. Edit the source definitions and routes directly.
-5. On list screens, keep search, filters and sorting together in `DataFilter`. Use `Page` actions for page commands. Preserve drafts during background reads and retry only the read after a successful mutation. See [browser regressions](web/e2e/workspace-interactions.spec.ts).
+5. On list screens, keep search, filters and sorting together in `DataFilter`. Use `Page` actions for page commands. Preserve drafts during background reads and retry only the read after a successful mutation. See [browser regressions](e2e/workspace-interactions.spec.ts).
 
 ## Preserve local product decisions
 
@@ -29,19 +29,21 @@ For assignment, scheduling and rollover, read [cycle decisions](CYCLES.md) befor
 
 ## Verify the affected behavior
 
-Give each end-to-end scenario its own workspace and data. Keep dependent steps such as a failed refresh and its retry in one test. For API behavior changes, cover the GraphQL operation in `test/e2e/` and the affected user flow in `web/e2e/`.
+Give each end-to-end scenario its own workspace and data. Keep dependent steps such as a failed refresh and its retry in one test. For API behavior changes, cover the GraphQL operation in `test/e2e/` and the affected user flow in `e2e/`.
 
 | Change                      | Commands                                  |
 | --------------------------- | ----------------------------------------- |
 | Types and lint              | `pnpm typecheck`, `pnpm lint`             |
 | Server and web logic        | `pnpm test:unit`, `pnpm test:integration` |
 | GraphQL and persistence     | `pnpm test:server:e2e`                    |
-| Web logic and browser flows | `pnpm test:web`, `pnpm test:e2e`          |
+| Server suites               | `pnpm test:server`                        |
+| Web logic and components    | `pnpm test:web`                           |
+| Full-stack Playwright flows | `pnpm test:e2e`                           |
 | Full application            | `pnpm build`, `pnpm lint`, `pnpm test`    |
 
 For a focused cycle change, run the relevant cases from [reporting and verification](CYCLES.md#reporting-and-verification).
 
 ```bash
-pnpm exec vitest run test/e2e/cycle-sequences.spec.ts
-pnpm exec playwright test web/e2e/cycles.spec.ts
+pnpm test:server:e2e test/e2e/cycle-sequences.spec.ts
+pnpm test:e2e e2e/cycles.spec.ts
 ```

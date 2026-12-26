@@ -14,7 +14,8 @@ const skipBuild =
   process.env.E2E_SKIP_BUILD === '1' || process.env.E2E_SKIP_BUILD === 'true';
 
 export default defineConfig({
-  testDir: './web/e2e',
+  testDir: './e2e',
+  testMatch: '**/*.spec.ts',
   outputDir: './test-results',
   fullyParallel: true,
   timeout: 60_000,
@@ -49,8 +50,8 @@ export default defineConfig({
   ],
   webServer: {
     command: skipBuild
-      ? 'node web/e2e/utils/start-e2e-backend.ts'
-      : 'pnpm build && node web/e2e/utils/start-e2e-backend.ts',
+      ? 'node e2e/utils/start-e2e-backend.ts'
+      : 'pnpm build && node e2e/utils/start-e2e-backend.ts',
     env: { PORT: clientPort, APP_URL: clientUrl, AUTH_URL: clientUrl },
     gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
     reuseExistingServer: false,

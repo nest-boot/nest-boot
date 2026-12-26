@@ -68,12 +68,12 @@ Do not run both test commands unless useful. Not every package defines every tar
 - Keep compile-time-only contracts in `*.spec-d.ts` files following the same layout rules as `*.spec.ts` (beside the adjacent implementation in `src/` with a matching filename stem—supporting `foo.spec-d.ts` and `foo.<topic>.spec-d.ts` with a single `kebab-case` `<topic>` segment—or under `test/integration/` / `test/e2e/` for cross-component contracts) and include them in the package's TypeScript check.
 - Apply the same ownership and naming rules to examples: framework behavior belongs in its owning package, while example tests cover application configuration, migrations, business recipes, and application flows. Client unit tests use adjacent `*.spec.ts`/`*.spec.tsx` files; Playwright browser tests keep `*.spec.ts` under the configured `e2e/` directory and run through `test:e2e`.
 - Import local implementations from `src` in package tests. Consumer tests should import a workspace package by its public name. Declare fixture dependencies in its package manifest when a consumer would otherwise introduce a workspace cycle.
-- Each package defines `unit`, `integration`, and `e2e` projects in `vitest.config.ts`, and the root `vitest.config.ts` composes them as nested Vitest projects. Run all Vitest projects through `test`, unit tests through `test:unit`, integration tests through `test:integration`, E2E tests through `test:e2e`, and combined coverage across all projects through `test:cov`. Build affected packages before E2E tests; CLI subprocesses and some package suites exercise compiled outputs. Vitest's V8 coverage uses `autoAttachSubprocess: true` so CLI child-process coverage is collected into the same `coverage` report.
+- Each framework package defines `unit`, `integration`, and `e2e` projects in `vitest.config.ts`, and the root `vitest.config.ts` composes them as nested Vitest projects. Run all Vitest projects through `test`, unit tests through `test:unit`, integration tests through `test:integration`, E2E tests through `test:e2e`, and combined coverage across all projects through `test:cov`. Build affected packages before E2E tests; CLI subprocesses and some package suites exercise compiled outputs. Vitest's V8 coverage uses `autoAttachSubprocess: true` so CLI child-process coverage is collected into the same `coverage` report.
 - Run `pnpm test:mutation` for all packages that opt in to StrykerJS. For one package, build its workspace dependencies and run `pnpm --filter @nest-boot/graphql-rate-limit test:mutation` with the appropriate name. Each package defines its source globs in `stryker.config.mjs` and inherits the root Vitest unit test settings. Review the package's `reports/mutation/mutation.html` for missed cases. Local runs reuse incremental results. Append `--force` to the package command after changing dependencies or shared configuration. CI runs skip incremental reuse.
 - The primary key suites in `database`, `auth`, `graphql-connection`, `custom-field` and `file` include fast-check properties in the normal unit tests. To reproduce a failure, pass the reported `{ seed, path }` as the second argument to `fc.assert`, keep the minimal counterexample as a regression test and remove the replay settings.
 - For these packages, `mutationSuite` selects the unit specs in the Stryker sandbox so that module-level schemas and regular expressions are mutated before import. For example, `pnpm --filter @nest-boot/graphql-connection test:mutation --force` checks cursor encoding and decoding. Use `--mutate` to narrow the source files within a suite.
 
-`pnpm lint` enforces these test layout rules through `@nest-boot/eslint` (and `apps/project-manager/web`'s ESLint configuration for the client), matching unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files) and verifying that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`.
+`pnpm lint` enforces these test layout rules through `@nest-boot/eslint` (and the local Project Manager rules for web and Playwright tests), matching unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files) and verifying that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`.
 
 ## Match pull request CI
 
@@ -108,11 +108,12 @@ Run `git diff --check` and inspect `git status --short` before committing. Do no
 
 ## Project Manager end-to-end tests
 
-CI also runs the Project Manager server E2E suite and the Chromium browser suite:
+In [Project Manager](apps/project-manager/README.md#verification), `test:server` runs the three `server-*` Vitest projects, including API E2E tests in `test/e2e/`. `test:web` runs `web-unit` and `web-integration`. Browser component tests live in `web/test/integration/`. Full-stack Playwright tests live in `e2e/`. CI verifies each tracked spec is collected once and runs the suites separately.
 
 ```bash
-pnpm --filter @nest-boot/project-manager test:server:e2e
 pnpm --filter @nest-boot/project-manager exec playwright install --with-deps chromium
+pnpm --filter @nest-boot/project-manager test:server:cov --maxWorkers=1
+pnpm --filter @nest-boot/project-manager test:web:cov
 pnpm --filter @nest-boot/project-manager test:e2e
 ```
 

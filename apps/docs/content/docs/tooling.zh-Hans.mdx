@@ -38,6 +38,17 @@ pnpm add -D typescript@6 eslint@10 @types/node@24 vitest@5 @nest-boot/tsconfig @
 }
 ```
 
+## Project Manager 测试布局
+
+在 `apps/project-manager` 目录下，`pnpm test:server` 和 `pnpm test:web` 分别运行服务端和前端的 Vitest 测试。`pnpm test:unit` 和 `pnpm test:integration` 分别运行两端的单元测试和集成测试。单元测试与实现文件放在同一目录。
+
+| 验证内容                      | 目录                    | 命令                           |
+| ----------------------------- | ----------------------- | ------------------------------ |
+| Nest 模块集成                 | `test/integration/`     | `pnpm test:server:integration` |
+| GraphQL API 与持久化          | `test/e2e/`             | `pnpm test:server:e2e`         |
+| Vitest 浏览器模式下挂载的组件 | `web/test/integration/` | `pnpm test:web:integration`    |
+| Playwright 全栈用户流程       | `e2e/`                  | `pnpm test:e2e`                |
+
 ## `@nest-boot/eslint` 预设
 
 | 导出入口                                             | 适用场景                                                                                                                                                                                             |
@@ -50,7 +61,7 @@ pnpm add -D typescript@6 eslint@10 @types/node@24 vitest@5 @nest-boot/tsconfig @
 
 应用和库的 Controller、Resolver、队列 Processor、Command、Scheduler 以及 Mastra Provider 都通过领域 Service 访问持久化层。两套预设都会检查数据库句柄和仓储类，包括其他包转出的 Nest Boot 和 MikroORM 仓储。入口可以导入 Service 和模型类型。例如，使用 `import type * as Models from "./models.js"` 时，即使同一模块也导出了 `TaskRepository`，引用 `Models.Task` 仍然合法。把 `Models.TaskRepository` 用作依赖则会报错。
 
-ESLint 统计代码行数，忽略空行和纯注释行。默认上限为 500 行。只有扩展名前紧接 `.spec`、`.spec-d`、`.test` 或 `.test-d` 的 JavaScript 和 TypeScript 测试文件放宽到 1,000 行。例如，`test/e2e/users.spec.ts` 上限为 1,000 行，`test/fixtures/users.fixture.ts` 和 `web/e2e/utils/start-server.ts` 上限仍为 500 行。
+ESLint 统计代码行数，忽略空行和纯注释行。默认上限为 500 行。只有扩展名前紧接 `.spec`、`.spec-d`、`.test` 或 `.test-d` 的 JavaScript 和 TypeScript 测试文件放宽到 1,000 行。例如，`test/e2e/users.spec.ts` 上限为 1,000 行，`test/fixtures/users.fixture.ts` 和 `e2e/utils/start-e2e-backend.ts` 上限仍为 500 行。
 
 已有前端预设时，可从 `@nest-boot/eslint/max-lines` 默认导入 `maxLines`，在 ESLint 扁平配置数组的前端预设后展开 `...maxLines`。
 

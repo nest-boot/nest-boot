@@ -13,7 +13,7 @@ import {
 import type { ChildProcess } from "node:child_process";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
-const serverRoot = resolve(currentDir, "../../..");
+const serverRoot = resolve(currentDir, "../..");
 const port = process.env.PORT ?? "3100";
 const portNumber = Number(port);
 const appUrl = process.env.APP_URL ?? "http://127.0.0.1:3100";

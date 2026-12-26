@@ -13,7 +13,6 @@ export default defineConfig({
   },
   test: {
     hookTimeout: 60_000,
-    passWithNoTests: true,
     coverage: {
       reportsDirectory: 'coverage/web',
       include: [
@@ -37,11 +36,6 @@ export default defineConfig({
           include: [
             'web/{app,components,contexts,graphql,hooks,lib,schemas,utils}/**/*.spec.{ts,tsx}',
             'eslint/**/*.spec.mjs',
-          ],
-          exclude: [
-            '**/node_modules/**',
-            'web/components/ui/**',
-            'web/components/thread-ui/**',
           ],
         },
       },
