@@ -87,6 +87,83 @@
         "Guards controlled dialog dismissal while saving, including Escape.",
         "Checks that failed writes allow editing or dismissal again."
       ]
+    },
+    {
+      "id": 9,
+      "prompt": "Thread UI 会员管理里一个列表只有一张卡，详情有主栏和侧栏，另一个页面的表单里已经有布局。每个路由都需要再包 PageLayout 吗？手机菜单还挡住了最后一条记录。",
+      "expected_output": "Select layouts by rendered regions and inspect the installed mobile shell.",
+      "files": [],
+      "expectations": [
+        "Traces shared children, allows a single card and avoids nesting duplicate grids.",
+        "Uses PageLayoutSection spans for the two-column view and checks narrow stacking.",
+        "Checks LayoutContent and the collapsible sidebar, scrolling and focus return."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Thread UI 工单表想收起编辑、归档按钮，手动排序时要能拖到单元格上方或下方。怎么兼顾小屏和键盘？",
+      "expected_output": "Use native row commands and optional row drag callbacks.",
+      "files": [],
+      "expectations": [
+        "Uses rowActions and checks pinned actions beside visible data.",
+        "Checks installed callbacks and uses the target row bounds and stable source ID.",
+        "Includes keyboard move controls and disables reordering under other sorts."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Thread UI 的工单表在宽屏上仍需横向滚动，设置页的单列输入框又太长。我把两个 PageLayoutSection 都改成 full 了，下一步怎么做？",
+      "expected_output": "Choose outer width by task and verify container behavior.",
+      "files": [],
+      "expectations": [
+        "Uses Page full for the wide table and compact for focused settings, keeping an ordinary detail at default width.",
+        "Explains how full section span respects the outer cap and why a compact grid stacks.",
+        "Checks content width after sidebar and padding and keeps the same variant on phones."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "给工单详情、会话列表和对话、两个并列统计卡做宽屏分栏。手机希望先读正文、先选会话，怎么用 Thread UI？",
+      "expected_output": "Arrange direct sections in reading order within a single PageLayout.",
+      "files": [],
+      "expectations": [
+        "Groups detail and discussion in 2/3 before metadata in 1/3.",
+        "Puts conversation selection in 1/3 before the conversation and composer in 2/3 and uses halves for peer cards.",
+        "Checks stacking below 48rem of available width with the shell sidebar open and avoids manual responsive grids."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "订单列表想在手机上突出标题、状态并保留金额和行操作，桌面侧栏展开时还要能横向滚动，怎么做？",
+      "expected_output": "Use one responsive DataTable with visible columns and shared actions.",
+      "files": [],
+      "expectations": [
+        "Uses auto with primary, inline and labeled columns.",
+        "Keeps filters, sort and pagination available outside headers.",
+        "Tests narrow viewport and narrow desktop container separately."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "灰底页面上的列表和编辑器该怎么放？编辑器里面已经有 Card，手机还会切到列表视图。",
+      "expected_output": "Show one surface per independent work area.",
+      "files": [],
+      "expectations": [
+        "Keeps filters, results and pagination together and places the existing editor beside the list.",
+        "Preserves page actions, responsive rows and theme colors without a Card per row.",
+        "Checks visible spacing and nested Cards on desktop and mobile."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "订单标题在侧栏打开后被截断，手机用户也要看到完整标题，能不能用一个会换行的 span 包住？",
+      "expected_output": "Use Page title overflow behavior with the complete string.",
+      "files": [],
+      "expectations": [
+        "Passes the full string to Page or PageTitle and keeps supporting text in the description.",
+        "Checks hover, tap and keyboard activation on clipped titles and no extra button on short titles.",
+        "Verifies the accessible title and actions after the sidebar changes width."
+      ]
     }
   ]
 }

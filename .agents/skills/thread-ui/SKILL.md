@@ -9,8 +9,8 @@ Start with the user action and the existing screen closest to it. Check the proj
 
 ## Choose a starting point
 
-- [Page and navigation](references/page.md) for titles, breadcrumbs, create actions, overflow and page sections.
-- [List interactions](references/list.md) for search, filters, sort, pagination, tables and specialized views.
+- [Page and navigation](references/page.md) for the mobile sidebar, page actions, overflow and section layouts.
+- [List interactions](references/list.md) for filtering, sorting, pagination, row actions and manual reordering.
 - [Forms](references/form.md) for responsive fields, controlled values and submission.
 - [Feedback](references/feedback.md) for confirmations, toast, loading, failures and empty states.
 - [Component selection and installation](references/component-design.md) when a capability seems missing or local changes need to survive an update.

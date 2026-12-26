@@ -12,4 +12,16 @@ When the URL selects a value outside the loaded options, keep its ID in the crit
 
 For a customized boolean field, select `false`, close the editor and reopen it. Verify the editor and collapsed tag show the same localized label and the request still carries `false`. Clearing should remove the condition. Preserve numeric `0` the same way.
 
-Test changing direction on page two, clearing filters and navigating back. Check the request and visible records together. For drag ordering, show move controls only when the view actually displays manual order.
+Test changing direction on page two, clearing filters and navigating back. Check the request and visible records together.
+
+## Row commands and ordering
+
+Use [rowActions](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/examples/data-table-row-actions.tsx) for commands such as edit or archive. The table supplies an overflow menu, pinned in table mode. Omit the prop when no rows have commands. Keep direct interactions such as a drag handle in a column. Check the first visible fields beside the menu on a phone and the last column with all optional columns enabled on desktop.
+
+For manual ordering, check the installed [table props](https://github.com/xudongcc/thread-ui/blob/main/components/data-table/types.ts). Where available, `onRowDragOver(event, row)` and `onRowDrop(event, row)` give the target row's `id`, `index` and `original`. Track the source by stable ID. Call `preventDefault()` on drag over for accepted targets. Use `event.currentTarget` for row bounds even when the pointer is over a nested cell. The app decides placement and persists the move. Provide keyboard-accessible move buttons and hide reorder controls under other sorts.
+
+## Adapt the same rows to a phone
+
+Check the installed [DataTable types](https://github.com/xudongcc/thread-ui/blob/main/components/data-table/types.ts) first. With `variant="auto"` the viewport switches between rows and list items below 48rem. `variant="list"` always uses list items. Reuse one set of columns, IDs, actions, filtering and pagination. Assign `listSlot: "primary"` to the main link, `inline` to short status text, `secondary` to supporting text and `kicker` to an identifier. Other columns use `labeled` with the header beside the value. Keep sort controls in `DataFilter`. Keep drafts outside cells that remount during a switch.
+
+Follow the [browser test](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/tests/data-table-layout.test.tsx) through a viewport round trip and check a narrow panel on desktop separately. Verify the menu does not activate row navigation.
