@@ -6,18 +6,14 @@ import jsdoc from "eslint-plugin-jsdoc";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tsEslint from "typescript-eslint";
 
+import maxLines from "./max-lines.js";
+
 const typescriptFiles = ["**/*.{ts,tsx,mts,cts}"];
 
 /** TypeScript tests and their fixtures share relaxed mock assertions across presets. */
 const typescriptTestFiles = [
   "**/test/**/*.{ts,tsx,mts,cts}",
   "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts}",
-];
-
-/** Tests and fixtures across TypeScript and JavaScript allow larger suites. */
-const testFiles = [
-  "**/test/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-  "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
 ];
 
 /**
@@ -48,14 +44,6 @@ const base: Linter.Config[] = defineConfig([
     },
     rules: {
       curly: ["error", "all"],
-      "max-lines": [
-        "error",
-        {
-          max: 500,
-          skipBlankLines: true,
-          skipComments: true,
-        },
-      ],
       "no-void": "off",
       "simple-import-sort/imports": "error",
       "simple-import-sort/exports": "error",
@@ -112,20 +100,7 @@ const base: Linter.Config[] = defineConfig([
       "@typescript-eslint/unbound-method": "off",
     },
   },
-  {
-    name: "@nest-boot/eslint/base/tests",
-    files: testFiles,
-    rules: {
-      "max-lines": [
-        "error",
-        {
-          max: 1000,
-          skipBlankLines: true,
-          skipComments: true,
-        },
-      ],
-    },
-  },
+  ...maxLines,
   {
     name: "@nest-boot/eslint/base/jsx",
     files: ["**/*.jsx"],

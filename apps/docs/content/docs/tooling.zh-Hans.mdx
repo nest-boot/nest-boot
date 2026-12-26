@@ -50,6 +50,10 @@ pnpm add -D typescript@6 eslint@10 @types/node@24 vitest@5 @nest-boot/tsconfig @
 
 应用和库的 Controller、Resolver、队列 Processor、Command、Scheduler 以及 Mastra Provider 都通过领域 Service 访问持久化层。两套预设都会检查数据库句柄和仓储类，包括其他包转出的 Nest Boot 和 MikroORM 仓储。入口可以导入 Service 和模型类型。例如，使用 `import type * as Models from "./models.js"` 时，即使同一模块也导出了 `TaskRepository`，引用 `Models.Task` 仍然合法。把 `Models.TaskRepository` 用作依赖则会报错。
 
+ESLint 统计代码行数，忽略空行和纯注释行。默认上限为 500 行。只有扩展名前紧接 `.spec`、`.spec-d`、`.test` 或 `.test-d` 的 JavaScript 和 TypeScript 测试文件放宽到 1,000 行。例如，`test/e2e/users.spec.ts` 上限为 1,000 行，`test/fixtures/users.fixture.ts` 和 `web/e2e/utils/start-server.ts` 上限仍为 500 行。
+
+已有前端预设时，可从 `@nest-boot/eslint/max-lines` 默认导入 `maxLines`，在 ESLint 扁平配置数组的前端预设后展开 `...maxLines`。
+
 ### 业务应用配置
 
 ```js title="eslint.config.mjs"
@@ -79,7 +83,7 @@ export default defineConfig([...library]);
 | `nest-boot/database-entity-property-definite-assignment` | `--fix`  | 否       | 要求无初始值的非可选 `@Entity()` 属性添加确定赋值断言 `!`                                                                                                                                                                                                                                 |
 | `nest-boot/database-entity-property-no-spread`           | 否       | 否       | 要求实体属性装饰器显式列出选项，禁止使用对象展开 `...spread`                                                                                                                                                                                                                              |
 | `nest-boot/database-entity-property-opt`                 | `--fix`  | 是       | 为有默认值的非空属性补全 `Opt<T>` 和导入，移除可空属性上多余的 `Opt<T>`                                                                                                                                                                                                                   |
-| `nest-boot/database-no-filters` | 否       | 是 | 禁止隐式 MikroORM 过滤器。业务条件使用 `where`，行隔离使用 RLS。允许 `filters: false`。 |
+| `nest-boot/database-no-filters`                          | 否       | 是       | 禁止隐式 MikroORM 过滤器。业务条件使用 `where`，行隔离使用 RLS。允许 `filters: false`。                                                                                                                                                                                                   |
 | `nest-boot/database-no-redundant-module-import`          | `--fix`  | 否       | 当模块已调用 `DatabaseModule.forFeature()` 时，自动移除 `imports` 中冗余的 `DatabaseModule`                                                                                                                                                                                               |
 | `nest-boot/database-no-repository-lookup`                | 否       | 是       | 禁止 `@InjectRepository()`、`getRepositoryToken()` 与 `em.getRepository()`，统一直接注入 `@Repository(Entity)` 仓储类                                                                                                                                                                     |
 | `nest-boot/database-no-session-context-mutation`         | 否       | 是       | 禁止直接调用 MikroORM 的 `setSessionContext()` 和 `clearSessionContext()`。切换数据库身份时使用 `em.fork({ session })`。                                                                                                                                                                  |
