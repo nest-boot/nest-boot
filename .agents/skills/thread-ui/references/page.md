@@ -13,6 +13,11 @@ Check that links retain their destinations in the overflow menu and that activat
 
 ## Long headings
 
+Check the installed `PageTitle` before adding a heading. The current source
+renders an `h1` for both the title prop and explicit composition. Pass text
+or inline JSX, keep one primary heading and start sections at `h2`. Earlier
+copies rendered `h2`, so check the DOM after updating the registry item.
+
 Give `Page.title` or `PageTitle` the complete string. Combine identifiers with names before passing the title. The [long title example](https://github.com/xudongcc/thread-ui/blob/main/apps/docs/content/docs/layout/page.mdx#long-titles) keeps the action row stable and reveals clipped text on hover, tap or keyboard activation. A fitting title stays plain. Custom JSX retains its own interactions. Use `description` for supporting text that wraps.
 
 Check both a narrow container and a wider one. Try Escape, tap outside, and change the title without resizing. Keep the full accessible heading, including the part after the ellipsis.
@@ -25,7 +30,7 @@ Keep the same variant on phones and through loading, denied access and editing. 
 
 ## Check the rendered layout
 
-Trace the route through shared screens and forms. `Page` provides a header and content area. Follow the app’s existing section convention, including on single-card pages. Use [PageLayout](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/page-layout.stories.tsx) to arrange sections. Put each region in a `PageLayoutSection`. Reuse a grid already supplied by a child.
+Trace the route through shared screens and forms. `Page` provides a header and content area. Follow the app’s existing section convention, including on single-card pages. Use [PageLayout](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/page-layout.stories.tsx) to arrange sections. Put each region in a `PageLayoutSection`. Its `title` renders an `h2` above the optional `description`. Reuse a grid already supplied by a child.
 
 Choose the narrow reading order first. Keep each column’s related content in one direct section. The [layout patterns](https://github.com/xudongcc/thread-ui/blob/main/apps/docs/content/docs/layout/page-layout.mdx) use the following combinations.
 

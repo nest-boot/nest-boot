@@ -127,7 +127,7 @@
       "expected_output": "Move settings navigation while keeping direct routes and access checks.",
       "files": [],
       "expectations": [
-        "Groups permitted links under local PageLayoutSection headings and omits empty groups and duplicate sidebar entries.",
+        "Groups permitted links under level-two PageLayoutSection headings and omits empty groups and duplicate sidebar entries.",
         "Requests only permitted summaries, handles partial counts and keeps navigation available if the overview fails.",
         "Preserves deep links, uses SettingsPage and checks read and write permission separately.",
         "Verifies navigation back to the same workspace, including direct entry and mobile."

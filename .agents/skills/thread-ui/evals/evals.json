@@ -175,6 +175,16 @@
         "Places essential instructions in the page body and checks the divider when scrolling.",
         "Passes help through LayoutContent.toolbarAction and checks the last row on both screen sizes."
       ]
+    },
+    {
+      "id": 17,
+      "prompt": "项目用了 Page 的 title，检查时说有两个一级标题，长标题在手机上还要能读全，怎么处理？",
+      "expected_output": "Inspect the installed PageTitle and preserve the existing page heading and disclosure.",
+      "files": [],
+      "expectations": [
+        "Checks the installed tag and uses one h1 with inline title content.",
+        "Starts content sections at h2 and verifies the full name on a narrow screen."
+      ]
     }
   ]
 }

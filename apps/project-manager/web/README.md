@@ -179,10 +179,9 @@ the link usable. Avoid displaying missing data as zero or disabled.
 
 [SettingsPage](app/_authenticated/workspaces/$workspaceSlug/settings/settings-page.tsx)
 provides a compact `Page`, a return link and a single `PageLayout`. Each
-detail supplies its own `PageLayoutSection` children. The local
+detail supplies its own `PageLayoutSection` children. The Thread UI
 [section component](components/thread-ui/page-layout/index.tsx) accepts
 `title` and `description` for headings and supporting text above the card.
-This extension is local to the app. Check it after a registry refresh.
 The page title is an `h1`, section titles use `h2`, and headings specific
 to a card stay in `CardHeader`.
 

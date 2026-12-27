@@ -1,5 +1,5 @@
 import { cva } from "class-variance-authority";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/utils.js";
 import type { VariantProps } from "class-variance-authority";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -47,22 +47,22 @@ export function PageLayoutSection({
   children,
   ...props
 }: PageLayoutSectionProps) {
-  const hasHeading = Boolean(title || description);
+  const hasHeading = title != null || description != null;
   return (
     <div
       {...props}
+      data-slot="page-layout-section"
       className={cn(
         sectionVariants({ span }),
         hasHeading && "gap-3",
         hasHeading && span === "full" && "not-first:mt-3",
         className,
       )}
-      data-slot="page-layout-section"
     >
       {hasHeading && (
         <div className="space-y-1 px-4">
-          {title && <h2 className="text-base font-medium">{title}</h2>}
-          {description && (
+          {title != null && <h2 className="text-base font-medium">{title}</h2>}
+          {description != null && (
             <div className="text-muted-foreground text-sm">{description}</div>
           )}
         </div>
