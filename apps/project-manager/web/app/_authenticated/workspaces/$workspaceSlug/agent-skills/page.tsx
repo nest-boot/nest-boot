@@ -25,8 +25,12 @@ import {
   PageLayoutSection,
 } from "@/components/thread-ui/page-layout";
 import { Textarea } from "@/components/thread-ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldLabel, FieldSet } from "@/components/ui/field";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
+import {
+  Field,
+  FieldLabel,
+  FieldSet,
+} from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { ConnectionNavigation } from "../components/connection-navigation";

@@ -1,4 +1,4 @@
-import type { DataFilterOperator } from "../types";
+import type { DataFilterOperator } from "../types/index.js";
 
 export const dataFilterAllOperators: Array<DataFilterOperator> = [
   "$eq",

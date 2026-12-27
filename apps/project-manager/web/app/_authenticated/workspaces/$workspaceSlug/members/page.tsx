@@ -9,6 +9,7 @@ import {
 import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
+import { twMerge } from "tailwind-variants";
 import { useListSort } from "@/hooks/use-list-sort.js";
 
 import { ListReadError, QueryLoading } from "@/components/query-feedback";
@@ -45,7 +46,6 @@ import {
   getPreviousSearch,
 } from "@/lib/graphql-connection";
 import { truncateEmail } from "@/utils/truncate-email";
-import { cn } from "@/lib/utils";
 import { Badge } from "@/components/thread-ui/badge";
 import { getRolesLabel } from "@/utils/get-role-label";
 import { createAbilitySubject } from "@/lib/ability";
@@ -327,7 +327,7 @@ function WorkspaceMembersComponent() {
                         return (
                           <div
                             {...props}
-                            className={cn(
+                            className={twMerge(
                               "flex flex-col",
                               !canEditWorkspaceMember(member) &&
                                 "pointer-events-none opacity-50",

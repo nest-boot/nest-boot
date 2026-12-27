@@ -1,15 +1,21 @@
 "use client";
 
+import { tv } from "tailwind-variants";
 import { useId } from "react";
-
 import {
   Field,
   FieldDescription,
   FieldLabel,
 } from "@/components/thread-ui/field/index.js";
-import { Input as InputComponent } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { Input as InputComponent } from "./primitives.js";
 import type { ComponentProps, FC } from "react";
+
+export { InputComponent as InputControl };
+
+const descriptionVariants = tv({
+  base: "",
+  variants: { invalid: { true: "text-destructive" } },
+});
 
 export type InputProps = ComponentProps<typeof InputComponent> & {
   label?: string;
@@ -37,7 +43,7 @@ export const Input: FC<InputProps> = ({
 
   return (
     <Field
-      className={cn(className)}
+      className={className}
       data-disabled={props.disabled}
       data-invalid={!!error}
     >
@@ -52,7 +58,7 @@ export const Input: FC<InputProps> = ({
 
       {(error || description) && (
         <FieldDescription
-          className={cn(error && "text-destructive")}
+          className={descriptionVariants({ invalid: !!error })}
           id={descriptionId}
           role={error ? "alert" : undefined}
         >

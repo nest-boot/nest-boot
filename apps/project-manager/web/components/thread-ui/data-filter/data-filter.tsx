@@ -1,15 +1,15 @@
-import { cn } from "@/lib/utils";
+import { twMerge } from "tailwind-variants";
 import {
   DataFilterProvider,
   DataFilterSearch,
   DataFilterSort,
   DataFilterTagList,
   useDataFilterContext,
-} from "./components";
+} from "./components/index.js";
 import type { FC } from "react";
-import type { DataFilterSearchProps } from "./components/data-filter-search";
-import type { DataFilterSortProps } from "./components/data-filter-sort";
-import type { DataFilterField, DataFilterValue } from "./types";
+import type { DataFilterSearchProps } from "./components/data-filter-search.js";
+import type { DataFilterSortProps } from "./components/data-filter-sort.js";
+import type { DataFilterField, DataFilterValue } from "./types/index.js";
 
 export interface DataFilterProps {
   className?: string;
@@ -39,7 +39,7 @@ const DataFilterContent: FC<DataFilterContentProps> = ({
   return (
     <div
       data-slot="data-filter"
-      className={cn(
+      className={twMerge(
         "grid grid-cols-1 items-center gap-2 has-[>[data-slot=data-filter-sort]]:grid-cols-[minmax(0,1fr)_auto]",
         "*:data-[slot=data-filter-search]:min-w-0",
         "*:data-[slot=data-filter-sort]:justify-self-end",

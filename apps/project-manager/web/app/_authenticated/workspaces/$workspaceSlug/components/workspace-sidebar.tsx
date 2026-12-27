@@ -24,7 +24,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar";
+} from "@/components/thread-ui/sidebar/index.js";
 import { Link } from "@/components/link";
 import { AppSidebar } from "../../../components/app-sidebar";
 

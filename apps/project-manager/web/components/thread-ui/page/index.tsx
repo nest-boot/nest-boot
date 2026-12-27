@@ -1,7 +1,7 @@
 "use client";
 
+import { tv, twMerge } from "tailwind-variants";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { cva } from "class-variance-authority";
 import { MoreHorizontalIcon } from "lucide-react";
 import { Children, isValidElement } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,9 +11,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.js";
+} from "@/components/thread-ui/dropdown-menu/index.js";
 import { useIsMobile } from "@/hooks/use-mobile.js";
-import { cn } from "@/lib/utils.js";
 import { PageTitle } from "./page-title.js";
 import { BreadcrumbAction, BreadcrumbActions } from "./breadcrumb-actions.js";
 import {
@@ -28,27 +27,25 @@ import type {
   ReactElement,
   ReactNode,
 } from "react";
-import type { VariantProps } from "class-variance-authority";
+import type { VariantProps } from "tailwind-variants";
 import type { BreadcrumbActionProps } from "./breadcrumb-actions.js";
 import type { PagePaginationActionProps } from "./pagination.js";
 
 import type { DataAttributes } from "@/components/thread-ui/common/index.js";
 
-const pageVariants = cva(
-  "mx-auto flex min-h-min w-full min-w-0 flex-1 flex-col @container/page",
-  {
-    variants: {
-      variant: {
-        full: "w-full",
-        default: "max-w-5xl",
-        compact: "max-w-2xl",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
+const pageVariants = tv({
+  base: "mx-auto flex min-h-min w-full min-w-0 flex-1 flex-col @container/page",
+  variants: {
+    variant: {
+      full: "w-full",
+      default: "max-w-5xl",
+      compact: "max-w-2xl",
     },
   },
-);
+  defaultVariants: {
+    variant: "default",
+  },
+});
 
 export type PagePrimaryActionConfig = Omit<
   PagePrimaryActionProps,
@@ -144,7 +141,7 @@ export const Page: FC<PageProps> = ({
       data-slot="page-wrapper"
     >
       <div
-        className={cn(pageVariants({ variant }), className)}
+        className={pageVariants({ variant, className })}
         data-slot="page"
         {...props}
       >
@@ -222,7 +219,7 @@ export const PageHeader: FC<PageHeaderProps> = ({ className, ...props }) => {
   return (
     <header
       data-slot="page-header"
-      className={cn(
+      className={twMerge(
         "max-md:bg-canvas max-md:group-data-overflow-y-start/layout-viewport:bg-sidebar grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-y-1 pb-4 max-md:sticky max-md:top-0 max-md:z-10 max-md:-mx-4 max-md:-mt-4 max-md:mb-4 max-md:h-16 max-md:shrink-0 max-md:py-3 max-md:pr-[calc(env(safe-area-inset-right)+1rem)] max-md:pl-[calc(env(safe-area-inset-left)+1rem)] max-md:group-data-overflow-y-start/layout-viewport:shadow-[inset_0_-1px_0_var(--border)]",
         className,
       )}
@@ -250,7 +247,7 @@ export const PagePrimaryAction: FC<PagePrimaryActionProps> = ({
     <Button
       role={(nativeButton ?? render == null) ? undefined : "link"}
       {...props}
-      className={cn("order-20", className)}
+      className={twMerge("order-20", className)}
       data-slot="page-primary-action"
       nativeButton={nativeButton ?? render == null}
       render={render}
@@ -293,7 +290,7 @@ export const PageDescription: FC<PageDescriptionProps> = ({
   return (
     <p
       data-slot="page-description"
-      className={cn(
+      className={twMerge(
         "text-muted-foreground col-span-full row-start-2 min-w-0 text-sm wrap-anywhere max-md:hidden @2xl/page:col-start-2",
         className,
       )}
@@ -460,7 +457,7 @@ export const PageActions: FC<PageActionsProps> = ({
     <div
       {...props}
       data-slot="page-actions"
-      className={cn(
+      className={twMerge(
         "col-start-3 row-start-1 ms-1 flex shrink-0 items-center gap-2 justify-self-end max-md:ms-3 [&>[data-slot=page-primary-action]]:order-20 [&>[data-slot=page-secondary-actions]]:order-10",
         className,
       )}
@@ -501,7 +498,7 @@ export const PageActions: FC<PageActionsProps> = ({
 export type PageContentProps = ComponentProps<"div">;
 
 export const PageContent: FC<PageContentProps> = ({ className, ...props }) => {
-  return <div className={cn("flex-1", className)} {...props} />;
+  return <div className={twMerge("flex-1", className)} {...props} />;
 };
 
 export { BreadcrumbActions, BreadcrumbAction } from "./breadcrumb-actions.js";

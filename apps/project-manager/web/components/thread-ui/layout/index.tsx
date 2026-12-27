@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { MenuIcon } from "lucide-react";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { useTranslation } from "react-i18next";
+import { twMerge } from "tailwind-variants";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
   Sidebar,
@@ -21,14 +22,13 @@ import {
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
-} from "@/components/ui/sidebar.js";
-import { ScrollBar } from "@/components/ui/scroll-area.js";
+} from "@/components/thread-ui/sidebar/index.js";
+import { ScrollBar } from "@/components/thread-ui/scroll-area/index.js";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip.js";
-import { cn } from "@/lib/utils.js";
+} from "@/components/thread-ui/tooltip/index.js";
 import type { ComponentProps, ReactNode } from "react";
 
 export type LayoutProps = ComponentProps<"div">;
@@ -60,7 +60,7 @@ function LayoutSidebarState() {
   return null;
 }
 
-/** Application shell using the native shadcn sidebar composition. */
+/** Application shell using the native Thread UI sidebar composition. */
 export function Layout({ children, className, ...props }: LayoutProps) {
   const { t } = useTranslation("thread-ui");
   const id = useId();
@@ -86,7 +86,7 @@ export function Layout({ children, className, ...props }: LayoutProps) {
       <SidebarProvider
         {...props}
         data-slot="layout"
-        className={cn(
+        className={twMerge(
           "bg-sidebar isolate h-svh min-h-0 overflow-hidden",
           className,
         )}
@@ -178,7 +178,7 @@ export function LayoutSidebarLogo({
     <span
       {...props}
       data-slot="layout-sidebar-logo"
-      className={cn(
+      className={twMerge(
         "flex size-8 shrink-0 items-center justify-center group-data-[collapsible=icon]:group-hover/sidebar-brand:invisible group-data-[collapsible=icon]:group-has-focus-visible/sidebar-brand:invisible [&_img]:size-full [&_img]:object-contain [&_svg]:size-full",
         className,
       )}
@@ -194,7 +194,7 @@ export function LayoutSidebarTitle({
     <span
       {...props}
       data-slot="layout-sidebar-title"
-      className={cn(
+      className={twMerge(
         "min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden",
         className,
       )}
@@ -269,7 +269,7 @@ export function LayoutContent({
       tabIndex={-1}
       {...props}
       id={id}
-      className={cn(
+      className={twMerge(
         "bg-canvas focus-visible:ring-ring/50 min-h-0 min-w-0 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset",
         className,
       )}
@@ -286,7 +286,7 @@ export function LayoutContent({
       <ScrollArea.Root className="relative min-h-0 flex-1">
         <ScrollArea.Viewport
           data-slot="layout-content-viewport"
-          className={cn(
+          className={twMerge(
             "group/layout-viewport focus-visible:ring-ring/50 size-full overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset max-md:has-data-[slot=page-header]:scroll-pt-16",
             hasToolbar && "scroll-pb-(--toolbar-clearance)",
           )}
@@ -294,7 +294,7 @@ export function LayoutContent({
         >
           <ScrollArea.Content
             data-slot="layout-content-body"
-            className={cn(
+            className={twMerge(
               "flex min-h-full min-w-0! flex-col",
               hasToolbar && "pb-(--toolbar-clearance)",
             )}

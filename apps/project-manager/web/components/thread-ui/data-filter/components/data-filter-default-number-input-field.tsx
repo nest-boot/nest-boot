@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NumberInput } from "@/components/thread-ui/number-input";
+import { NumberInput } from "@/components/thread-ui/number-input/index.js";
 import type { FC } from "react";
 import type {
   DataFilterItemNumberInputProps,
   DataFilterNumberInputBetweenValue,
   DataFilterOperator,
-} from "../types";
+} from "../types/index.js";
 
 type DataFilterDefaultNumberInputFieldValue =
   | DataFilterNumberInputBetweenValue

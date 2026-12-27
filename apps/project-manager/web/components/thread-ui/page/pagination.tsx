@@ -1,12 +1,12 @@
 "use client";
 
+import { twMerge } from "tailwind-variants";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/thread-ui/button/index.js";
-import { ButtonGroup } from "@/components/ui/button-group.js";
-import { cn } from "@/lib/utils.js";
-import type { PageActionProps } from "./index.js";
+import { ButtonGroup } from "@/components/thread-ui/button-group/index.js";
 import type { ComponentProps } from "react";
+import type { PageActionProps } from "./index.js";
 
 export type PagePaginationProps = Omit<
   ComponentProps<typeof ButtonGroup>,
@@ -20,9 +20,12 @@ export function PagePagination({ className, ...props }: PagePaginationProps) {
     <ButtonGroup
       aria-label={t("page.pagination", "Item navigation")}
       {...props}
-      className={cn("order-last hidden shrink-0 md:@2xl/page:flex", className)}
       data-slot="page-pagination"
       orientation="horizontal"
+      className={twMerge(
+        "order-last hidden shrink-0 md:@2xl/page:flex",
+        className,
+      )}
     />
   );
 }

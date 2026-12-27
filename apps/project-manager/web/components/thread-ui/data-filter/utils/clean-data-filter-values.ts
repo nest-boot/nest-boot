@@ -1,6 +1,6 @@
-import { createDataFilterCondition } from "./create-data-filter-condition";
-import { getDataFilterCondition } from "./get-data-filter-condition";
-import { isEmptyDataFilterValue } from "./is-empty-data-filter-value";
+import { createDataFilterCondition } from "./create-data-filter-condition.js";
+import { getDataFilterCondition } from "./get-data-filter-condition.js";
+import { isEmptyDataFilterValue } from "./is-empty-data-filter-value.js";
 
 const normalizeDataFilterValue = (value: unknown) => {
   const condition = getDataFilterCondition(value);

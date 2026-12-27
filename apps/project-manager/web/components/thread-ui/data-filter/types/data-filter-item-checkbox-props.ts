@@ -1,5 +1,5 @@
-import type { DataFilterItemBaseProps } from "./data-filter-item-base-props";
-import type { DataFilterCheckboxOperator } from "./data-filter-checkbox-operator";
+import type { DataFilterItemBaseProps } from "./data-filter-item-base-props.js";
+import type { DataFilterCheckboxOperator } from "./data-filter-checkbox-operator.js";
 
 export interface DataFilterItemCheckboxProps extends DataFilterItemBaseProps<
   boolean | null,

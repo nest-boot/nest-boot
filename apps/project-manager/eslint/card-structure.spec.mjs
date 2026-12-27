@@ -42,9 +42,9 @@ tester.run("card-structure", rule, {
     code(
       `<><Card><CardContent>Editor</CardContent></Card><Card><CardContent>Results</CardContent></Card></>`,
     ),
-    `${imports} import { DialogContent } from "@/components/ui/dialog.js";
+    `${imports} import { DialogContent } from "@/components/thread-ui/dialog/index.js";
       const view = <Card><CardContent><DialogContent><Card /></DialogContent></CardContent></Card>;`,
-    `${imports} import { DialogContent } from "@/components/ui/dialog";
+    `${imports} import { DialogContent } from "@/components/thread-ui/dialog";
       const view = <Card><CardContent><DialogContent><Input /><Button type="submit">Create</Button></DialogContent></CardContent></Card>;`,
     `const CardContent = CustomContent; const CardFooter = CustomFooter;
       const view = <CardContent><CardFooter /></CardContent>;`,

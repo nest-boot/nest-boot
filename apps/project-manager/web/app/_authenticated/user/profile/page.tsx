@@ -23,7 +23,11 @@ import { toast } from "@/components/thread-ui/toast";
 
 import { Page } from "@/components/thread-ui/page";
 import { Input } from "@/components/thread-ui/input";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/thread-ui/alert/index.js";
 import {
   Card,
   CardContent,

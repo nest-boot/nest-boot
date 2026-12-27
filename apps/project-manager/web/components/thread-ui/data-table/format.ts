@@ -1,7 +1,7 @@
 import type {
   DataTableColumnProps,
   DataTableDurationColumnProps,
-} from "./types";
+} from "./types.js";
 
 function textValue(value: unknown): string | null {
   if (value == null) return null;

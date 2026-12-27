@@ -6,7 +6,7 @@ import { Button } from "@/components/thread-ui/button";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { Input } from "@/components/thread-ui/input";
 import { Select } from "@/components/thread-ui/select";
-import { FieldSet } from "@/components/ui/field";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { graphql } from "@/gql";
 import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";

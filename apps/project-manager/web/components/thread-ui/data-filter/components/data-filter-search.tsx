@@ -6,8 +6,8 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "@/components/ui/input-group";
-import { Spinner } from "@/components/ui/spinner";
+} from "@/components/thread-ui/input-group/index.js";
+import { Spinner } from "@/components/thread-ui/spinner/index.js";
 import type { FC } from "react";
 
 export interface DataFilterSearchProps {

@@ -7,7 +7,7 @@ description: Build or review React screens in apps using Thread UI, the @thread-
 
 Start with the user action and the existing screen closest to it. Check the project's `components.json`, aliases, installed component exports and providers. The shadcn CLI copies source into the app. Local props, translations and behavior can differ from upstream.
 
-When implementing or adapting installed Thread UI components, use `cva()` from `class-variance-authority` for every component and styled subcomponent, including those with no variants. See [component styles](references/component-design.md#component-styles).
+When implementing or adapting installed Thread UI components, use `tv()` from `tailwind-variants` for every component and styled subcomponent, including those with no variants. See [component styles](references/component-design.md#component-styles).
 
 ## Choose a starting point
 
@@ -17,7 +17,7 @@ When implementing or adapting installed Thread UI components, use `cva()` from `
 - [Feedback](references/feedback.md) for confirmations, toast, loading, failures and empty states.
 - [Component selection and installation](references/component-design.md) when a capability seems missing or local changes need to survive an update.
 
-Use the existing Thread UI composition when it covers the interaction. Combine it with the app's shadcn primitives where needed. Keep permissions, routing, data fetching and business decisions in the app. A custom visualization can still share page actions and feedback.
+Use the existing Thread UI composition when it covers the interaction. Use Thread UI primitives for custom compositions. Keep permissions, routing, data fetching and business decisions in the app. A custom visualization can still share page actions and feedback.
 
 Read only the relevant guides. Their links point to live Storybook source in [xudongcc/thread-ui](https://github.com/xudongcc/thread-ui). In a local checkout open the same paths under `apps/storybook/stories/`. Adapt examples to the installed version.
 

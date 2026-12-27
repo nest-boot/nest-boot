@@ -6,6 +6,7 @@ import { LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { t } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
+import { twMerge } from "tailwind-variants";
 import { defaultFormOptions, handleFieldBlur, submitForm } from "@/lib/form";
 import { createExistingPasswordSchema } from "@/lib/password-schema";
 import { usePasswordPolicy } from "@/hooks/use-password-policy";
@@ -17,10 +18,9 @@ import {
   FieldError,
   FieldLabel,
   FieldSeparator,
-} from "@/components/ui/field";
+} from "@/components/thread-ui/field/index.js";
 import { toast } from "@/components/thread-ui/toast";
 
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/thread-ui/button";
 
 import {
@@ -31,8 +31,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/thread-ui/card/index.js";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@/components/thread-ui/tabs/index.js";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import {
   createEmailVerificationCallbackUrl,
   createEmailVerificationPagePath,
@@ -233,7 +237,7 @@ export function LoginForm({
   );
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className={twMerge("flex flex-col gap-6", className)} {...props}>
       <Card>
         <CardHeader className="text-center">
           <CardTitle>{t("auth:welcome_back")}</CardTitle>

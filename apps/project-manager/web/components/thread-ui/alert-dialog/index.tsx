@@ -1,8 +1,8 @@
 "use client";
 
+import { tv } from "tailwind-variants";
 import { memo, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,9 +13,19 @@ import {
   AlertDialogHeader,
   AlertDialogMedia,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { cn } from "@/lib/utils";
+} from "./primitives.js";
 import type { FC, PropsWithChildren, ReactNode } from "react";
+
+const mediaVariants = tv({
+  base: "",
+  variants: {
+    variant: {
+      default: "",
+      destructive:
+        "bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive",
+    },
+  },
+});
 
 export {
   AlertDialog,
@@ -30,7 +40,7 @@ export {
   AlertDialogPortal,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+} from "./primitives.js";
 
 export interface AlertDialogOptions {
   title: ReactNode;
@@ -121,10 +131,7 @@ const AlertDialogRenderer = memo(function AlertDialogRenderer({
         <AlertDialogHeader>
           {options.icon && (
             <AlertDialogMedia
-              className={cn(
-                options.variant === "destructive" &&
-                  "bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive",
-              )}
+              className={mediaVariants({ variant: options.variant })}
             >
               {options.icon}
             </AlertDialogMedia>

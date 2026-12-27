@@ -1,9 +1,9 @@
-import { dataFilterDefaultCheckboxOperators } from "./data-filter-default-checkbox-operators";
-import { dataFilterDefaultDatePickerOperators } from "./data-filter-default-date-picker-operators";
-import { dataFilterDefaultInputOperators } from "./data-filter-default-input-operators";
-import { dataFilterDefaultNumberInputOperators } from "./data-filter-default-number-input-operators";
-import { dataFilterDefaultSelectOperators } from "./data-filter-default-select-operators";
-import type { DataFilterField, DataFilterOperator } from "../types";
+import { dataFilterDefaultCheckboxOperators } from "./data-filter-default-checkbox-operators.js";
+import { dataFilterDefaultDatePickerOperators } from "./data-filter-default-date-picker-operators.js";
+import { dataFilterDefaultInputOperators } from "./data-filter-default-input-operators.js";
+import { dataFilterDefaultNumberInputOperators } from "./data-filter-default-number-input-operators.js";
+import { dataFilterDefaultSelectOperators } from "./data-filter-default-select-operators.js";
+import type { DataFilterField, DataFilterOperator } from "../types/index.js";
 
 export const getDataFilterOperators = (
   item: DataFilterField,

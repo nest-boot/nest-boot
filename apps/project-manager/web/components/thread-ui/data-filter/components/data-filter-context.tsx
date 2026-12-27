@@ -14,14 +14,14 @@ import {
   isEmptyDataFilterValue,
   normalizeDataFilterValue,
   serializeDataFilterValueFilter,
-} from "../utils";
+} from "../utils/index.js";
 import type { FC, ReactNode } from "react";
 import type {
   DataFilterField,
   DataFilterSelectOption,
   DataFilterSortValue,
   DataFilterValue,
-} from "../types";
+} from "../types/index.js";
 
 type DataFilterGroups = {
   visibleFilters: Array<DataFilterField>;

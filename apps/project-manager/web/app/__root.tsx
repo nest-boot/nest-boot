@@ -10,7 +10,7 @@ import { t } from "i18next";
 import { ThemeProvider } from "next-themes";
 import { useTranslation } from "react-i18next";
 
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/thread-ui/tooltip/index.js";
 import { AppProvider } from "@/components/thread-ui/app-provider";
 import i18next from "@/lib/i18n";
 import appCss from "../styles.css?url";

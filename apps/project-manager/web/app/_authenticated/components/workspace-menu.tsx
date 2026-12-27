@@ -3,7 +3,7 @@ import { useQuery } from "@apollo/client/react";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 
-import { useSidebar } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/thread-ui/sidebar/index.js";
 import { Link } from "@/components/link";
 import { SidebarAccountMenuItem } from "@/components/thread-ui/sidebar-account-menu";
 import { graphql } from "@/gql";

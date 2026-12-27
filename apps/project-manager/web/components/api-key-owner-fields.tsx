@@ -1,7 +1,12 @@
 import { useTranslation } from "react-i18next";
 
-import { Field, FieldLabel } from "./ui/field";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import { Field, FieldLabel } from "@/components/thread-ui/field/index.js";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/thread-ui/tabs/index.js";
 import {
   Combobox,
   ComboboxContent,
@@ -9,7 +14,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "./ui/combobox";
+} from "@/components/thread-ui/combobox/index.js";
 
 export interface ApiKeyAccountOption {
   value: string;

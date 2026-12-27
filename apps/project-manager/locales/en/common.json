@@ -11,7 +11,6 @@
     "edit": "Edit",
     "enable": "Enable",
     "load_more": "Load more",
-    "more": "More",
     "restore": "Restore",
     "retry": "Retry",
     "save": "Save",
@@ -20,15 +19,6 @@
   },
   "app": {
     "name": "Nest Boot"
-  },
-  "breadcrumb": {
-    "label": "Breadcrumb"
-  },
-  "carousel": {
-    "label": "carousel",
-    "next": "Next slide",
-    "previous": "Previous slide",
-    "slide": "slide"
   },
   "dates": {
     "overdue": "Overdue",
@@ -69,10 +59,6 @@
     "view_api_keys": "View API keys"
   },
   "pagination": {
-    "go_next": "Go to next page",
-    "go_previous": "Go to previous page",
-    "label": "Pagination",
-    "more": "More pages",
     "next": "Next",
     "previous": "Previous"
   },

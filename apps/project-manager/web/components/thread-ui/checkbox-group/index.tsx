@@ -3,7 +3,7 @@
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 import { useId } from "react";
 
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import {
   Field,
   FieldContent,
@@ -12,7 +12,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/thread-ui/field/index.js";
-import { cn } from "@/lib/utils";
+import { mergeClassName } from "@/components/thread-ui/common/index.js";
 import type { ComponentProps, ReactNode } from "react";
 import type {
   CheckboxGroupChangeEventDetails,
@@ -108,17 +108,20 @@ export function CheckboxGroup<Value extends string>({
   const values = items.map((item) => item.value);
 
   return (
-    <FieldSet className={cn(className)}>
+    <FieldSet className={typeof className === "string" ? className : undefined}>
       {label && <FieldLegend variant="label">{label}</FieldLegend>}
       {description && <FieldDescription>{description}</FieldDescription>}
 
       <CheckboxGroupPrimitive
         allValues={children !== undefined ? allValues : values}
-        className="grid w-full gap-2"
         data-slot="checkbox-group"
         defaultValue={defaultValue}
         disabled={disabled}
         value={value}
+        className={mergeClassName(
+          "grid w-full gap-2",
+          typeof className === "function" ? className : undefined,
+        )}
         {...props}
         onValueChange={(nextValue, eventDetails) => {
           onValueChange?.(nextValue as Array<Value>, eventDetails);

@@ -1,8 +1,8 @@
-import { DataFilterDefaultCheckboxField } from "./data-filter-default-checkbox-field";
-import { DataFilterDefaultDatePickerField } from "./data-filter-default-date-picker-field";
-import { DataFilterDefaultInputField } from "./data-filter-default-input-field";
-import { DataFilterDefaultNumberInputField } from "./data-filter-default-number-input-field";
-import { DataFilterDefaultSelectField } from "./data-filter-default-select-field";
+import { DataFilterDefaultCheckboxField } from "./data-filter-default-checkbox-field.js";
+import { DataFilterDefaultDatePickerField } from "./data-filter-default-date-picker-field.js";
+import { DataFilterDefaultInputField } from "./data-filter-default-input-field.js";
+import { DataFilterDefaultNumberInputField } from "./data-filter-default-number-input-field.js";
+import { DataFilterDefaultSelectField } from "./data-filter-default-select-field.js";
 import type { FC } from "react";
 
 import type {
@@ -10,7 +10,7 @@ import type {
   DataFilterField,
   DataFilterNumberInputBetweenValue,
   DataFilterOperator,
-} from "../types";
+} from "../types/index.js";
 
 const getInputValue = (value: unknown) => {
   return typeof value === "string" ? value : undefined;

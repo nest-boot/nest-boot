@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
+} from "@/components/thread-ui/tooltip/index.js";
 import {
   createDataFilterCondition,
   getDataFilterCondition,
@@ -18,23 +18,23 @@ import {
   getDefaultDataFilterOperator,
   isEmpty,
   isEmptyDataFilterValue,
-} from "../utils";
-import { useDataFilterContext } from "./data-filter-context";
-import { DataFilterDefaultField } from "./data-filter-default-field";
-import { DataFilterOperatorSelect } from "./data-filter-operator-select";
-import { DataFilterRemoveAction } from "./data-filter-remove-action";
+} from "../utils/index.js";
+import { useDataFilterContext } from "./data-filter-context.js";
+import { DataFilterDefaultField } from "./data-filter-default-field.js";
+import { DataFilterOperatorSelect } from "./data-filter-operator-select.js";
+import { DataFilterRemoveAction } from "./data-filter-remove-action.js";
 import {
   DataFilterPopover,
   DataFilterPopoverBody,
   DataFilterPopoverContent,
   DataFilterPopoverHeader,
   DataFilterPopoverTrigger,
-} from "./data-filter-popover";
+} from "./data-filter-popover.js";
 import type {
   DataFilterField,
   DataFilterItemBaseProps,
   DataFilterOperator,
-} from "../types";
+} from "../types/index.js";
 import type { FC, ReactNode } from "react";
 
 interface DataFilterTagItemProps {

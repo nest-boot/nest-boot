@@ -2,21 +2,24 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { RadioGroup } from "@/components/thread-ui/radio-group";
+import { twMerge } from "tailwind-variants";
+import { RadioGroup } from "@/components/thread-ui/radio-group/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/thread-ui/popover/index.js";
 import { Separator } from "@/components/thread-ui/separator/index.js";
-import { cn } from "@/lib/utils";
 import {
   getDataFilterSortFieldChoices,
   getDataFilterSortOptionByKey,
-} from "../utils";
+} from "../utils/index.js";
 import type { FC } from "react";
-import type { DataFilterSortOptions, DataFilterSortValue } from "../types";
+import type {
+  DataFilterSortOptions,
+  DataFilterSortValue,
+} from "../types/index.js";
 
 export interface DataFilterSortProps {
   options: Array<DataFilterSortOptions>;
@@ -113,7 +116,7 @@ export const DataFilterSort: FC<DataFilterSortViewProps> = ({
                         disabled={option.disabled}
                         aria-pressed={isActive}
                         type="button"
-                        className={cn(
+                        className={twMerge(
                           "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm transition-colors",
                           option.disabled && "pointer-events-none opacity-50",
                           isActive

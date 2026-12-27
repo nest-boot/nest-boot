@@ -4,18 +4,22 @@ import { useTable } from "@tanstack/react-table";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Empty } from "@/components/thread-ui/empty";
+import { twMerge } from "tailwind-variants";
+import { Empty } from "@/components/thread-ui/empty/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
-import { ButtonGroup } from "@/components/ui/button-group";
-import { Checkbox } from "@/components/ui/checkbox";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { ButtonGroup } from "@/components/thread-ui/button-group/index.js";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
+import {
+  ScrollArea,
+  ScrollBar,
+} from "@/components/thread-ui/scroll-area/index.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/thread-ui/dropdown-menu/index.js";
 import {
   Table,
   TableBody,
@@ -23,21 +27,20 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+} from "@/components/thread-ui/table/index.js";
 import { DataListRow, useListLayout } from "./list.js";
 import { features, publicRow, useTableColumns } from "./use-table-columns.js";
-import type { DataTableProps } from "./types";
+import type { DataTableProps } from "./types.js";
 import type { CSSProperties, ReactNode } from "react";
 import type { Column, RowSelectionState } from "@tanstack/react-table";
 import type { InternalColumn } from "./use-table-columns.js";
 
-export type * from "./types";
-export { createDataTableColumnHelper } from "./column-helper";
+export type * from "./types.js";
+export { createDataTableColumnHelper } from "./column-helper.js";
 export type {
   DataTableColumnHelper,
   DataTableInferredColumn,
-} from "./column-helper";
+} from "./column-helper.js";
 
 // Internal render callbacks are render functions, not component types. Keeping
 // this component stable preserves child state when column options are recreated.
@@ -56,7 +59,7 @@ function getColumnClassNames<TData extends object>(
 ): string {
   const isPinned = column.getIsPinned();
   const { align = "left" } = column.columnDef as InternalColumn<TData>;
-  return cn(
+  return twMerge(
     { left: "text-left", center: "text-center", right: "text-right" }[align],
     "w-(--column-width)",
     isPinned ? "sticky z-1" : "relative z-0",
@@ -365,7 +368,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                             "--column-offset": `${header.column.getIsPinned() === "end" ? header.column.getAfter("end") : header.column.getStart("start")}px`,
                           } as CSSProperties
                         }
-                        className={cn(
+                        className={twMerge(
                           "bg-card group-hover:bg-muted whitespace-normal",
                           getColumnClassNames<TData>(header.column),
                         )}
@@ -387,7 +390,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                     <TableRow
                       key={row.id}
                       data-state={row.getIsSelected() ? "selected" : undefined}
-                      className={cn(
+                      className={twMerge(
                         "group bg-card hover:bg-muted",
                         onRowClick && "cursor-pointer",
                       )}
@@ -412,7 +415,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                               "--column-offset": `${cell.column.getIsPinned() === "end" ? cell.column.getAfter("end") : cell.column.getStart("start")}px`,
                             } as CSSProperties
                           }
-                          className={cn(
+                          className={twMerge(
                             "bg-card group-hover:bg-muted whitespace-normal",
                             getColumnClassNames<TData>(cell.column),
                           )}

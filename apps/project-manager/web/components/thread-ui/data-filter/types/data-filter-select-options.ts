@@ -1,4 +1,4 @@
-import type { DataFilterSelectOption } from "./data-filter-select-option";
+import type { DataFilterSelectOption } from "./data-filter-select-option.js";
 
 export type DataFilterSelectOptions =
   | Array<DataFilterSelectOption>

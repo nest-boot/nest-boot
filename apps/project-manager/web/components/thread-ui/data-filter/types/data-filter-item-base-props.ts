@@ -1,8 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 
-import type { DataFilterRenderContext } from "./data-filter-render-context";
-import type { DataFilterRenderValueOptions } from "./data-filter-render-value-options";
-import type { DataFilterOperator } from "./data-filter-operator";
+import type { DataFilterRenderContext } from "./data-filter-render-context.js";
+import type { DataFilterRenderValueOptions } from "./data-filter-render-value-options.js";
+import type { DataFilterOperator } from "./data-filter-operator.js";
 
 export interface DataFilterItemBaseProps<
   TValue = unknown,

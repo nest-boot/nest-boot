@@ -1,4 +1,4 @@
-import type { DataFilterOperator } from "../types";
+import type { DataFilterOperator } from "../types/index.js";
 import type { TFunction } from "i18next";
 
 export const getDataFilterOperatorLabel = (

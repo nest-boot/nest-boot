@@ -7,9 +7,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { useDataFilterContext } from "./data-filter-context";
-import { DataFilterTagItem } from "./data-filter-tag-item";
+} from "@/components/thread-ui/dropdown-menu/index.js";
+import { useDataFilterContext } from "./data-filter-context.js";
+import { DataFilterTagItem } from "./data-filter-tag-item.js";
 import type { FC } from "react";
 
 export const DataFilterTagList: FC = () => {

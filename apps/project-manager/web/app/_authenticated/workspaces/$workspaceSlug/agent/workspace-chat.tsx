@@ -8,8 +8,11 @@ import { v7 as uuidv7 } from "uuid";
 import { Link } from "@/components/link";
 import { Button } from "@/components/thread-ui/button";
 import { Textarea } from "@/components/thread-ui/textarea";
-import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Message, MessageContent } from "@/components/ui/message";
+import { Bubble, BubbleContent } from "@/components/thread-ui/bubble/index.js";
+import {
+  Message,
+  MessageContent,
+} from "@/components/thread-ui/message/index.js";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -17,7 +20,7 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
-} from "@/components/ui/message-scroller";
+} from "@/components/thread-ui/message-scroller/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import {
   agentConversationHistory,

@@ -2,7 +2,7 @@ import { UserRound } from "lucide-react";
 import { expect, expectTypeOf, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { Switch } from "@/components/ui/switch.js";
+import { Switch } from "@/components/thread-ui/switch/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
   List,

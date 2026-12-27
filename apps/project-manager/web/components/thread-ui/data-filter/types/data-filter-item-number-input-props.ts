@@ -1,6 +1,6 @@
-import type { DataFilterItemBaseProps } from "./data-filter-item-base-props";
-import type { DataFilterNumberInputBetweenValue } from "./data-filter-number-input-between-value";
-import type { DataFilterNumberInputOperator } from "./data-filter-number-input-operator";
+import type { DataFilterItemBaseProps } from "./data-filter-item-base-props.js";
+import type { DataFilterNumberInputBetweenValue } from "./data-filter-number-input-between-value.js";
+import type { DataFilterNumberInputOperator } from "./data-filter-number-input-operator.js";
 
 export interface DataFilterItemNumberInputProps extends DataFilterItemBaseProps<
   DataFilterNumberInputBetweenValue | number | null,

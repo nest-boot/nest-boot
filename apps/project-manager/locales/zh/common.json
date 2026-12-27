@@ -11,7 +11,6 @@
     "edit": "编辑",
     "enable": "启用",
     "load_more": "加载更多",
-    "more": "更多",
     "restore": "恢复",
     "retry": "重试",
     "save": "保存",
@@ -20,15 +19,6 @@
   },
   "app": {
     "name": "Nest Boot"
-  },
-  "breadcrumb": {
-    "label": "面包屑导航"
-  },
-  "carousel": {
-    "label": "轮播图",
-    "next": "下一张",
-    "previous": "上一张",
-    "slide": "幻灯片"
   },
   "dates": {
     "overdue": "已逾期",
@@ -69,10 +59,6 @@
     "view_api_keys": "查看 API 密钥"
   },
   "pagination": {
-    "go_next": "转到下一页",
-    "go_previous": "转到上一页",
-    "label": "分页",
-    "more": "更多页面",
     "next": "下一页",
     "previous": "上一页"
   },

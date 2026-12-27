@@ -5,7 +5,10 @@ import {
   LayoutSidebarLogo,
   LayoutSidebarTitle,
 } from "@/components/thread-ui/layout";
-import { SidebarFooter, useSidebar } from "@/components/ui/sidebar";
+import {
+  SidebarFooter,
+  useSidebar,
+} from "@/components/thread-ui/sidebar/index.js";
 import { Link } from "@/components/link";
 import { Logo } from "@/components/logo";
 import { AppAccountMenu } from "./app-account-menu";

@@ -1,10 +1,11 @@
 "use client";
 
+import { tv } from "tailwind-variants";
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
-import { cva } from "class-variance-authority";
-import { cn } from "@/lib/utils.js";
+import { mergeClassName } from "@/components/thread-ui/common/index.js";
 
-const separatorVariants = cva("shrink-0 bg-border", {
+const separatorVariants = tv({
+  base: "shrink-0 bg-border",
   variants: {
     orientation: { horizontal: "h-px w-full", vertical: "w-px self-stretch" },
   },
@@ -18,7 +19,7 @@ function Separator({
 }: SeparatorPrimitive.Props) {
   return (
     <SeparatorPrimitive
-      className={cn(separatorVariants({ orientation }), className)}
+      className={mergeClassName(separatorVariants({ orientation }), className)}
       data-slot="separator"
       orientation={orientation}
       {...props}

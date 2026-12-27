@@ -1,6 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/thread-ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/thread-ui/alert/index.js";
 import {
   Card,
   CardAction,

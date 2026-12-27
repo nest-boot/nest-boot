@@ -16,7 +16,7 @@ import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { graphql } from "@/gql";
 import { WorkspaceMemberType } from "@/gql/graphql";
 
-import { FieldSet } from "@/components/ui/field";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 import { getFormErrorMessage } from "@/lib/form-errors";

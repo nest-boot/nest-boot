@@ -1,6 +1,6 @@
 import { useId } from "react";
-import { FieldLabel } from "@/components/ui/field.js";
-import { Switch } from "@/components/ui/switch.js";
+import { FieldLabel } from "@/components/thread-ui/field/index.js";
+import { Switch } from "@/components/thread-ui/switch/index.js";
 
 export function SettingsToggle({
   label,

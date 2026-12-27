@@ -1,12 +1,12 @@
 "use client";
 
-import { cva } from "class-variance-authority";
-import { Badge as BaseBadge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { tv } from "tailwind-variants";
+import { Badge as BaseBadge } from "./primitives.js";
 import type { ComponentProps, FC } from "react";
-import type { VariantProps } from "class-variance-authority";
+import type { VariantProps } from "tailwind-variants";
 
-const badgeVariants = cva("", {
+const badgeVariants = tv({
+  base: "",
   variants: {
     color: {
       red: "border-red-200 bg-red-100 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200",
@@ -51,5 +51,5 @@ export type BadgeProps = ComponentProps<typeof BaseBadge> &
   VariantProps<typeof badgeVariants>;
 
 export const Badge: FC<BadgeProps> = ({ color, className, ...props }) => (
-  <BaseBadge className={cn(badgeVariants({ color }), className)} {...props} />
+  <BaseBadge className={badgeVariants({ color, className })} {...props} />
 );

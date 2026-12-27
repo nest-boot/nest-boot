@@ -8,8 +8,8 @@ import {
   SidebarAccountMenuItem,
 } from "@/components/thread-ui/sidebar-account-menu";
 import { Link } from "@/components/link";
-import { AvatarImage } from "@/components/ui/avatar";
-import { useSidebar } from "@/components/ui/sidebar";
+import { AvatarImage } from "@/components/thread-ui/avatar/index.js";
+import { useSidebar } from "@/components/thread-ui/sidebar/index.js";
 import { useAuthUserContext } from "../contexts/auth-user-context";
 import { UserMenu } from "./user-menu";
 import { WorkspaceMenu } from "./workspace-menu";

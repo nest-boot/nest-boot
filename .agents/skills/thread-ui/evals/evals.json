@@ -199,12 +199,12 @@
     {
       "id": 19,
       "prompt": "应用里已安装的 Thread UI CardContent 需要调整固定内边距，并保留调用方传入的 className。没有其他尺寸，怎么写？",
-      "expected_output": "Use module-level CVA for fixed component styles without changing the API.",
+      "expected_output": "Use module-level Tailwind Variants for fixed component styles without changing the API.",
       "files": [],
       "expectations": [
-        "Defines fixed styles with cva(baseClasses) and combines the result with className last in cn().",
+        "Defines fixed styles with tv({ base: baseClasses }) and passes className to the recipe.",
         "Avoids inventing a variant or exposing a new prop.",
-        "Checks that the app has class-variance-authority and preserves caller overrides without adding a size prop."
+        "Checks that the app has tailwind-variants and preserves caller overrides without adding a size prop."
       ]
     },
     {
@@ -227,6 +227,28 @@
         "Uses Select for the labeled field, SelectRoot for composition and ListSelect for a settings row.",
         "Installs Thread UI dependencies without pulling in shadcn Select or Field.",
         "Verifies that the trigger stays labeled and Escape restores focus."
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "应用已用 Field 管理名称标签和错误提示，怎样把内部 shadcn Input 和操作菜单换成 Thread UI 并保留现有布局？",
+      "expected_output": "Install the Thread UI controls and preserve the existing field semantics.",
+      "files": [],
+      "expectations": [
+        "Uses InputControl inside the existing Field to avoid a second field wrapper.",
+        "Imports menu parts from the Thread UI dropdown-menu item and checks keyboard behavior.",
+        "Checks remaining application imports before removing old files."
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "我想在应用中调整已安装的 Switch 的尺寸和选中样式，保留 className 回调，怎么改？",
+      "expected_output": "Use Tailwind Variants slots and preserve Base UI state callbacks.",
+      "files": [],
+      "expectations": [
+        "Uses a shared size variant for the root and thumb.",
+        "Preserves the state callback and merges caller overrides last.",
+        "Checks installed dependencies and avoids editing upstream."
       ]
     }
   ]

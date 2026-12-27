@@ -7,7 +7,7 @@ import { Permission, UserRole } from "@/gql/graphql";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { FieldError } from "@/components/ui/field";
+import { FieldError } from "@/components/thread-ui/field/index.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import { PermissionCheckboxGroup } from "@/components/permission-checkbox-group";

@@ -1,5 +1,5 @@
-import { cleanDataFilterValues } from "./clean-data-filter-values";
-import type { DataFilterValue } from "../types";
+import { cleanDataFilterValues } from "./clean-data-filter-values.js";
+import type { DataFilterValue } from "../types/index.js";
 
 export type DataFilterDraftFilter = Record<string, unknown>;
 

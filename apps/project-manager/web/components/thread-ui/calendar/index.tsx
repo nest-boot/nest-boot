@@ -2,15 +2,15 @@
 
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Calendar as ShadcnCalendar } from "@/components/ui/calendar";
+import { Calendar as CalendarPrimitive } from "./primitives.js";
 import type { ComponentProps } from "react";
 import type { Locale as DayPickerLocale } from "react-day-picker";
 import type { TFunction } from "i18next";
 
-type ShadcnCalendarProps = ComponentProps<typeof ShadcnCalendar>;
+type CalendarPrimitiveProps = ComponentProps<typeof CalendarPrimitive>;
 type WithoutCalendarLocale<T> = T extends unknown ? Omit<T, "locale"> : never;
 
-export type CalendarProps = WithoutCalendarLocale<ShadcnCalendarProps>;
+export type CalendarProps = WithoutCalendarLocale<CalendarPrimitiveProps>;
 
 type LocalizeWidth = "narrow" | "short" | "abbreviated" | "wide" | "any";
 type WidthValues = Partial<Record<LocalizeWidth, Array<string>>>;
@@ -197,7 +197,7 @@ export const Calendar = (props: CalendarProps) => {
   const calendarProps = {
     ...props,
     locale: calendarLocale,
-  } as ShadcnCalendarProps;
+  } as CalendarPrimitiveProps;
 
-  return <ShadcnCalendar {...calendarProps} />;
+  return <CalendarPrimitive {...calendarProps} />;
 };

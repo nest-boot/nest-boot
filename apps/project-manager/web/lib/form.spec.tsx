@@ -19,7 +19,7 @@ import {
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import { useFormChanges } from "@/hooks/use-form-changes";
 
 afterEach(cleanup);

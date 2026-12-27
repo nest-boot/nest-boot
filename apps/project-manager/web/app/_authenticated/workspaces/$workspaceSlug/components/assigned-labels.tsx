@@ -10,13 +10,13 @@ import {
 } from "@/components/thread-ui/card/index.js";
 
 import { Button } from "@/components/thread-ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import {
   Field,
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from "@/components/ui/field";
+} from "@/components/thread-ui/field/index.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { ConnectionNavigation } from "./connection-navigation";
 import { LabelChip } from "./label-chip";

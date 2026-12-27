@@ -66,7 +66,7 @@ function getCardParent(context, element) {
     const imported = getImport(context, node.openingElement);
     if (!imported) continue;
     if (
-      imported.source.startsWith("@/components/ui/") &&
+      imported.source.startsWith("@/components/thread-ui/") &&
       portals.has(imported.name)
     )
       return;

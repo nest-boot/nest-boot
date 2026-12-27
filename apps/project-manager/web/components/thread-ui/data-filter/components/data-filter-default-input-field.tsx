@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
+import { InputControl as Input } from "@/components/thread-ui/input/index.js";
 import type { FC } from "react";
 
-import type { DataFilterItemInputProps } from "../types";
+import type { DataFilterItemInputProps } from "../types/index.js";
 
 interface DataFilterDefaultInputFieldProps {
   item: DataFilterItemInputProps;

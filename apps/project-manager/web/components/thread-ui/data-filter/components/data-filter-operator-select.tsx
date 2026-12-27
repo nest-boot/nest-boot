@@ -6,15 +6,15 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/thread-ui/dropdown-menu/index.js";
 import {
   getDataFilterBetweenValue,
   getDataFilterOperatorLabel,
   getDataFilterOperators,
-} from "../utils";
+} from "../utils/index.js";
 import type { FC } from "react";
 
-import type { DataFilterField, DataFilterOperator } from "../types";
+import type { DataFilterField, DataFilterOperator } from "../types/index.js";
 
 const isUpperBoundOperator = (operator: DataFilterOperator) => {
   return operator === "$lt" || operator === "$lte";

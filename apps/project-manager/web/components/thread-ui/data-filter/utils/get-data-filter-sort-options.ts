@@ -1,4 +1,7 @@
-import type { DataFilterSortOptions, DataFilterSortValue } from "../types";
+import type {
+  DataFilterSortOptions,
+  DataFilterSortValue,
+} from "../types/index.js";
 
 export type DataFilterSortFieldChoice = {
   key: string;

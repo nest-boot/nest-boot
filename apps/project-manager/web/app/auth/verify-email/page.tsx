@@ -5,7 +5,10 @@ import { CircleCheck, CircleX, MailCheck, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { FieldDescription, FieldError } from "@/components/ui/field";
+import {
+  FieldDescription,
+  FieldError,
+} from "@/components/thread-ui/field/index.js";
 import { Button } from "@/components/thread-ui/button";
 import {
   Card,

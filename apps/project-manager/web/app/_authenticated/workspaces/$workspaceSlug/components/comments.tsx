@@ -11,7 +11,7 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
-import { FieldSet } from "@/components/ui/field";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { useAuthWorkspaceMemberContext } from "../contexts/auth-workspace-member-context";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
