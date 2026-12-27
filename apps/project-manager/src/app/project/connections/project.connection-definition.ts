@@ -38,6 +38,12 @@ export const projectConnectionDefinition = new ConnectionBuilder(Project)
     filterable: true,
   })
   .addField({
+    field: 'label_group_id',
+    replacement: createLabelAssignmentFilter,
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
     field: 'label_id',
     replacement: createLabelAssignmentFilter,
     type: 'string',

@@ -5271,6 +5271,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "group_type": {
+          "name": "group_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": ["SINGLE_SELECT", "MULTI_SELECT"],
+          "mappedType": "enum"
+        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -5287,6 +5304,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "is_group": {
+          "name": "is_group",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "last_modified_at": {
           "name": "last_modified_at",
@@ -5338,6 +5372,57 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "retired_by_id": {
+          "name": "retired_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
         },
         "updated_at": {
           "name": "updated_at",
@@ -5400,7 +5485,19 @@
           "unique": true
         }
       ],
-      "checks": [],
+      "checks": [
+        {
+          "name": "issue_label_group_shape",
+          "expression": "(is_group and parent_id is null and group_type is not null) or (not is_group and group_type is null)",
+          "definition": "check ((is_group and parent_id is null and group_type is not null) or (not is_group and group_type is null))"
+        },
+        {
+          "name": "issue_label_group_type_check",
+          "expression": "\"group_type\" in ('SINGLE_SELECT', 'MULTI_SELECT')",
+          "definition": "check (\"group_type\" in ('SINGLE_SELECT', 'MULTI_SELECT'))",
+          "columnName": "group_type"
+        }
+      ],
       "triggers": [
         {
           "name": "set_last_modified_by",
@@ -5434,6 +5531,14 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
+        "issue_label_retired_by_id_foreign": {
+          "columnNames": ["retired_by_id"],
+          "constraintName": "issue_label_retired_by_id_foreign",
+          "localTableName": "public.issue_label",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
         "issue_label_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
           "constraintName": "issue_label_workspace_id_foreign",
@@ -5441,6 +5546,13 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace",
           "deleteRule": "cascade"
+        },
+        "issue_label_workspace_parent_foreign": {
+          "columnNames": ["parent_id", "workspace_id"],
+          "constraintName": "issue_label_workspace_parent_foreign",
+          "localTableName": "public.issue_label",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue_label"
         }
       },
       "comment": null,
@@ -11226,6 +11338,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "group_type": {
+          "name": "group_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": ["SINGLE_SELECT", "MULTI_SELECT"],
+          "mappedType": "enum"
+        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -11242,6 +11371,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "is_group": {
+          "name": "is_group",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "last_modified_at": {
           "name": "last_modified_at",
@@ -11293,6 +11439,57 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "retired_by_id": {
+          "name": "retired_by_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
         },
         "updated_at": {
           "name": "updated_at",
@@ -11355,7 +11552,19 @@
           "unique": true
         }
       ],
-      "checks": [],
+      "checks": [
+        {
+          "name": "project_label_group_shape",
+          "expression": "(is_group and parent_id is null and group_type is not null) or (not is_group and group_type is null)",
+          "definition": "check ((is_group and parent_id is null and group_type is not null) or (not is_group and group_type is null))"
+        },
+        {
+          "name": "project_label_group_type_check",
+          "expression": "\"group_type\" in ('SINGLE_SELECT', 'MULTI_SELECT')",
+          "definition": "check (\"group_type\" in ('SINGLE_SELECT', 'MULTI_SELECT'))",
+          "columnName": "group_type"
+        }
+      ],
       "triggers": [
         {
           "name": "set_last_modified_by",
@@ -11389,6 +11598,14 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
+        "project_label_retired_by_id_foreign": {
+          "columnNames": ["retired_by_id"],
+          "constraintName": "project_label_retired_by_id_foreign",
+          "localTableName": "public.project_label",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "set null"
+        },
         "project_label_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
           "constraintName": "project_label_workspace_id_foreign",
@@ -11396,6 +11613,13 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace",
           "deleteRule": "cascade"
+        },
+        "project_label_workspace_parent_foreign": {
+          "columnNames": ["parent_id", "workspace_id"],
+          "constraintName": "project_label_workspace_parent_foreign",
+          "localTableName": "public.project_label",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.project_label"
         }
       },
       "comment": null,

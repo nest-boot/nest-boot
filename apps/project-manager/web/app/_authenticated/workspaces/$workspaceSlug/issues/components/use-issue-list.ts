@@ -37,6 +37,7 @@ const issueDeleteMutation = graphql(`
 const issuesQuery = graphql(`
   query WorkspaceIssueList(
     $after: String
+    $withLabels: Boolean!
     $orderBy: IssueOrder!
     $withCycles: Boolean!
     $includeArchived: Boolean!
@@ -59,6 +60,7 @@ const issuesQuery = graphql(`
           number
           title
           description
+          labelIds @include(if: $withLabels)
           dueDate
           estimate
           startedAt
@@ -166,16 +168,30 @@ export function useIssueList({
     filter: Object.keys(mergedFilter).length > 0 ? mergedFilter : null,
     query: search.query || null,
   };
-  const { data, loading, error, refetch } = useQuery(issuesQuery, {
+  const { data, loading, error, refetch, fetchMore } = useQuery(issuesQuery, {
     variables: {
       ...filters,
       after,
+      withLabels:
+        ability.can("read", "IssueLabel") &&
+        Boolean(search.groupByLabel || search.labelColumn),
       withCycles: ability.can("read", "Cycle"),
       orderBy: search.orderBy,
     },
     context: request,
     fetchPolicy: "no-cache",
   });
+  async function appendGroupPage(after: string) {
+    await fetchMore({
+      variables: { after },
+      updateQuery: (previous, { fetchMoreResult }) => ({
+        issues: {
+          ...fetchMoreResult.issues,
+          edges: [...previous.issues.edges, ...fetchMoreResult.issues.edges],
+        },
+      }),
+    });
+  }
   const { data: countData, refetch: refetchCount } = useQuery(
     issuesCountQuery,
     {
@@ -188,6 +204,7 @@ export function useIssueList({
   const page = data?.issues;
 
   return {
+    appendGroupPage,
     issueArchive,
     issueUnarchive,
     issueMove,

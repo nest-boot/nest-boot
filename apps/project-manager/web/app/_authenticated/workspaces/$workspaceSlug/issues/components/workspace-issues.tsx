@@ -21,6 +21,11 @@ import { alertDialog } from "@/components/thread-ui/alert-dialog/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { Select } from "@/components/thread-ui/select/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
+import {
+  GroupContinuation,
+  LabelSections,
+  useLabelView,
+} from "../../components/label-view.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { IssueTable } from "./issue-table.js";
 import { useEstimation } from "./use-estimation.js";
@@ -52,6 +57,10 @@ export function WorkspaceIssues() {
     search,
   });
 
+  const labelView = useLabelView("IssueLabel", search, (next) => {
+    setCursors([null]);
+    changeSearch({ ...search, ...next });
+  });
   function changeSearch(next: typeof search) {
     // A detail link can be followed before the router commits the new list.
     setSearch(next);
@@ -77,6 +86,7 @@ export function WorkspaceIssues() {
   const [actionFailed, setActionFailed] = useState(false);
 
   const {
+    appendGroupPage,
     issueArchive,
     issueUnarchive,
     issueMove,
@@ -265,6 +275,7 @@ export function WorkspaceIssues() {
                       }
                     }}
                   />
+                  {labelView.controls}
                 </div>
                 <IssueListFilters
                   sort={sort}
@@ -280,6 +291,8 @@ export function WorkspaceIssues() {
                     changeSearch({
                       ...getListSearch(issueSearchSchema, value),
                       view: search.view,
+                      labelColumn: search.labelColumn,
+                      groupByLabel: search.groupByLabel,
                     });
                   }}
                 />
@@ -320,29 +333,51 @@ export function WorkspaceIssues() {
                   <ListReadError error={error} retry={refetch} />
                 ) : (
                   page && (
-                    <IssueTable
-                      filtered={filtered}
-                      issues={page.edges.map(({ node }) => node)}
-                      active={view === "ACTIVE"}
-                      busy={busy}
-                      estimation={estimation}
-                      statusName={statusName}
-                      onMove={
-                        canReorder && page.edges.length > 1
-                          ? reorderIssue
-                          : undefined
-                      }
-                      rowActions={
-                        canUpdate || (view !== "DELETED" && canDelete)
-                          ? actions
-                          : undefined
-                      }
-                      pagination={connectionPagination({
-                        cursors,
-                        setCursors,
-                        pageInfo: page.pageInfo,
-                      })}
-                    />
+                    <>
+                      <LabelSections
+                        group={labelView.group}
+                        items={page.edges.map(({ node }) => node)}
+                      >
+                        {(rows) => (
+                          <IssueTable
+                            filtered={filtered}
+                            issues={rows}
+                            column={labelView.column}
+                            active={view === "ACTIVE"}
+                            busy={busy}
+                            estimation={estimation}
+                            statusName={statusName}
+                            onMove={
+                              !labelView.group &&
+                              canReorder &&
+                              page.edges.length > 1
+                                ? reorderIssue
+                                : undefined
+                            }
+                            rowActions={
+                              canUpdate || (view !== "DELETED" && canDelete)
+                                ? actions
+                                : undefined
+                            }
+                            pagination={
+                              labelView.group
+                                ? undefined
+                                : connectionPagination({
+                                    cursors,
+                                    setCursors,
+                                    pageInfo: page.pageInfo,
+                                  })
+                            }
+                          />
+                        )}
+                      </LabelSections>
+                      {labelView.group && (
+                        <GroupContinuation
+                          page={page.pageInfo}
+                          load={appendGroupPage}
+                        />
+                      )}
+                    </>
                   )
                 )}
               </section>

@@ -17,6 +17,14 @@ export const assignedLabelsQuery = graphql(`
             id
             name
             color
+            isGroup
+            retiredAt
+            groupType
+            parent {
+              id
+              name
+              groupType
+            }
           }
         }
       }
@@ -32,6 +40,14 @@ const issueLabelChoicesQuery = graphql(`
           id
           name
           color
+          isGroup
+          retiredAt
+          groupType
+          parent {
+            id
+            name
+            groupType
+          }
         }
       }
       pageInfo {
@@ -50,6 +66,23 @@ const issueLabelsAssignMutation = graphql(`
   }
 `);
 
+const createLabel = graphql(`
+  mutation QuickIssueLabelCreate($input: IssueLabelCreateInput!) {
+    label: issueLabelCreate(input: $input) {
+      id
+      name
+      color
+      isGroup
+      groupType
+      retiredAt
+      parent {
+        id
+        name
+        groupType
+      }
+    }
+  }
+`);
 export function IssueLabels({
   issueId,
   editable,
@@ -72,6 +105,8 @@ export function IssueLabels({
   });
   return (
     <AssignedLabels
+      subject="IssueLabel"
+      create={createLabel}
       title={t("label_settings.title")}
       choices={issueLabelChoicesQuery}
       labels={data?.issue.labels.edges.map(({ node }) => node)}

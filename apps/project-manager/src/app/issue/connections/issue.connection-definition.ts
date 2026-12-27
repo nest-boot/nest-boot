@@ -109,6 +109,12 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: true,
   })
   .addField({
+    field: 'label_group_id',
+    replacement: createLabelAssignmentFilter,
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
     field: 'label_id',
     replacement: createLabelAssignmentFilter,
     type: 'string',

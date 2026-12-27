@@ -1,8 +1,18 @@
+import { AuthWorkspaceMember, WorkspaceMember } from '@nest-boot/auth';
 import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
-import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
+import {
+  Args,
+  ID,
+  Mutation,
+  Parent,
+  Query,
+  ResolveField,
+  Resolver,
+} from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
+import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspace-member-actor.util.js';
 
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
 import { IssueLabelConnectionArgs } from '../dtos/issue-label-connection.args.js';
@@ -95,5 +105,106 @@ export class IssueLabelResolver extends mixinAuditResolver() {
     id: string,
   ) {
     return await this.issueLabelService.delete(workspace, id);
+  }
+
+  @PreAuthorize('read', IssueLabel)
+  @ResolveField(() => IssueLabel, {
+    nullable: true,
+    description: 'Containing label group. Null for root labels.',
+  })
+  async parent(@Parent() label: IssueLabel) {
+    return (await label.parent?.load({ dataloader: true })) ?? null;
+  }
+
+  @PreAuthorize('read', IssueLabel)
+  @ResolveField(() => IssueLabelConnection, {
+    description: 'Labels in this group, empty for ordinary labels.',
+  })
+  async children(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() label: IssueLabel,
+    @Args() args: IssueLabelConnectionArgs,
+  ) {
+    return await this.issueLabelService.list(
+      workspace,
+      args,
+      undefined,
+      label.id,
+    );
+  }
+
+  @PreAuthorize('update', IssueLabel)
+  @Mutation(() => IssueLabel, {
+    description: 'Archive a label without removing historical assignments.',
+  })
+  async issueLabelRetire(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args('id', { type: () => ID, description: 'Label ID.' }, new UuidIdPipe())
+    id: string,
+  ) {
+    return await this.issueLabelService.update(workspace, id, {
+      retiredAt: new Date(),
+    });
+  }
+
+  @PreAuthorize('update', IssueLabel)
+  @Mutation(() => IssueLabel, { description: 'Restore an archived label.' })
+  async issueLabelRestore(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args('id', { type: () => ID, description: 'Label ID.' }, new UuidIdPipe())
+    id: string,
+  ) {
+    return await this.issueLabelService.update(workspace, id, {
+      retiredAt: null,
+    });
+  }
+
+  @PreAuthorize('update', IssueLabel)
+  @Mutation(() => [ID], {
+    description:
+      'Move labels together. A null parent moves them to the workspace root.',
+  })
+  async issueLabelsMove(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args('ids', { type: () => [ID], description: 'Label IDs to move.' })
+    ids: string[],
+    @Args('parentId', {
+      type: () => ID,
+      nullable: true,
+      description: 'Destination group ID, or null to ungroup.',
+    })
+    parentId?: string | null,
+  ) {
+    return await this.issueLabelService.move(workspace, ids, parentId ?? null);
+  }
+
+  @PreAuthorize('read', IssueLabel)
+  @ResolveField(() => WorkspaceMember, {
+    nullable: true,
+    description: 'Workspace member who retired this label.',
+  })
+  async retiredBy(
+    @Parent() label: IssueLabel,
+    @AuthWorkspace() workspace: Workspace | null,
+    @AuthWorkspaceMember() member: WorkspaceMember | null,
+  ) {
+    return await resolveWorkspaceMemberActor(
+      label.retiredBy,
+      workspace,
+      member,
+    );
+  }
+
+  @PreAuthorize('delete', IssueLabel)
+  @Mutation(() => ID, {
+    description:
+      'Remove an empty or populated group, keeping all child labels and assignments.',
+  })
+  async issueLabelDissolve(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args('id', { type: () => ID, description: 'Group ID.' }, new UuidIdPipe())
+    id: string,
+  ) {
+    return await this.issueLabelService.delete(workspace, id, true);
   }
 }

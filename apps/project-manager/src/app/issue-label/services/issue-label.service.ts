@@ -1,20 +1,10 @@
-import {
-  EntityManager,
-  LockMode,
-  UniqueConstraintViolationException,
-} from '@mikro-orm/core';
+import { EntityManager } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { OrderDirection } from '@nest-boot/graphql-connection';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
-import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
+import { LabelCatalogService } from '@/app/common/services/label-catalog.service.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
-import { resolveLabelChanges } from '@/app/common/utils/resolve-label-changes.util.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import { IssueLabelConnection } from '../dtos/issue-label.connection.js';
@@ -25,17 +15,32 @@ import { IssueLabel } from '../entities/issue-label.entity.js';
 import { IssueLabelRepository } from '../repositories/issue-label.repository.js';
 
 @Injectable()
-export class IssueLabelService {
+export class IssueLabelService extends LabelCatalogService {
   constructor(
-    private readonly em: EntityManager,
+    em: EntityManager,
     private readonly issueLabelRepository: IssueLabelRepository,
-  ) {}
+  ) {
+    super(em, issueLabelRepository, () => {
+      authorize('update', IssueLabel);
+    });
+  }
+
+  @PreAuthorize('read', IssueLabel)
+  async assignedIds(workspace: Workspace | null, issue: Issue) {
+    requireWorkspace(workspace, issue);
+    const labels = await issue.labels.loadItems({
+      dataloader: true,
+      ref: true,
+    });
+    return labels.map((label) => label.id);
+  }
 
   @PreAuthorize('read', IssueLabel)
   async list(
     workspace: Workspace | null,
     args: IssueLabelConnectionArgs,
     issue?: Issue,
+    parentId?: string,
   ) {
     const { id } = requireWorkspace(workspace, issue);
     const pageArgs = {
@@ -45,7 +50,18 @@ export class IssueLabelService {
         direction: OrderDirection.ASC,
       },
     };
-    const options = { where: { workspace: id } };
+    const options = {
+      where: {
+        workspace: id,
+        ...(parentId ? { parent: parentId } : {}),
+        ...(issue || !args.activeOnly
+          ? {}
+          : {
+              retiredAt: null,
+              $or: [{ parent: null }, { parent: { retiredAt: null } }],
+            }),
+      },
+    };
     return issue
       ? await IssueLabelConnection.findByParent(
           issue,
@@ -66,20 +82,11 @@ export class IssueLabelService {
   }
 
   @PreAuthorize('create', IssueLabel)
-  async create(workspace: Workspace | null, input: IssueLabelCreateInput) {
-    const current = requireWorkspace(workspace);
-    return await this.save((em) => {
-      const actor = getAuditActor();
-      const label = this.issueLabelRepository.create({
-        ...input,
-        workspace: current.id,
-        createdBy: actor,
-        lastModifiedAt: new Date(),
-        lastModifiedBy: actor,
-      });
-      em.persist(label);
-      return label;
-    });
+  async create(
+    workspace: Workspace | null,
+    input: IssueLabelCreateInput,
+  ): Promise<IssueLabel> {
+    return await this.createInCatalog(workspace, input);
   }
 
   @PreAuthorize('update', IssueLabel)
@@ -88,79 +95,33 @@ export class IssueLabelService {
     id: string,
     input: IssueLabelUpdateInput,
   ): Promise<IssueLabel> {
-    const current = requireWorkspace(workspace);
-    return await this.save(async () => {
-      const label = await this.findForWrite(current.id, id);
-      return this.issueLabelRepository.assign(
-        label,
-        {
-          ...input,
-          lastModifiedAt: new Date(),
-          lastModifiedBy: getAuditActor(),
-        },
-        { ignoreUndefined: true },
-      );
-    });
+    return await this.updateInCatalog(workspace, id, input);
+  }
+
+  @PreAuthorize('update', IssueLabel)
+  async move(
+    workspace: Workspace | null,
+    ids: string[],
+    parentId: string | null,
+  ) {
+    return await this.moveInCatalog(workspace, ids, parentId);
   }
 
   @PreAuthorize('delete', IssueLabel)
-  async delete(workspace: Workspace | null, id: string) {
-    const current = requireWorkspace(workspace);
-    return await this.em.transactional(async (em) => {
-      const label = await this.findForWrite(current.id, id);
-      em.remove(label);
-      return label.id;
-    });
+  async delete(workspace: Workspace | null, id: string, dissolve = false) {
+    return await this.deleteInCatalog(workspace, id, dissolve);
   }
 
-  async applyChanges(
-    issue: Issue,
-    toAdd: string[] = [],
-    toRemove: string[] = [],
-  ) {
-    if (!toAdd.length && !toRemove.length) {
+  @PreAuthorize('read', IssueLabel)
+  async lockForSuggestions(workspace: Workspace) {
+    await this.issueLabelRepository.lockCatalog(workspace.id, true);
+  }
+
+  async applyChanges(owner: Issue, add: string[] = [], remove: string[] = []) {
+    if (!add.length && !remove.length) {
       return;
     }
     authorize('read', IssueLabel);
-    const workspace = issue.workspace.id;
-    const existing = await issue.labels.loadItems({ ref: true });
-    const { add, remove } = resolveLabelChanges(existing, toAdd, toRemove);
-    if (add.length) {
-      const labels = await this.issueLabelRepository.find(
-        { id: { $in: add }, workspace },
-        { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: 'ASC' } },
-      );
-      if (labels.length !== add.length) {
-        throw new BadRequestException(
-          'A label is unavailable in this workspace',
-        );
-      }
-      issue.labels.add(labels);
-    }
-    issue.labels.remove(remove);
-  }
-
-  private async findForWrite(workspaceId: string, id: string) {
-    const label = await this.issueLabelRepository.findOne(
-      { id, workspace: workspaceId },
-      { lockMode: LockMode.PESSIMISTIC_WRITE },
-    );
-    if (!label) {
-      throw new NotFoundException('Label not found');
-    }
-    return label;
-  }
-
-  private async save<T>(
-    write: (em: EntityManager) => T | Promise<T>,
-  ): Promise<T> {
-    try {
-      return await this.em.transactional(write);
-    } catch (error) {
-      if (error instanceof UniqueConstraintViolationException) {
-        throw new ConflictException('A label with that name already exists');
-      }
-      throw error;
-    }
+    await this.applyChangesInCatalog(owner, add, remove);
   }
 }

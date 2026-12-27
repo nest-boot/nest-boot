@@ -244,15 +244,53 @@ project permission. Project history records the leader. Membership links are sto
 
 ## Labels and comments
 
-Manage **Issue labels** at `/workspaces/$workspaceSlug/issue-labels`. Use `issueLabel(id: ...)` and `issueLabels(first: ...)` to read the workspace catalog. Use `issueLabelCreate`, `issueLabelUpdate`, and `issueLabelDelete` to manage it. The create and update inputs are `IssueLabelCreateInput` and `IssueLabelUpdateInput`.
+### Workspace label groups
+
+Manage **Issue labels** and **Project labels** under workspace settings at
+`/workspaces/$workspaceSlug/issue-labels` and `/workspaces/$workspaceSlug/project-labels`.
+Each catalog has its own permissions and case-insensitive namespace across all groups.
+Existing labels stay at the root and retain their IDs and assignments.
+
+Use `issueLabel` and `issueLabels` to read labels. The project catalog uses the
+same operations with the `project` prefix. Read `isGroup`, `groupType`, `parent`
+and the paginated `children` connection. Groups can hold up to 250 ordinary
+labels. Only ordinary labels can be assigned.
+
+- Create a group with `issueLabelCreate(input: {name: "Platform", isGroup: true})`.
+  Its default mode is `SINGLE_SELECT`. Use `parentId` when creating a child.
+  In the UI, typing `Platform/Web` or `Platform:Web` finds or creates the parent
+  and adds the child in one transaction.
+- Select labels and choose **Create group** to create a `MULTI_SELECT` group
+  with `childIds`. Move labels with `issueLabelsMove(ids: ..., parentId: ...)`.
+  A null parent moves them to the root. Moving labels requires update access.
+- Use `issueLabelUpdate` to convert an unassigned root label into a group
+  or an empty group into a label. Moving labels or switching to single select
+  fails if any record would have multiple selections in that group.
+- `issueLabelRetire` and `issueLabelRestore` apply to a group and all its children.
+  Archived labels remain on existing records. Query `issueLabels(activeOnly: true)`
+  for active entries. **Ungroup** (`issueLabelDissolve`) keeps all children and
+  assignments and requires update and delete access. **Delete** (`issueLabelDelete`)
+  removes the group, its children and their assignments.
+
+Filter issues or projects by `label_group_id` to match any child in a group.
+Filtering and reading assignments require label read access. The **Group by**
+and **Label column** controls are independent and saved in the URL. Each
+record appears under every matching child or in the unassigned section.
+Counts cover loaded records and increase as you load more pages.
+
+### Assignments
 
 Native many-to-many collections use `issue_label_assignment` (`issue_id`, `label_id`), `project_label_assignment` (`project_id`, `label_id`) and `project_member` (`project_id`, `member_id`). Each pair forms the primary key. The join tables have no workspace column or RLS. Services validate both endpoints against the authenticated workspace before linking them. Direct writes to these tables bypass that check.
 
-Read assignments through `Issue.labels` or `Project.labels`.
+Read assignments through `Issue.labels` or `Project.labels`, or request `labelIds`
+for IDs only. Adding one child of a single-select group replaces the previous
+selection. Adding two siblings in a single request fails atomically.
 Pass `labelIdsToAdd` to `issueCreate` or `projectCreate`. Both `issueUpdate`
 and `projectUpdate` accept `labelIdsToAdd` and `labelIdsToRemove` in one transaction.
 Omitting either list or passing `[]` skips that operation. To clear all assignments, pass their IDs in `labelIdsToRemove`. Repeated IDs are ignored.
 Conflicting changes or more than 100 resulting labels fail the whole mutation.
+
+### Comments
 
 Read root comments through `Issue.comments` or `Project.comments`. Use
 `hasChildren` to show the expand button and page through `children` on demand.

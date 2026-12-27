@@ -28,6 +28,7 @@ const ISSUE_QUERY_UUID_FIELDS = [
   'parent_id',
   'created_by_id',
   'label_id',
+  'label_group_id',
 ] as const;
 
 /**

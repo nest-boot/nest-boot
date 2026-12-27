@@ -53,13 +53,13 @@ The existing workspace settings permissions apply (`cycle:read` and `cycle:write
 Generation uses issue permissions and the caller's access to each target.
 Every type starts in `SUGGEST`.
 
-| WorkspaceSettings field              | Type            | Effect of AUTO_APPLY                                          |
-| ------------------------------------ | --------------- | ------------------------------------------------------------- |
-| `triageIntelligenceAssigneeMode`     | `ASSIGNEE`      | Fill the empty field with the highest-scored candidate.       |
-| `triageIntelligenceProjectMode`      | `PROJECT`       | Fill the empty field with the highest-scored candidate.       |
-| `triageIntelligenceLabelMode`        | `LABEL`         | Add distinct missing labels.                                  |
-| `triageIntelligenceRelatedIssueMode` | `RELATED_ISSUE` | Link distinct related issues.                                 |
-| `triageIntelligenceSimilarIssueMode` | `SIMILAR_ISSUE` | Mark the issue as a duplicate of the highest-scored original. |
+| WorkspaceSettings field              | Type            | Effect of AUTO_APPLY                                                                              |
+| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------- |
+| `triageIntelligenceAssigneeMode`     | `ASSIGNEE`      | Fill the empty field with the highest-scored candidate.                                           |
+| `triageIntelligenceProjectMode`      | `PROJECT`       | Fill the empty field with the highest-scored candidate.                                           |
+| `triageIntelligenceLabelMode`        | `LABEL`         | Keep existing selections and add only the highest-ranked candidate per empty single-select group. |
+| `triageIntelligenceRelatedIssueMode` | `RELATED_ISSUE` | Link distinct related issues.                                                                     |
+| `triageIntelligenceSimilarIssueMode` | `SIMILAR_ISSUE` | Mark the issue as a duplicate of the highest-scored original.                                     |
 
 `DISABLED` hides pending suggestions of that type and prevents decisions on them.
 An explicit review skips those candidates. If all available types are disabled,
@@ -105,13 +105,13 @@ Use identical uppercase enum keys and values. Each row below is one branch of
 the agent's Zod discriminated union. Each branch carries `type`, exactly the
 listed input ID, `score` and `reasons`. The server supplies the source issue and workspace.
 
-| Type            | Agent input        | Entity target                         | Effect of explicit acceptance                                     |
-| --------------- | ------------------ | ------------------------------------- | ----------------------------------------------------------------- |
-| `ASSIGNEE`      | `assigneeId`       | `suggestedAssignee` → WorkspaceMember | Fill an empty assignee with an eligible member                    |
-| `PROJECT`       | `projectId`        | `suggestedProject` → Project          | Fill an empty project                                             |
-| `LABEL`         | `labelId`          | `suggestedLabel` → IssueLabel         | Add one label through `labelIdsToAdd`, preserving other labels    |
-| `RELATED_ISSUE` | `suggestedIssueId` | `suggestedIssue` → Issue              | Create a symmetric `RELATED` link                                 |
-| `SIMILAR_ISSUE` | `suggestedIssueId` | `suggestedIssue` → Issue              | Mark the reviewed issue as a duplicate of the suggested original. |
+| Type            | Agent input        | Entity target                         | Effect of explicit acceptance                                                                           |
+| --------------- | ------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `ASSIGNEE`      | `assigneeId`       | `suggestedAssignee` → WorkspaceMember | Fill an empty assignee with an eligible member                                                          |
+| `PROJECT`       | `projectId`        | `suggestedProject` → Project          | Fill an empty project                                                                                   |
+| `LABEL`         | `labelId`          | `suggestedLabel` → IssueLabel         | Add one label through `labelIdsToAdd`, replacing any previous selection in the same single-select group |
+| `RELATED_ISSUE` | `suggestedIssueId` | `suggestedIssue` → Issue              | Create a symmetric `RELATED` link                                                                       |
+| `SIMILAR_ISSUE` | `suggestedIssueId` | `suggestedIssue` → Issue              | Mark the reviewed issue as a duplicate of the suggested original.                                       |
 
 In `SUGGEST` mode the reviewer compares the issues and confirms **Mark as duplicate**.
 In `AUTO_APPLY` mode, [candidate selection](src/app/issue/utils/select-issue-suggestions.util.ts)

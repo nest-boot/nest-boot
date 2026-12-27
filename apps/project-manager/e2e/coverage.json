@@ -2,6 +2,17 @@
   "version": 1,
   "items": [
     {
+      "domain": "Labels",
+      "scenario": "Organize and assign workspace issue and project labels",
+      "status": "covered",
+      "specs": [
+        "label-groups.spec.ts",
+        "workspace-interactions.spec.ts",
+        "project.spec.ts"
+      ],
+      "notes": "Covers shortcuts, single selection, bulk moves, archiving, restoring, ungrouping, group filters, grouped lists and independent columns on desktop and mobile."
+    },
+    {
       "domain": "Issue estimation",
       "scenario": "Choose a workspace scale and estimate issues",
       "status": "covered",
