@@ -95,6 +95,7 @@ export class ListIssuesTool extends BaseTool({
       orderBy == null ? undefined : issueOrderMappings[orderBy];
     const args: IssueConnectionArgs = {
       query,
+      triage: input.triage,
       includeArchived,
       includeTrashed,
       first,

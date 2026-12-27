@@ -1,8 +1,6 @@
 {
   "action_failed": "无法更改项目。请刷新列表后重试。",
-  "archive": "归档项目",
   "archived": "此项目已归档。",
-  "create": "创建项目",
   "create_failed": "创建项目失败。请检查项目名称后重试。",
   "date_order": "开始日期不能晚于目标日期。",
   "default_status": "默认待规划状态",
@@ -11,7 +9,8 @@
   "field": "项目",
   "label_settings": {
     "delete_description": "使用此标签的项目也会移除该标签。",
-    "title": "项目标签"
+    "title": "项目标签",
+    "hint": "用标签给项目分类，方便筛选和查找。"
   },
   "leader": "项目负责人",
   "leader_help": "负责人自动加入项目。更换负责人后，原负责人仍是项目成员。",
@@ -48,22 +47,19 @@
     "started": "进行中"
   },
   "status_settings": {
-    "archive": "归档状态",
     "archive_failed": "无法归档此状态。请将仍在使用此状态的项目移至其他状态后重试。",
     "archived": "已归档状态",
     "category": "类别",
     "color": "颜色",
-    "edit": "编辑状态",
     "indefinite": "项目可无限期停留在此状态",
     "load_failed": "无法加载项目状态。",
     "move_down": "下移",
     "move_up": "上移",
     "name": "状态名称",
-    "new_status": "新建状态",
     "read_denied": "你没有访问项目状态的权限。",
-    "restore": "恢复状态",
     "save_failed": "无法保存项目状态，请检查修改后重试。",
-    "title": "项目状态"
+    "title": "项目状态",
+    "hint": "设置项目从规划到交付的各个状态。"
   },
   "target_date": "目标日期",
   "title": "项目",
@@ -71,8 +67,7 @@
     "confirm_title": "将 {{name}} 移入回收站？",
     "description": "项目移入回收站后，其中的任务将归档。30 天内恢复项目时，之前单独归档的任务也会恢复，但父任务仍在归档或回收站中的除外。",
     "empty": "回收站中暂无项目。",
-    "notice": "此项目在回收站中。",
-    "restore": "恢复项目"
+    "notice": "此项目在回收站中。"
   },
   "update_failed": "无法保存项目，请检查修改后重试。"
 }

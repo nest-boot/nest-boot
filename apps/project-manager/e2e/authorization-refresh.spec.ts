@@ -66,7 +66,7 @@ for (const scope of ["user", "workspace"] as const) {
     await page.goto(
       scope === "user"
         ? "/user/profile"
-        : `/workspaces/${workspace.slug}/settings`,
+        : `/workspaces/${workspace.slug}/settings/general`,
     );
     if (scope === "user") {
       await accountMenuButton(page).click();

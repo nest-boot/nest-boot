@@ -108,7 +108,7 @@ export function CycleActions({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem onClick={() => setAction("edit")}>
-            {t("action.edit")}
+            {t("common:action.edit")}
           </DropdownMenuItem>
           {cycle.isNext && !startedToday && (
             <DropdownMenuItem onClick={() => setAction("start")}>
@@ -126,7 +126,7 @@ export function CycleActions({
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => setAction("archive")}>
-            {t("action.archive")}
+            {t("common:action.archive")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

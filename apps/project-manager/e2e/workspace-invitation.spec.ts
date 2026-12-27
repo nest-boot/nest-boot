@@ -705,13 +705,14 @@ test.describe("workspace invitations", () => {
         memberEmail,
       );
 
-      await memberPage.goto(`/workspaces/${workspaceSlug}/settings`);
-      await memberPage
-        .getByLabel("Name", { exact: true })
-        .fill(renamedWorkspace);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/settings/general`);
+      const workspaceNameField = memberPage.getByLabel("Name", { exact: true });
+      await expect(workspaceNameField).toHaveValue(workspaceName);
+      await expect(workspaceNameField).not.toBeEditable();
+      await expect(memberPage.locator("#slug")).not.toBeEditable();
       await expect(
         memberPage.getByRole("button", { name: "Save", exact: true }),
-      ).toBeDisabled();
+      ).toHaveCount(0);
 
       await page.goto(`/workspaces/${workspaceSlug}/members/${memberId}`);
       await expect(

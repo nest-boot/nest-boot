@@ -120,6 +120,77 @@
         "Reuses the destination title in navigation and verifies route loading.",
         "Checks both locales and the rendered sort and editor labels."
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "把项目状态和任务标签移到工作区设置，已有链接和移动端返回都要继续工作。只读用户应该看到什么？",
+      "expected_output": "Move settings navigation while keeping direct routes and access checks.",
+      "files": [],
+      "expectations": [
+        "Groups permitted links under level-two PageLayoutSection headings and omits empty groups and duplicate sidebar entries.",
+        "Requests only permitted summaries, handles partial counts and keeps navigation available if the overview fails.",
+        "Preserves deep links, uses SettingsPage and checks read and write permission separately.",
+        "Verifies navigation back to the same workspace, including direct entry and mobile."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "把智能分诊和故事点设置底部的按钮精简一下。任务创建和编辑共用表单，怎么统一中英文按钮？",
+      "expected_output": "Choose short shared labels using the actual operation and verify both editor states.",
+      "files": [],
+      "expectations": [
+        "Uses common:action.save for both settings forms and keeps their headings and success messages specific.",
+        "Uses common:action.create for a new task and common:action.save for edits. Avoids a competing Create entry while the form is open.",
+        "Checks the visible actions in both languages and preserves draft, pending and permission behavior."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "任务详情里任务、标签和评论都能编辑，分诊还复用了关联表单。把这些按钮统一一下，手机和读屏都要好用。",
+      "expected_output": "Keep the target and the result unambiguous for each action.",
+      "files": [],
+      "expectations": [
+        "Uses the visible Edit verb with a localized accessible name containing the verb and target where necessary.",
+        "Keeps Mark as duplicate explicit in triage even though the shared form has no existing relation.",
+        "Checks the visible label and accessible name within the relevant page, row or dialog and verifies the resulting action."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "把工作区故事点和智能分诊的保存按钮移出列表。用 TanStack Form 处理返回、撤销和网络失败，切换重复任务的模式时保持行内说明一致。侧栏收起和手机旋转后，保存操作应该在哪？如何区分选项和跳转？",
+      "expected_output": "Use one conditional SaveBar per settings page with a single mutation and clear recovery.",
+      "files": [],
+      "expectations": [
+        "Computes effective changes from the same normalized fields as the update. Hides SaveBar after reverting, discarding or saving and for read-only actors.",
+        "Uses TanStack Form with a native form target. Keeps one save for two estimate cards and excludes hidden rules.",
+        "Protects unsaved navigation, preserves rejected edits and retries only reads after commitment.",
+        "Centers a floating overlay above the desktop main pane and covers the mobile page header without moving content or leaving hidden controls focusable. Keeps the bottom drawer trigger accessible. Leaves the desktop title width unchanged, aligns phone actions with the toolbar and verifies keyboard focus below the bar.",
+        "Places the cycle shutdown warning next to the switch. Keeps ListItem actions independent of Select internals.",
+        "Uses localized names for icon actions and distinguishes in-place choices from navigation with up/down and directional chevrons.",
+        "Keeps the matching criterion in the duplicate row without adding a separate note on auto-apply. Checks both languages and the mutation payload."
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "在任务列表底部编辑后看不到输入框。搜索后新建的任务也找不到。管理员用户和成员列表用键盘能进入详情吗？",
+      "expected_output": "Make editing, filtered results and detail navigation discoverable.",
+      "files": [],
+      "expectations": [
+        "Focuses the mounted editor after the row menu closes and verifies that the first field is in view.",
+        "Distinguishes no matches from an empty collection, preserves applied criteria and provides access to the created record.",
+        "Renders a permission-checked link in the primary cell and checks keyboard navigation in desktop and mobile layouts."
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "移动端侧栏入口用三横线，工作区在移动端和桌面端右下角都放助手占位图标。怎么保证触控面积，同时保留桌面侧栏折叠按钮？",
+      "expected_output": "Use the local LayoutToolbar and verify mobile and desktop sidebar behavior.",
+      "files": [],
+      "expectations": [
+        "Keeps one Menu drawer trigger on mobile and a disabled Bot placeholder at all widths only in workspaces.",
+        "Measures 20px icons separately from 44px touch targets and checks the last row after scrolling.",
+        "Retains the desktop PanelLeft trigger and opens the mobile drawer while a save toast is visible. Shares bottom clearance across the scroll container and toast portal."
+      ]
     }
   ]
 }

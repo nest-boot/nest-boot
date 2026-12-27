@@ -68,6 +68,13 @@ describe('Typed issue relations (e2e)', () => {
       statusId: todoStatus.id,
       priority: 1,
     });
+    for (const mutation of [
+      `mutation {issueCreate(input:{title:"Orphan",statusId:"${dupStatusId}"}){id}}`,
+      `mutation {issueUpdate(id:"${issueA.id}",input:{statusId:"${dupStatusId}"}){id}}`,
+    ]) {
+      const response = await gql(mutation, scope);
+      expect(response.body.errors?.[0].extensions.code).toBe('BAD_REQUEST');
+    }
     const issueB = await createIssue(scope, {
       title: 'Issue B',
       statusId: todoStatus.id,

@@ -2,12 +2,48 @@ import { Field, Float, InputType, Int } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 
 import { IssueEstimationType } from '../enums/issue-estimation-type.enum.js';
+import { IssueSuggestionMode } from '../enums/issue-suggestion-mode.enum.js';
 
 @InputType({
   description:
-    'Changes to workspace planning settings. Omit a field to keep its value.',
+    'Changes to workspace planning and triage settings. Omit a field to keep its value.',
 })
 export class WorkspaceSettingsUpdateInput {
+  @Field(() => IssueSuggestionMode, {
+    nullable: true,
+    description: 'Triage intelligence behavior for assigning an owner.',
+  })
+  @ZodField((z) => z.enum(IssueSuggestionMode).optional())
+  triageIntelligenceAssigneeMode?: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    nullable: true,
+    description: 'Triage intelligence behavior for selecting a project.',
+  })
+  @ZodField((z) => z.enum(IssueSuggestionMode).optional())
+  triageIntelligenceProjectMode?: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    nullable: true,
+    description: 'Triage intelligence behavior for adding labels.',
+  })
+  @ZodField((z) => z.enum(IssueSuggestionMode).optional())
+  triageIntelligenceLabelMode?: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    nullable: true,
+    description: 'Triage intelligence behavior for linking related issues.',
+  })
+  @ZodField((z) => z.enum(IssueSuggestionMode).optional())
+  triageIntelligenceRelatedIssueMode?: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    nullable: true,
+    description: 'Triage intelligence behavior for marking duplicate issues.',
+  })
+  @ZodField((z) => z.enum(IssueSuggestionMode).optional())
+  triageIntelligenceSimilarIssueMode?: IssueSuggestionMode;
+
   @Field(() => IssueEstimationType, {
     nullable: true,
     description:

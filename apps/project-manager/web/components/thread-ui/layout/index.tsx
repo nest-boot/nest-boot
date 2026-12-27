@@ -9,8 +9,11 @@ import {
   useMemo,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
+import { MenuIcon } from "lucide-react";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button.js";
 import {
   Sidebar,
   SidebarHeader,
@@ -18,15 +21,15 @@ import {
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
-} from "@/components/ui/sidebar";
-import { ScrollBar } from "@/components/ui/scroll-area";
+} from "@/components/ui/sidebar.js";
+import { ScrollBar } from "@/components/ui/scroll-area.js";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import type { ComponentProps } from "react";
+} from "@/components/ui/tooltip.js";
+import { cn } from "@/lib/utils.js";
+import type { ComponentProps, ReactNode } from "react";
 
 export type LayoutProps = ComponentProps<"div">;
 export type LayoutSidebarProps = ComponentProps<typeof Sidebar>;
@@ -34,7 +37,7 @@ export type LayoutSidebarHeaderProps = ComponentProps<typeof SidebarHeader>;
 export type LayoutSidebarLogoProps = ComponentProps<"span">;
 export type LayoutSidebarTitleProps = ComponentProps<"span">;
 export type LayoutContentProps = ComponentProps<"main"> & {
-  mobileTitle?: string;
+  toolbarAction?: ReactNode;
 };
 
 const LayoutContext = createContext<{
@@ -199,10 +202,51 @@ export function LayoutSidebarTitle({
   );
 }
 
+const TopOverlayContext = createContext<HTMLDivElement | null>(null);
+
+/** Mount page controls outside the scrolling viewport, within the current main pane. */
+export function LayoutTopOverlay({ children }: { children: ReactNode }) {
+  const container = useContext(TopOverlayContext);
+  return container && createPortal(children, container);
+}
+
+function LayoutToolbar({
+  navigation,
+  children,
+}: {
+  navigation: boolean;
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation("thread-ui");
+  const { toggleSidebar, openMobile } = useSidebar();
+  return (
+    <div
+      className="*:disabled:text-muted-foreground pointer-events-none absolute right-[calc(env(safe-area-inset-right)+1rem)] bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)] z-20 flex justify-end *:pointer-events-auto *:size-11 *:rounded-full *:shadow-md *:disabled:opacity-100"
+      data-slot="layout-toolbar"
+    >
+      {navigation && (
+        <Button
+          aria-expanded={openMobile}
+          aria-label={t("layout.toggleNavigation", "Toggle navigation")}
+          className="mr-auto"
+          data-slot="layout-mobile-navigation"
+          size="icon-lg"
+          type="button"
+          variant="outline"
+          onClick={toggleSidebar}
+        >
+          <MenuIcon aria-hidden className="size-5" />
+        </Button>
+      )}
+      {children}
+    </div>
+  );
+}
+
 /** SidebarInset main landmark with an independently scrolling viewport. */
 export function LayoutContent({
   id: suppliedId,
-  mobileTitle,
+  toolbarAction,
   className,
   children,
   onScroll,
@@ -211,6 +255,10 @@ export function LayoutContent({
   const context = useContext(LayoutContext);
   if (!context) throw new Error("LayoutContent must be inside Layout.");
   const { defaultContentId, hasMobileNavigation, registerContent } = context;
+  const { isMobile } = useSidebar();
+  const toolbarNavigation = isMobile && hasMobileNavigation;
+  const hasToolbar = toolbarNavigation || Boolean(toolbarAction);
+  const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const id = suppliedId ?? defaultContentId;
   useEffect(() => {
     registerContent(id);
@@ -226,28 +274,34 @@ export function LayoutContent({
         className,
       )}
     >
-      {hasMobileNavigation && (
-        <div className="bg-sidebar flex shrink-0 items-center gap-2 border-b px-3 py-2 md:hidden">
-          <SidebarTrigger data-slot="layout-mobile-navigation" size="icon-lg" />
-          {mobileTitle && (
-            <span className="truncate text-sm font-medium">{mobileTitle}</span>
-          )}
-        </div>
+      <div
+        ref={setOverlay}
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center"
+      />
+      {hasToolbar && (
+        <LayoutToolbar navigation={toolbarNavigation}>
+          {toolbarAction}
+        </LayoutToolbar>
       )}
       <ScrollArea.Root className="relative min-h-0 flex-1">
         <ScrollArea.Viewport
-          className="focus-visible:ring-ring/50 size-full overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset"
           data-slot="layout-content-viewport"
+          className={cn(
+            "group/layout-viewport focus-visible:ring-ring/50 size-full overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset max-md:has-data-[slot=page-header]:scroll-pt-16",
+            hasToolbar && "scroll-pb-(--toolbar-clearance)",
+          )}
           onScroll={onScroll}
         >
           <ScrollArea.Content
             data-slot="layout-content-body"
             className={cn(
               "flex min-h-full min-w-0! flex-col",
-              hasMobileNavigation && "pb-[env(safe-area-inset-bottom)] md:pb-0",
+              hasToolbar && "pb-(--toolbar-clearance)",
             )}
           >
-            {children}
+            <TopOverlayContext.Provider value={overlay}>
+              {children}
+            </TopOverlayContext.Provider>
           </ScrollArea.Content>
         </ScrollArea.Viewport>
         <ScrollBar />

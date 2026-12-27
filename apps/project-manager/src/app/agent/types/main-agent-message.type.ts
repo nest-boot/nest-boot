@@ -1,6 +1,6 @@
 import type { UIMessage } from 'ai';
 
-export type WorkspaceAgentMessage = UIMessage<
+export type MainAgentMessage = UIMessage<
   unknown,
   {
     'issue-created': { id: string; identifier: string; title: string };

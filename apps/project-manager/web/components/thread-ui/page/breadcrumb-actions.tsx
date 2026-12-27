@@ -10,18 +10,19 @@ import {
 } from "react";
 import {
   ArrowLeftIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   MoreHorizontalIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/thread-ui/button";
+import { Button } from "@/components/thread-ui/button/index.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/dropdown-menu.js";
+import { cn } from "@/lib/utils.js";
 import type { ComponentProps, DOMAttributes, ReactNode, Ref } from "react";
 
 const BreadcrumbContext = createContext<boolean | null>(null);
@@ -62,7 +63,7 @@ export function BreadcrumbActions({
         {...props}
         data-slot="page-breadcrumb-actions"
         className={cn(
-          "col-start-1 row-start-1 flex shrink-0 items-center gap-1 justify-self-start",
+          "col-start-1 row-start-1 me-1 flex shrink-0 items-center gap-1 justify-self-start max-md:me-3",
           className,
         )}
       >
@@ -72,13 +73,17 @@ export function BreadcrumbActions({
               <DropdownMenuTrigger
                 render={
                   <Button
+                    className="max-md:border-border max-md:bg-background max-md:size-10 max-md:rounded-full max-md:shadow-sm"
                     size="icon"
                     variant="secondary"
                     aria-label={
                       menuLabel ?? t("page.parentPages", "Parent pages")
                     }
                   >
-                    <MoreHorizontalIcon aria-hidden="true" />
+                    <MoreHorizontalIcon
+                      aria-hidden="true"
+                      className="max-md:size-5"
+                    />
                   </Button>
                 }
               />
@@ -159,15 +164,22 @@ export function BreadcrumbAction({
       role={(nativeButton ?? render == null) ? undefined : "link"}
       title={typeof children === "string" ? children : undefined}
       {...props}
-      className={className}
       data-slot="breadcrumb-action"
       nativeButton={nativeButton ?? render == null}
       render={render}
       size="icon"
       type="button"
       variant="secondary"
+      className={cn(
+        "max-md:border-border max-md:bg-background max-md:size-10 max-md:rounded-full max-md:shadow-sm",
+        className,
+      )}
     >
-      <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
+      <ChevronLeftIcon
+        aria-hidden
+        className="size-5 md:hidden rtl:rotate-180"
+      />
+      <ArrowLeftIcon aria-hidden className="max-md:hidden rtl:rotate-180" />
       <span className="sr-only">{children}</span>
     </Button>
   );

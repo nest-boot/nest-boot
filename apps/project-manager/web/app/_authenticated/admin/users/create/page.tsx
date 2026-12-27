@@ -212,7 +212,7 @@ function CreateUserPage() {
                 form={formId}
                 disabled={!canCreate}
               >
-                {t("admin:users.create.action")}
+                {t("action.create")}
               </SubmitButton>
             </CardFooter>
           </Card>

@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineEditor } from "@/components/form/inline-editor.js";
+import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
 import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import {
   FormLayout,
@@ -13,14 +15,10 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
-import { Page } from "@/components/thread-ui/page";
-import {
-  PageLayout,
-  PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
+import { SettingsPage } from "../settings/settings-page.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { ConnectionNavigation } from "./connection-navigation";
 import { LabelChip } from "./label-chip";
@@ -63,9 +61,11 @@ export function WorkspaceLabelSettings({
   const ability = useAbility();
   if (!ability.can("read", subject))
     return (
-      <Page variant="compact" title={title}>
-        <p>{t("read_denied")}</p>
-      </Page>
+      <SettingsPage title={title}>
+        <PageLayoutSection>
+          <p>{t("read_denied")}</p>
+        </PageLayoutSection>
+      </SettingsPage>
     );
   return (
     <WorkspaceLabels
@@ -132,94 +132,96 @@ function WorkspaceLabels({
   }
 
   return (
-    <Page
-      variant="compact"
+    <SettingsPage
       title={title}
+      description={
+        subject === "IssueLabel"
+          ? t("issue:label_settings.hint")
+          : t("project:label_settings.hint")
+      }
       primaryAction={
-        ability.can("create", subject)
+        ability.can("create", subject) && editing === undefined
           ? {
-              label: t("new_label"),
-              disabled: editing !== undefined || removing,
+              label: t("common:action.create"),
+              disabled: removing,
               onAction: () => setEditing(null),
             }
           : undefined
       }
     >
-      <PageLayout>
-        <PageLayoutSection>
-          {editing !== undefined && (
-            <LabelForm
-              key={editing?.id ?? "new"}
-              label={editing}
-              documents={documents}
-              cancel={() => setEditing(undefined)}
-              saved={async () => {
-                setEditing(undefined);
-                await refresh();
-              }}
-            />
-          )}
-          <Card size="sm">
-            <CardContent>
-              <div className="space-y-3">
-                {loading && <QueryLoading />}
-                {error && <ListReadError error={error} retry={refetch} />}
-                {failed && <p role="alert">{t("delete_failed")}</p>}
-                {data && (
-                  <>
-                    {data.labels.edges.length === 0 && (
-                      <Empty title={t("empty")} />
-                    )}
-                    <ul className="divide-y empty:hidden">
-                      {data.labels.edges.map(({ node }) => (
-                        <li
-                          className="flex flex-wrap items-center justify-between gap-3 p-3"
-                          key={node.id}
-                        >
-                          <div className="space-y-1">
-                            <LabelChip label={node} />
-                            {node.description && (
-                              <p className="text-muted-foreground text-sm wrap-anywhere">
-                                {node.description}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex gap-1">
-                            {ability.can("update", subject) && (
-                              <Button
-                                variant="ghost"
-                                disabled={editing !== undefined || removing}
-                                onClick={() => setEditing(node)}
-                              >
-                                {t("common:action.edit")}
-                              </Button>
-                            )}
-                            {ability.can("delete", subject) && (
-                              <Button
-                                variant="ghost"
-                                disabled={removing || editing !== undefined}
-                                onClick={() => void removeLabel(node)}
-                              >
-                                {t("common:action.delete")}
-                              </Button>
-                            )}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                    <ConnectionNavigation
-                      cursors={cursors}
-                      setCursors={setCursors}
-                      pageInfo={data.labels.pageInfo}
-                    />
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
+      <PageLayoutSection>
+        {editing !== undefined && (
+          <LabelForm
+            key={editing?.id ?? "new"}
+            label={editing}
+            documents={documents}
+            cancel={() => setEditing(undefined)}
+            saved={async () => {
+              setEditing(undefined);
+              await refresh();
+            }}
+          />
+        )}
+        <Card size="sm">
+          <CardContent>
+            <div className="space-y-3">
+              {loading && <QueryLoading />}
+              {error && <ListReadError error={error} retry={refetch} />}
+              {failed && <p role="alert">{t("delete_failed")}</p>}
+              {data && (
+                <>
+                  {data.labels.edges.length === 0 && (
+                    <Empty title={t("empty")} />
+                  )}
+                  <ul className="divide-y empty:hidden">
+                    {data.labels.edges.map(({ node }) => (
+                      <li
+                        className="flex flex-wrap items-center justify-between gap-3 p-3"
+                        key={node.id}
+                      >
+                        <div className="space-y-1">
+                          <LabelChip label={node} />
+                          {node.description && (
+                            <p className="text-muted-foreground text-sm wrap-anywhere">
+                              {node.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex gap-1">
+                          {ability.can("update", subject) && (
+                            <Button
+                              variant="ghost"
+                              disabled={editing !== undefined || removing}
+                              onClick={() => setEditing(node)}
+                            >
+                              {t("common:action.edit")}
+                            </Button>
+                          )}
+                          {ability.can("delete", subject) && (
+                            <Button
+                              variant="ghost"
+                              disabled={removing || editing !== undefined}
+                              onClick={() => void removeLabel(node)}
+                            >
+                              {t("common:action.delete")}
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <ConnectionNavigation
+                    cursors={cursors}
+                    setCursors={setCursors}
+                    pageInfo={data.labels.pageInfo}
+                  />
+                </>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </PageLayoutSection>
+    </SettingsPage>
   );
 }
 
@@ -241,7 +243,8 @@ function LabelForm({
   const [labelUpdate] = useMutation(documents.update, { context });
   const { pending, failed, submit } = useFormRequest();
   return (
-    <form
+    <InlineEditor
+      pending={pending}
       onSubmit={(event) =>
         void submit(event, async (data) => {
           const input = {
@@ -292,7 +295,7 @@ function LabelForm({
         <CardFooter>
           <div className="flex gap-2">
             <Button type="submit" loading={pending}>
-              {t("common:action.save")}
+              {t(label ? "common:action.save" : "common:action.create")}
             </Button>
             <Button
               type="button"
@@ -305,6 +308,6 @@ function LabelForm({
           </div>
         </CardFooter>
       </Card>
-    </form>
+    </InlineEditor>
   );
 }

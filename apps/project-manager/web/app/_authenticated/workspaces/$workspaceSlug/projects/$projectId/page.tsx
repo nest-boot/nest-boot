@@ -194,7 +194,11 @@ function ProjectDetails({
         !project.trashedAt &&
         !editing &&
         ability.can("update", "Project")
-          ? { label: t("edit"), onAction: () => setEditing(true) }
+          ? {
+              label: t("common:action.edit"),
+              "aria-label": t("edit"),
+              onAction: () => setEditing(true),
+            }
           : undefined
       }
     >

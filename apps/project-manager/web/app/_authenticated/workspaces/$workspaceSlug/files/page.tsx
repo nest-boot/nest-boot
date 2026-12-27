@@ -2,15 +2,19 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
+import { InlineEditor } from "@/components/form/inline-editor.js";
 import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import {
   FormLayout,
   FormLayoutItem,
 } from "@/components/thread-ui/form-layout/index.js";
-import { Empty } from "@/components/thread-ui/empty/index.js";
-import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
+import {
+  ListEmpty,
+  ListReadError,
+  QueryLoading,
+} from "@/components/query-feedback.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
-import { getListSearch } from "@/lib/graphql-connection.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
@@ -241,7 +245,12 @@ function WorkspaceFiles() {
                     locale={i18n.resolvedLanguage}
                     data={files.edges.map(({ node }) => node)}
                     getRowId={(row) => row.id}
-                    empty={<Empty title={t("empty")} />}
+                    empty={
+                      <ListEmpty
+                        filtered={hasListFilters(search)}
+                        title={t("empty")}
+                      />
+                    }
                     columns={columns.columns([
                       columns.column("filename", {
                         listSlot: "primary",
@@ -344,7 +353,9 @@ function FileForm({
   const { pending, failed, submit } = useFormRequest();
 
   return (
-    <form
+    <InlineEditor
+      pending={pending}
+      dirty={!!selectedFile || !!pendingFile}
       className="max-w-xl"
       onSubmit={(event) =>
         void submit(event, async (data) => {
@@ -421,6 +432,6 @@ function FileForm({
           </div>
         </CardFooter>
       </Card>
-    </form>
+    </InlineEditor>
   );
 }

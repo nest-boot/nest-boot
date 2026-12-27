@@ -179,7 +179,7 @@ export function WorkspaceConversations({
                   disabled={loading || !connection || creating}
                   onClick={() => void createConversation()}
                 >
-                  {t("new_conversation")}
+                  {t("create_conversation")}
                 </Button>
                 {createFailed && (
                   <p role="alert">{t("create_conversation_failed")}</p>

@@ -41,7 +41,7 @@ src/
         ├── schedulers/
         │   └── issue-retention.scheduler.ts # class IssueRetentionScheduler (@Cron / @Interval / @Schedule)
         ├── agents/
-        │   └── workspace.agent.ts      # class WorkspaceAgent extends BaseAgent({ ... })
+        │   └── main.agent.ts           # class MainAgent extends BaseAgent({ ... })
         ├── tools/
         │   └── create-issue.tool.ts    # class CreateIssueTool extends BaseTool(...)
         ├── workflows/

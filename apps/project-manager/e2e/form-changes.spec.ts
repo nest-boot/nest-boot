@@ -37,7 +37,9 @@ for (const kind of ["profile", "workspace"] as const) {
         ? await createWorkspaceByApi(page, "Original workspace")
         : undefined;
     await page.goto(
-      workspace ? `/workspaces/${workspace.slug}/settings` : "/user/profile",
+      workspace
+        ? `/workspaces/${workspace.slug}/settings/general`
+        : "/user/profile",
     );
     const operation = workspace
       ? "workspaceUpdateFromSettingsRoute"
@@ -81,7 +83,8 @@ for (const kind of ["profile", "workspace"] as const) {
       expect(await submitInput(page, operation, () => button.click())).toEqual(
         workspace ? { slug: draft } : { name: draft },
       );
-      await expect(button).toBeDisabled();
+      if (workspace) await expect(button).toHaveCount(0);
+      else await expect(button).toBeDisabled();
       await page.reload();
       await expect(draftField).toHaveValue(draft);
     } finally {
@@ -98,7 +101,7 @@ test("changing a workspace slug preserves its externally updated name", async ({
     name: "Workspace owner",
   });
   const workspace = await createWorkspaceByApi(page, "Original workspace");
-  await page.goto(`/workspaces/${workspace.slug}/settings`);
+  await page.goto(`/workspaces/${workspace.slug}/settings/general`);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "Original workspace",
   );

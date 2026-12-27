@@ -12,26 +12,32 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
   const other = await createWorkspaceByApi(page, "Other project content");
 
   await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("link", { name: "Issue labels", exact: true }).click();
   await expect(page).toHaveURL(`/workspaces/${workspace.slug}/issue-labels`);
-  await page.getByRole("button", { name: "New label" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Label name").fill("Release");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Release", { exact: true })).toBeVisible();
 
   await page.goto(`/workspaces/${workspace.slug}/issues`);
-  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Prepare the launch");
   await page
     .getByLabel("Description", { exact: true })
     .fill("**Launch checklist**");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("link", { name: "Prepare the launch" }).click();
   await expect(
     page.locator("strong", { hasText: "Launch checklist" }),
   ).toBeVisible();
   const issuePath = new URL(page.url()).pathname;
-  await page.getByRole("button", { name: "Edit labels" }).click();
+  const editLabels = page.getByRole("button", {
+    name: "Edit labels",
+    exact: true,
+  });
+  await expect(editLabels).toHaveText("Edit");
+  await editLabels.click();
   await page.getByRole("checkbox", { name: "Release" }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Release", { exact: true })).toBeVisible();
@@ -66,7 +72,7 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
   await expect(page.getByText("No comments yet.")).toBeVisible();
 
   await page.goto(`/workspaces/${workspace.slug}/agent-skills`);
-  await page.getByRole("button", { name: "New skill" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Skill title").fill("Release checklist");
   await page.getByLabel("Skill name").fill("release-checklist");
   await page
@@ -78,7 +84,7 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
   await page
     .getByRole("checkbox", { name: "Share with the workspace" })
     .check();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByText("Release checklist", { exact: false })
     .filter({ hasText: "Workspace" })
@@ -108,7 +114,7 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "File attachments");
   await page.goto(`/workspaces/${workspace.slug}/issues`);
-  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Image checklist");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Insert image" }).click();
@@ -116,7 +122,7 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
     /!\[checklist\.png\]\(<\/files\/.+\?token=.+>\)/,
   );
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("link", { name: "Image checklist" }).click();
   const embedded = page.getByRole("img", { name: png.name });
   await expect(embedded).toHaveAttribute("src", /^\/files\/.*\?token=.*#file=/);

@@ -69,9 +69,10 @@ export function AssignedLabels({
             <Button
               size="sm"
               variant="outline"
+              aria-label={t("edit_assignment")}
               onClick={() => setEditing(true)}
             >
-              {t("edit_assignment")}
+              {t("common:action.edit")}
             </Button>
           </CardAction>
         )}

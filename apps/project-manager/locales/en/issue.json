@@ -1,6 +1,5 @@
 {
   "action_failed": "Could not change the issue. Refresh the list and try again.",
-  "archive": "Archive",
   "assignee": "Assignee",
   "assignees_load_failed": "Could not load assignees.",
   "canceled_at": "Canceled",
@@ -15,28 +14,37 @@
     "default": "Count unestimated issues as one point",
     "empty": "No estimate",
     "error": "Could not load or save estimate settings. Try again.",
-    "exponential": "Exponential · 1, 2, 4, 8, 16",
+    "exponential": "Exponential",
     "extended": "Add two larger estimates",
-    "fibonacci": "Fibonacci · 1, 2, 3, 5, 8",
+    "fibonacci": "Fibonacci",
     "hint": "Existing estimates are rounded to the new scale the next time each issue is edited.",
-    "linear": "Linear · 1, 2, 3, 4, 5",
-    "off": "Disabled · Count issues",
+    "linear": "Linear",
+    "off": "Not in use",
     "points_one": "{{count}} pt",
     "points_other": "{{count}} pts",
     "rescale": "This estimate is outside the current scale. Saving will round it to the nearest available value.",
-    "save": "Save estimates",
     "saved": "Estimate settings saved",
     "scale": "Estimation scale",
     "settings": "Issue estimates",
-    "tshirt": "T-shirt · XS, S, M, L, XL",
-    "zero": "Allow zero-point estimates"
+    "tshirt": "T-shirt",
+    "zero": "Allow zero-point estimates",
+    "description": "Estimate issue complexity and plan cycle capacity.",
+    "zero_hint": "Give a parent issue zero points to avoid counting its work twice.",
+    "extended_hint": "For large estimates, consider splitting the issue into smaller tasks.",
+    "default_hint": "When off, issues without an estimate contribute zero points.",
+    "count_issues": "Count issues instead of points.",
+    "examples": "Base scale includes {{values}}.",
+    "rules": "Scoring rules",
+    "load_failed": "Could not load estimate settings.",
+    "save_failed": "Could not save estimate settings. Try again."
   },
   "field": {
     "title": "Title"
   },
   "label_settings": {
     "delete_description": "The label will also be removed from issues that use it.",
-    "title": "Issue labels"
+    "title": "Issue labels",
+    "hint": "Group and filter issues with shared labels."
   },
   "list": {
     "active": "Active",
@@ -76,7 +84,8 @@
     "select": "Select an issue",
     "target": "Target issue",
     "title": "Relations",
-    "type": "Relation type"
+    "type": "Relation type",
+    "undo_duplicate": "Removing the duplicate link returns the duplicate to the backlog and restores transferred attachments."
   },
   "save_failed": "Could not save the issue. Check the fields and try again.",
   "started_at": "Started",
@@ -97,10 +106,10 @@
     "move_down": "Move down",
     "move_up": "Move up",
     "name": "Status name",
-    "new_status": "New status",
     "read_denied": "You do not have access to these issue statuses.",
     "save_failed": "Could not save the issue status. Check the name or refresh and try again.",
-    "title": "Issue statuses"
+    "title": "Issue statuses",
+    "hint": "Define the stages an issue moves through from backlog to completion."
   },
   "sub_issue": {
     "add": "Add sub-issue",
@@ -111,16 +120,40 @@
     "save_failed": "Could not change the sub-issue. Refresh the page and try again.",
     "title": "Sub-issues"
   },
+  "suggestion": {
+    "applied": "Applied automatically in this review",
+    "apply": "Apply",
+    "assignee": "Assign to {{name}}",
+    "auto_hint": "Generating suggestions automatically applies changes to {{types}}.",
+    "confirm": "Mark #{{source}} as a duplicate of #{{target}}?",
+    "confirm_dismiss": "Confirm dismissal",
+    "dismiss": "Dismiss",
+    "duplicate_applied": "Automatically marked #{{source}} as a duplicate of #{{target}}",
+    "duplicate_hint": "If this issue is marked as a duplicate, attachments will move to the original issue and other suggestions will be skipped.",
+    "empty": "This review found no suggestions.",
+    "failed": "Could not complete the action. Check the latest suggestions and try again.",
+    "feedback": "Reason for dismissal (optional)",
+    "generate": "Generate suggestions",
+    "generate_apply": "Generate and apply",
+    "hint": "Analyze this issue on demand and review each suggestion.",
+    "label": "Add label {{name}}",
+    "project": "Add to project {{name}}",
+    "regenerate": "Analyze again",
+    "related": "Link related issue",
+    "review": "Compare issues",
+    "score": "Score {{score}}/100",
+    "similar": "Possible duplicate of",
+    "title": "Triage suggestions"
+  },
   "title": "Issues",
   "trash": {
     "confirm_title": "Move {{identifier}} to the trash?",
-    "description": "This issue and its sub-issues will move to trash. You can restore them for 30 days.",
-    "restore": "Restore"
+    "description": "This issue and its sub-issues will move to trash. You can restore them for 30 days."
   },
   "triage": {
     "accept": "Accept",
     "decline": "Decline",
-    "description": "Review incoming issues before moving them to the backlog.",
+    "description": "Review incoming issues before moving them to the backlog. Open an issue to generate and review suggestions.",
     "duplicate": "Mark as duplicate",
     "empty": "No issues waiting for review.",
     "enable": "Enable triage",
@@ -135,5 +168,30 @@
     "unsnooze": "Unsnooze",
     "until": "Snooze until (local time)"
   },
-  "unassigned": "Unassigned"
+  "triage_intelligence": {
+    "auto_apply": "Auto-apply",
+    "disabled": "Disabled",
+    "duplicates": "Duplicate issues",
+    "failed": "Could not save triage settings. Try again.",
+    "labels": "Labels",
+    "project": "Project",
+    "related": "Related issues",
+    "saved": "Triage settings saved",
+    "suggest": "Suggest only",
+    "title": "Triage intelligence",
+    "hint": "Choose which suggestions need review and which can be applied automatically.",
+    "active_zero": "Off",
+    "active_other": "{{count}} enabled",
+    "active_one": "{{count}} enabled",
+    "details": {
+      "assignee": "Assign an owner only if the issue has none.",
+      "project": "Choose a project only if the issue has none.",
+      "labels": "Add matching labels and keep existing ones.",
+      "related": "Link related issues without removing existing links.",
+      "duplicates": "Use the top match as the original issue."
+    }
+  },
+  "unassigned": "Unassigned",
+  "created": "Issue created",
+  "view_issue": "View issue"
 }

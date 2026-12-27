@@ -74,6 +74,12 @@ function Accounts() {
   const { t, i18n } = useTranslation();
   const search = Route.useSearch();
   const navigate = useNavigate();
+  function detail(id: string) {
+    return {
+      to: "/admin/system-accounts/$systemAccountId" as const,
+      params: { systemAccountId: id },
+    };
+  }
   const ability = useAbility();
   const user = useAuthUserContext();
   useResourceNavigation({
@@ -140,6 +146,24 @@ function Accounts() {
                     columns.column("name", {
                       listSlot: "primary",
                       header: t("common:field.name"),
+                      render: (props, { row }) => (
+                        <span {...props}>
+                          {ability.can(
+                            "read",
+                            createAbilitySubject("SystemAccount", row.original),
+                          ) ? (
+                            <Link
+                              {...detail(row.original.id)}
+                              className="font-medium hover:underline"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              {row.original.name}
+                            </Link>
+                          ) : (
+                            row.original.name
+                          )}
+                        </span>
+                      ),
                     }),
                     columns.column("enabled", {
                       listSlot: "inline",
@@ -169,10 +193,7 @@ function Accounts() {
                         createAbilitySubject("SystemAccount", row.original),
                       )
                     )
-                      void navigate({
-                        to: "/admin/system-accounts/$systemAccountId",
-                        params: { systemAccountId: row.original.id },
-                      });
+                      void navigate(detail(row.original.id));
                   }}
                   pagination={{
                     hasPreviousPage:

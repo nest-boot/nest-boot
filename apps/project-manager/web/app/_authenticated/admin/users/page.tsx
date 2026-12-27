@@ -91,6 +91,9 @@ function AdminUsersPage() {
     search,
   });
   const navigate = useNavigate();
+  function detail(id: string) {
+    return { to: "/admin/users/$userId" as const, params: { userId: id } };
+  }
   const ability = useAbility();
   const query = search.query ?? "";
   const filterValues = (search.filter ?? {}) as Record<string, unknown>;
@@ -183,7 +186,20 @@ function AdminUsersPage() {
                       header: t("common:field.name"),
                       render: (props, { row }) => (
                         <div {...props}>
-                          <p className="font-medium">{row.original.name}</p>
+                          {ability.can(
+                            "read",
+                            createAbilitySubject("User", row.original),
+                          ) ? (
+                            <Link
+                              {...detail(row.original.id)}
+                              className="font-medium hover:underline"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              {row.original.name}
+                            </Link>
+                          ) : (
+                            row.original.name
+                          )}
                           <p className="text-muted-foreground text-xs">
                             {row.original.email}
                           </p>
@@ -228,16 +244,12 @@ function AdminUsersPage() {
                   ])}
                   onRowClick={(row) => {
                     if (
-                      !ability.can(
+                      ability.can(
                         "read",
                         createAbilitySubject("User", row.original),
                       )
                     )
-                      return;
-                    navigate({
-                      to: "/admin/users/$userId",
-                      params: { userId: row.original.id },
-                    });
+                      void navigate(detail(row.original.id));
                   }}
                   pagination={{
                     hasPreviousPage:

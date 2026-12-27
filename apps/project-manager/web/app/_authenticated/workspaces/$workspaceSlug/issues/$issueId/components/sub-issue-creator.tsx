@@ -137,7 +137,7 @@ export function SubIssueCreator({
                   pending || statusOptions.length === 0 || !fields.ready
                 }
               >
-                {t("common:action.save")}
+                {t("common:action.create")}
               </Button>
               <Button type="button" variant="outline" onClick={onCancel}>
                 {t("common:action.cancel")}

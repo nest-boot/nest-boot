@@ -9,6 +9,7 @@ import { HistoryModule } from '@nest-boot/history';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
+import { IssueAttachmentRepository } from '@/app/attachment/repositories/issue-attachment.repository.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { IssueLifecycleModule } from '@/app/issue-lifecycle/issue-lifecycle.module.js';
@@ -21,12 +22,17 @@ import { IssueDescriptionFile } from './entities/issue-description-file.entity.j
 import { IssueHistory } from './entities/issue-history.entity.js';
 import { IssueEstimationType } from './enums/issue-estimation-type.enum.js';
 import { IssueRelationType } from './enums/issue-relation-type.enum.js';
+import { IssueSuggestionMode } from './enums/issue-suggestion-mode.enum.js';
+import { IssueSuggestionReferenceType } from './enums/issue-suggestion-reference-type.enum.js';
+import { IssueSuggestionStatus } from './enums/issue-suggestion-status.enum.js';
+import { IssueSuggestionType } from './enums/issue-suggestion-type.enum.js';
 import { IssueTriageAction } from './enums/issue-triage-action.enum.js';
 import { IssueTriageView } from './enums/issue-triage-view.enum.js';
 import { CycleRepository } from './repositories/cycle.repository.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from './repositories/issue-sequence.repository.js';
+import { IssueSuggestionRepository } from './repositories/issue-suggestion.repository.js';
 import { WorkspaceSettingsRepository } from './repositories/workspace-settings.repository.js';
 import { CycleResolver } from './resolvers/cycle.resolver.js';
 import { CycleReportResolver } from './resolvers/cycle-report.resolver.js';
@@ -34,6 +40,7 @@ import { IssueResolver } from './resolvers/issue.resolver.js';
 import { IssueHistoryResolver } from './resolvers/issue-history.resolver.js';
 import { IssueRelationResolver } from './resolvers/issue-relation.resolver.js';
 import { IssueStatusIssuesResolver } from './resolvers/issue-status-issues.resolver.js';
+import { IssueSuggestionResolver } from './resolvers/issue-suggestion.resolver.js';
 import { IssueTriageResolver } from './resolvers/issue-triage.resolver.js';
 import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
 import { WorkspaceSettingsResolver } from './resolvers/workspace-settings.resolver.js';
@@ -49,6 +56,8 @@ import { IssueEstimationService } from './services/issue-estimation.service.js';
 import { IssueHistoryService } from './services/issue-history.service.js';
 import { IssueOrderService } from './services/issue-order.service.js';
 import { IssueRelationService } from './services/issue-relation.service.js';
+import { IssueSuggestionService } from './services/issue-suggestion.service.js';
+import { IssueSuggestionReasonService } from './services/issue-suggestion-reason.service.js';
 import { IssueTriageService } from './services/issue-triage.service.js';
 import { ArchiveIssueTool } from './tools/archive-issue.tool.js';
 import { CountIssuesTool } from './tools/count-issues.tool.js';
@@ -92,6 +101,10 @@ const tools = [
       enums: [
         IssueEstimationType,
         IssueRelationType,
+        IssueSuggestionMode,
+        IssueSuggestionType,
+        IssueSuggestionStatus,
+        IssueSuggestionReferenceType,
         IssueTriageAction,
         IssueTriageView,
       ],
@@ -120,17 +133,22 @@ const tools = [
     CycleService,
     CycleScheduleService,
     IssueRepository,
+    IssueAttachmentRepository,
     IssueSequenceRepository,
     CycleRepository,
     WorkspaceSettingsRepository,
+    IssueSuggestionRepository,
     IssueRelationRepository,
     IssueEstimationService,
+    IssueSuggestionReasonService,
+    IssueSuggestionService,
     IssueService,
     IssueHistoryService,
     IssueOrderService,
     IssueRelationService,
     DuplicateEffectsService,
     IssueResolver,
+    IssueSuggestionResolver,
     IssueTriageResolver,
     IssueTriageService,
     IssueHistoryResolver,
@@ -140,6 +158,13 @@ const tools = [
     IssueRetentionScheduler,
     ...tools,
   ],
-  exports: [IssueService, IssueOrderService, IssueRelationService, ...tools],
+  exports: [
+    IssueSuggestionService,
+    IssueService,
+    IssueOrderService,
+    IssueRelationService,
+    IssueTriageService,
+    ...tools,
+  ],
 })
 export class IssueModule {}

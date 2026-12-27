@@ -56,9 +56,6 @@ export function TriageActions({
   if (mode === "duplicate") {
     return (
       <div className="space-y-2">
-        <p className="text-muted-foreground text-sm">
-          {t("triage.transfer_attachments")}
-        </p>
         <IssueRelationForm
           issueId={issueId}
           relation={null}

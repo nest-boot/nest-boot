@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@apollo/client/react";
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card.js";
@@ -33,6 +33,10 @@ import { Comments } from "../../components/comments";
 import { IssueDescriptionFiles } from "./components/issue-description-files";
 import { IssueLabels } from "./components/issue-labels";
 import { IssueRelations } from "./components/issue-relations";
+import {
+  IssueSuggestions,
+  issueSuggestionsQuery,
+} from "./components/issue-suggestions";
 import { IssueSubIssues } from "./components/issue-sub-issues";
 
 const duplicateRelationFilter = { type: { $eq: "DUPLICATE" } };
@@ -117,6 +121,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
     key: [useAuthUserContext().id, workspace.id, "issues"],
     searchSchema: issueSearchSchema,
   });
+  const client = useApolloClient();
   const ability = useAbility();
   const canRead = ability.can("read", "Issue");
   const { data, loading, error, refetch } = useQuery(issueQuery, {
@@ -139,6 +144,12 @@ function IssueDetails({ issueId }: { issueId: string }) {
   const snoozed =
     !!issue?.triageSnoozedUntil &&
     Date.parse(issue.triageSnoozedUntil) > Date.now();
+  async function refreshReview() {
+    await Promise.all([
+      refreshIssue(),
+      client.refetchQueries({ include: [issueSuggestionsQuery] }),
+    ]);
+  }
   async function refreshIssue() {
     await refetch();
   }
@@ -162,7 +173,11 @@ function IssueDetails({ issueId }: { issueId: string }) {
       ]}
       primaryAction={
         canEdit && !editing
-          ? { label: t("edit"), onAction: () => setEditing(true) }
+          ? {
+              label: t("common:action.edit"),
+              "aria-label": t("edit"),
+              onAction: () => setEditing(true),
+            }
           : undefined
       }
       title={issue ? `#${issue.number} · ${issue.title}` : t("details")}
@@ -322,10 +337,11 @@ function IssueDetails({ issueId }: { issueId: string }) {
               <IssueRelations
                 issueId={issueId}
                 editable={writable && ability.can("update", "Issue")}
-                onChanged={refreshIssue}
+                onChanged={refreshReview}
               />
               {ability.can("read", "IssueLabel") && (
                 <IssueLabels
+                  onChanged={refreshReview}
                   issueId={issueId}
                   editable={writable && ability.can("update", "Issue")}
                 />
@@ -364,6 +380,15 @@ function IssueDetails({ issueId }: { issueId: string }) {
               <Markdown>{issue.description}</Markdown>
             </CardContent>
           </Card>
+        )}
+        {writable && !editing && issue.status.type !== "DUPLICATE" && (
+          <IssueSuggestions
+            key={issueId}
+            issueId={issueId}
+            number={issue.number}
+            editable={canEdit}
+            onApplied={refreshIssue}
+          />
         )}
         {writable && issue.status.type === "TRIAGE" && (
           <Card size="sm">

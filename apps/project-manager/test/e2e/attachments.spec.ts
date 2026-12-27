@@ -44,48 +44,230 @@ describe('Workspace attachments (e2e)', () => {
     return { id, url: '/files/' + key };
   }
 
-  it('transfers independent attachments in triage and deduplicates shared files', async () => {
-    const owner = await createAuthenticatedUser('Triage files');
-    const { id: workspaceId } = await createWorkspace(owner, 'Triage files');
-    const scope = { workspaceId, cookies: owner.cookies };
-    const run = async (query: string) => {
-      const res = await gql(query, scope);
-      expectNoGraphQLErrors(res);
-      return res.body.data;
-    };
-    const {
-      original,
-      duplicate,
-    }: { original: { id: string }; duplicate: { id: string } } = await run(
-      'mutation {original:issueCreate(input:{title:"First"}){id} issueStatusCreate(input:{type:TRIAGE,name:"Triage"}){id} duplicate:issueCreate(input:{title:"Again"}){id}}',
-    );
-    const file = await seedFile(workspaceId);
-    const shared = await seedFile(workspaceId);
-    for (const [issueId, fileId] of [
-      [original.id, shared.id],
-      [duplicate.id, shared.id],
-      [duplicate.id, file.id],
-    ]) {
-      await run(
-        `mutation {issueAttachmentCreate(input:{issueId:"${issueId}",fileId:"${fileId}"}){id}}`,
+  it.each([
+    ['first', false],
+    ['last', false],
+    ['first', true],
+    ['last', true],
+  ] as const)(
+    'restores a shared file when the first duplicate is undone %s (forwarded %s)',
+    async (order, forwarded) => {
+      const owner = await createAuthenticatedUser('Shared attachment');
+      const { id: workspaceId } = await createWorkspace(
+        owner,
+        'Shared attachment',
       );
-    }
-    await run(
-      `mutation {issueTriage(id:"${duplicate.id}",input:{action:DUPLICATE,relatedIssueId:"${original.id}"}){id}}`,
-    );
-    const files = async (id: string) =>
-      (
+      const run = async (query: string) => {
+        const res = await gql(query, { workspaceId, cookies: owner.cookies });
+        expectNoGraphQLErrors(res);
+        return res.body.data;
+      };
+      const { a, b, original, final }: Record<string, { id: string }> =
         await run(
-          `{issue(id:"${id}"){attachments(first:5){edges{node{file{id}}}}}}`,
-        )
-      ).issue.attachments.edges.map(
-        ({ node }: { node: { file: { id: string } } }) => node.file.id,
+          'mutation {a:issueCreate(input:{title:"A"}){id} b:issueCreate(input:{title:"B"}){id} original:issueCreate(input:{title:"Original"}){id} final:issueCreate(input:{title:"Final"}){id}}',
+        );
+      const file = await seedFile(workspaceId);
+      const attach = async (id: string) => {
+        const {
+          issueAttachmentCreate,
+        }: { issueAttachmentCreate: { id: string } } = await run(
+          `mutation {issueAttachmentCreate(input:{issueId:"${id}",fileId:"${file.id}"}){id}}`,
+        );
+        return issueAttachmentCreate.id;
+      };
+      const mark = async (id: string, target: string) => {
+        const { issueRelationCreate }: { issueRelationCreate: { id: string } } =
+          await run(
+            `mutation {issueRelationCreate(input:{issueId:"${id}",relatedIssueId:"${target}",type:DUPLICATE}){id}}`,
+          );
+        return issueRelationCreate.id;
+      };
+      const attachments = async (id: string) =>
+        (
+          await run(
+            `{issue(id:"${id}"){attachments(first:5){edges{node{id file{id}}}}}}`,
+          )
+        ).issue.attachments.edges.map(
+          ({ node }: { node: { id: string; file: { id: string } } }) => [
+            node.id,
+            node.file.id,
+          ],
+        );
+      const left = await attach(a.id);
+      const right = await attach(b.id);
+      const first = await mark(a.id, original.id);
+      const second = await mark(b.id, original.id);
+      const next = forwarded ? await mark(original.id, final.id) : undefined;
+      const target = forwarded ? final : original;
+      expect(await attachments(target.id)).toEqual([[left, file.id]]);
+      const remove = (id: string) =>
+        run(`mutation {issueRelationDelete(id:"${id}")}`);
+      const [one, two] = order === 'first' ? [first, second] : [second, first];
+      await remove(one);
+      expect(await attachments(target.id)).toEqual([
+        [order === 'first' ? right : left, file.id],
+      ]);
+      await remove(two);
+      if (next) {
+        await remove(next);
+      }
+      expect(await attachments(a.id)).toEqual([[left, file.id]]);
+      expect(await attachments(b.id)).toEqual([[right, file.id]]);
+      expect(await attachments(original.id)).toEqual([]);
+      expect(await attachments(final.id)).toEqual([]);
+    },
+  );
+
+  it.each([
+    'triage',
+    'relation',
+    'edit',
+    'suggestion',
+    'automatic suggestion',
+    'chain-first',
+    'chain-last',
+  ])(
+    'transfers and restores only the duplicate’s attachments via %s',
+    async (path) => {
+      const owner = await createAuthenticatedUser('Triage files');
+      const { id: workspaceId } = await createWorkspace(owner, 'Triage files');
+      const scope = { workspaceId, cookies: owner.cookies };
+      const run = async (query: string) => {
+        const res = await gql(query, scope);
+        expectNoGraphQLErrors(res);
+        return res.body.data;
+      };
+      if (path === 'triage') {
+        await run(
+          'mutation {issueStatusCreate(input:{type:TRIAGE,name:"Triage"}){id}}',
+        );
+      }
+      const {
+        original,
+        duplicate,
+      }: { original: { id: string }; duplicate: { id: string } } = await run(
+        'mutation {original:issueCreate(input:{title:"First"}){id} duplicate:issueCreate(input:{title:"Again"}){id}}',
       );
-    expect(await files(duplicate.id)).toEqual([]);
-    expect((await files(original.id)).sort()).toEqual(
-      [file.id, shared.id].sort(),
-    );
-  });
+      const file = await seedFile(workspaceId);
+      const shared = await seedFile(workspaceId);
+      for (const [issueId, fileId] of [
+        [original.id, shared.id],
+        [duplicate.id, shared.id],
+        [duplicate.id, file.id],
+      ]) {
+        await run(
+          `mutation {issueAttachmentCreate(input:{issueId:"${issueId}",fileId:"${fileId}"}){id}}`,
+        );
+      }
+      const pair = `issueId:"${duplicate.id}",relatedIssueId:"${original.id}"`;
+      if (path === 'triage') {
+        await run(
+          `mutation {issueTriage(id:"${duplicate.id}",input:{action:DUPLICATE,relatedIssueId:"${original.id}"}){id}}`,
+        );
+      } else if (path === 'suggestion' || path === 'automatic suggestion') {
+        if (path === 'automatic suggestion') {
+          await run(
+            'mutation {workspaceSettingsUpdate(input:{triageIntelligenceSimilarIssueMode:AUTO_APPLY}){settings{triageIntelligenceSimilarIssueMode}}}',
+          );
+        }
+        ctx.agentModel.reviews.set(duplicate.id, () =>
+          Promise.resolve(
+            JSON.stringify({
+              suggestions: [
+                {
+                  type: 'SIMILAR_ISSUE',
+                  score: 92,
+                  suggestedIssueId: original.id,
+                  reasons: [{ text: 'Same report', references: [] }],
+                },
+              ],
+            }),
+          ),
+        );
+        const generated = await run(
+          `mutation{issueSuggestionsGenerate(issueId:"${duplicate.id}"){issue{suggestions(first:1){edges{node{id}}}}}}`,
+        );
+        if (path === 'suggestion') {
+          const suggestionId = generated.issueSuggestionsGenerate.issue
+            .suggestions.edges[0].node.id as string;
+          await run(
+            `mutation{issueSuggestionAccept(id:"${suggestionId}"){id}}`,
+          );
+        }
+      } else {
+        const {
+          issueRelationCreate: related,
+        }: { issueRelationCreate: { id: string } } = await run(
+          `mutation {issueRelationCreate(input:{${pair},type:RELATED}){id}}`,
+        );
+        if (path === 'edit') {
+          await run(
+            `mutation {issueRelationUpdate(id:"${related.id}",input:{${pair},type:DUPLICATE}){id}}`,
+          );
+        } else {
+          await run(
+            `mutation {issueRelationCreate(input:{${pair},type:DUPLICATE}){id}}`,
+          );
+        }
+      }
+      const files = async (id: string) =>
+        (
+          await run(
+            `{issue(id:"${id}"){attachments(first:5){edges{node{file{id}}}}}}`,
+          )
+        ).issue.attachments.edges.map(
+          ({ node }: { node: { file: { id: string } } }) => node.file.id,
+        );
+      expect(await files(duplicate.id)).toEqual([]);
+      expect((await files(original.id)).sort()).toEqual(
+        [file.id, shared.id].sort(),
+      );
+      const { issue } = await run(
+        `{issue(id:"${duplicate.id}"){relations(first:5){edges{node{id type}}} inverseRelations(first:5){edges{node{id}}}}}`,
+      );
+      expect(issue.inverseRelations.edges).toEqual([]);
+      expect(issue.relations.edges).toMatchObject([
+        { node: { type: 'DUPLICATE' } },
+      ]);
+      const relationId = issue.relations.edges[0].node.id as string;
+      if (path.startsWith('chain')) {
+        const { issueCreate: final }: { issueCreate: { id: string } } =
+          await run('mutation {issueCreate(input:{title:"Third"}){id}}');
+        await run(
+          `mutation {issueAttachmentCreate(input:{issueId:"${final.id}",fileId:"${file.id}"}){id}}`,
+        );
+        const {
+          issueRelationCreate: next,
+        }: { issueRelationCreate: { id: string } } = await run(
+          `mutation{issueRelationCreate(input:{issueId:"${original.id}",relatedIssueId:"${final.id}",type:DUPLICATE}){id}}`,
+        );
+        const order =
+          path === 'chain-first'
+            ? [relationId, next.id]
+            : [next.id, relationId];
+        for (const id of order) {
+          await run(`mutation {issueRelationDelete(id:"${id}")}`);
+          if (id === relationId) {
+            expect((await files(duplicate.id)).sort()).toEqual(
+              [file.id, shared.id].sort(),
+            );
+          }
+        }
+        expect(await files(final.id)).toEqual([file.id]);
+      } else if (path === 'edit') {
+        const [status] = await workspaceIssueStatuses(scope);
+        await run(
+          `mutation { issueUpdate(id:"${duplicate.id}",input:{statusId:"${status.id}"}){id} }`,
+        );
+      } else {
+        await run(`mutation {issueRelationDelete(id:"${relationId}")}`);
+      }
+      expect((await files(duplicate.id)).sort()).toEqual(
+        [file.id, shared.id].sort(),
+      );
+      expect(await files(original.id)).toEqual([shared.id]);
+    },
+  );
 
   it('charges one point per selected used field and settles against the returned files', async () => {
     const owner = await createAuthenticatedUser('Usage cost');

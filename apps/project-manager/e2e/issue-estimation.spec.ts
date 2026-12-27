@@ -11,15 +11,15 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
   const workspace = await createWorkspaceByApi(page, "Estimate options");
   const url = `/workspaces/${workspace.slug}`;
   await page.goto(url + "/issues");
-  const edit = page.getByRole("button", { name: "New issue", exact: true });
+  const create = page.getByRole("button", { name: "Create", exact: true });
   const estimate = page.getByRole("combobox", {
     name: "Estimate",
     exact: true,
   });
-  await edit.click();
+  await create.click();
   await expect(page.getByLabel("Title", { exact: true })).toBeVisible();
   await expect(estimate).toHaveCount(0);
-  await page.goto(url + "/settings");
+  await page.goto(url + "/settings/estimates");
   await page.getByRole("combobox", { name: "Estimation scale" }).click();
   await page.getByRole("option", { name: /T-shirt/ }).click();
   for (const name of [
@@ -29,14 +29,14 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
   ]) {
     await page.getByRole("switch", { name }).click();
   }
-  await page.getByRole("button", { name: "Save estimates" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Estimate settings saved")).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole("switch", { name: "Count unestimated issues as one point" }),
   ).not.toBeChecked();
   await page.goto(url + "/issues");
-  await edit.click();
+  await create.click();
   await page.getByLabel("Title", { exact: true }).fill("Sized work");
   await estimate.click();
   await expect(
@@ -44,7 +44,7 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
   ).toBeVisible();
   await page.getByRole("option", { name: "XXXL", exact: true }).click();
   const save = page.getByRole("button", { name: "Save", exact: true });
-  await save.click();
+  await create.click();
   await expect(estimate).toHaveCount(0);
   await expect(
     page
@@ -67,11 +67,11 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
   expect(variables.input).not.toHaveProperty("cycleId");
   await expect(estimate).toHaveCount(0);
   await expect(page.getByText("0 pts", { exact: true })).toBeVisible();
-  await page.goto(url + "/settings");
+  await page.goto(url + "/settings/estimates");
   await page
     .getByRole("switch", { name: "Allow zero-point estimates" })
     .click();
-  await page.getByRole("button", { name: "Save estimates" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Estimate settings saved")).toBeVisible();
   await page.goto(url + "/issues");
   await expect(page.getByText("0 pts", { exact: true })).toBeVisible();

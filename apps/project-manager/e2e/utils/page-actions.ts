@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-/** PageActions collapses secondary actions into a menu on narrow pages. */
+/** Phones group all page actions in More. Narrow desktop pages group secondary actions. */
 export async function clickPageAction(page: Page, name: string) {
   await expect(page.getByRole("alertdialog")).toBeHidden();
   const actions = page.locator('[data-slot="page-actions"]');

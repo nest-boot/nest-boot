@@ -46,14 +46,14 @@ export class CreateIssueTool extends BaseTool({
 }
 ```
 
-## 2. Workspace Agent (`src/app/agent/agents/workspace.agent.ts`)
+## 2. Main Agent (`src/app/agent/agents/main.agent.ts`)
 
-In this example, `IssueModule` registers and exports `CreateIssueTool`. `AgentModule` imports `IssueModule` for the tool and `MastraModule` for the `Mastra` instance used by `streamChat`. `WorkspaceAgent` receives the same tool singleton that Studio can run independently.
+In this example, `IssueModule` registers and exports `CreateIssueTool`. `AgentModule` imports `IssueModule` for the tool and `MastraModule` for the `Mastra` instance used by `streamChat`. `MainAgent` receives the same tool singleton that Studio can run independently.
 
 ```ts
 import { handleChatStream } from "@mastra/ai-sdk";
 import { Mastra } from "@mastra/core/mastra";
-import { skillCreate } from "@mastra/core/skills";
+import { createSkill } from "@mastra/core/skills";
 import { ConfigService } from "@nest-boot/config";
 import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
@@ -62,23 +62,23 @@ import { AgentSkillService } from "@/app/agent-skill/services/agent-skill.servic
 import { CreateIssueTool } from "@/app/issue/tools/create-issue.tool.js";
 
 @Injectable()
-export class WorkspaceAgent extends BaseAgent({
+export class MainAgent extends BaseAgent({
   name: "Workspace Assistant",
 }) {
   constructor(
-    config: ConfigService,
+    configService: ConfigService,
     private readonly mastra: Mastra,
     createIssueTool: CreateIssueTool,
     agentSkillService: AgentSkillService,
   ) {
     super({
       instructions: "Help members inspect and manage workspace resources.",
-      model: config.get("AGENT_MODEL", "google/gemini-4-hydrogen"),
+      model: configService.get("AGENT_MODEL", "google/gemini-4-hydrogen"),
       tools: [createIssueTool],
       skills: async () => {
         const visible = await agentSkillService.listForAgent();
         return visible.map((s) =>
-          skillCreate({
+          createSkill({
             name: s.name,
             description: s.description,
             instructions: s.instructions,
@@ -115,6 +115,37 @@ export class WorkspaceAgent extends BaseAgent({
   }
 }
 ```
+
+In Project Manager, `MainAgent` delegates through `ReviewTriageTool`. Its `TriageAgent` runs with a bounded step count, the caller’s read tools and no conversation memory. This keeps the review out of the UUID-backed thread store that automatic Mastra delegation can inherit. Forward the abort signal. Keep writes on a separate authorized tool that calls the domain service.
+
+### Structured reviews
+
+In Project Manager, `TriageSuggestionsResolver` requests data from the same read-only agent used for chat. Configure `structuredOutput` per call so `ReviewTriageTool` can still return prose. Use the existing domain schema for the complete output, including the discriminated union of suggestion types.
+
+```ts
+import { issueSuggestionsSchema } from "@/app/issue/schemas/issue-suggestion.schema.js";
+
+import type { TriageAgent } from "../agents/triage.agent.js";
+
+export async function generateSuggestions(
+  agent: TriageAgent,
+  prompt: string,
+  abortSignal: AbortSignal,
+) {
+  const result = await agent.generate(prompt, {
+    structuredOutput: {
+      schema: issueSuggestionsSchema,
+      errorStrategy: "strict",
+    },
+    abortSignal,
+  });
+  return result.object.suggestions;
+}
+```
+
+Read the revision before generation. Only publish after generation succeeds. The service checks the revision, workspace, permissions and target IDs inside its transaction. A successful empty array clears the reviewed suggestions. A model failure must preserve them. Never substitute an empty array for a failed review.
+
+In the regression test, give the agent a valid `object` and unrelated `text`. Verify that the caller passes the Zod schema to Mastra and publishes the returned suggestions. Exercise malformed output through the model fixture so the real Mastra validator runs.
 
 ## 3. Workflow Construction Invariant (`workflows/*.workflow.ts`)
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineEditor } from "@/components/form/inline-editor.js";
 import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
@@ -79,7 +80,7 @@ export function IssueEditor({
   statusOptions: Array<{ value: string; label: string; type: IssueStatusType }>;
   defaultStatusId: string | undefined;
   onClose: () => void;
-  onSaved: () => Promise<void>;
+  onSaved: (createdId?: string) => Promise<void>;
 }) {
   const { t } = useTranslation(["issue", "project"]);
   const { pending, failed, submit } = useFormRequest();
@@ -149,7 +150,17 @@ export function IssueEditor({
   const priority = usePriorityOptions();
 
   return (
-    <form
+    <InlineEditor
+      pending={pending}
+      dirty={
+        uploading ||
+        estimate !== (issue?.estimate ?? null) ||
+        projectId !== (issue?.project?.id ?? "") ||
+        (cycleId !== undefined && cycleId !== (issue?.cycle?.id ?? null)) ||
+        (parentId !== undefined && parentId !== (issue?.parent?.id ?? null)) ||
+        (assigneeId !== undefined &&
+          assigneeId !== (issue?.assignee?.id ?? null))
+      }
       className="max-w-2xl"
       onSubmit={(event) => {
         if (uploading || !fields.ready) {
@@ -177,9 +188,10 @@ export function IssueEditor({
           else {
             const customFields = fields.validateAndCollectValues(values);
             if (!customFields) return;
-            await issueCreate({
+            const { data } = await issueCreate({
               variables: { input: { ...input, customFields } },
             });
+            return onSaved(data?.issueCreate.id);
           }
           await onSaved();
         });
@@ -220,7 +232,11 @@ export function IssueEditor({
                       setStatusId(id);
                     }
                   }}
-                  items={statusOptions}
+                  items={statusOptions.filter(
+                    (option) =>
+                      option.type !== "DUPLICATE" ||
+                      option.value === issue?.status.id,
+                  )}
                 />
               </FormLayoutItem>
               <FormLayoutItem span="1/2">
@@ -344,7 +360,7 @@ export function IssueEditor({
               loading={pending}
               disabled={uploading || !fields.ready}
             >
-              {t("common:action.save")}
+              {t(issue ? "common:action.save" : "common:action.create")}
             </Button>
             <Button
               type="button"
@@ -357,6 +373,6 @@ export function IssueEditor({
           </div>
         </CardFooter>
       </Card>
-    </form>
+    </InlineEditor>
   );
 }

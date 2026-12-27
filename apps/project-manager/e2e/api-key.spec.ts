@@ -501,7 +501,7 @@ async function exerciseApiKeyLifecycle(
   ).toBeVisible();
   if (scope === "USER") await page.setViewportSize({ width: 390, height: 844 });
 
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await clickPageAction(page, "Create");
   await expect(page).toHaveURL(`${listUrl}/create`);
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -669,6 +669,9 @@ async function exerciseApiKeyLifecycle(
   await renamedRow
     .getByRole("link", { name: names.renamedName, exact: true })
     .click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    names.renamedName,
+  );
   await clickPageAction(page, "Revoke");
   await page
     .getByRole("alertdialog")

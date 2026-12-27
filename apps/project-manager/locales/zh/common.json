@@ -1,5 +1,6 @@
 {
   "action": {
+    "archive": "归档",
     "cancel": "取消",
     "clear_filters": "清除筛选",
     "close": "关闭",
@@ -11,9 +12,11 @@
     "enable": "启用",
     "load_more": "加载更多",
     "more": "更多",
+    "restore": "恢复",
     "retry": "重试",
     "save": "保存",
-    "saving": "保存中..."
+    "saving": "保存中...",
+    "discard": "放弃更改"
   },
   "app": {
     "name": "Nest Boot"
@@ -86,7 +89,9 @@
   "query": {
     "failed": "无法加载请求的数据。",
     "invalid_input": "请检查搜索条件或筛选条件后再试。",
-    "loading": "正在加载…"
+    "loading": "正在加载…",
+    "no_matches": "没有匹配的结果",
+    "adjust": "请修改搜索内容或清除筛选条件。"
   },
   "trash": {
     "move": "移入回收站",
@@ -96,5 +101,10 @@
     "max_length": "最多输入 {{max}} 个字符。",
     "name_required": "名称不能为空",
     "email_invalid": "请输入有效的邮箱地址"
+  },
+  "changes": {
+    "unsaved": "有未保存的更改",
+    "leave": "放弃更改？",
+    "warning": "离开此页后，未保存的更改将丢失。"
   }
 }

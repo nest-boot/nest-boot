@@ -32,6 +32,27 @@ test("user, admin and workspace layouts keep account actions in a collapsible fu
     const logo = header.locator('[data-slot="layout-sidebar-logo"]');
     const title = header.getByRole("link", { name: "Nest Boot", exact: true });
     const trigger = header.locator('[data-slot="layout-sidebar-trigger"]');
+    const toolbar = page.locator('[data-slot="layout-toolbar"]');
+    const assistant = page
+      .getByRole("main")
+      .getByRole("button", { name: "Workspace assistant", exact: true });
+    const workspacePage = path.startsWith("/workspaces/");
+    await expect(
+      page.locator('[data-slot="layout-mobile-navigation"]'),
+    ).toBeHidden();
+    if (workspacePage) {
+      await expect(toolbar).toBeVisible();
+      await expect(assistant).toBeDisabled();
+      expect(await assistant.boundingBox()).toEqual({
+        x: 1220,
+        y: 740,
+        width: 44,
+        height: 44,
+      });
+    } else {
+      await expect(toolbar).toHaveCount(0);
+    }
+    await expect(trigger.locator("svg.lucide-panel-left")).toBeVisible();
     await expect(logo).toBeVisible();
     await expect(title).toBeVisible();
     const footer = sidebar.locator('[data-slot="sidebar-footer"]');
@@ -54,6 +75,7 @@ test("user, admin and workspace layouts keep account actions in a collapsible fu
     await page.getByRole("main").hover();
     await expect(logo).toBeVisible();
     await expect(title).toBeHidden();
+    if (workspacePage) await expect(assistant).toBeInViewport();
     await expect(trigger).toHaveCSS("opacity", "0");
     if (path === "/user/profile")
       await page.screenshot({
@@ -70,7 +92,7 @@ test("user, admin and workspace layouts keep account actions in a collapsible fu
     await expect(
       page.getByRole("menuitem", { name: "Manage workspaces", exact: true }),
     ).toBeVisible();
-    if (path.startsWith("/workspaces/")) {
+    if (workspacePage) {
       await expect(
         page.getByText("Recent workspaces", { exact: true }),
       ).toBeVisible();
@@ -104,16 +126,47 @@ test("user, admin and workspace layouts keep account actions in a collapsible fu
         path: testInfo.outputPath("desktop-profile.png"),
       });
 
-    await page.setViewportSize({ width: 390, height: 700 });
+    await page.setViewportSize({ width: 382, height: 580 });
     const navigation = page.getByRole("button", {
       name: "Toggle navigation",
       exact: true,
     });
     await expect(navigation).toBeInViewport();
+    const menuIcon = navigation.locator("svg.lucide-menu");
+    await expect(menuIcon).toHaveCSS("width", "20px");
+    await expect(menuIcon).toHaveCSS("height", "20px");
     const viewport = page.locator('[data-slot="layout-content-viewport"]');
     const bounds = await viewport.boundingBox();
     const button = await navigation.boundingBox();
-    expect(button!.y + button!.height).toBeLessThanOrEqual(bounds!.y);
+    expect(bounds!.y).toBe(0);
+    expect(button).toEqual({ x: 16, y: 520, width: 44, height: 44 });
+    if (workspacePage) {
+      await expect(assistant).toBeDisabled();
+      const botIcon = assistant.locator("svg.lucide-bot");
+      await expect(botIcon).toHaveCSS("width", "20px");
+      await expect(botIcon).toHaveCSS("height", "20px");
+      expect(await assistant.boundingBox()).toEqual({
+        x: 322,
+        y: 520,
+        width: 44,
+        height: 44,
+      });
+      await viewport.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await expect
+        .poll(() => viewport.evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0);
+      const last = page.getByRole("main").getByRole("listitem").last();
+      await expect
+        .poll(async () => {
+          const box = await last.boundingBox();
+          return box!.y + box!.height;
+        })
+        .toBeLessThanOrEqual(button!.y);
+      expect(await navigation.boundingBox()).toEqual(button);
+      expect((await assistant.boundingBox())!.y).toBe(button!.y);
+    } else {
+      await expect(assistant).toHaveCount(0);
+    }
     await navigation.click();
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
@@ -218,4 +271,27 @@ test("wide lists fill the workspace while settings and ordinary pages stay cente
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(content).toHaveCSS("width", "358px");
+});
+
+test("mobile page header stays pinned and shows its divider only while scrolled", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Studio");
+  await page.setViewportSize({ width: 390, height: 650 });
+  await page.goto(`/workspaces/${workspace.slug}/settings/general`);
+  const main = page.getByRole("main");
+  const header = main.locator('[data-slot="page-header"]');
+  const viewport = main.locator('[data-slot="layout-content-viewport"]');
+  await expect(main.getByLabel("Name", { exact: true })).toBeVisible();
+  await expect(header).toHaveCSS("box-shadow", "none");
+  const initial = await header.boundingBox();
+  expect(initial).toEqual({ x: 0, y: 0, width: 390, height: 64 });
+  for (const y of [100, 10000]) {
+    await viewport.evaluate((el, offset) => (el.scrollTop = offset), y);
+    await expect(header).not.toHaveCSS("box-shadow", "none");
+    expect(await header.boundingBox()).toEqual(initial);
+  }
+  await viewport.evaluate((el) => (el.scrollTop = 0));
+  await expect(header).toHaveCSS("box-shadow", "none");
 });

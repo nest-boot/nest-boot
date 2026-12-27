@@ -1,4 +1,8 @@
-import { EntityManager, LockMode } from '@mikro-orm/core';
+import {
+  EntityManager,
+  LockMode,
+  TransactionPropagation,
+} from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { OrderDirection } from '@nest-boot/graphql-connection';
 import {
@@ -24,6 +28,7 @@ import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
+import { IssueSuggestionRepository } from '../repositories/issue-suggestion.repository.js';
 import { assertValidIssueRelationFilter } from '../utils/assert-valid-issue-relation-filter.util.js';
 import { canonicalizeIssueRelation } from '../utils/canonicalize-issue-relation.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
@@ -35,6 +40,7 @@ export class IssueRelationService {
     private readonly em: EntityManager,
     private readonly issueRepository: IssueRepository,
     private readonly issueRelationRepository: IssueRelationRepository,
+    private readonly issueSuggestionRepository: IssueSuggestionRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly issueStatusService: IssueStatusService,
     private readonly duplicateEffectsService: DuplicateEffectsService,
@@ -105,7 +111,18 @@ export class IssueRelationService {
 
           const existing =
             canonicalType === IssueRelationType.DUPLICATE
-              ? null
+              ? await this.issueRelationRepository.findOne({
+                  workspace: current.id,
+                  type: IssueRelationType.RELATED,
+                  issue:
+                    sourceIssue.id < targetIssue.id
+                      ? sourceIssue.id
+                      : targetIssue.id,
+                  relatedIssue:
+                    sourceIssue.id < targetIssue.id
+                      ? targetIssue.id
+                      : sourceIssue.id,
+                })
               : await this.issueRelationRepository.findOne(
                   {
                     workspace: current.id,
@@ -131,23 +148,27 @@ export class IssueRelationService {
             canonicalType,
             existing?.id,
           );
+          const attachmentTransfers =
+            canonicalType === IssueRelationType.DUPLICATE
+              ? await this.duplicateEffectsService.moveAttachments(
+                  sourceIssue,
+                  targetIssue,
+                )
+              : null;
           if (existing) {
             return this.issueRelationRepository.assign(existing, {
+              type: canonicalType,
+              attachmentTransfers,
               issue: sourceIssue,
               relatedIssue: targetIssue,
               lastModifiedAt: new Date(),
               lastModifiedBy: getAuditActor(),
             });
           }
-          if (options?.requireTriage) {
-            await this.duplicateEffectsService.moveAttachments(
-              sourceIssue,
-              targetIssue,
-            );
-          }
           const actor = getAuditActor();
           const relation = this.issueRelationRepository.create({
             workspace: current.id,
+            attachmentTransfers,
             createdBy: actor,
             lastModifiedAt: new Date(),
             lastModifiedBy: actor,
@@ -158,7 +179,7 @@ export class IssueRelationService {
           em.persist(relation);
           return relation;
         },
-        { clear: true },
+        { clear: true, propagation: TransactionPropagation.REQUIRED },
       ),
     );
   }
@@ -212,6 +233,10 @@ export class IssueRelationService {
             return relation;
           }
 
+          if (relation.type === IssueRelationType.DUPLICATE) {
+            await this.duplicateEffectsService.restoreAttachments(relation);
+            await this.em.flush();
+          }
           await this.validateAndApplyRelationEffects(
             current.id,
             sourceIssue,
@@ -229,6 +254,13 @@ export class IssueRelationService {
               current.id,
               existingSource.id,
             );
+          }
+          if (canonicalType === IssueRelationType.DUPLICATE) {
+            relation.attachmentTransfers =
+              await this.duplicateEffectsService.moveAttachments(
+                sourceIssue,
+                targetIssue,
+              );
           }
           this.issueRelationRepository.assign(relation, {
             type: canonicalType,
@@ -268,6 +300,7 @@ export class IssueRelationService {
       }
       authorize('update', sourceInactive ? target : source);
       if (relation.type === IssueRelationType.DUPLICATE) {
+        await this.duplicateEffectsService.restoreAttachments(relation);
         await this.duplicateEffectsService.undo(current.id, source.id);
       }
       em.remove(relation);
@@ -350,6 +383,12 @@ export class IssueRelationService {
       return;
     }
 
+    await this.issueSuggestionRepository.invalidateRelation(
+      workspaceId,
+      sourceIssue.id,
+      targetIssue.id,
+      canonicalType,
+    );
     if (canonicalType === IssueRelationType.DUPLICATE) {
       const existingDuplicate = await this.issueRelationRepository.findOne({
         ...(excludeRelationId && { id: { $ne: excludeRelationId } }),

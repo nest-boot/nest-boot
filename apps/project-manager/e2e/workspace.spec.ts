@@ -24,7 +24,7 @@ test.describe("workspace management", () => {
       name: "Workspace owner",
     });
     const { id, slug: generatedSlug } = await createFirstWorkspace(page, seed);
-    await page.goto(`/workspaces/${generatedSlug}/settings`);
+    await page.goto(`/workspaces/${generatedSlug}/settings/general`);
     const slug = page.getByLabel("Workspace slug", { exact: true });
     await expect(slug).toHaveValue(/^[a-z][a-z0-9]{29}$/);
     const nextSlug = `workspace-${Date.now()}`;
@@ -34,7 +34,7 @@ test.describe("workspace management", () => {
       page.getByText("Workspace updated", { exact: true }),
     ).toBeVisible();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${nextSlug}/settings$`),
+      new RegExp(`/workspaces/${nextSlug}/settings/general$`),
     );
     await page.reload();
     await expect(slug).toHaveValue(nextSlug);
@@ -185,7 +185,7 @@ test.describe("workspace management", () => {
         ),
       ).toHaveLength(2);
 
-      await memberPage.goto(`/workspaces/${workspaceSlug}/settings`);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/settings/general`);
       await expect(
         memberPage.getByRole("button", {
           name: "Transfer ownership",
@@ -199,7 +199,7 @@ test.describe("workspace management", () => {
         }),
       ).toBeVisible();
 
-      await page.goto(`/workspaces/${workspaceSlug}/settings`);
+      await page.goto(`/workspaces/${workspaceSlug}/settings/general`);
       await expect(
         page.getByRole("button", { name: "Transfer ownership", exact: true }),
       ).toHaveCount(0);
@@ -267,6 +267,7 @@ test.describe("workspace management", () => {
     await createFirstWorkspace(page, workspaceName);
 
     await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await page.getByRole("link", { name: "General", exact: true }).click();
     const nameInput = page.getByLabel("Name", { exact: true });
     await expect(nameInput).toHaveValue(workspaceName);
 

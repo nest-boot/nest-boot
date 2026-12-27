@@ -156,7 +156,7 @@ describe('Agent conversations and skills (e2e)', () => {
         })
         .send(agentChatBody(JSON.stringify(script), threadId))
         .expect(200);
-      const run = ctx.workspaceAgentModel.runs.get(script.scriptId);
+      const run = ctx.agentModel.runs.get(script.scriptId);
       expect(run?.available).toContain('skill');
       expect(JSON.stringify(run?.outputs)).toContain(content);
       return chat.headers['x-agent-thread-id'];
@@ -237,9 +237,9 @@ describe('Agent conversations and skills (e2e)', () => {
       .send(agentChatBody(JSON.stringify(firstScript), firstId))
       .expect('x-agent-thread-id', firstId)
       .expect(200);
-    expect(
-      ctx.workspaceAgentModel.runs.get(firstScript.scriptId)?.available,
-    ).toContain('updateWorkingMemory');
+    expect(ctx.agentModel.runs.get(firstScript.scriptId)?.available).toContain(
+      'updateWorkingMemory',
+    );
 
     const personal = await createUserApiKey(owner, {
       name: 'Personal assistant',
@@ -254,7 +254,7 @@ describe('Agent conversations and skills (e2e)', () => {
       .expect('x-agent-thread-id', secondId)
       .expect(200);
     const secondContext =
-      ctx.workspaceAgentModel.runs.get(secondScript.scriptId)?.messages ?? [];
+      ctx.agentModel.runs.get(secondScript.scriptId)?.messages ?? [];
     expect(
       JSON.stringify(secondContext.filter(({ role }) => role === 'system')),
     ).toContain(preference);
@@ -270,7 +270,7 @@ describe('Agent conversations and skills (e2e)', () => {
       .send(agentChatBody(JSON.stringify(followUp), firstId))
       .expect(200);
     const firstContext =
-      ctx.workspaceAgentModel.runs.get(followUp.scriptId)?.messages ?? [];
+      ctx.agentModel.runs.get(followUp.scriptId)?.messages ?? [];
     expect(
       JSON.stringify(firstContext.filter(({ role }) => role === 'user')),
     ).toContain(firstScript.scriptId);

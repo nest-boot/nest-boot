@@ -1,5 +1,6 @@
 import { CombinedGraphQLErrors } from "@apollo/client";
 import { useTranslation } from "react-i18next";
+import { Empty } from "@/components/thread-ui/empty/index.js";
 import { Button } from "@/components/thread-ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -53,4 +54,24 @@ export function ListReadError({
     );
   }
   return <QueryReadError retry={retry} />;
+}
+
+export function ListEmpty({
+  filtered,
+  title,
+  icon,
+}: {
+  filtered: boolean;
+  title: string;
+  icon?: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  return filtered ? (
+    <Empty
+      title={t("common:query.no_matches")}
+      description={t("common:query.adjust")}
+    />
+  ) : (
+    <Empty title={title} icon={icon} />
+  );
 }

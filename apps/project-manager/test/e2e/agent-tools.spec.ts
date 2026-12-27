@@ -143,7 +143,7 @@ describe('Agent tools (e2e)', () => {
         ),
       ).toContainEqual(creation[0]);
       const lookups = JSON.stringify(
-        ctx.workspaceAgentModel.lookupResults.filter(
+        ctx.agentModel.lookupResults.filter(
           (result) => result.resource === resource,
         ),
       );

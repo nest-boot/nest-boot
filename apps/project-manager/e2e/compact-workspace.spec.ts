@@ -125,13 +125,21 @@ test("a long issue keeps properties first, links to the project and edits withou
   await expect(
     main.getByRole("link", { name: "Launch", exact: true }),
   ).toHaveAttribute("href", base + "/projects/" + projectCreate.id);
-  const edit = page.getByRole("button", { name: "Edit issue", exact: true });
+  const more = main
+    .locator('[data-slot="page-actions"]')
+    .getByRole("button", { name: "More actions" });
+  await more.click();
+  const edit = page.getByRole("menuitem", { name: "Edit issue", exact: true });
+  await expect(edit).toHaveText("Edit");
+  await page.keyboard.press("Escape");
   const comment = page.getByRole("textbox", { name: "Comment", exact: true });
   await comment.fill("Keep this review");
+  await more.click();
   await edit.click();
   const title = page.getByRole("textbox", { name: "Title", exact: true });
   await title.fill("Discard this title");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await more.click();
   await edit.click();
   await expect(title).toHaveValue("Launch task");
   const updatedTitle =
@@ -188,7 +196,7 @@ test("a long issue keeps properties first, links to the project and edits withou
   await expect(
     main.getByRole("heading", { name: /Updated task/ }),
   ).toBeVisible();
-  await expect(edit).toHaveCount(0);
+  await expect(more).toHaveCount(0);
 });
 
 test.describe("touch headers", () => {
@@ -197,6 +205,7 @@ test.describe("touch headers", () => {
     page,
   }) => {
     const { base, headers } = await setup(page);
+    await page.setViewportSize({ width: 320, height: 740 });
     const name = "移动端体验升级与工作区导航优化计划";
     const { projectCreate } = await graphqlRequest<{
       projectCreate: { id: string };
@@ -219,4 +228,33 @@ test.describe("touch headers", () => {
     await expect(heading.getByRole("button")).toHaveCount(0);
     await expect(heading).toHaveText(name);
   });
+});
+
+test("mobile headers group the primary link and secondary links in one menu", async ({
+  page,
+}) => {
+  const { base } = await setup(page);
+  await page.goto(base + "/members");
+  const actions = page.locator('[data-slot="page-actions"]');
+  const more = actions.getByRole("button", { name: "More actions" });
+  for (const width of [390, 740]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(more).toBeVisible();
+    await expect(actions.locator("a:visible, button:visible")).toHaveCount(1);
+    expect(await more.boundingBox()).toEqual({
+      x: width - 56,
+      y: 12,
+      width: 40,
+      height: 40,
+    });
+    await more.press("Enter");
+    await expect(page.getByRole("menuitem")).toHaveText(["Invite", "Create"]);
+    await page.keyboard.press("Escape");
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(actions.getByRole("link", { name: "Invite" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Invite" }).click();
+  await expect(page).toHaveURL(base + "/members/invite");
 });

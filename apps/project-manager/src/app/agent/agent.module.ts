@@ -14,9 +14,10 @@ import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 import { ProjectCommentModule } from '@/app/project-comment/project-comment.module.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
+import { TriageModule } from '@/app/triage/triage.module.js';
 import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
 
-import { WorkspaceAgent } from './agents/workspace.agent.js';
+import { MainAgent } from './agents/main.agent.js';
 import { AgentController } from './controllers/agent.controller.js';
 import { AgentConversationRepository } from './repositories/agent-conversation.repository.js';
 import { AgentMemoryRepository } from './repositories/agent-memory.repository.js';
@@ -43,6 +44,7 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
     ProjectModule,
     ProjectStatusModule,
     IssueStatusModule,
+    TriageModule,
     WorkspaceFileToolsModule,
   ],
   controllers: [AgentController],
@@ -52,7 +54,7 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
     AgentMemoryRepository,
     AgentConversationResolver,
     AgentMessageResolver,
-    WorkspaceAgent,
+    MainAgent,
     AgentConversationService,
     WorkspaceMemoryService,
     MikroORMMemoryStorage,

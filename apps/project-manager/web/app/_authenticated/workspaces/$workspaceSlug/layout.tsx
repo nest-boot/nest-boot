@@ -1,4 +1,7 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { Bot } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/thread-ui/button/index.js";
 import { graphql } from "@/gql";
 import { Layout, LayoutContent } from "@/components/thread-ui/layout";
 import { createAbility, createAbilitySubject } from "@/lib/ability";
@@ -96,6 +99,7 @@ export const Route = createFileRoute(
 });
 
 function WorkspaceLayout() {
+  const { t } = useTranslation("agent");
   const { selectedWorkspace, currentWorkspaceMember, ability } =
     Route.useRouteContext();
   return (
@@ -105,7 +109,19 @@ function WorkspaceLayout() {
           <Layout>
             <WorkspaceSidebar workspace={selectedWorkspace} />
 
-            <LayoutContent mobileTitle={selectedWorkspace.name}>
+            <LayoutContent
+              toolbarAction={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  disabled
+                  aria-label={t("title")}
+                >
+                  <Bot aria-hidden className="size-5" />
+                </Button>
+              }
+            >
               <Outlet />
             </LayoutContent>
           </Layout>

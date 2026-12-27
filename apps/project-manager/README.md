@@ -328,6 +328,18 @@ workspace and permissions as the GraphQL operations.
 - Issue and project statuses can be listed for the current workspace.
 - Use `list_issue_labels` or `list_project_labels` to find labels for the workspace or a single issue or project. Pass label IDs to `update_issue` or `update_project` to change assignments.
 
+[MainAgent](src/app/agent/agents/main.agent.ts) handles chat and delegates reviews to
+[TriageAgent](src/app/triage/agents/triage.agent.ts) through `review_triage`.
+Try “Review the ready inbox and check #42 for duplicates.” The reviewer uses
+read tools allowed by the caller, runs without its own conversation, and can
+suggest an existing project, labels or assignee with supporting issue numbers.
+Use `triage: READY` or `triage: SNOOZED` with `list_issues` and `count_issues`
+to query the same queues as the inbox.
+
+For an explicit decision such as “Accept #42”, the main agent has a separate
+`triage_issue` tool that requires `issue:write` and calls the same service as
+`issueTriage`. Review is on demand. Submitting an issue does not invoke a model.
+
 The assistant defaults to `google/gemini-4-hydrogen`. To use another model,
 set `AGENT_MODEL` to a Mastra model ID such as `openai/gpt-4.1-mini` or
 `anthropic/claude-sonnet-4-6`. Set the selected provider's API key.
@@ -338,7 +350,7 @@ Gemini API.
 Mastra's default store for infrastructure such as observability uses
 `MASTRA_DATABASE_URL` when set and falls back to `DATABASE_URL`. Its connection
 role needs permission to create tables in the `mastra` schema.
-The workspace agent persists conversations, messages, and working memory
+The main agent persists conversations, messages, and working memory
 through MikroORM in `agent_conversation`, `agent_message`, and `agent_memory`
 in the application database. Conversation, message, and memory resource IDs use
 UUIDv7. Each user has one memory resource per workspace. Sessions and user API keys
@@ -554,6 +566,10 @@ before creating the first period. Open **Cycle settings** on the Cycles page
 to change these options or disable and re-enable cycles. Members with only
 `cycle:read` can inspect the settings. The issue editor previews automatic
 assignments as you change the status.
+
+Use **Settings → Workflows → Cycle settings** or open the same editor on
+the Cycles page. Turning off scheduling keeps the existing assignment rules
+visible. Only the disable flag is submitted when you confirm the change.
 
 Read `currentWorkspace { settings { cyclesEnabled cycleDuration cycleStartDay
 cycleCooldownTime upcomingCycleCount } }` with `cycle:read`. A workspace
@@ -874,10 +890,13 @@ row in the same transaction as the insert. The displayed number starts at
 See [Issue estimates](#issue-estimates) for scale and rounding rules.
 Completing work without a recorded start leaves `startedAt` null.
 
-Every workspace includes the reserved Duplicate status. Removing a duplicate
-link returns a Duplicate issue to Backlog, clears cancellation and preserves
-the assigned cycle.
-A manual status change takes precedence. Repeated RELATED links resolve to
+Every workspace includes the reserved Duplicate status. Mark a duplicate by
+selecting its original through a relation, triage or a confirmed similarity
+suggestion. A related link between the two issues is replaced. Independent
+attachments move to the original, with one link per file. Removing the duplicate
+link restores the transferred attachments, returns the duplicate to Backlog,
+clears cancellation and preserves the assigned cycle. Changing the status
+manually also removes the link and keeps the selected status. Repeated RELATED links resolve to
 the same relation. Reversing BLOCKS changes the direction in place, subject
 to the cycle check.
 Issue and Project priorities are nullable integers. Values `0` through `3`
@@ -890,7 +909,7 @@ Issues also support a same-workspace `parent` / `children` hierarchy (enforcing 
 
 In the workspace sidebar, open **Triage** and choose **Enable triage** as an admin
 or owner. This adds a status of type `TRIAGE`. A custom status in that category
-also enables intake. From the inbox, choose **New issue** to submit a report.
+also enables intake. From the inbox, choose **Create**, then **Send to triage** to submit a report.
 Integrations with `issue:write` can submit through GraphQL by omitting `statusId`.
 
 ```graphql
@@ -925,6 +944,39 @@ active triage issue.
 The server checks `triageSnoozedUntil` at query time. The inbox refreshes every
 30 seconds. An issue update or a new comment by someone who can edit the issue
 clears the snooze early. Issue history records the deadline and status changes.
+
+**Issue suggestions**
+
+In **Workspace settings → Triage intelligence**, configure the behavior for each
+suggestion type. **Suggest only** is the default. **Disabled** skips a type.
+**Auto-apply** fills empty assignee and project fields and adds missing labels
+and related issues. If automatic duplicate detection finds a match, the issue
+is marked as a duplicate of the highest-scored original. Attachments move to
+the original and the review skips all other changes. Remove the duplicate
+relation to undo the transfer and return the reviewed issue to Backlog.
+
+Open an issue inside or outside triage and choose **Generate suggestions**.
+With automatic changes enabled, the button reads **Generate and apply**.
+The page lists the affected categories before review and the actual changes
+afterward. Entering triage alone does not call the model.
+The [triage reviewer](#workspace-assistant) can propose assignees, projects,
+labels, related issues and possible duplicates. Each recommendation has its
+own score, explanation and references. **Apply** changes only the selected field
+or relation. **Dismiss** accepts optional feedback and leaves the issue unchanged.
+In **Suggest only** mode, compare the issues and confirm **Mark as duplicate**
+to transfer attachments. Accepting a suggestion leaves the triage decision
+separate unless you mark a duplicate.
+
+When generating suggestions, pass the shared Zod schema to Mastra through
+`structuredOutput` with `errorStrategy: "strict"`. Read `result.object.suggestions`.
+If generation fails, keep existing suggestions. The chat review remains free-form.
+
+`Issue.suggestions` defaults to active suggestions. Use `status` to read past
+decisions. `reviewedBy` identifies the member who accepted or dismissed a
+suggestion when visible. Check `autoApplied` to identify automatic decisions.
+Generating again supersedes prior active suggestions after a
+successful review. The [model and GraphQL operations](ISSUE-SUGGESTIONS.md)
+describe permissions, stale results and concurrent edits.
 
 Each workspace starts with one project status in each of the five lifecycle categories.
 Members with `project-status:write` manage statuses from **Project statuses**. `Workspace.projectStatuses`
@@ -1117,14 +1169,15 @@ For each behavior change, add GraphQL regression tests and cover affected user f
 
 ### Triage follow-up
 
-Track [Linear Triage](https://linear.app/docs/triage) separately from cycles. Keep routing within a workspace.
+Track [Linear Triage](https://linear.app/docs/triage) separately from cycles. Keep routing within a workspace. See the [issue suggestion design](ISSUE-SUGGESTIONS.md) for the model and verified Linear behavior.
 
 - [x] **Manual review** — Accept, decline, link a duplicate, snooze and wake on expiry, edits or comments. Test shared visibility and attachment transfer.
 - [ ] **P0 · Intake** — Add an explicit workspace toggle. Distinguish ordinary member creation, inbox submissions and integrations. Test explicit status precedence and what happens to pending reports on disable.
 - [ ] **P0 · Priority** — Verify Linear’s UI behavior before implementing `requirePriorityToLeaveTriage`. The API probe allowed an unprioritized issue to leave despite this setting. In this example `null` means unset and `0` means urgent.
 - [ ] **P1 · Review tools** — Offer a reason on decline and keyboard shortcuts. Verify snooze behavior for other activity and display who snoozed a report.
 - [ ] **P1 · Responsibility and rules** — Notify or rotate eligible reviewers. Apply ordered routing rules, show conflicts and record decisions in history.
-- [ ] **P2 · [Triage Intelligence](https://linear.app/docs/triage-intelligence)** — Suggest duplicates, labels and assignees with explanations. Allow manual approval or dismissal and keep manual triage usable without a model.
+- [x] **On-demand review** — Ask the workspace assistant for a read-only review and give explicit triage decisions in chat.
+- [x] **P2 · [Triage Intelligence](https://linear.app/docs/triage-intelligence)** — Suggest duplicates, related issues, labels, projects and assignees with explanations. Allow manual approval or dismissal and keep manual triage usable without a model.
 
 ### P4: Realtime sync, webhooks, and Git integration
 
