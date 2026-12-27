@@ -11,7 +11,7 @@ const styles = tv({
   slots: {
     root: "group/message-scroller relative flex size-full min-h-0 flex-col overflow-hidden",
     viewport:
-      "scroll-fade-b size-full min-h-0 min-w-0 scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-pending-scroll:invisible [overflow-anchor:none]",
+      "scroll-fade-b size-full min-h-0 min-w-0 scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-pending-scroll:invisible",
     content: "flex h-max min-h-full flex-col gap-8",
     item: "min-w-0 shrink-0",
     button:
@@ -22,7 +22,7 @@ const styles = tv({
 export function MessageScrollerProvider(
   props: ComponentProps<typeof Primitive.Provider>,
 ) {
-  return <Primitive.Provider scrollPreviousItemPeek={0} {...props} />;
+  return <Primitive.Provider {...props} />;
 }
 
 export function MessageScroller({
@@ -79,7 +79,6 @@ export function MessageScrollerItem({
 
 export function MessageScrollerButton({
   direction = "end",
-  behavior = "auto",
   className,
   children,
   size = "icon-sm",
@@ -92,7 +91,6 @@ export function MessageScrollerButton({
   return (
     <Primitive.Button
       {...props}
-      behavior={behavior}
       data-direction={direction}
       data-slot="message-scroller-button"
       direction={direction}
