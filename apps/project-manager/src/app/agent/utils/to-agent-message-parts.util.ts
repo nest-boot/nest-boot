@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
-import type { WorkspaceAgentMessage } from '../types/workspace-agent-message.type.js';
+import type { MainAgentMessage } from '../types/main-agent-message.type.js';
 
 const createdIssue = z.object({
   id: uuidIdSchema,
@@ -21,7 +21,7 @@ const createdProject = z.object({ id: uuidIdSchema, name: z.string() });
  */
 export function toAgentMessageParts(
   message: MastraDBMessage,
-): WorkspaceAgentMessage['parts'] {
+): MainAgentMessage['parts'] {
   const { role, content } = message;
   if (
     role === 'system' ||
@@ -40,7 +40,7 @@ export function toAgentMessageParts(
   }
 
   const createdIds = new Set<string>();
-  const visible: WorkspaceAgentMessage['parts'] = [];
+  const visible: MainAgentMessage['parts'] = [];
   for (const { parts } of toAISdkMessages([message], { version: 'v7' })) {
     for (const part of parts) {
       if (part.type === 'text') {

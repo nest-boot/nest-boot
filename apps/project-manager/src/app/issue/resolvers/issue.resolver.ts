@@ -40,6 +40,8 @@ import { IssueHistoryConnectionArgs } from '../dtos/issue-history-connection.arg
 import { IssueMoveInput } from '../dtos/issue-move.input.js';
 import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
 import { IssueRelationConnectionArgs } from '../dtos/issue-relation-connection.args.js';
+import { IssueSuggestionConnection } from '../dtos/issue-suggestion.connection.js';
+import { IssueSuggestionConnectionArgs } from '../dtos/issue-suggestion-connection.args.js';
 import { IssueUpdateInput } from '../dtos/issue-update.input.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { Issue } from '../entities/issue.entity.js';
@@ -49,6 +51,7 @@ import { IssueHistoryService } from '../services/issue-history.service.js';
 import { IssueLifecycleService } from '../services/issue-lifecycle.service.js';
 import { IssueOrderService } from '../services/issue-order.service.js';
 import { IssueRelationService } from '../services/issue-relation.service.js';
+import { IssueSuggestionService } from '../services/issue-suggestion.service.js';
 
 @Resolver(() => Issue)
 export class IssueResolver extends mixinTrashResolver(
@@ -56,6 +59,7 @@ export class IssueResolver extends mixinTrashResolver(
 ) {
   constructor(
     private readonly cycleService: CycleService,
+    private readonly issueSuggestionService: IssueSuggestionService,
     private readonly issueService: IssueService,
     private readonly issueHistoryService: IssueHistoryService,
     private readonly issueLifecycleService: IssueLifecycleService,
@@ -64,6 +68,18 @@ export class IssueResolver extends mixinTrashResolver(
     private readonly fileMarkdownService: FileMarkdownService,
   ) {
     super();
+  }
+
+  @PreAuthorize('read', Issue)
+  @ResolveField(() => IssueSuggestionConnection, {
+    description: 'Suggestions visible to the reviewer, active by default.',
+  })
+  async suggestions(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() issue: Issue,
+    @Args() args: IssueSuggestionConnectionArgs,
+  ) {
+    return await this.issueSuggestionService.list(workspace, issue, args);
   }
 
   @ResolveField(() => WorkspaceMember, {

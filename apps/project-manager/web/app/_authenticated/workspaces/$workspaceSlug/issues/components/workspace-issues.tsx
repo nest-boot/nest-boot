@@ -8,7 +8,8 @@ import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-cont
 import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
 import { connectionPagination } from "@/app/_authenticated/workspaces/$workspaceSlug/components/connection-navigation.js";
-import { getListSearch } from "@/lib/graphql-connection.js";
+import { toast } from "@/components/thread-ui/toast/index.js";
+import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import {
   PageLayout,
@@ -57,6 +58,7 @@ export function WorkspaceIssues() {
     void navigate({ replace: true, search: next });
   }
 
+  const filtered = hasListFilters(search);
   const view = search.view ?? "ACTIVE";
   const orderBy =
     search.orderBy.field === "ESTIMATE" && !estimation.enabled
@@ -168,7 +170,7 @@ export function WorkspaceIssues() {
     if (canUpdate) {
       const active = view === "ACTIVE";
       items.push({
-        label: active ? t("archive") : t("trash.restore"),
+        label: active ? t("common:action.archive") : t("common:action.restore"),
         icon: active ? <Archive /> : <ArchiveRestore />,
         disabled: busy,
         onClick: () =>
@@ -195,10 +197,12 @@ export function WorkspaceIssues() {
       variant="full"
       title={t("title")}
       primaryAction={
-        view === "ACTIVE" && ability.can("create", "Issue")
+        view === "ACTIVE" &&
+        ability.can("create", "Issue") &&
+        editing === undefined
           ? {
-              label: t("new"),
-              disabled: busy || statusOptions.length === 0,
+              label: t("common:action.create"),
+              disabled: actionPending || statusOptions.length === 0,
               onAction: () => setEditing(null),
             }
           : undefined
@@ -215,8 +219,27 @@ export function WorkspaceIssues() {
               statusOptions={statusOptions}
               defaultStatusId={defaultStatusId}
               onClose={() => setEditing(undefined)}
-              onSaved={async () => {
+              onSaved={async (createdId) => {
                 setEditing(undefined);
+                if (createdId && (filtered || cursors.length > 1)) {
+                  const notice = toast.add({
+                    type: "success",
+                    title: t("created"),
+                    actionProps: {
+                      children: t("view_issue"),
+                      onClick: () => {
+                        toast.close(notice);
+                        void navigate({
+                          to: "/workspaces/$workspaceSlug/issues/$issueId",
+                          params: {
+                            workspaceSlug: workspace.slug,
+                            issueId: createdId,
+                          },
+                        });
+                      },
+                    },
+                  });
+                }
                 await refreshAfterMutation(() =>
                   Promise.all([refetch(), refetchCount()]),
                 );
@@ -298,6 +321,7 @@ export function WorkspaceIssues() {
                 ) : (
                   page && (
                     <IssueTable
+                      filtered={filtered}
                       issues={page.edges.map(({ node }) => node)}
                       active={view === "ACTIVE"}
                       busy={busy}

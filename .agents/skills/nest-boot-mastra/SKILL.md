@@ -21,6 +21,12 @@ Build workflows from injected steps and finish the constructor with `this.commit
 - Studio discovers registered tools independently of an agent's list. The API defaults to `GuardAuthorize("manage", Mastra)`. Enforce record-level authorization in domain services even for callers who pass that guard. Reuse input validation with `toZodSchema(IssueCreateInput).strict()`.
 - For MCP, configure `MastraMcpModule.forRootAsync` with the exported providers to publish. Set `path` and `decorators` alongside `useFactory`. Each published capability needs `@MastraAuthorize`. The controller builds a server after workspace authentication and closes it per request. Root registration contributes the MCP path to Auth. Use its public URL as the OAuth audience and register it only once.
 
+## Require structured agent results
+
+Whenever application code consumes generated fields, **use Mastra `structuredOutput`** on that call. Pass the domain Zod schema with `errorStrategy: "strict"` and read `result.object`. Keep schema dumps out of prompts. Never parse `result.text` or validate the same object twice. A tool's `outputSchema` covers only its own result.
+
+Keep free-form chat textual. On generation failure, skip writes. Test invalid output separately from a valid empty result. Check workspace scope, permissions and current records in the domain service before publishing. See the [triage example](references/agents-tools-and-memory.md#structured-reviews).
+
 ## Stream and persist
 
 Use `handleChatStream` with `version: "v7"` and bounded `maxSteps`. Combine premature response closure with a timeout and pass the signal through to generation and tools. Pipe UI messages with proxy buffering disabled.

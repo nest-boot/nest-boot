@@ -1,5 +1,6 @@
 {
   "action": {
+    "archive": "Archive",
     "cancel": "Cancel",
     "clear_filters": "Clear filters",
     "close": "Close",
@@ -11,9 +12,11 @@
     "enable": "Enable",
     "load_more": "Load more",
     "more": "More",
+    "restore": "Restore",
     "retry": "Retry",
     "save": "Save",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "discard": "Discard"
   },
   "app": {
     "name": "Nest Boot"
@@ -86,7 +89,9 @@
   "query": {
     "failed": "Could not load the requested data.",
     "invalid_input": "Check your search or filters and try again.",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "no_matches": "No matching results",
+    "adjust": "Try a different search or clear your filters."
   },
   "trash": {
     "move": "Move to trash",
@@ -96,5 +101,10 @@
     "max_length": "Use at most {{max}} characters.",
     "name_required": "Name is required",
     "email_invalid": "Enter a valid email address"
+  },
+  "changes": {
+    "unsaved": "Unsaved changes",
+    "leave": "Discard changes?",
+    "warning": "Leaving this page will discard your unsaved changes."
   }
 }

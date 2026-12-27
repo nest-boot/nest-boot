@@ -1,6 +1,6 @@
 ---
 name: nest-boot-frontend
-description: Build or review React frontends for Nest Boot apps based on Project Manager. Use for TanStack Start and Router navigation, Apollo GraphQL connections, workspace permissions, Thread UI integration, polling, draft preservation and mutation recovery. For standalone component composition or registry installation use thread-ui.
+description: Build or review React frontends for Nest Boot apps based on Project Manager. Use for TanStack Start and Router navigation, TanStack Form and SaveBar, button copy, accessible lists, Apollo GraphQL connections, workspace permissions, Thread UI integration, polling, draft preservation and mutation recovery. For standalone component composition or registry installation use thread-ui.
 ---
 
 # Nest Boot frontends
@@ -8,6 +8,8 @@ description: Build or review React frontends for Nest Boot apps based on Project
 Start with a user action and the nearest working screen in the target app. Trace the route, variables, workspace, permission and visible result. For a GraphQL change, trace the server field through the generated client to the screen. For translations, check the [namespace map and Chinese terminology](https://github.com/nest-boot/nest-boot/tree/main/apps/project-manager#translations) and the app’s supported locales. Check installed component exports and generated GraphQL types. The [Project Manager client](https://github.com/nest-boot/nest-boot/tree/main/apps/project-manager/web) illustrates these choices. Adapt paths, provider names and API capabilities to the consuming project.
 
 - [Lists and details](references/lists.md) covers page widths and sections, controlled filters, table actions, manual ordering, cursor changes and return links.
+- [Button copy](references/button-copy.md) covers Chinese and English action labels, shared create and edit forms, and accessible names for repeated actions.
+- [Settings and SaveBar](references/settings.md) covers TanStack Form, effective changes, discard, leave confirmation, read-only controls and important consequences on small screens.
 - [Forms and writes](references/writes.md) covers permissions, polling during edits, pending dialogs, uploads and recovery after a successful write.
 
 For component selection, slots or shadcn installation, use the companion [thread-ui skill](https://github.com/xudongcc/thread-ui/tree/main/.agents/skills/thread-ui) when available. It can be installed separately. For a change to server connection fields or authorization, follow the app's GraphQL and auth guidance as well.

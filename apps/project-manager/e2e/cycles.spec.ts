@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickPageAction } from "./utils/page-actions.js";
 import { issueAction } from "./utils/issue-table.js";
 import { addListFilter } from "./utils/data-filter.js";
 
@@ -33,14 +34,14 @@ test("plans workspace cycles, assigns issues and filters the issue list", async 
     "Cycle settings",
   );
   await page.getByRole("link", { name: "Manage issues" }).click();
-  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Review release notes");
   const status = page.getByRole("combobox", { name: "Status", exact: true });
   await expect(status).toContainText("Incoming");
   await page.getByRole("combobox", { name: "Cycle", exact: true }).click();
   await page.getByRole("option", { name: /Cycle 1 ·/ }).click();
   await expect(status).toContainText("Todo");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const issue = page.getByRole("link", { name: "Review release notes" });
   await expect(issue).toBeVisible();
   await issueAction(page, 1, "Edit #1");
@@ -120,7 +121,9 @@ test("cycle setup follows the cycle grant independently of workspace updates", a
       dialog.getByRole("switch", { name: "Automatic scheduling" }),
     ).toBeDisabled();
     await expect(dialog.getByLabel("Weeks per cycle")).toBeDisabled();
-    await expect(dialog.getByRole("button", { name: "Save" })).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: "Save", exact: true }),
+    ).toHaveCount(0);
   } finally {
     await owner.close();
   }
@@ -201,7 +204,7 @@ test("saves scheduling and assignment rules, disables and re-enables cycles", as
   ).toBeVisible();
   await page.getByRole("button", { name: /Cycle 2 Upcoming/ }).click();
   await page.getByRole("button", { name: "Cycle actions" }).click();
-  await page.getByRole("menuitem", { name: "Edit cycle" }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Edit cycle" });
   await expect(edit.getByLabel("Start date")).toHaveAttribute(
     "min",
@@ -209,7 +212,7 @@ test("saves scheduling and assignment rules, disables and re-enables cycles", as
   );
   await edit.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("link", { name: "Manage issues" }).click();
-  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Todo", exact: true }).click();
   await expect(
@@ -218,7 +221,7 @@ test("saves scheduling and assignment rules, disables and re-enables cycles", as
   await page
     .getByLabel("Title", { exact: true })
     .fill("Automatically planned work");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Automatically planned work" }),
   ).toBeVisible();
@@ -235,7 +238,7 @@ test("configures the first schedule by weekday on a narrow screen", async ({
   const workspace = await createWorkspaceByApi(page, "Weekly schedule");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/workspaces/${workspace.slug}/cycles`);
-  await page.getByRole("button", { name: "Set up by weekday" }).click();
+  await clickPageAction(page, "Set up by weekday");
   const dialog = page.getByRole("dialog", { name: /^Cycle settings$/ });
   await dialog.getByRole("combobox", { name: "Upcoming cycles" }).click();
   await page.getByRole("option", { name: "1", exact: true }).click();
@@ -261,9 +264,7 @@ test("configures the first schedule by weekday on a narrow screen", async ({
   await expect(page.getByRole("option")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.getByText("No active cycle")).toBeVisible();
-  await page
-    .getByRole("button", { name: "Cycle settings", exact: true })
-    .click();
+  await clickPageAction(page, "Cycle settings");
   await expect(
     dialog.getByRole("switch", { name: "When work starts" }),
   ).toBeChecked();
@@ -288,7 +289,7 @@ test("edits the next cycle and prevents two starts on the same day", async ({
   await dialog.getByRole("button", { name: "End cycle today" }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: /Cycle 2 Upcoming/ }).click();
-  await choose("Edit cycle");
+  await choose("Edit");
   await expect(dialog.getByLabel("Start date")).toHaveAttribute(
     "min",
     new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
@@ -300,7 +301,7 @@ test("edits the next cycle and prevents two starts on the same day", async ({
     .toISOString()
     .slice(0, 10);
   await end.fill(date);
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Release 009" }),
   ).toBeVisible();
@@ -308,7 +309,7 @@ test("edits the next cycle and prevents two starts on the same day", async ({
     page.getByRole("button", { name: /Cycle 3 Upcoming/ }),
   ).toContainText("Release 010");
   await expect(page.getByText("Review migration notes")).toBeVisible();
-  await choose("Edit cycle");
+  await choose("Edit");
   await expect(end).toHaveValue(date);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await actions.click();
@@ -320,7 +321,7 @@ test("edits the next cycle and prevents two starts on the same day", async ({
   await expect(
     page.getByRole("button", { name: /Cycle 2 Upcoming/ }),
   ).toContainText("Release");
-  await choose("Edit cycle");
+  await choose("Edit");
   await expect(dialog.getByLabel("End date")).toBeVisible();
   await expect(dialog.getByLabel("Start date")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -329,12 +330,12 @@ test("edits the next cycle and prevents two starts on the same day", async ({
   await dialog.getByLabel("Days to shift").fill("2");
   await dialog.getByRole("button", { name: "Shift cycles" }).click();
   await expect(dialog).toBeHidden();
-  await choose("Edit cycle");
+  await choose("Edit");
   await expect(end).toHaveValue(
     new Date(Date.parse(date) + 2 * 86400000).toISOString().slice(0, 10),
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await choose("Archive cycle");
+  await choose("Archive");
   await dialog.getByRole("button", { name: "Archive cycle" }).click();
   await expect(dialog).toBeHidden();
   await expect(
@@ -379,10 +380,10 @@ test("edits the first scheduled start to today", async ({ page }) => {
     );
   await page.getByRole("button", { name: "Enable cycles" }).click();
   await page.getByRole("button", { name: "Cycle actions" }).click();
-  await page.getByRole("menuitem", { name: "Edit cycle" }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Start date").fill(today);
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /Cycle 1 Current/ }),
   ).toHaveAttribute("aria-pressed", "true");

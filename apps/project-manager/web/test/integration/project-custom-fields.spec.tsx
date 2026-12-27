@@ -128,7 +128,7 @@ it("retries field discovery, validates paginated writable fields and submits the
       </AbilityProvider>
     </MockedProvider>
   ));
-  const submit = page.getByRole("button", { name: "Create project" });
+  const submit = page.getByRole("button", { name: "Create", exact: true });
   await expect.element(page.getByRole("alert")).toBeVisible();
   await expect.element(submit).toBeDisabled();
   await page.getByRole("button", { name: "Retry" }).click();

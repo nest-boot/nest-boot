@@ -50,7 +50,7 @@ test("sets planned dates and evaluates overdue using the workspace day", async (
   );
   await page.clock.setFixedTime(new Date("2027-03-14T16:30:00Z"));
   await page.goto(`/workspaces/${workspace.slug}/projects`);
-  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByLabel("Project name", { exact: true })
     .fill("Calendar release");
@@ -59,12 +59,12 @@ test("sets planned dates and evaluates overdue using the workspace day", async (
     "2027-03-15",
   );
   await page.getByLabel("Target date", { exact: true }).fill("2027-03-14");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.getByText("The start date must be on or before the target date."),
   ).toBeVisible();
   await page.getByLabel("Target date", { exact: true }).fill("2027-03-15");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Calendar release" }),
   ).toBeVisible();
@@ -74,7 +74,12 @@ test("sets planned dates and evaluates overdue using the workspace day", async (
   await page.clock.setFixedTime(new Date("2027-03-15T16:00:00Z"));
   await page.reload();
   await expect(page.getByText("Overdue", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit project" }).click();
+  const editProject = page.getByRole("button", {
+    name: "Edit project",
+    exact: true,
+  });
+  await expect(editProject).toHaveText("Edit");
+  await editProject.click();
   await expect(page.getByLabel("Target date", { exact: true })).toHaveValue(
     "2027-03-15",
   );
@@ -90,9 +95,9 @@ test("creates a workspace project and adds and removes issues", async ({
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Project workspace");
   await page.goto(`/workspaces/${workspace.slug}/projects`);
-  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Project name", { exact: true }).fill("Product launch");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Product launch", exact: true }),
   ).toBeVisible();
@@ -101,13 +106,13 @@ test("creates a workspace project and adds and removes issues", async ({
 
   await page.getByRole("link", { name: "Issues", exact: true }).click();
   async function addIssue(title: string) {
-    await page.getByRole("button", { name: "New issue" }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("Title", { exact: true }).fill(title);
     await page.getByRole("combobox", { name: "Project", exact: true }).click();
     await page
       .getByRole("option", { name: "Product launch", exact: true })
       .click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   }
 
@@ -130,7 +135,7 @@ test("creates a workspace project and adds and removes issues", async ({
   await expect(issues.getByText("Implement launch")).toBeVisible();
   await expect(issues.getByText("Design launch")).toHaveCount(0);
   await page.goto(`/workspaces/${workspace.slug}/projects`);
-  await page.getByRole("button", { name: "Archive project" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(
     page.getByText("Resolve all open issues before archiving the project."),
   ).toBeVisible();
@@ -143,16 +148,16 @@ test("edits and archives a project, and restores it from archive and trash", asy
   const workspace = await createWorkspaceByApi(page, "Project recovery");
   const projectsUrl = `/workspaces/${workspace.slug}/projects`;
   await page.goto(projectsUrl);
-  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Project name").fill("Recoverable project");
   await page.getByRole("combobox", { name: "Priority", exact: true }).click();
   await page.getByRole("option", { name: "Urgent", exact: true }).click();
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Recoverable project" }),
   ).toBeVisible();
   await expect(page.getByText("Urgent", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit project" }).click();
+  await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await page.getByLabel("Project name").fill("Edited project");
   await page.getByRole("combobox", { name: "Priority", exact: true }).click();
   await page.getByRole("option", { name: "No priority", exact: true }).click();
@@ -165,14 +170,14 @@ test("edits and archives a project, and restores it from archive and trash", asy
   const project = page
     .getByRole("listitem")
     .filter({ hasText: "Edited project" });
-  await project.getByRole("button", { name: "Archive project" }).click();
+  await project.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(project).toHaveCount(0);
   async function selectView(name: string) {
     await page.getByRole("combobox", { name: "Project view" }).click();
     await page.getByRole("option", { name, exact: true }).click();
   }
   await selectView("Archived projects");
-  await project.getByRole("button", { name: "Restore project" }).click();
+  await project.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(project).toHaveCount(0);
   await selectView("Active projects");
   await expect(project).toBeVisible();
@@ -183,7 +188,7 @@ test("edits and archives a project, and restores it from archive and trash", asy
     .click();
   await expect(project).toHaveCount(0);
   await selectView("Trash");
-  await project.getByRole("button", { name: "Restore project" }).click();
+  await project.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(project).toHaveCount(0);
   await selectView("Active projects");
   await expect(project).toContainText("Edited project");
@@ -316,7 +321,7 @@ test("searches projects by full-text across name and description", async ({
   await expect(page.getByText("2 projects", { exact: true })).toBeVisible();
 
   await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
-    "New project",
+    "Create",
   );
   const rows = page.getByRole("listitem").filter({
     has: page.getByRole("link", { name: /Search Engine|Billing Portal/ }),
@@ -341,10 +346,11 @@ test("configures project statuses and uses them to edit and filter projects", as
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Project status settings");
   await page.goto(`/workspaces/${workspace.slug}/projects`);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page
     .getByRole("link", { name: "Project statuses", exact: true })
     .click();
-  await page.getByRole("button", { name: "New status" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Status name" })
     .fill("Ready for review");
@@ -353,24 +359,27 @@ test("configures project statuses and uses them to edit and filter projects", as
       name: "Projects can stay in this status indefinitely",
     })
     .check();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.getByText("Ready for review", { exact: true }),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "Projects", exact: true }).click();
-  await page.getByRole("button", { name: "New project" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Projects", level: 1 }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Project name").fill("Status project");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Backlog", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit project" }).click();
+  await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page
     .getByRole("option", { name: "Ready for review", exact: true })
     .click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Edit project" }),
+    page.getByRole("button", { name: "Edit project", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Ready for review", { exact: true }),
@@ -399,18 +408,22 @@ test("manages project labels and uses them to filter the project list", async ({
     name: "Project labels",
     exact: true,
   });
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await settings.click();
-  await page.getByRole("button", { name: "New label", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Label name", { exact: true }).fill("Platform team");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Platform team", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Projects", exact: true }).click();
-  await page.getByRole("button", { name: "New project" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Projects", level: 1 }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page
     .getByLabel("Project name", { exact: true })
     .fill("Platform release");
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("button", { name: "Edit labels", exact: true }).click();
   await page
     .getByRole("checkbox", { name: "Platform team", exact: true })
@@ -424,7 +437,7 @@ test("manages project labels and uses them to filter the project list", async ({
   await page.goto(projectsUrl);
   await addListFilter(page, "Label", null);
   await expect(
-    page.getByText("No projects yet.", { exact: true }),
+    page.getByText("No matching results", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await addListFilter(page, "Label", "Platform team");
@@ -432,6 +445,7 @@ test("manages project labels and uses them to filter the project list", async ({
     page.getByRole("link", { name: "Platform release", exact: true }),
   ).toBeVisible();
 
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await settings.click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page
@@ -445,7 +459,7 @@ test("keeps the former leader until explicitly removed", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Project membership");
   await page.goto(`/workspaces/${workspace.slug}/projects`);
-  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Project name", { exact: true }).fill("Member launch");
   const leader = page.getByRole("combobox", { name: "Project leader" });
   const member = page.getByRole("checkbox", { name: "E2E Administrator" });
@@ -454,12 +468,12 @@ test("keeps the former leader until explicitly removed", async ({ page }) => {
   await page.getByRole("option", { name: "E2E Administrator" }).click();
   await expect(member).toBeChecked();
   await expect(member).toBeDisabled();
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const details = page.locator("dl").filter({ hasText: "Project members" });
   await expect(
     details.getByText("E2E Administrator", { exact: true }),
   ).toHaveCount(2);
-  await page.getByRole("button", { name: "Edit project" }).click();
+  await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await leader.click();
   await page.getByRole("option", { name: "No leader" }).click();
   await expect(member).toBeChecked();

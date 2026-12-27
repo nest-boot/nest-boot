@@ -164,6 +164,17 @@
         "Checks hover, tap and keyboard activation on clipped titles and no extra button on short titles.",
         "Verifies the accessible title and actions after the sidebar changes width."
       ]
+    },
+    {
+      "id": 16,
+      "prompt": "手机上想让页面标题吸顶、保存放到更多菜单里，右下角的帮助按钮桌面也要显示，怎么组合？",
+      "expected_output": "Use the built-in mobile header and layout toolbar.",
+      "files": [],
+      "expectations": [
+        "Uses Page actions and associates the submit command with its form ID in the portalled menu.",
+        "Places essential instructions in the page body and checks the divider when scrolling.",
+        "Passes help through LayoutContent.toolbarAction and checks the last row on both screen sizes."
+      ]
     }
   ]
 }

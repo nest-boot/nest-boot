@@ -5,7 +5,7 @@ import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
-import type { WorkspaceAgentMessage } from '../types/workspace-agent-message.type.js';
+import type { MainAgentMessage } from '../types/main-agent-message.type.js';
 import { toAgentMessageParts } from '../utils/to-agent-message-parts.util.js';
 import { AgentConversation } from './agent-conversation.entity.js';
 
@@ -43,7 +43,7 @@ export class AgentMessage extends mixinWorkspace(BaseEntity, {
   @Property({ type: t.boolean, default: false })
   visible: Opt<boolean> = false;
 
-  toPublicParts(): WorkspaceAgentMessage['parts'] {
+  toPublicParts(): MainAgentMessage['parts'] {
     return toAgentMessageParts(this.toMessage());
   }
 

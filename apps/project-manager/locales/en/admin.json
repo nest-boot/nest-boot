@@ -5,7 +5,6 @@
     "active": "Active",
     "banned": "Banned",
     "create": {
-      "action": "Create user",
       "description": "Create an email-and-password user account.",
       "failed": "Unable to create the user",
       "password": "Temporary password",

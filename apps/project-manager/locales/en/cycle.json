@@ -82,7 +82,7 @@
     "first_schedule_hint": "The first cycle starts on the next selected weekday after today in {{timezone}}. Choose a specific date to start today.",
     "hint": "Dates use {{timezone}}. Changing duration or breaks reschedules active and future cycles. Reducing the count removes unused trailing cycles.",
     "off": "Cycles disabled",
-    "restart_hint": "Scheduling resumes on the next selected weekday after today.",
+    "restart_hint": "Scheduling starts on the next selected weekday after today.",
     "save_failed": "Could not save cycle settings. Check your permissions and try again.",
     "saved": "Cycle settings saved",
     "schedule_hint": "Create cycles ahead of time and roll unfinished work into the next cycle.",
@@ -90,7 +90,12 @@
     "setup": "Set a repeating schedule in {{timezone}}. Each cycle lasts 1–8 weeks. Upcoming cycles: {{ahead}}. Unfinished issues roll into the next cycle automatically.",
     "title": "Cycle settings",
     "weekday": "Start day",
-    "weeks": "Weeks per cycle"
+    "weeks": "Weeks per cycle",
+    "description": "Set the schedule and how issues are added to cycles.",
+    "weekday_hint": "Use the workspace time zone for this weekday.",
+    "weeks_hint": "Each cycle lasts 1 to 8 weeks, excluding breaks.",
+    "cooldown_hint": "Allow 0 to 3 weeks between cycles. Use 0 for back-to-back cycles.",
+    "ahead_hint": "How many future cycles to create, excluding the current cycle."
   },
   "title": "Cycles",
   "upcoming": "Upcoming"

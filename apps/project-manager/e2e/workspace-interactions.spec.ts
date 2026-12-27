@@ -25,7 +25,7 @@ test("preserves a triage draft when a poll fails", async ({ page }) => {
   await page.clock.install();
   await page.goto("/workspaces/" + w.slug + "/triage");
   await page.getByRole("button", { name: "Enable triage" }).click();
-  await page.getByRole("button", { name: "New issue" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const title = page.getByLabel("Title", { exact: true });
   await title.fill("draft for review");
   let hit = 0;
@@ -48,9 +48,9 @@ test("retries only the read after deleting a label", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const w = await createWorkspaceByApi(page, "Review labels");
   await page.goto("/workspaces/" + w.slug + "/issue-labels");
-  await page.getByRole("button", { name: "New label" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Label name").fill("Review demo");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const item = page.getByRole("listitem").filter({ hasText: "Review demo" });
   await item.getByRole("button", { name: "Delete", exact: true }).click();
   let deletes = 0;
@@ -120,14 +120,14 @@ test("keeps an issue draft and restores search from the detail breadcrumb", asyn
   await signInAsE2eAdministrator(page);
   const w = await createWorkspaceByApi(page, "Review return");
   await page.goto("/workspaces/" + w.slug + "/issues");
-  const create = page.getByRole("button", { name: "New issue", exact: true });
+  const create = page.getByRole("button", { name: "Create", exact: true });
   const title = page.getByLabel("Title", { exact: true });
   await create.click();
   await title.fill("Demo");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await issueAction(page, 1, "Edit #1");
   await title.fill("unsaved draft");
-  await expect(create).toBeDisabled();
+  await expect(create).toHaveCount(0);
   await expect(title).toHaveValue("unsaved draft");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   const search = page.getByLabel("Search issues", { exact: true });

@@ -3,7 +3,6 @@
   "loading": "正在加载标签…",
   "load_failed": "无法加载标签。",
   "empty": "暂无标签。",
-  "new_label": "新建标签",
   "name": "标签名称",
   "color": "颜色",
   "save_failed": "无法保存标签，请检查修改后重试。",

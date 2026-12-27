@@ -8,15 +8,43 @@ Trace each route's normal content, including shared components. In a workspace, 
 
 For a single card, use one full-width `PageLayoutSection` inside `PageLayout`. The admin, user and workspace API key routes share this structure in `components/api-keys-page.tsx`. Keep the grid there so every route renders it once. For multiple regions, give each a section. Include setup screens such as the disabled branch in `triage/page.tsx`. Redirects, standalone authentication and invitation screens, and brief loading, access or error messages have separate presentation.
 
-The workspace shell in `layout.tsx` passes the workspace name to `LayoutContent.mobileTitle`. Check the sidebar trigger and scroll viewport in `../e2e/sidebar-layout.spec.ts`.
+In Project Manager, `LayoutContent` renders one local `LayoutToolbar`. The left
+`Menu` opens the drawer on phones. Only the workspace shell passes a disabled
+`Bot` placeholder through `toolbarAction`, visible at all widths. Give both
+icons 20 × 20 CSS pixels inside 44 × 44 buttons with localized names.
+Preserve the desktop `PanelLeft` toggle. In `../e2e/sidebar-layout.spec.ts`,
+check the rendered SVG and button sizes separately, drawer access, safe-area
+clearance for the final row and desktop resizing. Use the same toolbar
+clearance for scroll padding, content padding and the toast portal. Open the
+drawer while a save notification is visible and check the menu hit target.
 
 ## Give each work area one Card
+
+For [workspace settings](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/web/README.md#workspace-settings), group links on `settings/page.tsx` and use `SettingsPage` for a focused editor with a workspace-scoped return link. Keep the page heading on `Page`. Project Manager extends `PageLayoutSection` locally with `title` and `description` for groups above cards. Check installed props before reusing this pattern elsewhere. Filter links and summary fields by read access, omit empty groups and check direct entry separately. Keep a row navigable if its summary fails to load. Show a partial count as a lower bound when the connection has another page. Test the saved URL, browser Back and mobile navigation. Keep existing label and status URLs when changing menu placement.
 
 On the workspace canvas, follow the [Card examples](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/web/README.md#card-boundaries). Check which component renders the surface before adding a wrapper. Page actions, navigation and brief status feedback can stay on the canvas.
 
 - In `issues/components/workspace-issues.tsx`, keep the filters, count and responsive results together. `IssueEditor` owns its Card and renders beside the list. Keep field controls in `CardContent` and save and cancel actions in `CardFooter`. Test both actions during a pending write.
 - In `components/detail-layout.tsx`, let each feature supply its own Card. Skip absent descriptions and attachments. Keep nested replies or label edits within their existing group. Use `CardAction` for controls beside a title.
 - Check `e2e/card-layout.spec.ts` and `e2e/page-sections.spec.ts` for nested surfaces across component boundaries, mobile spacing and reading order. Check the installed `PageLayoutSection` if a flattened column still adds margins to the grid gap.
+
+## Check the rendered list
+
+Use a real, permission-checked `Link` for the primary name in both table
+and compact rows. Keep row clicks as a pointer convenience and stop the link
+click from navigating twice. Verify Tab and Enter with the admin users and
+workspace members pages. See [Shopify Table](https://shopify.dev/docs/api/app-home/latest/web-components/layout-and-structure/table).
+
+When a search or filter returns no matches, keep the controls visible and
+suggest adjusting the criteria. Reserve the first-use message for an empty
+collection. Preserve the search on creation and offer a way to open the new
+record if the current result set may exclude it. See [empty states](https://shopify.dev/docs/api/app-home/latest/web-components/feedback-and-status-indicators/empty-state).
+
+For a list that inserts an editor above the results, test editing the last
+visible row of a long list. `components/form/inline-editor.tsx` reveals and
+focuses the editor, compares named controls on navigation and accepts changes
+from widgets outside FormData. Test that typing, canceling navigation and
+restoring the original values all behave correctly.
 
 ## Choose a width for the workflow
 

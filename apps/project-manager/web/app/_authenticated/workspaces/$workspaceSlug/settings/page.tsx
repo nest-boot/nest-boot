@@ -1,83 +1,89 @@
+import { useQuery } from "@apollo/client/react";
+import { createFileRoute } from "@tanstack/react-router";
 import { t } from "i18next";
-import { useMutation } from "@apollo/client/react";
-import { z } from "zod";
 import {
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+  CircleDashed,
+  CircleGauge,
+  Flag,
+  Settings,
+  Sparkles,
+  Tags,
+  Workflow,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useForm } from "@tanstack/react-form";
+import { Link } from "@/components/link.js";
 import {
-  defaultFormOptions,
-  handleFieldBlur,
-  resetFormAfterSave,
-  submitForm,
-} from "@/lib/form";
-
-import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
-import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
-import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
-import { useResourceNavigation } from "@/hooks/use-resource-navigation";
-import { workspaceSearchSchema } from "@/schemas/workspace-search-schema";
-import { workspacesResourceKey } from "@/lib/resource-keys";
-import {
-  createUrlIdentifierSchema,
-  urlIdentifierInput,
-} from "@/lib/url-identifier";
+  List,
+  ListItem,
+  ListItemValue,
+} from "@/components/thread-ui/list/index.js";
+import { Page } from "@/components/thread-ui/page/index.js";
 import {
   PageLayout,
   PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
-import { toast } from "@/components/thread-ui/toast";
+} from "@/components/thread-ui/page-layout/index.js";
+import { Card, CardContent } from "@/components/ui/card.js";
+import { useAbility } from "@/contexts/ability-context.js";
+import { graphql } from "@/gql/index.js";
+import { IssueSuggestionMode } from "@/gql/graphql.js";
+import { workspaceRequest } from "../components/workspace-form.js";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
+import { useEstimateScales } from "./estimate-scales.js";
+import { triageFields } from "./triage-fields.js";
 
-import { useAbility } from "@/contexts/ability-context";
-
-import { alertDialog } from "@/components/thread-ui/alert-dialog";
-import { Page } from "@/components/thread-ui/page";
-import { Button } from "@/components/thread-ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-
-import { graphql } from "@/gql";
-import { createAbilitySubject } from "@/lib/ability";
-import { RegionalPreferenceSelect } from "@/components/form/regional-preference-select";
-import { SubmitButton } from "@/components/form/submit-button";
-import { Input } from "@/components/thread-ui/input";
-import { getFormErrorMessage } from "@/lib/form-errors";
-import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { EstimationSettings } from "./estimation-settings";
-
-const WORKSPACE_UPDATE_FROM_SETTINGS_ROUTE = graphql(`
-  mutation workspaceUpdateFromSettingsRoute(
-    $id: ID!
-    $input: WorkspaceUpdateInput!
+const overview = graphql(`
+  query WorkspaceSettingsOverview(
+    $issueLabels: Boolean!
+    $projectLabels: Boolean!
+    $issueStatuses: Boolean!
+    $projectStatuses: Boolean!
+    $planning: Boolean!
   ) {
-    workspaceUpdate(id: $id, input: $input) {
+    currentWorkspace {
       id
+      issueStatuses(first: 50) @include(if: $issueStatuses) {
+        edges {
+          node {
+            id
+          }
+        }
+      }
+      projectStatuses(first: 50) @include(if: $projectStatuses) {
+        edges {
+          node {
+            id
+          }
+        }
+      }
+      settings @include(if: $planning) {
+        cyclesEnabled
+        issueEstimationType
+        triageIntelligenceAssigneeMode
+        triageIntelligenceProjectMode
+        triageIntelligenceLabelMode
+        triageIntelligenceRelatedIssueMode
+        triageIntelligenceSimilarIssueMode
+      }
     }
-  }
-`);
-
-const WORKSPACE_DELETE_FROM_SETTINGS_ROUTE = graphql(`
-  mutation workspaceDeleteFromSettingsRoute($id: ID!) {
-    workspaceDelete(id: $id) {
-      id
+    issueLabels(first: 20) @include(if: $issueLabels) {
+      edges {
+        node {
+          id
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
     }
-  }
-`);
-
-const WORKSPACE_LEAVE_FROM_SETTINGS_ROUTE = graphql(`
-  mutation workspaceLeaveFromSettingsRoute {
-    workspaceLeave {
-      memberId
+    projectLabels(first: 20) @include(if: $projectLabels) {
+      edges {
+        node {
+          id
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
     }
   }
 `);
@@ -85,323 +91,191 @@ const WORKSPACE_LEAVE_FROM_SETTINGS_ROUTE = graphql(`
 export const Route = createFileRoute(
   "/_authenticated/workspaces/$workspaceSlug/settings/",
 )({
-  component: ScopedSettingsComponent,
-  beforeLoad: () => {
-    return {
-      title: t("workspace:settings.title"),
-    };
-  },
+  component: SettingsIndex,
+  beforeLoad: () => ({ title: t("workspace:settings.title") }),
 });
 
-function ScopedSettingsComponent() {
-  const workspace = useSelectedWorkspaceContext();
-  return <SettingsComponent key={workspace.id} />;
-}
-
-function SettingsComponent() {
+function SettingsIndex() {
   const { t } = useTranslation();
-  const router = useRouter();
-  const navigate = useNavigate();
-
-  const workspace = useSelectedWorkspaceContext();
-  const currentUser = useAuthUserContext();
-  const { backSearch } = useResourceNavigation({
-    key: [currentUser.id, ...workspacesResourceKey],
-    searchSchema: workspaceSearchSchema,
-  });
   const ability = useAbility();
-  const workspaceSubject = createAbilitySubject("Workspace", workspace);
-  const canUpdateWorkspace = ability.can("update", workspaceSubject);
-  const canDeleteWorkspace = ability.can("delete", workspaceSubject);
-
-  const [workspaceUpdate] = useMutation(WORKSPACE_UPDATE_FROM_SETTINGS_ROUTE);
-  const [workspaceDelete, { loading: deleting, client }] = useMutation(
-    WORKSPACE_DELETE_FROM_SETTINGS_ROUTE,
-  );
-  const [workspaceLeave, { loading: leaving }] = useMutation(
-    WORKSPACE_LEAVE_FROM_SETTINGS_ROUTE,
-  );
-  const workspaceChanges = useFormChanges(
-    {
-      name: workspace.name.trim(),
-      slug: workspace.slug,
-      language: workspace.language,
-      timezone: workspace.timezone,
-    },
-    {
-      revision: workspace.updatedAt,
-      normalize: (values) => ({
-        ...values,
-        name: values.name.trim(),
-        slug: values.slug.trim(),
-      }),
-    },
-  );
-  const form = useForm({
-    ...defaultFormOptions,
-    defaultValues: workspaceChanges.defaultValues,
-    validators: {
-      onDynamic: z.object({
-        language: z.string(),
-        timezone: z.string(),
-        name: z
-          .string()
-          .trim()
-          .min(1, t("workspace:form.name.required"))
-          .max(255, t("common:validation.max_length", { max: 255 })),
-        slug: createUrlIdentifierSchema(
-          t("workspace:settings.form.slug.format"),
-        ),
-      }),
-    },
-    onSubmit: async ({ value }) => {
-      const values = workspaceChanges.normalize(value);
-      const input = workspaceChanges.getChanges(values);
-      if (!Object.keys(input).length) return;
-      try {
-        await workspaceUpdate({
-          variables: {
-            id: workspace.id,
-            input,
-          },
-        });
-        const updatedSlug = input.slug;
-        await refreshAfterMutation(() =>
-          updatedSlug && updatedSlug !== workspace.slug
-            ? navigate({
-                to: "/workspaces/$workspaceSlug/settings",
-                params: { workspaceSlug: updatedSlug },
-                replace: true,
-              })
-            : router.invalidate(),
-        );
-        workspaceChanges.accept(values);
-        resetFormAfterSave(form, value, values);
-        toast.add({ type: "success", title: t("workspace:settings.saved") });
-      } catch (error) {
-        toast.add({
-          type: "error",
-          title:
-            error instanceof Error
-              ? error.message
-              : t("workspace:settings.save_failed"),
-        });
-      }
-    },
+  const workspace = useSelectedWorkspaceContext();
+  const scales = useEstimateScales();
+  const access = {
+    issueLabels: ability.can("read", "IssueLabel"),
+    projectLabels: ability.can("read", "ProjectLabel"),
+    issueStatuses: ability.can("read", "IssueStatus"),
+    projectStatuses: ability.can("read", "ProjectStatus"),
+    planning: ability.can("read", "Cycle"),
+  };
+  const { data } = useQuery(overview, {
+    context: workspaceRequest(workspace.slug),
+    fetchPolicy: "no-cache",
+    variables: access,
+    skip: !Object.values(access).some(Boolean),
   });
-  useSyncFormChanges(form, workspaceChanges);
-
-  const handleDelete = async () => {
-    try {
-      await workspaceDelete({ variables: { id: workspace.id } });
-
-      client.cache.evict({
-        id: client.cache.identify({
-          __typename: "Workspace",
-          id: workspace.id,
-        }),
-      });
-
-      navigate({
-        to: "/user/workspaces",
-        search: backSearch,
-        reloadDocument: true,
-      });
-      toast.add({ type: "success", title: "工作区已成功删除" });
-    } catch (error) {
-      toast.add({
-        type: "error",
-        title: error instanceof Error ? error.message : "删除失败，请稍后重试",
-      });
-    }
-  };
-
-  const handleLeaveWorkspace = async () => {
-    const confirmed = await alertDialog({
-      title: t("workspace:settings.leave.confirm_title"),
-      description: t("workspace:settings.leave.confirm_description"),
-      confirmText: t("workspace:settings.leave.action"),
-      cancelText: t("action.cancel"),
-      variant: "destructive",
-    });
-    if (!confirmed) return;
-
-    try {
-      await workspaceLeave();
-      await navigate({ to: "/user/workspaces", search: backSearch });
-      toast.add({
-        type: "success",
-        title: t("workspace:settings.leave.success"),
-      });
-    } catch (error) {
-      toast.add({
-        type: "error",
-        title:
-          error instanceof Error
-            ? error.message
-            : t("workspace:settings.leave.failed"),
-      });
-    }
-  };
+  const summary =
+    data?.currentWorkspace?.id === workspace.id ? data : undefined;
+  const settings = summary?.currentWorkspace?.settings;
+  const activeModes =
+    settings &&
+    triageFields.filter(
+      ([, key]) => settings[key] !== IssueSuggestionMode.DISABLED,
+    ).length;
+  function labels(connection?: {
+    edges: Array<unknown>;
+    pageInfo: { hasNextPage: boolean };
+  }) {
+    if (!connection) return;
+    return connection.pageInfo.hasNextPage
+      ? connection.edges.length + "+"
+      : t("workspace:settings.labels", { count: connection.edges.length });
+  }
+  function statuses(connection?: { edges: Array<unknown> }) {
+    return (
+      connection &&
+      t("workspace:settings.statuses", { count: connection.edges.length })
+    );
+  }
+  const groups = [
+    {
+      label: t("workspace:title"),
+      entries: [
+        {
+          title: t("workspace:settings.general"),
+          description: t("workspace:settings.description"),
+          icon: Settings,
+          to: "/workspaces/$workspaceSlug/settings/general",
+          visible: true,
+          value: undefined,
+        },
+      ],
+    },
+    {
+      label: t("issue:title"),
+      entries: [
+        {
+          title: t("issue:label_settings.title"),
+          description: t("issue:label_settings.hint"),
+          icon: Tags,
+          to: "/workspaces/$workspaceSlug/issue-labels",
+          visible: access.issueLabels,
+          value: labels(summary?.issueLabels),
+        },
+        {
+          title: t("issue:status_settings.title"),
+          description: t("issue:status_settings.hint"),
+          icon: Workflow,
+          to: "/workspaces/$workspaceSlug/issue-statuses",
+          visible: access.issueStatuses,
+          value: statuses(summary?.currentWorkspace?.issueStatuses),
+        },
+        {
+          title: t("issue:estimate.settings"),
+          description: t("issue:estimate.description"),
+          icon: CircleGauge,
+          to: "/workspaces/$workspaceSlug/settings/estimates",
+          visible: access.planning,
+          value: settings && scales[settings.issueEstimationType],
+        },
+      ],
+    },
+    {
+      label: t("project:title"),
+      entries: [
+        {
+          title: t("project:label_settings.title"),
+          description: t("project:label_settings.hint"),
+          icon: Tags,
+          to: "/workspaces/$workspaceSlug/project-labels",
+          visible: access.projectLabels,
+          value: labels(summary?.projectLabels),
+        },
+        {
+          title: t("project:status_settings.title"),
+          description: t("project:status_settings.hint"),
+          icon: Flag,
+          to: "/workspaces/$workspaceSlug/project-statuses",
+          visible: access.projectStatuses,
+          value: statuses(summary?.currentWorkspace?.projectStatuses),
+        },
+      ],
+    },
+    {
+      label: t("workspace:settings.workflows"),
+      entries: [
+        {
+          title: t("issue:triage_intelligence.title"),
+          description: t("issue:triage_intelligence.hint"),
+          icon: Sparkles,
+          to: "/workspaces/$workspaceSlug/settings/triage-intelligence",
+          visible: access.planning,
+          value:
+            activeModes !== undefined &&
+            t("issue:triage_intelligence.active", { count: activeModes }),
+        },
+        {
+          title: t("cycle:settings.title"),
+          description: t("cycle:settings.description"),
+          icon: CircleDashed,
+          to: "/workspaces/$workspaceSlug/settings/cycles",
+          visible: access.planning,
+          value:
+            settings &&
+            (settings.cyclesEnabled
+              ? t("workspace:settings.on")
+              : t("workspace:settings.off")),
+        },
+      ],
+    },
+  ] as const;
 
   return (
     <Page
       variant="compact"
       title={t("workspace:settings.title")}
-      description={t("workspace:settings.description")}
+      description={<span className="wrap-anywhere">{workspace.name}</span>}
     >
       <PageLayout>
-        <PageLayoutSection>
-          <Card>
-            <CardContent>
-              <form
-                id="workspace-settings-form"
-                noValidate
-                onSubmit={(event) => {
-                  void submitForm(event, form);
-                }}
-              >
-                <FormLayout>
-                  <FormLayoutItem>
-                    <form.Field name="name">
-                      {(field) => (
-                        <Input
-                          name={field.name}
-                          value={field.state.value}
-                          onChange={(event) =>
-                            field.handleChange(event.target.value)
+        {groups.map(({ label, entries }) => {
+          const links = entries.filter((entry) => entry.visible);
+          if (!links.length) return null;
+          return (
+            <PageLayoutSection key={label} title={label}>
+              <Card size="sm">
+                <CardContent>
+                  <List aria-label={label}>
+                    {links.map(
+                      ({ title, description, value, icon: Icon, to }) => (
+                        <ListItem
+                          key={to}
+                          render={
+                            <Link
+                              to={to}
+                              params={{ workspaceSlug: workspace.slug }}
+                              aria-label={title}
+                              aria-describedby={
+                                value ? to + " " + to + "-value" : to
+                              }
+                            />
                           }
-                          onBlur={() => handleFieldBlur(field)}
-                          error={getFormErrorMessage(field.state.meta.errors)}
-                          id="name"
-                          label={t("common:field.name")}
-                          placeholder={t("workspace:form.name.placeholder")}
-                        />
-                      )}
-                    </form.Field>
-                  </FormLayoutItem>
-                  <FormLayoutItem>
-                    <form.Field name="slug">
-                      {(field) => (
-                        <Input
-                          name={field.name}
-                          value={field.state.value}
-                          onChange={(event) =>
-                            field.handleChange(event.target.value)
+                          icon={<Icon aria-hidden="true" />}
+                          description={<span id={to}>{description}</span>}
+                          actions={
+                            <ListItemValue id={to + "-value"}>
+                              {value}
+                            </ListItemValue>
                           }
-                          onBlur={() => handleFieldBlur(field)}
-                          error={getFormErrorMessage(field.state.meta.errors)}
-                          id="slug"
-                          label={t("workspace:settings.form.slug.label")}
-                          title={t("workspace:settings.form.slug.format")}
-                          required
-                          {...urlIdentifierInput}
-                        />
-                      )}
-                    </form.Field>
-                  </FormLayoutItem>
-                  <FormLayoutItem>
-                    <form.Field name="language">
-                      {(field) => (
-                        <RegionalPreferenceSelect
-                          preference="language"
-                          value={field.state.value}
-                          disabled={!canUpdateWorkspace}
-                          onChange={field.handleChange}
-                        />
-                      )}
-                    </form.Field>
-                  </FormLayoutItem>
-                  <FormLayoutItem>
-                    <form.Field name="timezone">
-                      {(field) => (
-                        <RegionalPreferenceSelect
-                          preference="timezone"
-                          value={field.state.value}
-                          disabled={!canUpdateWorkspace}
-                          onChange={field.handleChange}
-                        />
-                      )}
-                    </form.Field>
-                  </FormLayoutItem>
-                </FormLayout>
-              </form>
-            </CardContent>
-            <CardFooter>
-              <SubmitButton
-                formApi={form}
-                form="workspace-settings-form"
-                requireDirty
-                disabled={!canUpdateWorkspace}
-              >
-                {t("action.save")}
-              </SubmitButton>
-            </CardFooter>
-          </Card>
-        </PageLayoutSection>
-        {ability.can("read", "Cycle") && (
-          <PageLayoutSection>
-            <EstimationSettings />
-          </PageLayoutSection>
-        )}
-
-        <PageLayoutSection>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("workspace:settings.leave.title")}</CardTitle>
-              <CardDescription>
-                {t("workspace:settings.leave.description")}
-              </CardDescription>
-            </CardHeader>
-            <CardFooter>
-              <Button
-                variant="destructive"
-                loading={leaving}
-                onClick={handleLeaveWorkspace}
-              >
-                {t("workspace:settings.leave.action")}
-              </Button>
-            </CardFooter>
-          </Card>
-        </PageLayoutSection>
-
-        {canDeleteWorkspace ? (
-          <PageLayoutSection>
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  {t("workspace:settings.danger_zone.title")}
-                </CardTitle>
-                <CardDescription>
-                  {t("workspace:settings.danger_zone.description")}
-                </CardDescription>
-              </CardHeader>
-              <CardFooter>
-                <Button
-                  disabled={!canDeleteWorkspace}
-                  variant="destructive"
-                  loading={deleting}
-                  onClick={async () => {
-                    const confirmed = await alertDialog({
-                      title: t("workspace:settings.danger_zone.title"),
-                      description: t(
-                        "workspace:settings.danger_zone.description",
+                        >
+                          {title}
+                        </ListItem>
                       ),
-                      variant: "destructive",
-                      confirmText: t("action.delete"),
-                      cancelText: t("action.cancel"),
-                    });
-                    if (confirmed) {
-                      handleDelete();
-                    }
-                  }}
-                >
-                  {t("workspace:settings.danger_zone.delete_button")}
-                </Button>
-              </CardFooter>
-            </Card>
-          </PageLayoutSection>
-        ) : null}
+                    )}
+                  </List>
+                </CardContent>
+              </Card>
+            </PageLayoutSection>
+          );
+        })}
       </PageLayout>
     </Page>
   );

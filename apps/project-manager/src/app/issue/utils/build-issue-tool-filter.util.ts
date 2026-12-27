@@ -7,7 +7,7 @@ import type { issueQueryToolFilterSchema } from '../schemas/issue-query-tool-fil
 
 type IssueQueryToolFilterInput = Omit<
   z.output<typeof issueQueryToolFilterSchema>,
-  'query' | 'includeArchived' | 'includeTrashed'
+  'query' | 'triage' | 'includeArchived' | 'includeTrashed'
 >;
 
 const TOOL_FILTER_FIELD_MAP = [

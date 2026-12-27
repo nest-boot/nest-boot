@@ -179,6 +179,14 @@ export class IssueStatusService {
           'Status is unavailable in this workspace',
         );
       }
+      if (
+        status.type === IssueStatusType.DUPLICATE &&
+        current?.type !== IssueStatusType.DUPLICATE
+      ) {
+        throw new BadRequestException(
+          'Mark the issue as a duplicate of an original issue',
+        );
+      }
       return status;
     }
     if (cycleId && (!current || current.type === IssueStatusType.BACKLOG)) {

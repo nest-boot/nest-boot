@@ -171,6 +171,15 @@ export function IssueRelationForm({
     <div className="space-y-3 border-b pb-3">
       <FieldSet disabled={pending}>
         <FormLayout>
+          {(onDuplicate ||
+            relationType === "DUPLICATE" ||
+            relationType === "DUPLICATED_BY") && (
+            <FormLayoutItem>
+              <p className="text-muted-foreground text-sm">
+                {t("triage.transfer_attachments")}
+              </p>
+            </FormLayoutItem>
+          )}
           {!onDuplicate && (
             <FormLayoutItem>
               <Select<RelationPerspective>
@@ -241,7 +250,9 @@ export function IssueRelationForm({
                 disabled={pending || !relatedIssueId}
                 onClick={() => void save()}
               >
-                {t("common:action.save")}
+                {onDuplicate
+                  ? t("triage.duplicate")
+                  : t(relation ? "common:action.save" : "common:action.create")}
               </Button>
               <Button type="button" variant="outline" onClick={onCancel}>
                 {t("common:action.cancel")}

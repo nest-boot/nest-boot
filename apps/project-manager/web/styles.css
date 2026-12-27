@@ -167,3 +167,37 @@
     @apply font-sans;
   }
 }
+
+[data-slot="sidebar-inset"]:has([data-slot="save-bar"])
+  [data-slot="layout-content-viewport"] {
+  scroll-padding-top: 3.5rem;
+
+  @media (width < theme(--breakpoint-md)) {
+    scroll-padding-top: 4rem;
+  }
+}
+
+@media (width < theme(--breakpoint-md)) {
+  /* The save bar replaces the page header without moving the form. */
+  [data-slot="save-bar"] {
+    height: 4rem;
+    padding: 0.75rem calc(1rem + env(safe-area-inset-right)) 0.75rem
+      calc(1rem + env(safe-area-inset-left));
+    background: var(--sidebar);
+    box-shadow: inset 0 -1px var(--border);
+  }
+
+  [data-slot="sidebar-inset"]:has([data-slot="save-bar"])
+    [data-slot="page-header"] {
+    visibility: hidden;
+  }
+}
+
+/* The toast portal sits outside the scrolling layout. */
+body:has([data-slot="layout-toolbar"]) {
+  --toolbar-clearance: calc(env(safe-area-inset-bottom) + 3.75rem);
+
+  [data-slot="toast-viewport"] {
+    bottom: calc(var(--toolbar-clearance) + 1rem);
+  }
+}

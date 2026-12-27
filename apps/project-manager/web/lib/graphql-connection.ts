@@ -31,6 +31,12 @@ export type CreateConnectionSearchSchemaOptions<
     ? { filterSchema: FilterSchema }
     : { filterSchema?: undefined });
 
+export function hasListFilters(search: { query?: string; filter?: object }) {
+  return Boolean(
+    search.query?.trim() || Object.keys(search.filter ?? {}).length,
+  );
+}
+
 /** Changing a list query, filter or order invalidates the current page cursors. */
 export function getListSearch<T>(
   schema: z.ZodType<T>,

@@ -18,7 +18,7 @@ test("reviews inbound issues in the workspace triage inbox", async ({
   await section.getByRole("button", { name: "Enable triage" }).click();
 
   async function submit(title: string) {
-    await page.getByRole("button", { name: "New issue" }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("Title", { exact: true }).fill(title);
     await page.getByRole("button", { name: "Send to triage" }).click();
     const item = section.getByRole("row").filter({ hasText: title });
@@ -28,7 +28,7 @@ test("reviews inbound issues in the workspace triage inbox", async ({
 
   const original = await submit("Login fails on mobile");
   await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
-    "New issue",
+    "Create",
   );
   await sortList(page, "Issue number", "Descending");
   await expect(original).toBeVisible();
@@ -43,7 +43,7 @@ test("reviews inbound issues in the workspace triage inbox", async ({
   await original
     .getByLabel("Snooze until (local time)")
     .fill("2099-03-01T09:00");
-  await original.getByRole("button", { name: "Save" }).click();
+  await original.getByRole("button", { name: "Save", exact: true }).click();
   await expect(original).toHaveCount(0);
   await page.getByRole("button", { name: "Snoozed (1)" }).click();
   await expect(original.locator("time")).toHaveAttribute(
@@ -59,7 +59,9 @@ test("reviews inbound issues in the workspace triage inbox", async ({
   await copy.getByRole("button", { name: "Mark as duplicate" }).click();
   await copy.getByRole("combobox", { name: "Target issue" }).click();
   await page.getByRole("option", { name: /Login fails on mobile/ }).click();
-  await copy.getByRole("button", { name: "Save" }).click();
+  await copy
+    .getByRole("button", { name: "Mark as duplicate", exact: true })
+    .click();
   await expect(copy).toHaveCount(0);
 
   const other = await submit("Unrelated feedback");

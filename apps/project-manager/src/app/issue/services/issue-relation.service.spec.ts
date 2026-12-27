@@ -10,6 +10,7 @@ import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import type { IssueRepository } from '../repositories/issue.repository.js';
 import type { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import type { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
+import type { IssueSuggestionRepository } from '../repositories/issue-suggestion.repository.js';
 import type { DuplicateEffectsService } from './duplicate-effects.service.js';
 import { IssueRelationService } from './issue-relation.service.js';
 
@@ -55,6 +56,7 @@ describe('IssueRelationService', () => {
       em as unknown as EntityManager,
       issueRepository as unknown as IssueRepository,
       issueRelationRepository as unknown as IssueRelationRepository,
+      { invalidateRelation: vi.fn() } as unknown as IssueSuggestionRepository,
       issueSequenceRepository as unknown as IssueSequenceRepository,
       {} as IssueStatusService,
       {} as DuplicateEffectsService,

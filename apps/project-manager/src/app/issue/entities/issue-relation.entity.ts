@@ -1,14 +1,15 @@
-import { type Ref } from '@mikro-orm/core';
+import { type Ref, t } from '@mikro-orm/core';
 import {
   Check,
   Entity,
   Enum,
   Index,
+  Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
-import { Field, ObjectType } from '@nest-boot/graphql';
+import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 
@@ -32,6 +33,11 @@ import { Issue } from './issue.entity.js';
 @Unique({ properties: ['issue', 'workspace'], where: "type = 'DUPLICATE'" })
 @Index({ properties: ['relatedIssue', 'workspace'] })
 export class IssueRelation extends mixinWorkspace(mixinAudit(BaseEntity)) {
+  // Source attachment ID → original attachment ID. Equal IDs mean the link moved.
+  @HideField()
+  @Property({ type: t.json, hidden: true, nullable: true })
+  attachmentTransfers: Record<string, string> | null = null;
+
   @Field(() => IssueRelationType, {
     description:
       'How `issue` relates to `relatedIssue`: `BLOCKS`, `DUPLICATE`, or `RELATED`.',

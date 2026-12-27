@@ -8,7 +8,7 @@ import {
   DataTable,
   createDataTableColumnHelper,
 } from "@/components/thread-ui/data-table/index.js";
-import { Empty } from "@/components/thread-ui/empty/index.js";
+import { ListEmpty } from "@/components/query-feedback.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { WorkspaceDate } from "../../components/workspace-date.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
@@ -24,6 +24,7 @@ const helper = createDataTableColumnHelper<ListedIssue>();
 type Props = Pick<DataTableProps<ListedIssue>, "rowActions" | "pagination"> & {
   issues: Array<ListedIssue>;
   active: boolean;
+  filtered: boolean;
   busy: boolean;
   estimation: ReturnType<typeof useEstimation>;
   statusName: (status: ListedIssue["status"]) => string;
@@ -33,6 +34,7 @@ type Props = Pick<DataTableProps<ListedIssue>, "rowActions" | "pagination"> & {
 export function IssueTable({
   issues,
   active,
+  filtered,
   busy,
   estimation,
   statusName,
@@ -49,7 +51,7 @@ export function IssueTable({
   return (
     <DataTable
       data={issues}
-      empty={<Empty title={t("empty")} />}
+      empty={<ListEmpty filtered={filtered} title={t("empty")} />}
       rowActions={rowActions}
       pagination={pagination}
       onRowDragOver={(event, row) => {

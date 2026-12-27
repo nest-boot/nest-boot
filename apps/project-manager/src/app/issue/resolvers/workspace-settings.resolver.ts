@@ -21,7 +21,7 @@ export class WorkspaceSettingsResolver {
 
   @ResolveField(() => WorkspaceSettingsView, {
     description:
-      'Planning settings of the authenticated workspace. Requires cycle:read.',
+      'Planning and triage settings of the authenticated workspace. Requires cycle:read.',
   })
   async settings(
     @AuthWorkspace() workspace: Workspace | null,
@@ -57,7 +57,7 @@ export class WorkspaceSettingsResolver {
   @PreAuthorize('write', Cycle)
   @Mutation(() => WorkspaceSettingsUpdatePayload, {
     description:
-      'Changing the cadence adjusts the schedule. Disabling closes the current cycle and removes future cycles. Requires cycle:write.',
+      'Update planning and triage settings. Changing the cadence adjusts the schedule. Disabling closes the current cycle and removes future cycles. Requires cycle:write.',
   })
   async workspaceSettingsUpdate(
     @AuthWorkspace() workspace: Workspace | null,

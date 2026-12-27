@@ -6,18 +6,18 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+} from "@/components/ui/popover.js";
+import { cn } from "@/lib/utils.js";
 import type { ComponentProps } from "react";
 
-export type PageTitleProps = ComponentProps<"h2">;
+export type PageTitleProps = ComponentProps<"h1">;
 
 export function PageTitle({ className, children, ...props }: PageTitleProps) {
   return (
-    <h2
+    <h1
       data-slot="page-title"
       className={cn(
-        "col-start-1 row-start-1 min-w-0 truncate py-0.5 text-lg font-semibold tracking-tight group-has-data-[slot=page-breadcrumb-actions]/page-header:col-start-2 @2xl/page:text-xl",
+        "col-start-2 row-start-1 min-w-0 truncate py-0.5 text-lg font-semibold tracking-tight max-md:text-sm max-md:font-medium md:@2xl/page:text-xl",
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ export function PageTitle({ className, children, ...props }: PageTitleProps) {
       ) : (
         children
       )}
-    </h2>
+    </h1>
   );
 }
 

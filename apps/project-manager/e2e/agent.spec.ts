@@ -158,7 +158,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
 
   await page.goto("/workspaces/" + first.slug);
   await page.getByRole("link", { name: "Workspace assistant" }).click();
-  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("button", { name: "Create conversation" }).click();
   const prompt = "Create the Launch project.";
   await page
     .getByRole("textbox", { name: "Message", exact: true })
@@ -190,7 +190,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
     "/workspaces/" + first.slug + "/projects/" + projectId,
   );
 
-  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("button", { name: "Create conversation" }).click();
   await expect
     .poll(() => new URL(page.url()).searchParams.get("thread"))
     .not.toBe(firstThreadId);
@@ -229,7 +229,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
   await page.reload();
   await expect(page.getByRole("heading", { name: "工作区助手" })).toBeVisible();
-  await page.getByRole("button", { name: "新建会话" }).click();
+  await page.getByRole("button", { name: "创建会话" }).click();
   const followUp = "为平台团队创建一个名为发布准备的项目。";
   await page.getByRole("textbox", { name: "消息", exact: true }).fill(followUp);
   const secondThreadId = new URL(page.url()).searchParams.get("thread");

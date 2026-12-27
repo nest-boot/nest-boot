@@ -1,10 +1,15 @@
-import { EntityManager, LoadStrategy, LockMode } from '@mikro-orm/core';
-import { WorkspaceMemberRepository } from '@nest-boot/auth';
+import {
+  EntityManager,
+  LoadStrategy,
+  LockMode,
+  TransactionPropagation,
+} from '@mikro-orm/core';
 import {
   authorize,
   PreAuthorize,
   type Workspace,
   WorkspaceMember,
+  WorkspaceMemberRepository,
   WorkspaceMemberStatus,
   WorkspaceMemberType,
 } from '@nest-boot/auth';
@@ -34,14 +39,14 @@ import type { IssueCountArgs } from '../dtos/issue-count.args.js';
 import type { IssueCreateInput } from '../dtos/issue-create.input.js';
 import type { IssueUpdateInput } from '../dtos/issue-update.input.js';
 import { Issue } from '../entities/issue.entity.js';
-import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
-import { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
+import { IssueSuggestionRepository } from '../repositories/issue-suggestion.repository.js';
 import { issuesWhere } from '../utils/issues-where.util.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
 import { CycleAssignmentService } from './cycle-assignment.service.js';
+import { DuplicateEffectsService } from './duplicate-effects.service.js';
 import { IssueEstimationService } from './issue-estimation.service.js';
 import { IssueOrderService } from './issue-order.service.js';
 
@@ -51,8 +56,9 @@ export class IssueService {
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly em: EntityManager,
     private readonly issueRepository: IssueRepository,
-    private readonly issueRelationRepository: IssueRelationRepository,
+    private readonly issueSuggestionRepository: IssueSuggestionRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
+    private readonly duplicateEffectsService: DuplicateEffectsService,
     private readonly issueEstimationService: IssueEstimationService,
     private readonly issueOrderService: IssueOrderService,
     private readonly issueLabelService: IssueLabelService,
@@ -251,11 +257,11 @@ export class IssueService {
     const current = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>
       this.em.transactional(
-        async (em) => {
+        async () => {
           // Even a title-only edit can rescale a previously stored estimate.
           await this.cycleAssignmentService.lockSchedule(current.id);
           if (
-            input.parentId !== undefined &&
+            (input.parentId !== undefined || input.statusId !== undefined) &&
             !(await this.issueSequenceRepository.lockWorkspace(current.id))
           ) {
             throw new NotFoundException('Issue not found');
@@ -318,6 +324,11 @@ export class IssueService {
             labelIdsToAdd,
             labelIdsToRemove,
           );
+          await this.issueSuggestionRepository.invalidateFields(
+            current.id,
+            issue.id,
+            input,
+          );
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
               issue,
@@ -371,27 +382,16 @@ export class IssueService {
           );
           if (
             statusId !== undefined &&
-            nextStatus.type !== IssueStatusType.DUPLICATE &&
-            nextStatus.type !== IssueStatusType.CANCELED
+            nextStatus.type !== IssueStatusType.DUPLICATE
           ) {
-            const duplicate = await this.issueRelationRepository.findOne(
-              {
-                workspace: current.id,
-                issue: issue.id,
-                type: IssueRelationType.DUPLICATE,
-              },
-              { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
-            );
-            if (duplicate) {
-              em.remove(duplicate);
-            }
+            await this.duplicateEffectsService.unlink(current.id, issue.id);
           }
           if (content.fileIds !== undefined) {
             await this.fileMarkdownService.sync(issue, content.fileIds);
           }
           return issue;
         },
-        { clear: true },
+        { clear: true, propagation: TransactionPropagation.REQUIRED },
       ),
     );
   }
@@ -468,7 +468,7 @@ export class IssueService {
     return parent;
   }
 
-  private async findAssignee(
+  async findAssignee(
     workspaceId: string,
     id?: string | null,
   ): Promise<WorkspaceMember | null> {

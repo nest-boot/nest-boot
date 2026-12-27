@@ -40,7 +40,7 @@ test("reorders issues by dragging or using row controls", async ({ page }) => {
     has: page.getByRole("link", { name: /^(First|Second|Third) task$/ }),
   });
   await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
-    "New issue",
+    "Create",
   );
   await expect(rows).toHaveText([/Third task/, /Second task/, /First task/]);
   await expect(
@@ -118,14 +118,14 @@ test("uses a Chinese file picker and consistent task terminology on narrow scree
   await page.setViewportSize({ width: 390, height: 844 });
   const path = `/workspaces/${workspace.slug}`;
   await page.goto(path + "/settings");
-  await expect(page.getByText("故事点设置", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "故事点设置", exact: true }).click();
   await page.getByRole("combobox", { name: "故事点体系" }).click();
   await page.getByRole("option", { name: /斐波那契/ }).click();
   await page.getByRole("switch", { name: "允许 0 点" }).click();
   await expect(
     page.getByRole("switch", { name: "未估算的任务按 1 点计算" }),
   ).toBeChecked();
-  await page.getByRole("button", { name: "保存故事点设置" }).click();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByText("故事点设置已保存")).toBeVisible();
   await page.goto(path + "/issues");
   await page.getByRole("button", { name: "排序", exact: true }).click();
@@ -136,7 +136,7 @@ test("uses a Chinese file picker and consistent task terminology on narrow scree
     page.getByRole("radio", { name: "截止日期", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "新建任务" }).click();
+  await page.getByRole("button", { name: "创建", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "将截止日期设为今天" }),
   ).toBeVisible();
@@ -152,5 +152,11 @@ test("uses a Chinese file picker and consistent task terminology on narrow scree
   await expect(field).toBeHidden();
   await expect(page.getByRole("button", { name: "插入图片" })).toBeVisible();
   await page.getByRole("button", { name: "切换导航" }).click();
+  await expect(page.getByRole("link", { name: "任务标签" })).toHaveCount(0);
+  await page.getByRole("link", { name: "设置", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "放弃更改" })
+    .click();
   await expect(page.getByRole("link", { name: "任务标签" })).toBeVisible();
 });

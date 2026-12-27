@@ -10,13 +10,13 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Engineering workspace");
   const otherWorkspace = await createWorkspaceByApi(page, "Other workspace");
-  await page.goto(`/workspaces/${workspace.slug}/settings`);
+  await page.goto(`/workspaces/${workspace.slug}/settings/estimates`);
   await page.getByRole("combobox", { name: "Estimation scale" }).click();
   await page.getByRole("option", { name: /Fibonacci/ }).click();
-  await page.getByRole("button", { name: "Save estimates" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Save estimates" }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByText("Estimate settings saved")).toBeVisible();
   await page.goto("/workspaces/" + workspace.slug);
   await page.getByRole("link", { name: "Issues", exact: true }).click();
@@ -40,7 +40,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     workspaceSelector: string,
     estimate?: number,
   ) {
-    await page.getByRole("button", { name: "New issue", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("Title", { exact: true }).fill(title);
     if (estimate != null) {
       await page
@@ -56,7 +56,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
           target.url().endsWith("/api/graphql") &&
           target.postDataJSON()?.operationName === "IssueCreate",
       ),
-      page.getByRole("button", { name: "Save", exact: true }).click(),
+      page.getByRole("button", { name: "Create", exact: true }).click(),
     ]);
     expect(request.headers()["x-workspace"]).toBe(workspaceSelector);
     await expect(page.getByText(title, { exact: true })).toBeVisible();
@@ -127,9 +127,9 @@ test("restores issues from the archive and trash", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Issue lifecycle");
   await page.goto(`/workspaces/${workspace.slug}/issues`);
-  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Keep this issue");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
 
   const issue = page.getByRole("row").filter({ hasText: "Keep this issue" });
   const view = page.getByRole("combobox", { name: "Issue view", exact: true });
@@ -370,7 +370,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     .click();
   await page.getByLabel("Sub-issue title", { exact: true }).fill("Child task");
   await page.getByLabel("Ticket code").fill("SUB-1");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("0/1 sub-issues", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Child task" })).toBeVisible();
 
@@ -381,7 +381,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     .getByLabel("Sub-issue title", { exact: true })
     .fill("Second child task");
   await page.getByLabel("Ticket code").fill("SUB-2");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("0/2 sub-issues", { exact: true })).toBeVisible();
 
   const subIssueRows = page.getByRole("listitem").filter({
@@ -434,7 +434,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   await page
     .getByRole("option", { name: "#1 · Parent epic", exact: true })
     .click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText(/Blocked by ·/)).toBeVisible();
 
   await page

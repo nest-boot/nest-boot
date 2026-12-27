@@ -1,6 +1,5 @@
 {
   "action_failed": "无法更改任务。请刷新列表后重试。",
-  "archive": "归档",
   "assignee": "负责人",
   "assignees_load_failed": "无法加载负责人列表。",
   "canceled_at": "取消时间",
@@ -15,27 +14,36 @@
     "default": "未估算的任务按 1 点计算",
     "empty": "未估算",
     "error": "无法读取或保存故事点设置，请重试。",
-    "exponential": "指数 · 1、2、4、8、16",
+    "exponential": "指数",
     "extended": "增加两个更大的档位",
-    "fibonacci": "斐波那契 · 1、2、3、5、8",
+    "fibonacci": "斐波那契",
     "hint": "切换故事点体系时保留原值，下次编辑任务时自动调整到新体系的最近档位。",
-    "linear": "线性 · 1、2、3、4、5",
-    "off": "停用 · 按任务数统计",
+    "linear": "线性",
+    "off": "未启用",
     "points_other": "{{count}} 点",
     "rescale": "当前故事点不在所选体系内，保存时将自动调整到最近的可用档位。",
-    "save": "保存故事点设置",
     "saved": "故事点设置已保存",
     "scale": "故事点体系",
     "settings": "故事点设置",
-    "tshirt": "T 恤尺码 · XS、S、M、L、XL",
-    "zero": "允许 0 点"
+    "tshirt": "T 恤尺码",
+    "zero": "允许 0 点",
+    "description": "估算任务复杂度，规划迭代工作量。",
+    "zero_hint": "将父任务设为 0 点，避免重复计算。",
+    "extended_hint": "需要更高的故事点时，可先考虑把任务拆小。",
+    "default_hint": "关闭后，未估算的任务按 0 点统计。",
+    "count_issues": "按任务数量统计工作量。",
+    "examples": "基础档位为 {{values}}。",
+    "rules": "计分规则",
+    "load_failed": "无法加载故事点设置。",
+    "save_failed": "无法保存故事点设置，请重试。"
   },
   "field": {
     "title": "标题"
   },
   "label_settings": {
     "delete_description": "使用此标签的任务也会移除该标签。",
-    "title": "任务标签"
+    "title": "任务标签",
+    "hint": "用标签给任务分类，方便筛选和查找。"
   },
   "list": {
     "active": "未归档",
@@ -74,7 +82,8 @@
     "select": "请选择任务",
     "target": "目标任务",
     "title": "关联关系",
-    "type": "关联类型"
+    "type": "关联类型",
+    "undo_duplicate": "解除重复会将重复任务移回待规划，并还原转移的附件。"
   },
   "save_failed": "保存任务失败。请检查填写的信息后重试。",
   "started_at": "开始时间",
@@ -95,10 +104,10 @@
     "move_down": "下移",
     "move_up": "上移",
     "name": "状态名称",
-    "new_status": "新建状态",
     "read_denied": "你没有权限查看任务状态。",
     "save_failed": "无法保存任务状态，请检查名称或刷新后重试。",
-    "title": "任务状态"
+    "title": "任务状态",
+    "hint": "设置任务从待规划到完成的各个状态。"
   },
   "sub_issue": {
     "add": "添加子任务",
@@ -109,16 +118,40 @@
     "save_failed": "无法修改子任务，请刷新后重试。",
     "title": "子任务"
   },
+  "suggestion": {
+    "applied": "本次已自动应用",
+    "apply": "采纳",
+    "assignee": "分配给 {{name}}",
+    "auto_hint": "生成建议时将自动应用以下更改：{{types}}。",
+    "confirm": "将 #{{source}} 标记为 #{{target}} 的重复任务？",
+    "confirm_dismiss": "确认忽略",
+    "dismiss": "忽略",
+    "duplicate_applied": "已自动将 #{{source}} 标记为 #{{target}} 的重复任务",
+    "duplicate_hint": "如果自动标记为重复任务，附件会移到原任务，本轮其他建议将跳过。",
+    "empty": "本次分析没有发现可用的建议。",
+    "failed": "操作失败，请查看最新建议后重试。",
+    "feedback": "忽略原因（选填）",
+    "generate": "生成建议",
+    "generate_apply": "生成并应用",
+    "hint": "按需分析任务，逐条确认建议。",
+    "label": "添加标签 {{name}}",
+    "project": "加入项目 {{name}}",
+    "regenerate": "重新分析",
+    "related": "关联任务",
+    "review": "对比任务",
+    "score": "推荐评分 {{score}}/100",
+    "similar": "可能重复",
+    "title": "分诊建议"
+  },
   "title": "任务",
   "trash": {
     "confirm_title": "将 {{identifier}} 移入回收站？",
-    "description": "此任务和所有子任务将移入回收站，30 天内可以恢复。",
-    "restore": "恢复"
+    "description": "此任务和所有子任务将移入回收站，30 天内可以恢复。"
   },
   "triage": {
     "accept": "接受",
     "decline": "拒绝",
-    "description": "审核新收到的任务，再将其移至“待规划”。",
+    "description": "审核新收到的任务，再将其移至“待规划”。打开任务可生成和审核分诊建议。",
     "duplicate": "标记为重复",
     "empty": "暂无待分诊的任务。",
     "enable": "启用分诊",
@@ -133,5 +166,29 @@
     "unsnooze": "恢复分诊",
     "until": "稍后处理至（本地时间）"
   },
-  "unassigned": "未分配"
+  "triage_intelligence": {
+    "auto_apply": "自动应用",
+    "disabled": "关闭",
+    "duplicates": "重复任务",
+    "failed": "无法保存智能分诊设置，请重试。",
+    "labels": "标签",
+    "project": "项目",
+    "related": "关联任务",
+    "saved": "智能分诊设置已保存",
+    "suggest": "仅建议",
+    "title": "智能分诊",
+    "hint": "设置建议的确认与自动应用方式。",
+    "active_zero": "已关闭",
+    "active_other": "已启用 {{count}} 项",
+    "details": {
+      "assignee": "只为尚未指派的任务选择负责人。",
+      "project": "仅在任务尚未归属项目时填写。",
+      "labels": "添加匹配的标签，保留已有标签。",
+      "related": "关联相关任务，保留已有关系。",
+      "duplicates": "以最匹配的任务为原任务。"
+    }
+  },
+  "unassigned": "未分配",
+  "created": "已创建任务",
+  "view_issue": "查看任务"
 }

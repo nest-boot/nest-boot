@@ -88,7 +88,7 @@ test("administrator users restore create searches and navigate filtered details 
   await page
     .getByLabel("Temporary password", { exact: true })
     .fill(testPassword);
-  await page.getByRole("button", { name: "Create user", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByRole("row").nth(1)).toContainText(b.name);
   expect(readSearch(page)).toEqual(original);
   await page
@@ -309,13 +309,16 @@ test("workspace overview and settings use browser history to restore list search
       neighborQueries++;
   });
   await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "General", exact: true }).click();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(b.name);
   await expect(page.locator('[data-slot="page-pagination"]')).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(b.name);
   await expect(
     page.getByRole("navigation", { name: "Breadcrumbs" }),
-  ).toHaveCount(0);
+  ).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${b.slug}/settings$`));
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${b.slug}$`));
   await page.goBack();

@@ -5,7 +5,6 @@
     "active": "正常",
     "banned": "已封禁",
     "create": {
-      "action": "创建用户",
       "description": "创建一个邮箱密码用户账号。",
       "failed": "无法创建用户",
       "password": "临时密码",

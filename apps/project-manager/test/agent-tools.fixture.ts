@@ -3,12 +3,12 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 
 import { agentChatBody } from './agent-chat.fixture.js';
+import type { ScriptCall } from './agent-model.fixture.js';
 import {
   expectNoGraphQLErrors,
   type PostgresE2eContext,
   toCookieHeader,
 } from './postgres-server.fixture.js';
-import type { ScriptCall } from './workspace-agent-model.fixture.js';
 import { createWorkspaceAuthHelpers } from './workspace-auth.fixture.js';
 
 /**
@@ -109,7 +109,7 @@ export async function setupAgentTools(ctx: PostgresE2eContext) {
       .set('x-workspace', workspace.id)
       .send(agentChatBody(JSON.stringify({ scriptId, calls })))
       .expect(200);
-    const run = ctx.workspaceAgentModel.runs.get(scriptId);
+    const run = ctx.agentModel.runs.get(scriptId);
     expect(run?.outputs).toHaveLength(calls.length);
     return {
       available: run?.available,

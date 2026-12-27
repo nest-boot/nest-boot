@@ -3,14 +3,17 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
 import { Card, CardContent } from "@/components/ui/card.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
-import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
-import { Empty } from "@/components/thread-ui/empty/index.js";
+import {
+  ListEmpty,
+  ListReadError,
+  QueryLoading,
+} from "@/components/query-feedback.js";
 import { Select } from "@/components/thread-ui/select/index.js";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
 import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
-import { getListSearch } from "@/lib/graphql-connection.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 
 import { Link } from "@/components/link";
@@ -239,7 +242,10 @@ function WorkspaceProjects() {
       title={t("title")}
       primaryAction={
         view === "active" && ability.can("create", "Project") && !creating
-          ? { label: t("new"), onAction: () => setCreating(true) }
+          ? {
+              label: t("common:action.create"),
+              onAction: () => setCreating(true),
+            }
           : undefined
       }
     >
@@ -250,6 +256,7 @@ function WorkspaceProjects() {
               onCancel={() => setCreating(false)}
               onSaved={(projectId) =>
                 navigate({
+                  ignoreBlocker: true,
                   to: "/workspaces/$workspaceSlug/projects/$projectId",
                   params: { workspaceSlug: workspace.slug, projectId },
                 })
@@ -310,7 +317,8 @@ function WorkspaceProjects() {
                 {!loading && projects && (
                   <>
                     {projects.edges.length === 0 ? (
-                      <Empty
+                      <ListEmpty
+                        filtered={hasListFilters(search)}
                         title={
                           trashOpen
                             ? t("trash.empty")
@@ -350,7 +358,7 @@ function WorkspaceProjects() {
                                       )
                                     }
                                   >
-                                    {t("archive")}
+                                    {t("common:action.archive")}
                                   </Button>
                                 )}
                                 {((trashOpen && canDelete) ||
@@ -366,7 +374,7 @@ function WorkspaceProjects() {
                                       )
                                     }
                                   >
-                                    {t("trash.restore")}
+                                    {t("common:action.restore")}
                                   </Button>
                                 )}
                                 {!trashOpen && canDelete && (

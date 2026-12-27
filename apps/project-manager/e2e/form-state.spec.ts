@@ -129,7 +129,7 @@ test("submits administrator forms with Enter and preserves drafts in other cards
       });
     return route.continue();
   });
-  await page.getByRole("button", { name: "Create user", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     createPage.getByText("Name is required", { exact: true }),
   ).toBeVisible();
@@ -153,7 +153,7 @@ test("submits administrator forms with Enter and preserves drafts in other cards
         .postData()
         ?.includes("userCreateFromCreateUserRoute") === true,
   );
-  await page.getByRole("button", { name: "Create user", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const result = await (await created).json();
   expect(result.errors).toBeUndefined();
   const id = result.data.userCreate.id;

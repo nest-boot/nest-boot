@@ -96,6 +96,12 @@ function WorkspaceMembersComponent() {
     search,
   });
   const navigate = useNavigate();
+  function detail(id: string) {
+    return {
+      to: "/workspaces/$workspaceSlug/members/$memberId" as const,
+      params: { workspaceSlug, memberId: id },
+    };
+  }
   const location = useLocation();
 
   const ability = useAbility();
@@ -304,6 +310,7 @@ function WorkspaceMembersComponent() {
 
                 {error && <ListReadError error={error} retry={refetch} />}
                 <DataTable
+                  data={members}
                   empty={error ? false : loading ? <QueryLoading /> : undefined}
                   locale={i18n.resolvedLanguage}
                   columns={membersColumnHelper.columns([
@@ -321,9 +328,17 @@ function WorkspaceMembersComponent() {
                                 "pointer-events-none opacity-50",
                             )}
                           >
-                            <span className="font-medium">
-                              {member.name ?? member.id}
-                            </span>
+                            {canEditWorkspaceMember(member) ? (
+                              <Link
+                                {...detail(row.original.id)}
+                                className="font-medium hover:underline"
+                                onClick={(event) => event.stopPropagation()}
+                              >
+                                {member.name ?? member.id}
+                              </Link>
+                            ) : (
+                              (member.name ?? member.id)
+                            )}
                             {member.type === WorkspaceMemberType.USER && (
                               <span className="text-muted-foreground text-xs">
                                 {truncateEmail(member.email ?? "") ?? "-"}
@@ -386,16 +401,9 @@ function WorkspaceMembersComponent() {
                     }),
                   ])}
                   onRowClick={(row) => {
-                    if (!canEditWorkspaceMember(row.original)) return;
-                    navigate({
-                      to: "/workspaces/$workspaceSlug/members/$memberId",
-                      params: {
-                        workspaceSlug,
-                        memberId: row.original.id,
-                      },
-                    });
+                    if (canEditWorkspaceMember(row.original))
+                      void navigate(detail(row.original.id));
                   }}
-                  data={members}
                   pagination={{
                     hasPreviousPage: pageInfo?.hasPreviousPage,
                     hasNextPage: pageInfo?.hasNextPage,

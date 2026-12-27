@@ -4,18 +4,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
+import { InlineEditor } from "@/components/form/inline-editor.js";
 import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import { useIsMobile } from "@/hooks/use-mobile.js";
 import {
   DataTable,
   createDataTableColumnHelper,
 } from "@/components/thread-ui/data-table/index.js";
-import { ListReadError, QueryReadError } from "@/components/query-feedback.js";
-import { Empty } from "@/components/thread-ui/empty/index.js";
+import {
+  ListEmpty,
+  ListReadError,
+  QueryReadError,
+} from "@/components/query-feedback.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
-import { getListSearch } from "@/lib/graphql-connection.js";
 
 import { Link } from "@/components/link";
 import { Button } from "@/components/thread-ui/button";
@@ -268,7 +272,7 @@ function WorkspaceTriage() {
       primaryAction={
         ability.can("create", "Issue") && !creating
           ? {
-              label: t("new"),
+              label: t("common:action.create"),
               icon: <Plus />,
               onAction: () => setCreating(true),
             }
@@ -278,7 +282,8 @@ function WorkspaceTriage() {
       <PageLayout>
         <PageLayoutSection>
           {creating && (
-            <form
+            <InlineEditor
+              pending={pending}
               className="max-w-2xl"
               onSubmit={(event) =>
                 void submit(event, async (values) => {
@@ -323,7 +328,7 @@ function WorkspaceTriage() {
                   </div>
                 </CardFooter>
               </Card>
-            </form>
+            </InlineEditor>
           )}
           <Card size="sm">
             <CardContent>
@@ -373,7 +378,8 @@ function WorkspaceTriage() {
                 ) : !data ? (
                   <p role="status">{t("common:query.loading")}</p>
                 ) : edges.length === 0 ? (
-                  <Empty
+                  <ListEmpty
+                    filtered={hasListFilters(search)}
                     icon={<Inbox />}
                     title={
                       view === "READY"

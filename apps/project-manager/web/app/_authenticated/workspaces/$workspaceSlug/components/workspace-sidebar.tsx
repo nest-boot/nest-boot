@@ -1,7 +1,6 @@
 import {
   CircleDashed,
   FileText,
-  Flag,
   FolderKanban,
   Inbox,
   KeyRound,
@@ -10,9 +9,7 @@ import {
   MessageSquare,
   Settings,
   Sparkles,
-  Tags,
   User,
-  Workflow,
 } from "lucide-react";
 
 import { linkOptions, useParams } from "@tanstack/react-router";
@@ -110,54 +107,6 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
                 icon: Inbox,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/triage",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
-        ...(ability.can("read", "IssueLabel")
-          ? [
-              {
-                title: t("issue:label_settings.title"),
-                icon: Tags,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/issue-labels",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
-        ...(ability.can("read", "IssueStatus")
-          ? [
-              {
-                title: t("issue:status_settings.title"),
-                icon: Workflow,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/issue-statuses",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
-        ...(ability.can("read", "ProjectStatus")
-          ? [
-              {
-                title: t("project:status_settings.title"),
-                icon: Flag,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/project-statuses",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
-        ...(ability.can("read", "ProjectLabel")
-          ? [
-              {
-                title: t("project:label_settings.title"),
-                icon: Tags,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/project-labels",
                   params: { workspaceSlug },
                 }),
               },

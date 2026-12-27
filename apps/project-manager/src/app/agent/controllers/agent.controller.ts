@@ -3,14 +3,14 @@ import { pipeUIMessageStreamToResponse } from 'ai';
 import type { Response } from 'express';
 import { v7 as uuidv7 } from 'uuid';
 
-import { WorkspaceAgent } from '../agents/workspace.agent.js';
+import { MainAgent } from '../agents/main.agent.js';
 import { AgentChatDto } from '../dtos/agent-chat.dto.js';
 import { AgentConversationService } from '../services/agent-conversation.service.js';
 
 @Controller('agent')
 export class AgentController {
   constructor(
-    private readonly workspaceAgent: WorkspaceAgent,
+    private readonly mainAgent: MainAgent,
     private readonly agentConversationService: AgentConversationService,
   ) {}
 
@@ -32,7 +32,7 @@ export class AgentController {
     };
     response.once('close', onClose);
     try {
-      const stream = await this.workspaceAgent.streamChat(
+      const stream = await this.mainAgent.streamChat(
         { ...message, id: uuidv7() },
         memory,
         AbortSignal.any([disconnect.signal, AbortSignal.timeout(60_000)]),

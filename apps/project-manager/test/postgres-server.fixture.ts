@@ -14,6 +14,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import request from 'supertest';
 
+import { startAgentModel } from './agent-model.fixture.js';
 import { createFileStorage } from './file-storage.fixture.js';
 import {
   adminOrm,
@@ -27,7 +28,6 @@ import {
   stopServer,
   waitForServer,
 } from './server-runtime.fixture.js';
-import { startWorkspaceAgentModel } from './workspace-agent-model.fixture.js';
 
 const mailpitUrl =
   process.env.SERVER_E2E_MAILPIT_URL ?? 'http://127.0.0.1:38025';
@@ -65,8 +65,8 @@ const sharedState = {
   baseUrl: '',
   storageBaseUrl: '',
   serverOutput: '',
-  workspaceAgentModel: undefined as unknown as Awaited<
-    ReturnType<typeof startWorkspaceAgentModel>
+  agentModel: undefined as unknown as Awaited<
+    ReturnType<typeof startAgentModel>
   >,
 };
 let sharedFileStorage: ReturnType<typeof createFileStorage> | undefined;
@@ -116,8 +116,8 @@ function ensureSharedRuntime(): Promise<void> {
       process.env.PORT = String(port);
       sharedState.baseUrl = `http://127.0.0.1:${port}`;
       process.env.AUTH_URL = sharedState.baseUrl;
-      sharedState.workspaceAgentModel = await startWorkspaceAgentModel();
-      sharedState.workspaceAgentModel.server.unref();
+      sharedState.agentModel = await startAgentModel();
+      sharedState.agentModel.server.unref();
 
       const fileStorage = createFileStorage(sharedBlockedFileDeletes);
       sharedFileStorage = fileStorage;
@@ -146,7 +146,7 @@ function ensureSharedRuntime(): Promise<void> {
           env: {
             ...createServerEnv(),
             AGENT_MODEL: 'anthropic/claude-sonnet-4-6',
-            ANTHROPIC_BASE_URL: sharedState.workspaceAgentModel.url,
+            ANTHROPIC_BASE_URL: sharedState.agentModel.url,
             ANTHROPIC_API_KEY: 'local-test',
           },
         },
@@ -172,7 +172,7 @@ function ensureSharedRuntime(): Promise<void> {
         await stopServer(sharedServerProcess);
         sharedServerProcess = undefined;
       }
-      sharedState.workspaceAgentModel?.server.close();
+      sharedState.agentModel?.server.close();
       await sharedFileStorage?.close();
       sharedFileStorage = undefined;
       if (sharedState.migrationOrm) {
@@ -202,7 +202,7 @@ function shutdownSharedRuntime(): Promise<void> {
       await stopServer(sharedServerProcess);
       sharedServerProcess = undefined;
     }
-    sharedState.workspaceAgentModel?.server.close();
+    sharedState.agentModel?.server.close();
     await sharedFileStorage?.close();
     sharedFileStorage = undefined;
     if (sharedState.migrationOrm) {

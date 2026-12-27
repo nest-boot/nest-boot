@@ -315,11 +315,11 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 ## 智能体与 AI SDK v7 流式对话接口
 
-在 `src/app/<domain>/agents/<stem>.agent.ts` 中定义继承自 `BaseAgent(definition)` 的智能体：将静态身份元数据（`id?`、`name`、`description?`）传给 `BaseAgent(...)`，将依赖注入相关的运行时配置传给 `super(config)`。未显式指定 `definition.id` 时，`BaseAgent` 会去掉末尾的 `Agent` 后缀并转为 `kebab-case` 作为 Mastra `id`（例如 `WorkspaceAgent` 对应 `"workspace"`）。`config.tools`、`config.agents` 与 `config.workflows` 接受实例数组或返回数组的同步、异步函数。Nest Boot 按 `id` 建立索引，同一数组中出现重复 ID 时会报错。
+在 `src/app/<domain>/agents/<stem>.agent.ts` 中定义继承自 `BaseAgent(definition)` 的智能体：将静态身份元数据（`id?`、`name`、`description?`）传给 `BaseAgent(...)`，将依赖注入相关的运行时配置传给 `super(config)`。未显式指定 `definition.id` 时，`BaseAgent` 会去掉末尾的 `Agent` 后缀并转为 `kebab-case` 作为 Mastra `id`（例如 `MainAgent` 对应 `"main"`）。`config.tools`、`config.agents` 与 `config.workflows` 接受实例数组或返回数组的同步、异步函数。Nest Boot 按 `id` 建立索引，同一数组中出现重复 ID 时会报错。
 
 每个工具在所属领域模块注册一次。跨模块使用时，导出该工具，在 Agent 所在模块导入它的所属模块，并将注入的实例传给 `tools: [createIssueTool]`。如果要根据运行时上下文选择工具，可用函数返回所选工具，例如 `tools: () => [createIssueTool]`。两种写法都会按当前请求执行相同的 `@MastraAuthorize` 检查。
 
-```ts title="src/app/assistant/agents/workspace.agent.ts"
+```ts title="src/app/assistant/agents/main.agent.ts"
 import { ConfigService } from "@nest-boot/config";
 import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
@@ -329,7 +329,7 @@ import { CreateIssueTool } from "@/app/issue/tools/create-issue.tool.js";
 import { IssueTriageWorkflow } from "../workflows/issue-triage.workflow.js";
 
 @Injectable()
-export class WorkspaceAgent extends BaseAgent({
+export class MainAgent extends BaseAgent({
   name: "Workspace Assistant",
 }) {
   constructor(
@@ -347,6 +347,35 @@ export class WorkspaceAgent extends BaseAgent({
   }
 }
 ```
+
+### 智能体的结构化输出
+
+当应用根据智能体生成的字段返回 API 数据、做业务决策或写入数据库时，**必须使用 Mastra 原生的 [`structuredOutput`](https://mastra.ai/docs/agents/structured-output)**。将领域的 Zod Schema 直接传给 `generate`，从 `result.object` 读取带类型的结果。工具的 `outputSchema` 只校验该工具的返回值，智能体的最终输出需要单独指定 Schema。
+
+项目管理示例用同一个只读智能体回答聊天问题和生成任务建议。仅在生成建议的调用中指定 Schema，聊天仍然可以返回自然语言。提示词只描述审核任务和输入。
+
+```ts
+import { issueSuggestionsSchema } from "@/app/issue/schemas/issue-suggestion.schema.js";
+
+import type { TriageAgent } from "../agents/triage.agent.js";
+
+export async function generateSuggestions(
+  agent: TriageAgent,
+  prompt: string,
+  abortSignal: AbortSignal,
+) {
+  const result = await agent.generate(prompt, {
+    structuredOutput: {
+      schema: issueSuggestionsSchema,
+      errorStrategy: "strict",
+    },
+    abortSignal,
+  });
+  return result.object.suggestions;
+}
+```
+
+Mastra 负责校验生成的对象。不要把 JSON Schema 拼进提示词、手动解析 `result.text` 或再次对同一结果执行 Zod 校验。严格模式下，生成失败必须保留已有建议。成功返回空列表时，才可以清空本次审核范围内的建议。发布前，领域服务仍需检查工作区、权限、目标记录以及生成期间任务是否被修改。
 
 ### 在 NestJS 控制器中输出 AI SDK v7 UI 消息流
 
@@ -368,14 +397,14 @@ import {
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { Response } from "express";
 
-import { WorkspaceAgent } from "../agents/workspace.agent.js";
+import { MainAgent } from "../agents/main.agent.js";
 
 @UseGuards(AuthGuard)
 @Controller("assistant/chat")
 export class AssistantChatController {
   constructor(
     private readonly mastra: Mastra,
-    private readonly workspaceAgent: WorkspaceAgent,
+    private readonly mainAgent: MainAgent,
   ) {}
 
   @Post()
@@ -415,7 +444,7 @@ export class AssistantChatController {
       execute: async ({ writer }) => {
         const agentStream = await handleChatStream({
           mastra: this.mastra,
-          agentId: this.workspaceAgent.id,
+          agentId: this.mainAgent.id,
           version: "v7",
           params: {
             messages: [body.message],

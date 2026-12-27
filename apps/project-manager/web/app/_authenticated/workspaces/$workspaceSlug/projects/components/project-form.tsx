@@ -1,6 +1,7 @@
 import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineEditor } from "@/components/form/inline-editor.js";
 import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 
 import { Button } from "@/components/thread-ui/button";
@@ -81,7 +82,10 @@ export function ProjectForm({
   const { pending, failed, submit } = useFormRequest();
 
   return (
-    <form
+    <InlineEditor
+      pending={pending}
+      deferredDefaults={{ statusId: project?.status.id ?? "default" }}
+      dirty={Object.values(people).some((value) => value !== undefined)}
       className="max-w-xl"
       onSubmit={(event) =>
         void submit(event, async (data) => {
@@ -230,7 +234,7 @@ export function ProjectForm({
         <CardFooter>
           <div className="flex gap-2">
             <Button type="submit" loading={pending} disabled={!fields.ready}>
-              {project ? t("common:action.save") : t("create")}
+              {t(project ? "common:action.save" : "common:action.create")}
             </Button>
             <Button
               type="button"
@@ -243,6 +247,6 @@ export function ProjectForm({
           </div>
         </CardFooter>
       </Card>
-    </form>
+    </InlineEditor>
   );
 }

@@ -7,7 +7,7 @@ import { AssignedLabels } from "../../../components/assigned-labels";
 import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
 
-const assignedLabelsQuery = graphql(`
+export const assignedLabelsQuery = graphql(`
   query AssignedIssueLabels($issueId: ID!) {
     issue(id: $issueId) {
       id
@@ -53,9 +53,11 @@ const issueLabelsAssignMutation = graphql(`
 export function IssueLabels({
   issueId,
   editable,
+  onChanged,
 }: {
   issueId: string;
   editable: boolean;
+  onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation("issue");
   const { slug } = useSelectedWorkspaceContext();
@@ -78,7 +80,7 @@ export function IssueLabels({
       error={error}
       saveLabels={async (input) => {
         await issueLabelsAssign({ variables: { id: issueId, input } });
-        await refreshAfterMutation(refetch);
+        await refreshAfterMutation(() => Promise.all([refetch(), onChanged()]));
       }}
     />
   );

@@ -251,6 +251,7 @@ function Sidebar({
 }
 
 function SidebarTrigger({
+  children = <PanelLeftIcon />,
   className,
   onClick,
   ...props
@@ -273,7 +274,7 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <PanelLeftIcon />
+      {children}
       <span className="sr-only">{t("layout.toggleNavigation")}</span>
     </Button>
   );

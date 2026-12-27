@@ -315,11 +315,11 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 ## Agents & AI SDK v7 Streaming Chat
 
-Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`WorkspaceAgent` becomes `"workspace"`). `config.tools`, `config.agents` and `config.workflows` accept instance arrays or callbacks returning arrays, synchronously or asynchronously. Nest Boot indexes each array by ID and rejects duplicates.
+Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`MainAgent` becomes `"main"`). `config.tools`, `config.agents` and `config.workflows` accept instance arrays or callbacks returning arrays, synchronously or asynchronously. Nest Boot indexes each array by ID and rejects duplicates.
 
 Register each tool once in its domain module. To use it in an agent in another module, export the tool and import its owning module there. Pass the injected instance in `tools: [createIssueTool]`. When selection depends on runtime context, use a factory that returns the selected tools, such as `tools: () => [createIssueTool]`. Both forms apply the same per-request `@MastraAuthorize` checks.
 
-```ts title="src/app/assistant/agents/workspace.agent.ts"
+```ts title="src/app/assistant/agents/main.agent.ts"
 import { ConfigService } from "@nest-boot/config";
 import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
@@ -329,7 +329,7 @@ import { CreateIssueTool } from "@/app/issue/tools/create-issue.tool.js";
 import { IssueTriageWorkflow } from "../workflows/issue-triage.workflow.js";
 
 @Injectable()
-export class WorkspaceAgent extends BaseAgent({
+export class MainAgent extends BaseAgent({
   name: "Workspace Assistant",
 }) {
   constructor(
@@ -347,6 +347,35 @@ export class WorkspaceAgent extends BaseAgent({
   }
 }
 ```
+
+### Structured agent results
+
+When an application uses generated fields for an API response, a decision or a database write, **use Mastra [`structuredOutput`](https://mastra.ai/docs/agents/structured-output)**. Pass the domain Zod schema directly to `generate` and read the typed result from `result.object`. A tool's `outputSchema` validates that tool's return value. The agent's final response needs its own schema.
+
+In Project Manager, the same read-only agent answers chat questions and generates issue suggestions. Configure the schema on the suggestion call so chat can still return prose. The prompt describes the review task and its inputs.
+
+```ts
+import { issueSuggestionsSchema } from "@/app/issue/schemas/issue-suggestion.schema.js";
+
+import type { TriageAgent } from "../agents/triage.agent.js";
+
+export async function generateSuggestions(
+  agent: TriageAgent,
+  prompt: string,
+  abortSignal: AbortSignal,
+) {
+  const result = await agent.generate(prompt, {
+    structuredOutput: {
+      schema: issueSuggestionsSchema,
+      errorStrategy: "strict",
+    },
+    abortSignal,
+  });
+  return result.object.suggestions;
+}
+```
+
+Mastra validates the generated object. Keep JSON Schema out of the prompt and omit manual JSON parsing and repeated Zod validation. With strict error handling, a failed review must leave existing suggestions intact. A successful empty list can clear the reviewed set. Before publishing, the domain service checks the workspace, permissions, target records and whether the issue changed during generation.
 
 ### Streaming UI Messages from a NestJS Controller
 
@@ -368,14 +397,14 @@ import {
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { Response } from "express";
 
-import { WorkspaceAgent } from "../agents/workspace.agent.js";
+import { MainAgent } from "../agents/main.agent.js";
 
 @UseGuards(AuthGuard)
 @Controller("assistant/chat")
 export class AssistantChatController {
   constructor(
     private readonly mastra: Mastra,
-    private readonly workspaceAgent: WorkspaceAgent,
+    private readonly mainAgent: MainAgent,
   ) {}
 
   @Post()
@@ -415,7 +444,7 @@ export class AssistantChatController {
       execute: async ({ writer }) => {
         const agentStream = await handleChatStream({
           mastra: this.mastra,
-          agentId: this.workspaceAgent.id,
+          agentId: this.mainAgent.id,
           version: "v7",
           params: {
             messages: [body.message],

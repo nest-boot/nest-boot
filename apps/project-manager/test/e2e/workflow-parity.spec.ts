@@ -262,11 +262,14 @@ describe('Workspace workflows', () => {
       canceledAt: null,
       changedFields: expect.arrayContaining(['status', 'canceledAt']),
     });
-    const again: { id: string } = await link(a, b, 'DUPLICATE');
+    await link(a, b, 'DUPLICATE');
     await run(
       `mutation { issueUpdate(id:"${a}",input:{statusId:"${status('CANCELED')}"}){id} }`,
     );
-    await run(`mutation {issueRelationDelete(id:"${again.id}")}`);
+    const afterCancel = await run(
+      `{issue(id:"${a}"){relations(first:5){edges{node{type}}}}}`,
+    );
+    expect(afterCancel.issue.relations.edges).toEqual([]);
     expect((await read(a)).status.type).toBe('CANCELED');
   });
 });

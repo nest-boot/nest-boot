@@ -1912,6 +1912,41 @@ type Issue implements HasCustomFields {
   """
   subIssuePosition: String
 
+  """Suggestions visible to the reviewer, active by default."""
+  suggestions(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issue suggestions using MongoDB query syntax."""
+    filter: IssueSuggestionFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issue suggestions."""
+    orderBy: IssueSuggestionOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `score`
+    """
+    query: String
+
+    """Review status to list."""
+    status: IssueSuggestionStatus! = ACTIVE
+  ): IssueSuggestionConnection!
+
   """The issue title shown in lists and headers."""
   title: String!
 
@@ -3018,6 +3053,214 @@ input IssueStatusUpdateInput {
   name: String
 }
 
+"""A single proposed change to a workspace issue."""
+type IssueSuggestion {
+  """Whether the workspace applied this change during generation."""
+  autoApplied: Boolean!
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
+  createdBy: WorkspaceMember
+
+  """Optional feedback from the reviewer who dismissed this suggestion."""
+  dismissalReason: String
+
+  """The resource's unique identifier, stable across updates and renames."""
+  id: ID!
+
+  """The issue under review."""
+  issue: Issue!
+
+  """
+  When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
+  """
+  lastModifiedAt: DateTime
+
+  """
+  The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.
+  """
+  lastModifiedBy: WorkspaceMember
+
+  """Evidence visible to the current reviewer."""
+  reasons: [IssueSuggestionReason!]!
+
+  """
+  The member who accepted or dismissed the suggestion manually, if visible. Null for automatic changes.
+  """
+  reviewedBy: WorkspaceMember
+
+  """Recommendation strength from 0 to 100. Higher scores appear first."""
+  score: Int!
+
+  """The shared review status."""
+  status: IssueSuggestionStatus!
+
+  """When this suggestion entered the current status."""
+  statusChangedAt: DateTime!
+
+  """Proposed assignee."""
+  suggestedAssignee: WorkspaceMember
+
+  """Suggested related issue or original issue."""
+  suggestedIssue: Issue
+
+  """One label to add."""
+  suggestedLabel: IssueLabel
+
+  """Proposed project."""
+  suggestedProject: Project
+
+  """The change proposed for the issue."""
+  type: IssueSuggestionType!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""A paginated connection of issue suggestions and pagination metadata."""
+type IssueSuggestionConnection {
+  """Types that will be applied automatically when generating suggestions."""
+  autoApplyTypes: [IssueSuggestionType!]!
+
+  """A list of edges."""
+  edges: [IssueSuggestionEdge!]!
+
+  """Suggestion types available to this reviewer."""
+  enabledTypes: [IssueSuggestionType!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one IssueSuggestion and a cursor during pagination.
+"""
+type IssueSuggestionEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueSuggestionEdge."""
+  node: IssueSuggestion!
+}
+
+"""
+A filter for IssueSuggestion that accepts MongoDB query syntax.
+Supported fields: score
+"""
+scalar IssueSuggestionFilter
+
+"""How a workspace handles one kind of triage suggestion."""
+enum IssueSuggestionMode {
+  """Apply eligible changes during review."""
+  AUTO_APPLY
+
+  """Skip this type during review."""
+  DISABLED
+
+  """Wait for a reviewer to accept or dismiss."""
+  SUGGEST
+}
+
+"""Ordering options for issue suggestion connections."""
+input IssueSuggestionOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issue suggestions by."""
+  field: IssueSuggestionOrderField!
+}
+
+"""Properties by which issue suggestion connections can be ordered."""
+enum IssueSuggestionOrderField {
+  """Order issue suggestions by unique identifier."""
+  ID
+
+  """Order issue suggestions by `score`."""
+  SCORE
+}
+
+"""Evidence supporting one proposed change."""
+type IssueSuggestionReason {
+  """Resources supporting this explanation."""
+  references: [IssueSuggestionReasonReference!]!
+
+  """Explanation of the recommendation."""
+  text: String!
+}
+
+"""A readable resource cited as evidence."""
+type IssueSuggestionReasonReference {
+  """ID of the cited resource."""
+  id: ID!
+
+  """Current display label."""
+  label: String
+
+  """Current issue title, when applicable."""
+  title: String
+
+  """Kind of cited resource."""
+  type: IssueSuggestionReferenceType!
+}
+
+"""Issue suggestion reference type."""
+enum IssueSuggestionReferenceType {
+  """An issue cited as evidence."""
+  ISSUE
+
+  """A project cited as evidence."""
+  PROJECT
+
+  """A member cited as evidence."""
+  WORKSPACE_MEMBER
+}
+
+"""Issue suggestion status."""
+enum IssueSuggestionStatus {
+  """Applied to the issue."""
+  ACCEPTED
+
+  """Awaiting review."""
+  ACTIVE
+
+  """Dismissed by a reviewer."""
+  DISMISSED
+
+  """Superseded or no longer applicable."""
+  STALE
+}
+
+"""Issue suggestion type."""
+enum IssueSuggestionType {
+  """Assign a workspace member."""
+  ASSIGNEE
+
+  """Add an issue label."""
+  LABEL
+
+  """Add the issue to a project."""
+  PROJECT
+
+  """Link a related issue."""
+  RELATED_ISSUE
+
+  """Mark the reviewed issue as a duplicate of the suggested original."""
+  SIMILAR_ISSUE
+}
+
+"""Result of one intelligent triage review."""
+type IssueSuggestionsGeneratePayload {
+  """Changes automatically applied by this review, in score order."""
+  autoApplied: [IssueSuggestion!]!
+
+  """The issue after the review."""
+  issue: Issue!
+}
+
 """A decision on an active issue in the workspace triage inbox."""
 enum IssueTriageAction {
   """Move to the first active Backlog status."""
@@ -3522,6 +3765,31 @@ type Mutation {
     """The partial fields to update on the issue status."""
     input: IssueStatusUpdateInput!
   ): IssueStatus!
+
+  """
+  Apply one active suggestion. For similarity, mark the reviewed issue as a duplicate and move attachments to the original.
+  """
+  issueSuggestionAccept(
+    """ID of the suggestion to apply."""
+    id: ID!
+  ): IssueSuggestion!
+
+  """Dismiss a suggestion for all reviewers without changing the issue."""
+  issueSuggestionDismiss(
+    """Optional feedback for this suggestion."""
+    dismissalReason: String
+
+    """ID of the suggestion to dismiss."""
+    id: ID!
+  ): IssueSuggestion!
+
+  """
+  Review an issue and apply changes according to workspace triage intelligence settings.
+  """
+  issueSuggestionsGenerate(
+    """Issue to review."""
+    issueId: ID!
+  ): IssueSuggestionsGeneratePayload!
 
   """
   Review an active issue in the workspace triage inbox. Fails if the issue has already left triage.
@@ -4094,7 +4362,7 @@ type Mutation {
   ): WorkspaceMemberUpdatePayload
 
   """
-  Changing the cadence adjusts the schedule. Disabling closes the current cycle and removes future cycles. Requires cycle:write.
+  Update planning and triage settings. Changing the cadence adjusts the schedule. Disabling closes the current cycle and removes future cycles. Requires cycle:write.
   """
   workspaceSettingsUpdate(
     """Settings to change in the current workspace."""
@@ -7884,7 +8152,9 @@ type Workspace {
     query: String
   ): ProjectStatusConnection!
 
-  """Planning settings of the authenticated workspace. Requires cycle:read."""
+  """
+  Planning and triage settings of the authenticated workspace. Requires cycle:read.
+  """
   settings: WorkspaceSettings!
 
   """Unique URL-safe slug identifying the workspace in URLs and headers."""
@@ -8911,7 +9181,7 @@ type WorkspaceRoleOption {
   role: WorkspaceRole!
 }
 
-"""Planning settings for a workspace."""
+"""Planning and triage settings for a workspace."""
 type WorkspaceSettings {
   """Weeks between cycles, from 0 to 3."""
   cycleCooldownTime: Int!
@@ -8957,6 +9227,21 @@ type WorkspaceSettings {
   """
   issueEstimationType: IssueEstimationType!
 
+  """Triage intelligence behavior for assigning an owner."""
+  triageIntelligenceAssigneeMode: IssueSuggestionMode!
+
+  """Triage intelligence behavior for adding labels."""
+  triageIntelligenceLabelMode: IssueSuggestionMode!
+
+  """Triage intelligence behavior for selecting a project."""
+  triageIntelligenceProjectMode: IssueSuggestionMode!
+
+  """Triage intelligence behavior for linking related issues."""
+  triageIntelligenceRelatedIssueMode: IssueSuggestionMode!
+
+  """Triage intelligence behavior for marking duplicate issues."""
+  triageIntelligenceSimilarIssueMode: IssueSuggestionMode!
+
   """
   Number of upcoming cycles to schedule: 1, 2, 3, 4, 6, 8, 10, 12, or 15.
   """
@@ -8964,7 +9249,7 @@ type WorkspaceSettings {
 }
 
 """
-Changes to workspace planning settings. Omit a field to keep its value.
+Changes to workspace planning and triage settings. Omit a field to keep its value.
 """
 input WorkspaceSettingsUpdateInput {
   """Weeks between cycles, from 0 to 3."""
@@ -9010,6 +9295,21 @@ input WorkspaceSettingsUpdateInput {
   When enabling cycleLockToActive, omit to leave existing issues unchanged, pass true to move unscheduled active issues to Backlog or false to schedule them.
   """
   moveUnscheduledToBacklog: Boolean
+
+  """Triage intelligence behavior for assigning an owner."""
+  triageIntelligenceAssigneeMode: IssueSuggestionMode
+
+  """Triage intelligence behavior for adding labels."""
+  triageIntelligenceLabelMode: IssueSuggestionMode
+
+  """Triage intelligence behavior for selecting a project."""
+  triageIntelligenceProjectMode: IssueSuggestionMode
+
+  """Triage intelligence behavior for linking related issues."""
+  triageIntelligenceRelatedIssueMode: IssueSuggestionMode
+
+  """Triage intelligence behavior for marking duplicate issues."""
+  triageIntelligenceSimilarIssueMode: IssueSuggestionMode
 
   """
   Number of upcoming cycles to schedule: 1, 2, 3, 4, 6, 8, 10, 12, or 15.

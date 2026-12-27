@@ -35,6 +35,43 @@ Check shared forms and screens before adding a grid to a route. Dedicated
 authentication and invitation screens keep their own shells. Brief loading,
 error and permission messages can render directly inside `Page`.
 
+The [local List](components/thread-ui/list/index.tsx) displays short groups of
+rows with optional icons, descriptions and actions. It lives in this project
+and is not installed from the Thread UI registry. Use `items` for data-driven
+rows or compose `ListItem` children for custom JSX. Both forms share the same
+layout. Keep the surrounding `Card` and control labels in the caller.
+
+For settings, use `ListItemValue` in a link’s actions for the current summary
+and a right chevron for navigation. Use `ListSelect` with up/down chevrons
+for one editable choice on the current page. The row is a single
+combobox with an accessible label and description. On mobile and desktop,
+titles use one line and descriptions use up to two. CSS adds an ellipsis
+on overflow and keeps the full text available to assistive technology.
+A long value wraps onto the next line when it cannot fit beside the text.
+The parent form owns the draft, permissions and save action.
+
+```tsx
+<List aria-label={groupTitle}>
+  <ListSelect
+    label={label}
+    description={hint}
+    icon={<Languages />}
+    items={languages}
+    value={language}
+    disabled={!writable || pending}
+    onValueChange={(value) => {
+      if (value !== null) setLanguage(value);
+    }}
+  />
+</List>
+```
+
+Use the regular `Select` for a separate form field. Keep `ListItem.actions`
+generic for independent buttons and switches. The row uses flex wrapping
+for long values, including time zones. Check [list keyboard and layout
+tests](test/integration/list.spec.tsx) and [regional preferences](../e2e/regional-preferences.spec.ts)
+when changing the picker or refreshing the Select primitives.
+
 Use `toast.add({ type: "success", title: "..." })` from
 `@/components/thread-ui/toast` for notifications. `AppProvider` mounts the
 matching Base UI toaster. Keep `i18next` as a runtime dependency and
@@ -51,7 +88,7 @@ time is the date they joined, so the member list supplies its own label for
 `CREATED_AT` to match the filter and column. Thread UI supplies the direction labels. For tables, keep the local column helper split and verify
 row drop events, pinned actions and [task ordering](../e2e/issue-order.spec.ts).
 For layout changes, check [mobile navigation](../e2e/sidebar-layout.spec.ts)
-above the scrolling viewport and the workspace title passed to `LayoutContent`.
+at the bottom of the viewport and the workspace action passed to `LayoutContent`.
 
 Use Thread UI `Input` with native date and number types when a form relies on
 `FormData`, required fields or date bounds. Keep workspace dates in their
@@ -98,10 +135,15 @@ component classes, and unknown Tailwind classes. Prefer default component
 styles and existing `variant`/`size` props. Use `FormLayout` with
 `FormLayoutItem` for form layout and plain `div` elements for other custom
 layout; do not add Card or Field styling exceptions to the lint rules.
-Keep card titles and descriptions in `CardHeader`, the body in `CardContent`,
-and submit buttons and standalone card actions in `CardFooter`. When a submit
+Keep a card's own title and description in `CardHeader`, the body in `CardContent`,
+and actions for an independently submitted card in `CardFooter`. When a submit
 button is outside its form, connect it to the form's `id` with the native `form`
 attribute so validation, Enter-key submission, and loading states keep working.
+
+Use [InlineEditor](components/form/inline-editor.tsx) for native forms opened
+from list actions. Include changes outside FormData in the draft check.
+Keep a keyboard-accessible detail link in the primary cell. Distinguish
+filtered results with no matches from an empty collection.
 
 ### Card boundaries
 
@@ -121,6 +163,72 @@ what shared children render before adding a wrapper.
 uses `display: contents`, the grid supplies the gap. Verify this behavior in
 [page sections](../e2e/page-sections.spec.ts) and check the rendered surfaces
 in [card layout](../e2e/card-layout.spec.ts).
+
+### Workspace settings
+
+The [settings index](app/_authenticated/workspaces/$workspaceSlug/settings/page.tsx)
+groups destinations by workspace, issue, project and workflow. Give each
+destination a router link through `ListItem.render`. The whole row is clickable.
+Keep the accessible link name equal to the destination title. Associate the
+description and optional summary with the link via `aria-describedby`.
+
+The index requests only permitted summaries in `WorkspaceSettingsOverview`.
+It skips the query when only General is visible. Label counts stop at the
+first page and show `20+` if there is more. An unavailable summary leaves
+the link usable. Avoid displaying missing data as zero or disabled.
+
+[SettingsPage](app/_authenticated/workspaces/$workspaceSlug/settings/settings-page.tsx)
+provides a compact `Page`, a return link and a single `PageLayout`. Each
+detail supplies its own `PageLayoutSection` children. The local
+[section component](components/thread-ui/page-layout/index.tsx) accepts
+`title` and `description` for headings and supporting text above the card.
+This extension is local to the app. Check it after a registry refresh.
+The page title is an `h1`, section titles use `h2`, and headings specific
+to a card stay in `CardHeader`.
+
+Use one [SaveBar](components/form/save-bar.tsx) outside the cards for a page
+that saves its settings together. The bar targets a native form and appears
+only when a writable editor has changes to send. TanStack Form owns values,
+submission and reset. [useSettingsForm](app/_authenticated/workspaces/$workspaceSlug/settings/use-settings-form.ts)
+shares this behavior across estimates, triage intelligence and cycle settings.
+Keep dialog actions in the dialog.
+
+The [local SaveBar view](components/thread-ui/save-bar/index.tsx) owns button
+styles and responsive layout. Its form wrapper supplies localized labels and
+guards navigation. [LayoutTopOverlay](components/thread-ui/layout/index.tsx)
+renders the bar through a portal above the scroll viewport. On desktop the pill stays
+centered in the main pane as the sidebar changes width. The pill may cover
+part of the title. Keep the normal page title width and ellipsis behavior
+when the overlay appears. On phones the bar covers the page header with
+**×** (Discard) and **✓** (Save). Align the buttons with the bottom toolbar
+at 16px plus each side’s safe area. Keep the covered back button out of
+the tab order and give both buttons localized accessible names.
+[Scroll padding](styles.css) keeps focused fields below the bar.
+Place the consequences of disabling cycles directly below the scheduling
+switch so they are visible before saving, including in the dialog.
+Check this local layout extension after refreshing the registry.
+
+See the [settings guide](../../../.agents/skills/nest-boot-frontend/references/settings.md)
+and [browser regressions](../e2e/save-bar.spec.ts).
+
+- `settings/general` owns workspace details, leaving and deletion. A slug change
+  replaces the URL and keeps the general editor open.
+- `settings/estimates`, `settings/triage-intelligence` and `settings/cycles`
+  check cycle read access before loading. Save actions require cycle write
+  access. Estimates split the scale and scoring rules into two cards.
+  Turning estimates off drops unsaved rule edits and preserves saved rules.
+  Keep the scale-change note visible outside the two-line description.
+  Triage uses one short description per row across all three modes. The
+  [cycle form](app/_authenticated/workspaces/$workspaceSlug/cycles/cycle-settings.tsx)
+  is shared with the Cycles dialog. While scheduling is off, schedule fields
+  are hidden and assignment rules stay visible but disabled. Disabling
+  scheduling sends only `cyclesEnabled: false` and preserves saved rules.
+- `issue-labels`, `issue-statuses`, `project-labels` and `project-statuses`
+  each use their own permissions. Open them through Settings in the sidebar.
+
+Exercise [settings navigation](../e2e/settings.spec.ts) and the affected save
+flow after changing a destination. See the [Linear settings reference](../LINEAR-SETTINGS.md)
+for the observed grouping and how it maps to this workspace.
 
 ### Long page titles
 
@@ -176,6 +284,19 @@ full width. Personal and administrator overviews have three peer shortcuts.
 [Compact workspace tests](../e2e/compact-workspace.spec.ts) cover a full schedule,
 20 conversations, long discussions, attachments, draft preservation and editing.
 
+### Button labels
+
+Use `common:action.create` for a new record, `common:action.edit` to open
+an editor and `common:action.save` for existing records and settings.
+Keep one primary action for the task in progress. Hide the list's Create
+entry while the inline editor owns the draft. Name a specific effect such
+as **Mark as duplicate** or **Delete workspace** when a generic verb would
+hide its consequences. Where several controls say **Edit**, give each a
+clear context and include the visible verb in its accessible name.
+
+See [button copy](../../../.agents/skills/nest-boot-frontend/references/button-copy.md)
+for bilingual examples and browser checks.
+
 ### Page actions
 
 Use the `Page` Props API: `title`, `description`, `breadcrumbActions`,
@@ -185,11 +306,17 @@ detail pages provide an explicit parent breadcrumb with the saved list search.
 Top-level pages omit breadcrumbs. Return navigation belongs only in Page
 breadcrumbs; do not duplicate it with buttons in form or success-card footers.
 Configure `paginationActions.previous` and `paginationActions.next` with
-`disabled`, `onAction`, and `render` for router links. The registry component hides pagination
-below the `@2xl/page` container breakpoint (42rem). Page padding belongs to the
+`disabled`, `onAction`, and `render` for router links. Pagination requires both a desktop
+viewport and a page at least `@2xl/page` wide (42rem). Page padding belongs to the
 outer wrapper, so a compact page can reach that breakpoint and display pagination.
 Its default accessible labels are translated through the `thread-ui` namespace.
 Use theme color tokens from `web/styles.css` in application code.
+
+On phones the 64px page header stays at the top during scrolling. Its divider
+appears when scrolled. The header hides the description and places the primary
+action first in a single More menu, followed by secondary actions. Keep important
+instructions in the page body. When refreshing `@thread-ui/page`, verify that
+the menu still works in landscape and that links retain their destinations.
 
 User, Admin, and Workspace share `AppSidebar`, which composes `LayoutSidebar`
 with the brand in `LayoutSidebarHeader`, `LayoutSidebarLogo`, and
@@ -197,8 +324,18 @@ with the brand in `LayoutSidebarHeader`, `LayoutSidebarLogo`, and
 and `SidebarAccountMenu` in `SidebarFooter`. Desktop navigation collapses to an
 icon rail with tooltips. The collapsed header shows the logo and reveals its
 expand action on hover or keyboard focus. LayoutSidebarHeader supplies the
-translated desktop toggle. On mobile, `LayoutContent` keeps the navigation trigger
-above the scrolling viewport and shows the current workspace name when available.
+translated desktop toggle with its default `PanelLeft` icon.
+
+[LayoutToolbar](components/thread-ui/layout/index.tsx) floats at the bottom
+of `LayoutContent`. Only the workspace shell passes a disabled `Bot` placeholder
+through `LayoutContent.toolbarAction`. It appears on the right at all widths.
+Open the assistant from the sidebar. On phones the left `Menu` button opens
+the drawer in all three shells.
+Both icons measure 20 × 20 CSS pixels inside 44 × 44 buttons. Keep bottom
+clearance in `--toolbar-clearance` for the 44px button, 16px gap
+and bottom safe area. The scroll viewport, content and toast portal share
+that value. Check the last action at 382 × 580, open the drawer during a
+save notification and verify the desktop toggle after resizing.
 Menu destinations close the mobile drawer. Account identity and workspace rows
 use root props; only additional actions and language/theme submenus are children.
 Recent workspaces are loaded and displayed only within Workspace layouts.

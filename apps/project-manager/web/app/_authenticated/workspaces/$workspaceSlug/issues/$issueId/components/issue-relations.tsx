@@ -22,7 +22,7 @@ import { toRelationPerspective } from "./issue-relation-perspective";
 import type { EditableRelationItem } from "./issue-relation-form";
 import type { RelationPerspective } from "./issue-relation-perspective";
 
-const issueRelationsQuery = graphql(`
+export const issueRelationsQuery = graphql(`
   query IssueRelations($issueId: ID!, $after: String, $inverseAfter: String) {
     issue(id: $issueId) {
       id
@@ -238,14 +238,21 @@ export function IssueRelations({
                             size="sm"
                             variant="ghost"
                             disabled={removing}
+                            aria-label={t("relation.edit")}
                             onClick={() => setEditing(item)}
                           >
-                            {t("relation.edit")}
+                            {t("common:action.edit")}
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
                             disabled={removing}
+                            title={
+                              item.perspectiveType === "DUPLICATE" ||
+                              item.perspectiveType === "DUPLICATED_BY"
+                                ? t("relation.undo_duplicate")
+                                : undefined
+                            }
                             onClick={() => void removeRelation(item.id)}
                           >
                             {t("relation.remove")}

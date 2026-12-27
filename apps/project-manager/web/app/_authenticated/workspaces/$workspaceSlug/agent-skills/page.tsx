@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { InlineEditor } from "@/components/form/inline-editor.js";
 import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
 import {
   FormLayout,
@@ -146,10 +147,10 @@ function WorkspaceSkills() {
     <Page
       title={t("skills.title")}
       primaryAction={
-        ability.can("create", "AgentSkill")
+        ability.can("create", "AgentSkill") && editing === undefined
           ? {
-              label: t("skills.new"),
-              disabled: editing !== undefined || removing,
+              label: t("common:action.create"),
+              disabled: removing,
               onAction: () => setEditing(null),
             }
           : undefined
@@ -271,7 +272,9 @@ function SkillForm({
   const wasShared = !!skill && !skill.member;
   const [shared, setShared] = useState(wasShared);
   return (
-    <form
+    <InlineEditor
+      pending={pending}
+      dirty={shared !== wasShared}
       className="max-w-xl"
       onSubmit={(event) =>
         void submit(event, async (data) => {
@@ -363,7 +366,7 @@ function SkillForm({
         <CardFooter>
           <div className="flex gap-2">
             <Button type="submit" loading={pending}>
-              {t("common:action.save")}
+              {t(skill ? "common:action.save" : "common:action.create")}
             </Button>
             <Button
               type="button"
@@ -376,6 +379,6 @@ function SkillForm({
           </div>
         </CardFooter>
       </Card>
-    </form>
+    </InlineEditor>
   );
 }

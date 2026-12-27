@@ -6,6 +6,7 @@ Use this guide for changes under `apps/project-manager/`. The [repository guide]
 
 - **API** — Start in `src/app/<domain>/`. Follow the resolver through the service to the repository. See [Verification](README.md#verification) for domain imports, connection definitions and resolver ownership.
 - **Web** — Routes live in `web/app/`. Use [nest-boot-frontend](../../.agents/skills/nest-boot-frontend/SKILL.md) for TanStack Router, Apollo, permissions and edits. Use [thread-ui](../../.agents/skills/thread-ui/SKILL.md) for component composition. Check [installed UI conventions](web/README.md#ui-components) before updating registry files.
+- **Agent output** — Follow [nest-boot-mastra](../../.agents/skills/nest-boot-mastra/SKILL.md). Generated fields consumed by the application must use `structuredOutput` and `result.object`. See [issue suggestions](ISSUE-SUGGESTIONS.md#graphql-surface) for the boundary between schema validation and domain checks.
 - **Persistence** — Review [migration ownership](README.md#migration-ownership) and `src/database/migrations/` when changing entities. Check database changes with `pnpm nb database migration check` against the configured development database.
 - **Translations** — Update both `locales/en/` and `locales/zh/`. Messages are public and shared with the browser. Check [namespace ownership, loading and Chinese terminology](README.md#translations) and run `pnpm i18next:check`.
 

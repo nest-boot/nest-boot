@@ -31,6 +31,7 @@ export class CountIssuesTool extends BaseTool({
     const { query, includeArchived, includeTrashed } = input;
     return await this.issueService.countIssues(getAgentWorkspace(), {
       query,
+      triage: input.triage,
       includeArchived,
       includeTrashed,
       filter: buildIssueToolFilter(input),

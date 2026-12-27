@@ -33,6 +33,18 @@
         "Passes the injected tool in the tools array of each consuming agent. Both apply @MastraAuthorize per request. The third agent omits the tool.",
         "Explains that Studio can list and run a registered tool without assignment to an agent, and distinguishes the default manage permission on Mastra from record-level checks in the domain Service."
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "同一个 TriageAgent 需要在聊天中给出自然语言分析，并在 GraphQL 操作中返回可保存的任务建议。已有 issueSuggestionsSchema。请实现生成建议的调用并说明如何处理模型返回格式错误、空建议和越权目标。",
+      "expected_output": "Configure strict structuredOutput only for the structured review. Read result.object.suggestions and let the domain service authorize and publish valid results. Preserve existing suggestions on failure.",
+      "files": [],
+      "expectations": [
+        "Passes issueSuggestionsSchema directly to generate via structuredOutput with errorStrategy set to strict, preserving the abort signal.",
+        "Reads result.object.suggestions without embedding JSON Schema in the prompt, parsing result.text, or revalidating the generated object.",
+        "Keeps chat prose available and distinguishes a tool outputSchema from the final agent result.",
+        "Skips publication on failure, distinguishes a valid empty list and checks access to the target records in the domain service."
+      ]
     }
   ]
 }

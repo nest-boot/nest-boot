@@ -69,24 +69,24 @@ test("creates issues and projects with required workspace field values", async (
     });
   });
   await page.goto(`/workspaces/${workspace.slug}/issues`);
-  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Issue with zero");
   await expect(
-    page.getByRole("button", { name: "Save", exact: true }),
+    page.getByRole("button", { name: "Create", exact: true }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByLabel("Required field")).toBeVisible();
   await expect(page.getByLabel("Read only field", { exact: true })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByLabel("Required field")).toBeFocused();
   await page.getByLabel("Required field").fill("0");
   const estimates = page.getByLabel("Estimates", { exact: true });
   const code = page.getByLabel("Release code", { exact: true });
   await estimates.fill("2\n6");
   await code.fill("bad");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(estimates).toHaveAccessibleDescription(
     "Each number must be at most 5.",
   );
@@ -100,18 +100,18 @@ test("creates issues and projects with required workspace field values", async (
   await estimates.fill("1\n5");
   await code.fill("R7");
   await expect(code).not.toHaveAttribute("aria-invalid", "true");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
     page.getByText("Issue with zero", { exact: true }),
   ).toBeVisible();
 
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
   await page.goto(`/workspaces/${workspace.slug}/projects`);
-  await page.getByRole("button", { name: "新建项目" }).click();
+  await page.getByRole("button", { name: "创建", exact: true }).click();
   await page.getByLabel("项目名称", { exact: true }).fill("Project with false");
   await page.getByRole("combobox", { name: "Required field" }).click();
   await page.getByRole("option", { name: "否", exact: true }).click();
-  await page.getByRole("button", { name: "创建项目", exact: true }).click();
+  await page.getByRole("button", { name: "创建", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Project with false" }),
   ).toBeVisible();

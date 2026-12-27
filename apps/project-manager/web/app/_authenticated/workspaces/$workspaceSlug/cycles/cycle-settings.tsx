@@ -1,18 +1,19 @@
 import { useMutation } from "@apollo/client/react";
 
-import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
+import { SaveBar } from "@/components/form/save-bar.js";
+import { getFormChanges } from "@/lib/form-changes.js";
+import { Card, CardContent } from "@/components/ui/card.js";
 import {
   FormLayout,
   FormLayoutItem,
 } from "@/components/thread-ui/form-layout/index.js";
-import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
 import { RadioGroup } from "@/components/thread-ui/radio-group";
 import { Select } from "@/components/thread-ui/select";
-import { toast } from "@/components/thread-ui/toast";
 import {
   Dialog,
   DialogContent,
@@ -21,14 +22,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/thread-ui/dialog/index.js";
-import { FieldLabel } from "@/components/ui/field";
-import { Switch } from "@/components/ui/switch";
 import { graphql } from "@/gql";
-import {
-  formValue,
-  useFormRequest,
-  workspaceRequest,
-} from "../components/workspace-form";
+import { useSettingsForm } from "../settings/use-settings-form.js";
+import { SettingsToggle } from "../settings/settings-toggle.js";
+import { workspaceRequest } from "../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import type {
   WorkspaceCyclesQuery,
@@ -55,73 +52,88 @@ type Props = {
   onSaved: () => Promise<void>;
 };
 
+function initialDraft(settings: Settings) {
+  return {
+    destination: "keep",
+    cyclesEnabled: settings.cyclesEnabled,
+    cycleDuration: String(settings.cycleDuration),
+    cycleCooldownTime: String(settings.cycleCooldownTime),
+    cycleStartDay: settings.cycleStartDay,
+    upcomingCycleCount: settings.upcomingCycleCount,
+    cycleIssueAutoAssignStarted: settings.cycleIssueAutoAssignStarted,
+    cycleIssueAutoAssignCompleted: settings.cycleIssueAutoAssignCompleted,
+    cycleLockToActive: settings.cycleLockToActive,
+  };
+}
+
 export function CycleSettings({
   open,
   onOpenChange,
   ...props
 }: Props & { open: boolean; onOpenChange: (open: boolean) => void }) {
   return open ? (
-    <SettingsForm {...props} close={() => onOpenChange(false)} />
+    <CycleSettingsForm {...props} close={() => onOpenChange(false)} />
   ) : null;
 }
 
-function Toggle({
-  label,
-  hint,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  hint: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <div className="space-y-1">
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <p
-          id={id + "-hint"}
-          className="text-muted-foreground text-xs leading-relaxed"
-        >
-          {hint}
-        </p>
-      </div>
-      <Switch
-        id={id}
-        aria-label={label}
-        aria-describedby={id + "-hint"}
-        disabled={disabled}
-        checked={checked}
-        onCheckedChange={onChange}
-      />
-    </div>
-  );
-}
-
-function SettingsForm({
+export function CycleSettingsForm({
   settings,
   initial,
   writable,
   onSaved,
   close,
-}: Props & { close: () => void }) {
+}: Props & { close?: () => void }) {
   const { t, i18n } = useTranslation("cycle");
   const workspace = useSelectedWorkspaceContext();
   const [save] = useMutation(updateSettings, {
     context: workspaceRequest(workspace.slug),
   });
-  const { submit, pending, failed } = useFormRequest();
-  const [enabled, setEnabled] = useState(initial || settings.cyclesEnabled);
-  const [started, setStarted] = useState(settings.cycleIssueAutoAssignStarted);
-  const [completed, setCompleted] = useState(
-    settings.cycleIssueAutoAssignCompleted,
-  );
-  const [locked, setLocked] = useState(settings.cycleLockToActive);
-  const [destination, setDestination] = useState("keep");
+  const {
+    form,
+    values: draft,
+    pending,
+    dirty,
+    failed,
+    onSubmit,
+  } = useSettingsForm({
+    defaultValues: {
+      ...initialDraft(settings),
+      cyclesEnabled: initial || settings.cyclesEnabled,
+    },
+    writable,
+    changes: ({ destination, ...draft }) => {
+      if (!draft.cyclesEnabled)
+        return settings.cyclesEnabled ? { cyclesEnabled: false } : {};
+      const input: WorkspaceSettingsUpdateInput = getFormChanges<
+        Partial<Settings>
+      >(settings, {
+        ...draft,
+        cycleDuration: Number(draft.cycleDuration),
+        cycleCooldownTime:
+          draft.cycleCooldownTime === ""
+            ? Number.NaN
+            : Number(draft.cycleCooldownTime),
+      });
+      if (draft.cycleLockToActive) delete input.cycleIssueAutoAssignStarted;
+      if (
+        (input.cycleLockToActive || input.cyclesEnabled) &&
+        draft.cycleLockToActive &&
+        destination !== "keep"
+      )
+        input.moveUnscheduledToBacklog = destination === "backlog";
+      return input;
+    },
+    save: (input) => save({ variables: { input } }),
+    refresh: onSaved,
+    saved: t("settings.saved"),
+    failed: t("settings.save_failed"),
+    onSaved: close,
+  });
+  const {
+    cyclesEnabled: enabled,
+    cycleLockToActive: locked,
+    destination,
+  } = draft;
   const enablingLock =
     enabled &&
     locked &&
@@ -137,6 +149,187 @@ function SettingsForm({
     label: weekday.format(Date.UTC(2023, 0, 1 + day)),
   }));
 
+  const dependentDisabled = disabled || !enabled;
+  const schedule = (
+    <form id="cycle-settings-form" className="grid gap-2" onSubmit={onSubmit}>
+      {!initial && (
+        <SettingsToggle
+          label={t("settings.scheduling")}
+          hint={
+            enabled
+              ? settings.cyclesEnabled
+                ? t("settings.schedule_hint")
+                : t("settings.restart_hint")
+              : t("settings.off")
+          }
+          checked={enabled}
+          disabled={disabled}
+          onChange={(value) => form.setFieldValue("cyclesEnabled", value)}
+        />
+      )}
+      {disabling && (
+        <p role="alert" className="text-destructive text-sm">
+          {t("settings.disable_hint")}
+        </p>
+      )}
+      <div hidden={!enabled}>
+        <FormLayout>
+          <FormLayoutItem span="1/2">
+            <Select<string>
+              label={t("settings.weekday")}
+              description={t("settings.weekday_hint")}
+              name="cycleStartDay"
+              items={weekdays}
+              value={String(draft.cycleStartDay)}
+              onValueChange={(value) => {
+                if (value) form.setFieldValue("cycleStartDay", Number(value));
+              }}
+              disabled={dependentDisabled}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <Input
+              label={t("settings.weeks")}
+              description={t("settings.weeks_hint")}
+              type="number"
+              name="cycleDuration"
+              min={1}
+              max={8}
+              required
+              value={draft.cycleDuration}
+              onChange={(event) =>
+                form.setFieldValue("cycleDuration", event.target.value)
+              }
+              disabled={dependentDisabled}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <Input
+              label={t("settings.cooldown")}
+              description={t("settings.cooldown_hint")}
+              type="number"
+              name="cycleCooldownTime"
+              min={0}
+              max={3}
+              required
+              value={draft.cycleCooldownTime}
+              onChange={(event) =>
+                form.setFieldValue("cycleCooldownTime", event.target.value)
+              }
+              disabled={dependentDisabled}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <Select<string>
+              label={t("settings.ahead")}
+              description={t("settings.ahead_hint")}
+              name="upcomingCycleCount"
+              value={String(draft.upcomingCycleCount)}
+              onValueChange={(value) => {
+                if (value)
+                  form.setFieldValue("upcomingCycleCount", Number(value));
+              }}
+              items={[1, 2, 3, 4, 6, 8, 10, 12, 15].map((count) => ({
+                value: String(count),
+                label: String(count),
+              }))}
+              disabled={dependentDisabled}
+            />
+          </FormLayoutItem>
+        </FormLayout>
+      </div>
+    </form>
+  );
+  const rules = (
+    <>
+      <div className="divide-y">
+        <SettingsToggle
+          label={t("automation.started")}
+          hint={t("automation.started_hint")}
+          checked={draft.cycleIssueAutoAssignStarted && !locked}
+          disabled={dependentDisabled || locked}
+          onChange={(value) =>
+            form.setFieldValue("cycleIssueAutoAssignStarted", value)
+          }
+        />
+        <SettingsToggle
+          label={t("automation.completed")}
+          hint={t("automation.completed_hint")}
+          checked={draft.cycleIssueAutoAssignCompleted}
+          disabled={dependentDisabled}
+          onChange={(value) =>
+            form.setFieldValue("cycleIssueAutoAssignCompleted", value)
+          }
+        />
+        <SettingsToggle
+          label={t("automation.lock")}
+          hint={t("automation.lock_hint")}
+          checked={locked}
+          disabled={dependentDisabled}
+          onChange={(checked) => {
+            form.setFieldValue("cycleLockToActive", checked);
+            form.setFieldValue("destination", "keep");
+          }}
+        />
+      </div>
+      {enablingLock && (
+        <RadioGroup
+          label={t("automation.existing")}
+          value={destination}
+          disabled={dependentDisabled}
+          onValueChange={(value) => form.setFieldValue("destination", value)}
+          items={[
+            { value: "keep", label: t("automation.leave_existing") },
+            { value: "schedule", label: t("automation.assign_existing") },
+            { value: "backlog", label: t("automation.move_backlog") },
+          ]}
+        />
+      )}
+      {failed && (
+        <p role="alert" className="text-destructive">
+          {t("settings.save_failed")}
+        </p>
+      )}
+    </>
+  );
+  const saveButton = writable && (
+    <Button
+      type="submit"
+      form="cycle-settings-form"
+      disabled={!dirty}
+      variant={disabling ? "destructive" : "default"}
+      loading={pending}
+    >
+      {initial
+        ? t("settings.enable")
+        : disabling
+          ? t("settings.disable")
+          : t("common:action.save")}
+    </Button>
+  );
+  if (!close)
+    return (
+      <>
+        <PageLayoutSection>
+          <Card size="sm">
+            <CardContent>{schedule}</CardContent>
+          </Card>
+        </PageLayoutSection>
+        <PageLayoutSection title={t("automation.title")}>
+          <Card size="sm">
+            <CardContent>{rules}</CardContent>
+          </Card>
+        </PageLayoutSection>
+        <SaveBar
+          form="cycle-settings-form"
+          dirty={dirty}
+          pending={pending}
+          destructive={disabling}
+          saveLabel={disabling ? t("settings.disable") : undefined}
+          onDiscard={() => form.reset()}
+        />
+      </>
+    );
   return (
     <Dialog
       open
@@ -145,194 +338,32 @@ function SettingsForm({
       }}
     >
       <DialogContent showCloseButton={!pending} className="sm:max-w-xl">
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            if (disabled) {
-              event.preventDefault();
-              return;
-            }
-            void submit(event, async (values) => {
-              const draft = {
-                cyclesEnabled: enabled,
-                cycleDuration: Number(formValue(values, "cycleDuration")),
-                cycleCooldownTime: Number(
-                  formValue(values, "cycleCooldownTime"),
-                ),
-                upcomingCycleCount: Number(
-                  formValue(values, "upcomingCycleCount"),
-                ),
-                cycleStartDay: Number(formValue(values, "cycleStartDay")),
-                cycleIssueAutoAssignStarted: started,
-                cycleIssueAutoAssignCompleted: completed,
-                cycleLockToActive: locked,
-              };
-              const changes: WorkspaceSettingsUpdateInput = Object.fromEntries(
-                Object.entries(draft).filter(
-                  ([field, value]) =>
-                    value !== settings[field as keyof typeof draft],
-                ),
-              );
-              if (locked) delete changes.cycleIssueAutoAssignStarted;
-              if (enablingLock && destination !== "keep")
-                changes.moveUnscheduledToBacklog = destination === "backlog";
-              if (Object.keys(changes).length) {
-                await save({ variables: { input: changes } });
-                toast.add({ type: "success", title: t("settings.saved") });
-                await refreshAfterMutation(onSaved, { retryInPage: true });
-              }
-              close();
-            });
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{t("settings.title")}</DialogTitle>
-            <DialogDescription>
-              {initial
-                ? t("settings.first_schedule_hint", {
-                    timezone: workspace.timezone,
-                  })
-                : t("settings.hint", { timezone: workspace.timezone })}
-            </DialogDescription>
-          </DialogHeader>
-          {!initial && (
-            <Toggle
-              label={t("settings.scheduling")}
-              hint={
-                enabled
-                  ? settings.cyclesEnabled
-                    ? t("settings.schedule_hint")
-                    : t("settings.restart_hint")
-                  : t("settings.off")
-              }
-              checked={enabled}
-              disabled={disabled}
-              onChange={setEnabled}
-            />
-          )}
-          <FormLayout>
-            <FormLayoutItem span="1/2">
-              <Select<string>
-                label={t("settings.weekday")}
-                name="cycleStartDay"
-                items={weekdays}
-                defaultValue={String(settings.cycleStartDay)}
-                disabled={disabled}
-              />
-            </FormLayoutItem>
-            <FormLayoutItem span="1/2">
-              <Input
-                label={t("settings.weeks")}
-                type="number"
-                name="cycleDuration"
-                min={1}
-                max={8}
-                required
-                defaultValue={settings.cycleDuration}
-                disabled={disabled}
-              />
-            </FormLayoutItem>
-            <FormLayoutItem span="1/2">
-              <Input
-                label={t("settings.cooldown")}
-                type="number"
-                name="cycleCooldownTime"
-                min={0}
-                max={3}
-                required
-                defaultValue={settings.cycleCooldownTime}
-                disabled={disabled}
-              />
-            </FormLayoutItem>
-            <FormLayoutItem span="1/2">
-              <Select<string>
-                label={t("settings.ahead")}
-                name="upcomingCycleCount"
-                defaultValue={String(settings.upcomingCycleCount)}
-                items={[1, 2, 3, 4, 6, 8, 10, 12, 15].map((count) => ({
-                  value: String(count),
-                  label: String(count),
-                }))}
-                disabled={disabled}
-              />
-            </FormLayoutItem>
-          </FormLayout>
-          <div className="border-t pt-4">
-            <h3 className="font-semibold">{t("automation.title")}</h3>
-            <div className="divide-y">
-              <Toggle
-                label={t("automation.started")}
-                hint={t("automation.started_hint")}
-                checked={started && !locked}
-                disabled={disabled || locked}
-                onChange={setStarted}
-              />
-              <Toggle
-                label={t("automation.completed")}
-                hint={t("automation.completed_hint")}
-                checked={completed}
-                disabled={disabled}
-                onChange={setCompleted}
-              />
-              <Toggle
-                label={t("automation.lock")}
-                hint={t("automation.lock_hint")}
-                checked={locked}
-                disabled={disabled}
-                onChange={(checked) => {
-                  setLocked(checked);
-                  if (checked) setStarted(false);
-                }}
-              />
-            </div>
-            {enablingLock && (
-              <RadioGroup
-                label={t("automation.existing")}
-                value={destination}
-                disabled={disabled}
-                onValueChange={setDestination}
-                items={[
-                  { value: "keep", label: t("automation.leave_existing") },
-                  { value: "schedule", label: t("automation.assign_existing") },
-                  { value: "backlog", label: t("automation.move_backlog") },
-                ]}
-              />
-            )}
-          </div>
-          {failed && (
-            <p role="alert" className="text-destructive">
-              {t("settings.save_failed")}
-            </p>
-          )}
-          {disabling && (
-            <p role="alert" className="text-destructive text-sm">
-              {t("settings.disable_hint")}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={close}
-            >
-              {writable ? t("common:action.cancel") : t("common:action.close")}
-            </Button>
-            {writable && (
-              <Button
-                type="submit"
-                variant={disabling ? "destructive" : "default"}
-                loading={pending}
-              >
-                {initial
-                  ? t("settings.enable")
-                  : disabling
-                    ? t("settings.disable")
-                    : t("common:action.save")}
-              </Button>
-            )}
-          </DialogFooter>
-        </form>
+        <DialogHeader>
+          <DialogTitle>{t("settings.title")}</DialogTitle>
+          <DialogDescription>
+            {initial
+              ? t("settings.first_schedule_hint", {
+                  timezone: workspace.timezone,
+                })
+              : t("settings.hint", { timezone: workspace.timezone })}
+          </DialogDescription>
+        </DialogHeader>
+        {schedule}
+        <div className="border-t pt-4">
+          <h2 className="text-base font-medium">{t("automation.title")}</h2>
+          {rules}
+        </div>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={close}
+          >
+            {writable ? t("common:action.cancel") : t("common:action.close")}
+          </Button>
+          {saveButton}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

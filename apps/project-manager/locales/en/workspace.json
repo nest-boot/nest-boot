@@ -24,30 +24,48 @@
     "title": "Accept Workspace Invitation"
   },
   "settings": {
+    "general": "General",
     "saved": "Workspace updated",
     "save_failed": "Unable to save the workspace. Please try again.",
     "danger_zone": {
+      "deleted": "Workspace deleted",
+      "failed": "Unable to delete the workspace. Please try again.",
       "delete_button": "Delete Workspace",
       "description": "Permanently delete this workspace, its memberships, invitations and member API keys. This cannot be undone. User accounts will be retained.",
-      "title": "Danger Zone"
+      "title": "Danger zone",
+      "delete_title": "Permanent deletion",
+      "confirm_title": "Permanently delete “{{name}}”?"
     },
-    "description": "Update your workspace name and other settings.",
+    "description": "Manage the workspace name, URL, language and time zone.",
     "form": {
       "slug": {
         "label": "Workspace slug",
-        "format": "Use 3–30 lowercase letters, digits, or single hyphens. Start with a letter and end with a letter or digit."
-      }
+        "format": "Use 3–30 lowercase letters, digits, or single hyphens. Start with a letter and end with a letter or digit.",
+        "hint": "Part of the workspace URL. Update shared links if you change it."
+      },
+      "name_hint": "Members see this name in the workspace list and sidebar.",
+      "language_hint": "Set the default language for the workspace. Members can choose their own language.",
+      "timezone_hint": "Cycle start and end dates use this time zone."
     },
     "leave": {
       "action": "Leave workspace",
       "confirm_description": "You will lose access to this workspace. You must be invited again to return.",
-      "confirm_title": "Leave this workspace?",
+      "confirm_title": "Leave “{{name}}”?",
       "description": "Remove your membership from this workspace.",
       "failed": "Failed to leave the workspace",
       "success": "You left the workspace",
-      "title": "Leave workspace"
+      "title": "Membership"
     },
-    "title": "Settings"
+    "title": "Settings",
+    "workflows": "Workflows",
+    "on": "On",
+    "off": "Off",
+    "labels_zero": "No labels",
+    "labels_other": "{{count}} labels",
+    "statuses_other": "{{count}} statuses",
+    "labels_one": "{{count}} label",
+    "statuses_one": "{{count}} status",
+    "regional": "Language and time zone"
   },
   "overview": {
     "description": "An overview of {{name}}.",

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 
-import { WorkspaceAgent } from '../agents/workspace.agent.js';
+import { MainAgent } from '../agents/main.agent.js';
 import { AgentConversationConnection } from '../dtos/agent-conversation.connection.js';
 import type { AgentConversationConnectionArgs } from '../dtos/agent-conversation-connection.args.js';
 import { AgentMessageConnection } from '../dtos/agent-message.connection.js';
@@ -21,7 +21,7 @@ export class AgentConversationService {
   constructor(
     private readonly mikroORMMemoryStorage: MikroORMMemoryStorage,
     private readonly workspaceMemoryService: WorkspaceMemoryService,
-    private readonly workspaceAgent: WorkspaceAgent,
+    private readonly mainAgent: MainAgent,
   ) {}
 
   async list(args: AgentConversationConnectionArgs) {
@@ -109,7 +109,7 @@ export class AgentConversationService {
     const key = RequestContext.get(ApiKey);
     if (
       (key && key.kind !== 'user') ||
-      Object.keys(await this.workspaceAgent.listTools()).length === 0
+      Object.keys(await this.mainAgent.listTools()).length === 0
     ) {
       throw new ForbiddenException('Workspace assistant access is required');
     }

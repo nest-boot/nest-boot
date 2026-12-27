@@ -39,9 +39,7 @@ test("workspace lists, setup and settings group each work area on its own surfac
         const color = await surface.evaluate(background);
         expect(color).not.toBe("rgba(0, 0, 0, 0)");
         expect(color).not.toBe(await main.evaluate(background));
-        await main
-          .getByRole("button", { name: "New issue", exact: true })
-          .click();
+        await main.getByRole("button", { name: "Create", exact: true }).click();
         const editor = cards.filter({
           has: page.getByRole("button", { name: "Cancel", exact: true }),
         });

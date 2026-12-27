@@ -210,7 +210,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
         .locator('[data-slot="sidebar"]')
         .getByRole("link", { name: "API Keys", exact: true }),
     ).toHaveCount(0);
-    await page.goto(`/workspaces/${workspace.slug}/settings`);
+    await page.goto(`/workspaces/${workspace.slug}/settings/general`);
     await expect(
       page.getByRole("button", { name: "Delete Workspace", exact: true }),
     ).toHaveCount(0);
@@ -259,7 +259,7 @@ test("authorizes workspace API-key controls and deletion without an owner role",
     await expect(page).toHaveURL(
       new RegExp(`/workspaces/${workspace.slug}/api-keys(?:\\?.*)?$`),
     );
-    await page.goto(`/workspaces/${workspace.slug}/settings`);
+    await page.goto(`/workspaces/${workspace.slug}/settings/general`);
     await expect(
       page.getByRole("button", { name: "Delete Workspace", exact: true }),
     ).toBeEnabled();

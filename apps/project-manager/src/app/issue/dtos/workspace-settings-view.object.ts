@@ -1,11 +1,37 @@
 import { Field, Float, Int, ObjectType } from '@nest-boot/graphql';
 
 import { IssueEstimationType } from '../enums/issue-estimation-type.enum.js';
+import { IssueSuggestionMode } from '../enums/issue-suggestion-mode.enum.js';
 
 @ObjectType('WorkspaceSettings', {
-  description: 'Planning settings for a workspace.',
+  description: 'Planning and triage settings for a workspace.',
 })
 export class WorkspaceSettingsView {
+  @Field(() => IssueSuggestionMode, {
+    description: 'Triage intelligence behavior for assigning an owner.',
+  })
+  triageIntelligenceAssigneeMode!: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    description: 'Triage intelligence behavior for selecting a project.',
+  })
+  triageIntelligenceProjectMode!: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    description: 'Triage intelligence behavior for adding labels.',
+  })
+  triageIntelligenceLabelMode!: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    description: 'Triage intelligence behavior for linking related issues.',
+  })
+  triageIntelligenceRelatedIssueMode!: IssueSuggestionMode;
+
+  @Field(() => IssueSuggestionMode, {
+    description: 'Triage intelligence behavior for marking duplicate issues.',
+  })
+  triageIntelligenceSimilarIssueMode!: IssueSuggestionMode;
+
   @Field(() => IssueEstimationType, {
     description:
       'Existing estimates remain unchanged until the next issue edit rounds them to the new scale.',

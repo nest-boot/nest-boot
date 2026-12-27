@@ -31,11 +31,11 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
 
   await page.goto(`${base}/workflow`);
   await expect(page).toHaveURL(`${base}/issue-statuses`);
-  await page.getByRole("button", { name: "New status" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Status name").fill("Needs review");
   await page.getByLabel("Color", { exact: true }).fill("#2563eb");
   await page.getByLabel("Status description").fill("Awaiting a reviewer.");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const original = page
     .getByRole("listitem")
     .filter({ hasText: "Needs review" });
@@ -72,14 +72,14 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   ).toContainText("Duplicate");
   {
     const category = "Triage";
-    await page.getByRole("button", { name: "New status" }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await page.getByLabel("Status name").fill(category);
     await page.getByRole("combobox", { name: "Category", exact: true }).click();
     await expect(
       page.getByRole("option", { name: "Duplicate", exact: true }),
     ).toHaveCount(0);
     await page.getByRole("option", { name: category, exact: true }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(
       page
         .getByRole("region", { name: category, exact: true })
@@ -89,7 +89,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
 
   await page.clock.setFixedTime(new Date("2027-03-14T16:30:00Z"));
   await page.goto(`${base}/issues`);
-  await page.getByRole("button", { name: "New issue" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Review release notes");
   const initial = page.getByRole("combobox", { name: "Status", exact: true });
   await expect(initial).toContainText("Triage");
@@ -105,7 +105,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await page
     .getByRole("option", { name: currentWorkspaceMember.name, exact: true })
     .click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   const issue = page
     .getByRole("row")
     .filter({ hasText: "Review release notes" });
@@ -158,19 +158,26 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await expect(issue).toBeVisible();
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
 
+  // Duplicate is filterable but requires an original issue when applied.
+  await addListFilter(page, "Status", "Duplicate");
+  await expect(page.getByText("0 issues", { exact: true })).toBeVisible();
+
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
   await page.goto(`${base}/issue-statuses`);
   await expect(
     page.getByRole("heading", { name: "任务状态", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "新建状态", exact: true }),
+    page.getByRole("button", { name: "创建", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Ready for review", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "重复", exact: true }),
+  ).toBeVisible();
   await page.goto(`${base}/issues`);
-  await page.getByRole("button", { name: "新建任务", exact: true }).click();
+  await page.getByRole("button", { name: "创建", exact: true }).click();
   await page.getByRole("combobox", { name: "状态", exact: true }).click();
   await expect(
     page.getByRole("option", { name: "待处理", exact: true }),
@@ -183,5 +190,5 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   ).toBeVisible();
   await expect(
     page.getByRole("option", { name: "重复", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 });

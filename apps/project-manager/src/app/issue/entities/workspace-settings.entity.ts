@@ -10,6 +10,7 @@ import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 
 import { IssueEstimationType } from '../enums/issue-estimation-type.enum.js';
+import { IssueSuggestionMode } from '../enums/issue-suggestion-mode.enum.js';
 import { estimationScale } from '../utils/estimation-scale.util.js';
 
 @Entity()
@@ -24,6 +25,36 @@ import { estimationScale } from '../utils/estimation-scale.util.js';
     'cycle_duration between 1 and 8 and cycle_cooldown_time between 0 and 3 and cycle_start_day between 0 and 6 and upcoming_cycle_count in (1, 2, 3, 4, 6, 8, 10, 12, 15)',
 })
 export class WorkspaceSettings extends mixinWorkspace(BaseEntity) {
+  @Enum({
+    items: () => IssueSuggestionMode,
+    default: IssueSuggestionMode.SUGGEST,
+  })
+  triageIntelligenceAssigneeMode!: IssueSuggestionMode;
+
+  @Enum({
+    items: () => IssueSuggestionMode,
+    default: IssueSuggestionMode.SUGGEST,
+  })
+  triageIntelligenceProjectMode!: IssueSuggestionMode;
+
+  @Enum({
+    items: () => IssueSuggestionMode,
+    default: IssueSuggestionMode.SUGGEST,
+  })
+  triageIntelligenceLabelMode!: IssueSuggestionMode;
+
+  @Enum({
+    items: () => IssueSuggestionMode,
+    default: IssueSuggestionMode.SUGGEST,
+  })
+  triageIntelligenceRelatedIssueMode!: IssueSuggestionMode;
+
+  @Enum({
+    items: () => IssueSuggestionMode,
+    default: IssueSuggestionMode.SUGGEST,
+  })
+  triageIntelligenceSimilarIssueMode!: IssueSuggestionMode;
+
   @Enum({
     items: () => IssueEstimationType,
     default: IssueEstimationType.NOT_USED,
