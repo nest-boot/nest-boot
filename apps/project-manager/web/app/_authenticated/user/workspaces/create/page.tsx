@@ -19,7 +19,11 @@ import {
 } from "@/components/thread-ui/page-layout";
 
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { graphql } from "@/gql";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useForm } from "@tanstack/react-form";
 import { defaultFormOptions, resetFormAfterSave, submitForm } from "@/lib/form";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
-import { CardContent, CardFooter } from "@/components/ui/card";
+import { CardContent, CardFooter } from "@/components/thread-ui/card/index.js";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { WorkspaceMemberType, WorkspaceRole } from "@/gql/graphql";
 import { getFormErrorMessage } from "@/lib/form-errors";

@@ -17,7 +17,7 @@ import {
   PageLayout,
   PageLayoutSection,
 } from "@/components/thread-ui/page-layout/index.js";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import {
   getListSearch,
   getNextSearch,

@@ -7,7 +7,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card.js";
+} from "@/components/thread-ui/card/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { Link } from "@/components/link";
@@ -166,7 +166,7 @@ export function IssueRelations({
   }
 
   return (
-    <Card size="sm">
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2>{t("relation.title")}</h2>

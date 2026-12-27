@@ -8,7 +8,7 @@ import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
 import { QueryLoading, QueryReadError } from "@/components/query-feedback.js";
 import { SaveBar } from "@/components/form/save-bar.js";
 import { getFormChanges } from "@/lib/form-changes.js";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { IssueEstimationType } from "@/gql/graphql";

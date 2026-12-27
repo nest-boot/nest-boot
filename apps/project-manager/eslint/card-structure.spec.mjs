@@ -9,7 +9,7 @@ const tester = new RuleTester({
   languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
 });
 const imports = `
-  import { Card, CardHeader, CardTitle, CardDescription, CardAction, CardContent, CardFooter } from "@/components/ui/card";
+  import { Card, CardHeader, CardTitle, CardDescription, CardAction, CardContent, CardFooter } from "@/components/thread-ui/card";
   import { Input } from "@/components/thread-ui/input";
   import { Button } from "@/components/thread-ui/button";
 `;
@@ -57,7 +57,7 @@ tester.run("card-structure", rule, {
       "nested",
     ),
     {
-      code: `import { Card as Panel, CardContent } from "@/components/ui/card.js";
+      code: `import { Card as Panel, CardContent } from "@/components/thread-ui/card/index.js";
         const view = <Panel><CardContent><Panel /></CardContent></Panel>;`,
       errors: [{ messageId: "nested" }],
     },
@@ -100,12 +100,12 @@ tester.run("card-structure", rule, {
     ),
     invalid(`<Card><Button>Delete</Button></Card>`, "action"),
     {
-      code: `import { CardContent as Body, CardFooter as Footer } from "@/components/ui/card";
+      code: `import { CardContent as Body, CardFooter as Footer } from "@/components/thread-ui/card";
         const view = <Body><Footer /></Body>;`,
       errors: [{ messageId: "section" }],
     },
     {
-      code: `import * as C from "@/components/ui/card";
+      code: `import * as C from "@web/components/thread-ui/card";
         import * as B from "@/components/thread-ui/button";
         const view = <C.Card><C.CardContent><B.Button type="submit">Save</B.Button></C.CardContent></C.Card>;`,
       errors: [{ messageId: "submit" }],

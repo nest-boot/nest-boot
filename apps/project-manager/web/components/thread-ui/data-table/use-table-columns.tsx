@@ -11,7 +11,7 @@ import {
 import { MoreHorizontal } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/thread-ui/button/index.js";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,

@@ -13,7 +13,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card.js";
+} from "@/components/thread-ui/card/index.js";
 import { graphql } from "@/gql";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { workspaceRequest } from "../../../components/workspace-form";
@@ -283,7 +283,7 @@ export function IssueSuggestions({
   if ((!editable && !rows.length) || suggestions?.enabledTypes.length === 0)
     return null;
   return (
-    <Card size="sm">
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2>{t("suggestion.title")}</h2>

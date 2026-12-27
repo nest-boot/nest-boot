@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
 import { SaveBar } from "@/components/form/save-bar.js";
 import { getFormChanges } from "@/lib/form-changes.js";
-import { Card, CardContent } from "@/components/ui/card.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import {
   FormLayout,
   FormLayoutItem,
@@ -311,12 +311,12 @@ export function CycleSettingsForm({
     return (
       <>
         <PageLayoutSection>
-          <Card size="sm">
+          <Card>
             <CardContent>{schedule}</CardContent>
           </Card>
         </PageLayoutSection>
         <PageLayoutSection title={t("automation.title")}>
-          <Card size="sm">
+          <Card>
             <CardContent>{rules}</CardContent>
           </Card>
         </PageLayoutSection>

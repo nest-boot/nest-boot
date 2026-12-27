@@ -6,7 +6,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card.js";
+} from "@/components/thread-ui/card/index.js";
 
 import { graphql } from "@/gql";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
@@ -49,7 +49,7 @@ export function IssueDescriptionFiles({ issueId }: { issueId: string }) {
     return null;
 
   return (
-    <Card size="sm">
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2>{t("description_files")}</h2>

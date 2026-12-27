@@ -15,7 +15,7 @@ import {
 import { DataFilter } from "@/components/thread-ui/data-filter";
 import { Badge } from "@/components/thread-ui/badge";
 import { Link } from "@/components/link";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
 import { useAbility } from "@/contexts/ability-context";
 import { createAbilitySubject } from "@/lib/ability";

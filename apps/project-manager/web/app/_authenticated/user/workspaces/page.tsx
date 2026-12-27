@@ -37,7 +37,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/thread-ui/card/index.js";
 import { graphql } from "@/gql";
 import {
   getListSearch,

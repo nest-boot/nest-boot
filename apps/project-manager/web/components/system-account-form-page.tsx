@@ -18,7 +18,11 @@ import {
 
 import { Button } from "@/components/thread-ui/button";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { FieldError } from "@/components/ui/field";
 import { Badge } from "@/components/thread-ui/badge";
 import { PermissionCheckboxGroup } from "@/components/permission-checkbox-group";

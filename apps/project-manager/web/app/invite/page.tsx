@@ -16,7 +16,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/thread-ui/card/index.js";
 
 const WORKSPACE_INVITATION_ID_KEY = "invitation_id";
 

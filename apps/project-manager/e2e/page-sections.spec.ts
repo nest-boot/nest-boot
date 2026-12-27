@@ -55,8 +55,12 @@ test("workspace sections follow the available content width and retain reading o
         cards.getByRole("heading", { name: "Properties" }),
       ).toBeVisible();
     }
-    const start = (await left.boundingBox())!;
-    const end = (await right.boundingBox())!;
+    // Measure both columns in the same frame while the header resizes.
+    const [start, end] = await left
+      .or(right)
+      .evaluateAll((columns) =>
+        columns.map((column) => column.getBoundingClientRect().toJSON()),
+      );
     expect(start.y).toBe(end.y);
     expect(start.x + start.width).toBeLessThan(end.x);
     const gap = end.x - start.x - start.width;

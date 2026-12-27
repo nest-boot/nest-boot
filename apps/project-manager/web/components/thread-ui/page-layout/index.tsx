@@ -55,13 +55,18 @@ export function PageLayoutSection({
       className={cn(
         sectionVariants({ span }),
         hasHeading && "gap-3",
-        hasHeading && span === "full" && "not-first:mt-3",
+        hasHeading &&
+          (span === "full"
+            ? "not-first:mt-3 md:not-first:mt-4"
+            : "@max-3xl/page-layout:not-first:mt-3 md:@max-3xl/page-layout:not-first:mt-4"),
         className,
       )}
     >
       {hasHeading && (
-        <div className="space-y-1 px-4">
-          {title != null && <h2 className="text-base font-medium">{title}</h2>}
+        <div className="space-y-0.5">
+          {title != null && (
+            <h2 className="text-sm font-medium md:text-base">{title}</h2>
+          )}
           {description != null && (
             <div className="text-muted-foreground text-sm">{description}</div>
           )}

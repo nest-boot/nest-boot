@@ -105,11 +105,14 @@ export default defineConfig([
                 'textarea',
                 'select',
                 'radio-group',
+                'card',
               ].flatMap((component) =>
-                ['@', '@web'].map((alias) => ({
-                  name: `${alias}/components/ui/${component}`,
-                  message: `Use ${alias}/components/thread-ui/${component} in application code.`,
-                })),
+                ['@', '@web'].flatMap((alias) =>
+                  ['', '.js'].map((ext) => ({
+                    name: `${alias}/components/ui/${component}${ext}`,
+                    message: `Use ${alias}/components/thread-ui/${component} in application code.`,
+                  })),
+                ),
               ),
             },
           ],

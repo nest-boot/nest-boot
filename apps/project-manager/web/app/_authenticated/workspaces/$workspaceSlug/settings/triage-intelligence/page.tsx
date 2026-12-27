@@ -7,7 +7,7 @@ import { QueryLoading, QueryReadError } from "@/components/query-feedback.js";
 
 import { SaveBar } from "@/components/form/save-bar.js";
 import { List, ListSelect } from "@/components/thread-ui/list/index.js";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { IssueSuggestionMode } from "@/gql/graphql";

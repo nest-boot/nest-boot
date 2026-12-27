@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useApolloClient, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent } from "@/components/ui/card.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { QueryReadError } from "@/components/query-feedback.js";
 import { issueSearchSchema } from "@/schemas/issue-search-schema.js";
@@ -391,7 +391,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
           />
         )}
         {writable && issue.status.type === "TRIAGE" && (
-          <Card size="sm">
+          <Card>
             <CardContent>
               <section aria-label={t("status.triage")} className="space-y-2">
                 <Link

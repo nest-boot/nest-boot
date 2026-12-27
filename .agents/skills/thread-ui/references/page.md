@@ -44,7 +44,7 @@ The [application shell](https://github.com/xudongcc/thread-ui/blob/main/apps/sto
 
 ## Group work on a canvas
 
-Use the [Card composition example](https://github.com/xudongcc/thread-ui/blob/main/apps/docs/content/docs/layout/page-layout.mdx#group-content-with-card) when a page uses a contrasting canvas. Trace shared children first. Keep page actions, navigation and brief status feedback on the canvas. Give each independent work area one shadcn `Card`. Let `PageLayoutSection` stack sibling Cards and handle spacing.
+Use the [Card composition example](https://github.com/xudongcc/thread-ui/blob/main/apps/docs/content/docs/layout/page-layout.mdx#group-content-with-card) when a page uses a contrasting canvas. Trace shared children first. Keep page actions, navigation and brief status feedback on the canvas. Give each independent work area one `@thread-ui/card`. Import it from the Thread UI directory. Card owns responsive padding with no `size` prop. Let `PageLayoutSection` stack sibling Cards and handle spacing.
 
 - Put list filters, results or empty state and pagination in one `CardContent`. A standalone editor that owns a Card belongs beside the list. Use dividers for rows and inline edits within a group.
 - Use `CardHeader` with `CardTitle` and optional `CardAction`, `CardContent` for fields, and `CardFooter` for form actions. Preserve the form association.
