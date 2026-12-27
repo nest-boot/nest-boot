@@ -7,10 +7,12 @@ description: Build or review React screens in apps using Thread UI, the @thread-
 
 Start with the user action and the existing screen closest to it. Check the project's `components.json`, aliases, installed component exports and providers. The shadcn CLI copies source into the app. Local props, translations and behavior can differ from upstream.
 
+When implementing or adapting installed Thread UI components, use `cva()` from `class-variance-authority` for every component and styled subcomponent, including those with no variants. See [component styles](references/component-design.md#component-styles).
+
 ## Choose a starting point
 
 - [Page and navigation](references/page.md) for the mobile sidebar, page actions, overflow and section layouts.
-- [List interactions](references/list.md) for filtering, sorting, pagination, row actions and manual reordering.
+- [List interactions](references/list.md) for settings rows, inline choices, filtering, sorting, pagination, row actions and manual reordering.
 - [Forms](references/form.md) for responsive fields, controlled values and submission.
 - [Feedback](references/feedback.md) for confirmations, toast, loading, failures and empty states.
 - [Component selection and installation](references/component-design.md) when a capability seems missing or local changes need to survive an update.

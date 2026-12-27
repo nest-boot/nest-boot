@@ -55,6 +55,7 @@
     "priority": "Priority",
     "revoked_at": "Revoked at",
     "role": "Role",
+    "slug": "Slug",
     "start_date": "Start date",
     "status": "Status",
     "updated_at": "Updated at"

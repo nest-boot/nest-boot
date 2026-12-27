@@ -11,7 +11,7 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from "@/components/ui/field";
+} from "@/components/thread-ui/field/index.js";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 import type {

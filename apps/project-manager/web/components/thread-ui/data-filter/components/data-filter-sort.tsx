@@ -9,7 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "@/components/thread-ui/separator/index.js";
 import { cn } from "@/lib/utils";
 import {
   getDataFilterSortFieldChoices,

@@ -195,6 +195,39 @@
         "Installs @thread-ui/card and replaces the old Card imports and size props.",
         "Verifies padding independently of PageLayoutSection on phones and desktop."
       ]
+    },
+    {
+      "id": 19,
+      "prompt": "应用里已安装的 Thread UI CardContent 需要调整固定内边距，并保留调用方传入的 className。没有其他尺寸，怎么写？",
+      "expected_output": "Use module-level CVA for fixed component styles without changing the API.",
+      "files": [],
+      "expectations": [
+        "Defines fixed styles with cva(baseClasses) and combines the result with className last in cn().",
+        "Avoids inventing a variant or exposing a new prop.",
+        "Checks that the app has class-variance-authority and preserves caller overrides without adding a size prop."
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "工作区设置有个人资料链接、语言选择、通知开关和永久删除，手机上怎样排版才能保留完整警告？",
+      "expected_output": "Compose short settings with List and isolate destructive operations.",
+      "files": [],
+      "expectations": [
+        "Uses ListItemValue for navigation and ListSelect for the inline choice.",
+        "Keeps the labeled switch outside interactive rows.",
+        "Places deletion in a separate Card with an unclamped description and a footer action."
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "表单里的语言选择和设置列表里的语言行要共用样式，如何迁移已有的 shadcn Select 和 Field？",
+      "expected_output": "Reuse Thread UI Select and Field across form and list consumers.",
+      "files": [],
+      "expectations": [
+        "Uses Select for the labeled field, SelectRoot for composition and ListSelect for a settings row.",
+        "Installs Thread UI dependencies without pulling in shadcn Select or Field.",
+        "Verifies that the trigger stays labeled and Escape restores focus."
+      ]
     }
   ]
 }

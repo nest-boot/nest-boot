@@ -25,7 +25,7 @@ test.describe("workspace management", () => {
     });
     const { id, slug: generatedSlug } = await createFirstWorkspace(page, seed);
     await page.goto(`/workspaces/${generatedSlug}/settings/general`);
-    const slug = page.getByLabel("Workspace slug", { exact: true });
+    const slug = page.getByLabel("Slug", { exact: true });
     await expect(slug).toHaveValue(/^[a-z][a-z0-9]{29}$/);
     const nextSlug = `workspace-${Date.now()}`;
     await slug.fill(nextSlug);
@@ -49,9 +49,9 @@ test.describe("workspace management", () => {
     expect(result.selectedWorkspace).toEqual({ id, slug: nextSlug });
     await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
     await page.reload();
-    await expect(
-      page.getByLabel("工作区网址标识", { exact: true }),
-    ).toHaveValue(nextSlug);
+    await expect(page.getByLabel("标识", { exact: true })).toHaveValue(
+      nextSlug,
+    );
   });
 
   test("prevents disabling the current member in the UI and through GraphQL", async ({

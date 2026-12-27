@@ -139,7 +139,7 @@ test("mobile keyboard navigation reveals the previous field below the save bar",
   const bar = main.getByRole("region", { name: "Unsaved changes" });
   await expect(bar).toBeVisible();
   const height = (await bar.boundingBox())!.height;
-  await main.getByLabel("Workspace slug", { exact: true }).focus();
+  await main.getByLabel("Slug", { exact: true }).focus();
   await field.evaluate((el) => {
     const viewport = el.closest('[data-slot="layout-content-viewport"]')!;
     viewport.scrollTop += el.getBoundingClientRect().top - 16;

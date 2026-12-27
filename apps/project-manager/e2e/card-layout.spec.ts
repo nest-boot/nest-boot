@@ -52,3 +52,30 @@ test("workspace lists, setup and settings group each work area on its own surfac
     });
   }
 });
+
+test("workspace danger actions keep their explanations visible in separate cards", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Danger cards");
+  await page.goto(`/workspaces/${workspace.slug}/settings/general`);
+  const cards = page.getByRole("main").locator('[data-slot="card"]');
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const name of ["Leave workspace", "Delete Workspace"]) {
+      const button = page.getByRole("button", { name, exact: true });
+      const card = cards.filter({ has: button });
+      await expect(card.getByRole("button")).toHaveCount(1);
+      await expect(card.locator('[data-slot="card-footer"]')).toBeVisible();
+      const description = card.locator('[data-slot="card-description"]');
+      await expect(description).toBeVisible();
+      expect(
+        await description.evaluate(
+          (el) =>
+            el.scrollHeight <= el.clientHeight &&
+            el.scrollWidth <= el.clientWidth,
+        ),
+      ).toBe(true);
+    }
+  }
+});
