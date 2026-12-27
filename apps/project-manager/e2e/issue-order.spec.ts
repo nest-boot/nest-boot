@@ -136,7 +136,8 @@ test("uses a Chinese file picker and consistent task terminology on narrow scree
     page.getByRole("radio", { name: "截止日期", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "创建", exact: true }).click();
+  await page.getByRole("button", { name: "更多操作", exact: true }).click();
+  await page.getByRole("menuitem", { name: "创建", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "将截止日期设为今天" }),
   ).toBeVisible();
