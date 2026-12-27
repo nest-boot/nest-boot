@@ -1,6 +1,6 @@
-import { isDataFilterOperator } from "./is-data-filter-operator";
-import { getDataFilterBetweenValue } from "./get-data-filter-between-value";
-import type { DataFilterOperator } from "../types";
+import { isDataFilterOperator } from "./is-data-filter-operator.js";
+import { getDataFilterBetweenValue } from "./get-data-filter-between-value.js";
+import type { DataFilterOperator } from "../types/index.js";
 
 export const getDataFilterCondition = (
   value: unknown,

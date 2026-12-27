@@ -1,8 +1,8 @@
 "use client";
 
+import { tv } from "tailwind-variants";
 import { Select } from "@base-ui/react/select";
 import { useRender } from "@base-ui/react/use-render";
-import { cva } from "class-variance-authority";
 import { ChevronRight, ChevronsUpDown } from "lucide-react";
 import { useId } from "react";
 import {
@@ -11,36 +11,36 @@ import {
   SelectRoot,
   SelectValue,
 } from "@/components/thread-ui/select/index.js";
-import { cn } from "@/lib/utils.js";
 import type { ComponentProps, Key, ReactNode } from "react";
 
-const listVariants = cva("flex w-full flex-col");
-const rowVariants = cva("group/row not-last-of-type:border-b");
-const itemVariants = cva(
-  "flex w-full flex-wrap items-center gap-3 py-3 text-sm transition-colors outline-none group-first/row:pt-1 group-last-of-type/row:pb-1 focus-visible:ring-2 focus-visible:ring-ring [&:is(a,button)]:hover:bg-muted/50",
-);
-const bodyVariants = cva("flex min-w-24 flex-1 items-center gap-3");
-const mediaVariants = cva(
-  "bg-muted/50 text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4",
-);
-const contentVariants = cva("flex min-w-0 flex-1 flex-col gap-1");
-const titleVariants = cva("truncate text-sm leading-snug font-medium");
+const listVariants = tv({ base: "flex w-full flex-col" });
+const rowVariants = tv({ base: "group/row not-last-of-type:border-b" });
+const itemVariants = tv({
+  base: "flex w-full flex-wrap items-center gap-3 py-3 text-sm transition-colors outline-none group-first/row:pt-1 group-last-of-type/row:pb-1 focus-visible:ring-2 focus-visible:ring-ring [&:is(a,button)]:hover:bg-muted/50",
+});
+const bodyVariants = tv({ base: "flex min-w-24 flex-1 items-center gap-3" });
+const mediaVariants = tv({
+  base: "bg-muted/50 text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4",
+});
+const contentVariants = tv({ base: "flex min-w-0 flex-1 flex-col gap-1" });
+const titleVariants = tv({ base: "truncate text-sm leading-snug font-medium" });
 const secondaryText =
   "text-[color:color-mix(in_oklch,var(--muted-foreground),var(--foreground)_10%)]";
-const descriptionVariants = cva([
-  secondaryText,
-  "line-clamp-2 text-xs leading-relaxed text-balance wrap-anywhere",
-]);
-const actionsVariants = cva(
-  "ms-auto flex max-w-full min-w-0 items-center gap-2",
-);
-const valueVariants = cva([
-  secondaryText,
-  "min-w-0 text-end text-sm wrap-anywhere",
-]);
-const arrowVariants = cva(
-  "text-muted-foreground size-4 shrink-0 rtl:rotate-180",
-);
+const descriptionVariants = tv({
+  base: [
+    secondaryText,
+    "line-clamp-2 text-xs leading-relaxed text-balance wrap-anywhere",
+  ],
+});
+const actionsVariants = tv({
+  base: "ms-auto flex max-w-full min-w-0 items-center gap-2",
+});
+const valueVariants = tv({
+  base: [secondaryText, "min-w-0 text-end text-sm wrap-anywhere"],
+});
+const arrowVariants = tv({
+  base: "text-muted-foreground size-4 shrink-0 rtl:rotate-180",
+});
 
 export type ListItemProps = {
   render?: useRender.ComponentProps<"div">["render"];
@@ -67,7 +67,7 @@ export function List({ items, children, className, ...props }: ListProps) {
       data-slot="item-group"
       role="list"
       {...props}
-      className={cn(listVariants(), className)}
+      className={listVariants({ className })}
     >
       {items
         ? items.map(({ id, title, ...item }) => (
@@ -152,11 +152,11 @@ export function ListItemValue({
   );
 }
 
-const triggerVariants = cva(
-  "hover:bg-muted/50 cursor-pointer text-start select-none data-disabled:cursor-not-allowed data-disabled:opacity-50",
-);
-const popupVariants = cva("w-max max-w-(--anchor-width)");
-const optionVariants = cva("min-h-10");
+const triggerVariants = tv({
+  base: "hover:bg-muted/50 cursor-pointer text-start select-none data-disabled:cursor-not-allowed data-disabled:opacity-50",
+});
+const popupVariants = tv({ base: "w-max max-w-(--anchor-width)" });
+const optionVariants = tv({ base: "min-h-10" });
 
 export type ListSelectProps<Value extends string> = Pick<
   Select.Root.Props<Value>,

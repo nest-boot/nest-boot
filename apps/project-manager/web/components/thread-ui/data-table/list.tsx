@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { cn } from "@/lib/utils";
+import { twMerge } from "tailwind-variants";
 import type { ComponentProps, ReactNode } from "react";
 import type { DataTableBaseColumnProps, DataTableProps } from "./types.js";
 
@@ -57,7 +57,7 @@ export function DataListRow({
     <li
       {...props}
       data-state={selected ? "selected" : undefined}
-      className={cn(
+      className={twMerge(
         "data-[state=selected]:bg-muted flex min-w-0 items-start gap-2 px-3 py-3 text-sm",
         props.onClick && "hover:bg-muted cursor-pointer",
       )}
@@ -71,7 +71,7 @@ export function DataListRow({
             <div
               key={cell.id}
               data-list-slot={slot}
-              className={cn("min-w-0", placement[slot])}
+              className={twMerge("min-w-0", placement[slot])}
             >
               {slot === "labeled" && (
                 <span className="text-muted-foreground">{cell.label}</span>

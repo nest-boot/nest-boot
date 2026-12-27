@@ -5,7 +5,7 @@ import type {
   DataTableFieldValue,
   DataTableRender,
   DataTableRenderProps,
-} from "./types";
+} from "./types.js";
 
 // Distribute over the union to preserve each formatting type's own options.
 type ColumnOptions<TColumn> = TColumn extends unknown

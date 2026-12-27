@@ -6,7 +6,7 @@ import { z } from "zod";
 import { defaultFormOptions, handleFieldBlur, submitForm } from "@/lib/form";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { FieldError } from "@/components/ui/field";
+import { FieldError } from "@/components/thread-ui/field/index.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout";
 import { toast } from "@/components/thread-ui/toast";
 import { alertDialog } from "@/components/thread-ui/alert-dialog";

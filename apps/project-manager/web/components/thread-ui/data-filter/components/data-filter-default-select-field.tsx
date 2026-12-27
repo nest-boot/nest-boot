@@ -9,14 +9,14 @@ import {
   ComboboxItem,
   ComboboxList,
   ComboboxValue,
-} from "@/components/ui/combobox";
-import { Spinner } from "@/components/ui/spinner";
-import { useDataFilterContext } from "./data-filter-context";
+} from "@/components/thread-ui/combobox/index.js";
+import { Spinner } from "@/components/thread-ui/spinner/index.js";
+import { useDataFilterContext } from "./data-filter-context.js";
 import type { FC } from "react";
 import type {
   DataFilterItemSelectProps,
   DataFilterSelectOption,
-} from "../types";
+} from "../types/index.js";
 
 type DataFilterDefaultSelectFieldValue = Array<string> | string | undefined;
 type DataFilterDefaultSelectFieldChangeValue = Array<string> | undefined;

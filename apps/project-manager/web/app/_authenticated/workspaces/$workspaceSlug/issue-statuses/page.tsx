@@ -21,7 +21,7 @@ import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
 import { Select } from "@/components/thread-ui/select";
 import { Textarea } from "@/components/thread-ui/textarea";
-import { FieldSet } from "@/components/ui/field";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { IssueStatusType } from "@/gql/graphql";

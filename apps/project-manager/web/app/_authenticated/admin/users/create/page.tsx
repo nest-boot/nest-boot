@@ -27,7 +27,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/thread-ui/card/index.js";
-import { FieldError } from "@/components/ui/field";
+import { FieldError } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { getFormErrorMessage } from "@/lib/form-errors";

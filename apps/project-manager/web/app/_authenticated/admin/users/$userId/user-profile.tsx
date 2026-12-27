@@ -11,8 +11,12 @@ import {
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+} from "@/components/thread-ui/field/index.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import {

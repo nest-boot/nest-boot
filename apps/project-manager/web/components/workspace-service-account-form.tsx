@@ -14,7 +14,7 @@ import {
   PageLayout,
   PageLayoutSection,
 } from "@/components/thread-ui/page-layout";
-import { FieldError } from "@/components/ui/field";
+import { FieldError } from "@/components/thread-ui/field/index.js";
 import { getPermissionOptions } from "@/lib/permissions";
 import { getFormErrorMessage } from "@/lib/form-errors";
 

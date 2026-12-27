@@ -1,4 +1,4 @@
-import type { DataFilterSelectOperator } from "../types";
+import type { DataFilterSelectOperator } from "../types/index.js";
 
 export const dataFilterDefaultSelectOperators: Array<DataFilterSelectOperator> =
   ["$in", "$nin"];

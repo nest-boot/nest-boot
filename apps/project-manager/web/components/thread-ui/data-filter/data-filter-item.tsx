@@ -1,8 +1,11 @@
 "use client";
 
-import { DataFilterProvider } from "./components/data-filter-context";
-import { DataFilterTagItem } from "./components/data-filter-tag-item";
-import type { DataFilterConditionValue, DataFilterField } from "./types";
+import { DataFilterProvider } from "./components/data-filter-context.js";
+import { DataFilterTagItem } from "./components/data-filter-tag-item.js";
+import type {
+  DataFilterConditionValue,
+  DataFilterField,
+} from "./types/index.js";
 
 export type DataFilterItemProps = DataFilterField & {
   value: DataFilterConditionValue | undefined;

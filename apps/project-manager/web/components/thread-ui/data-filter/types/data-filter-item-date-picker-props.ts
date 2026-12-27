@@ -1,6 +1,6 @@
-import type { DataFilterItemBaseProps } from "./data-filter-item-base-props";
-import type { DataFilterDatePickerBetweenValue } from "./data-filter-date-picker-between-value";
-import type { DataFilterDatePickerOperator } from "./data-filter-date-picker-operator";
+import type { DataFilterItemBaseProps } from "./data-filter-item-base-props.js";
+import type { DataFilterDatePickerBetweenValue } from "./data-filter-date-picker-between-value.js";
+import type { DataFilterDatePickerOperator } from "./data-filter-date-picker-operator.js";
 
 export interface DataFilterItemDatePickerProps extends DataFilterItemBaseProps<
   DataFilterDatePickerBetweenValue | Date | string | null,

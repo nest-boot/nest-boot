@@ -12,21 +12,21 @@ import { MoreHorizontal } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/thread-ui/button/index.js";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { createColumnFormatter, getColumnAlign } from "./format";
+} from "@/components/thread-ui/dropdown-menu/index.js";
+import { createColumnFormatter, getColumnAlign } from "./format.js";
 import type {
   DataTableColumnProps,
   DataTableProps,
   DataTableRender,
   DataTableRow,
   DataTableRowActionProps,
-} from "./types";
+} from "./types.js";
 import type { ReactNode } from "react";
 import type { ColumnDef, Row } from "@tanstack/react-table";
 

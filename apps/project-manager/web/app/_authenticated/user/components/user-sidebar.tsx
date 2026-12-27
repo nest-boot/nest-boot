@@ -19,7 +19,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar";
+} from "@/components/thread-ui/sidebar/index.js";
 import { AppSidebar } from "../../components/app-sidebar";
 
 import type { ComponentProps, ComponentType, FC } from "react";

@@ -12,7 +12,11 @@ import { usePasswordPolicy } from "@/hooks/use-password-policy";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+} from "@/components/thread-ui/field/index.js";
 import {
   PageLayout,
   PageLayoutSection,
@@ -28,7 +32,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/thread-ui/card/index.js";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import { Badge } from "@/components/thread-ui/badge/index.js";
 import { graphql } from "@/gql";
 import { SubmitButton } from "@/components/form/submit-button";

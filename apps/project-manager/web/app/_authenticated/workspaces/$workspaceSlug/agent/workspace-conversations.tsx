@@ -9,7 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet.js";
+} from "@/components/thread-ui/sheet/index.js";
 import {
   PageLayout,
   PageLayoutSection,

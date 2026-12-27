@@ -14,7 +14,7 @@ import { graphql } from "@/gql";
 import { getPermissionOptions } from "@/lib/permissions";
 import { PermissionCheckboxGroup } from "@/components/permission-checkbox-group";
 
-import { FieldError, FieldSet } from "@/components/ui/field";
+import { FieldError, FieldSet } from "@/components/thread-ui/field/index.js";
 import { SubmitButton } from "@/components/form/submit-button";
 import type { GetWorkspaceMemberFromWorkspaceMemberRouteQuery } from "@/gql/graphql";
 import type { WorkspaceMemberFormProps } from "./workspace-member-form-props";

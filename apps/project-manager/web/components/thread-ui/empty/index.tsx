@@ -1,8 +1,8 @@
 "use client";
 
+import { tv } from "tailwind-variants";
 import { isValidElement } from "react";
-
-import { Button } from "@/components/thread-ui/button";
+import { Button } from "@/components/thread-ui/button/index.js";
 import {
   EmptyContent,
   EmptyDescription,
@@ -10,13 +10,25 @@ import {
   EmptyMedia,
   Empty as EmptyRoot,
   EmptyTitle,
-} from "@/components/ui/empty";
+} from "./primitives.js";
 import type { ComponentProps, FC, ReactNode } from "react";
+
+export {
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyRoot,
+  EmptyTitle,
+};
+
+const actionsVariants = tv({ base: "flex-row flex-wrap justify-center gap-2" });
 
 export type EmptyActionProps = Omit<
   ComponentProps<typeof Button>,
   "children"
 > & {
+  "data-testid"?: string;
   icon?: ReactNode;
   label: ReactNode;
 };
@@ -82,7 +94,7 @@ export const Empty: FC<EmptyProps> = ({
       </EmptyHeader>
 
       {(hasPrimaryAction || hasSecondaryAction) && (
-        <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+        <EmptyContent className={actionsVariants()}>
           {hasPrimaryAction && renderEmptyAction(primaryAction)}
           {hasSecondaryAction &&
             renderEmptyAction(secondaryAction, { variant: "outline" })}

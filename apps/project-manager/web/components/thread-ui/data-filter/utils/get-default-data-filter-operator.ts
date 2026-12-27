@@ -1,5 +1,5 @@
-import { getDataFilterOperators } from "./get-data-filter-operators";
-import type { DataFilterField, DataFilterOperator } from "../types";
+import { getDataFilterOperators } from "./get-data-filter-operators.js";
+import type { DataFilterField, DataFilterOperator } from "../types/index.js";
 
 export const getDefaultDataFilterOperator = (
   item: DataFilterField,

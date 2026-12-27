@@ -14,7 +14,7 @@ import {
 } from "@/components/thread-ui/form-layout/index.js";
 import { Input } from "@/components/thread-ui/input/index.js";
 import { Select } from "@/components/thread-ui/select/index.js";
-import { FieldLegend, FieldSet } from "@/components/ui/field.js";
+import { FieldLegend, FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { WorkspaceDateField } from "../../components/workspace-date-field.js";

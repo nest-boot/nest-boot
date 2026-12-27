@@ -1,4 +1,4 @@
-import type { DataFilterBetweenValue } from "../types";
+import type { DataFilterBetweenValue } from "../types/index.js";
 
 export const getDataFilterBetweenValue = (
   value: unknown,

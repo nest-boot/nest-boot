@@ -16,7 +16,6 @@ export default defineConfig([
       'playwright-report/**',
       'test-results/**',
       'web/gql/**',
-      'web/components/ui/**',
       'web/routeTree.gen.ts',
       'src/database/migrations/**',
     ],
@@ -58,6 +57,23 @@ export default defineConfig([
     basePath: 'web',
     extends: [
       {
+        files: ['**/*.{ts,tsx}'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: ['**/components/ui/**', './ui/**', '../ui/**'],
+                  message:
+                    'Install the matching Thread UI component and import it from @/components/thread-ui.',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
         files: [
           '{app,components,contexts,graphql,hooks,lib,schemas,utils}/**/*.{ts,tsx}',
         ],
@@ -65,7 +81,7 @@ export default defineConfig([
         settings: {
           shadcn: {
             // Cover existing imports and the alias used by the shadcn CLI.
-            componentImports: ['^@(?:web)?/components/(ui|thread-ui)(/|$)'],
+            componentImports: ['^@(?:web)?/components/thread-ui(/|$)'],
           },
         },
         rules: {
@@ -93,27 +109,7 @@ export default defineConfig([
               selector:
                 "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(input|button|select|textarea|label|fieldset|table)$/]",
               message:
-                'Use the existing Thread UI/shadcn control, Field, or DataTable instead of a native UI control. Use FormLayout for custom form layout.',
-            },
-          ],
-          'no-restricted-imports': [
-            'error',
-            {
-              paths: [
-                'button',
-                'input',
-                'textarea',
-                'select',
-                'radio-group',
-                'card',
-              ].flatMap((component) =>
-                ['@', '@web'].flatMap((alias) =>
-                  ['', '.js'].map((ext) => ({
-                    name: `${alias}/components/ui/${component}${ext}`,
-                    message: `Use ${alias}/components/thread-ui/${component} in application code.`,
-                  })),
-                ),
-              ),
+                'Use the existing Thread UI control, Field, or DataTable instead of a native UI control. Use FormLayout for custom form layout.',
             },
           ],
         },

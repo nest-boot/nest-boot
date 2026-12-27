@@ -172,6 +172,25 @@ describe("project ESLint configuration", () => {
   const eslint = new ESLint({ cwd: resolve(import.meta.dirname, "..") });
 
   it.each([
+    ["web/components/api-key-owner-fields.tsx", "./ui/combobox"],
+    ["web/components/query-feedback.tsx", "@/components/ui/alert"],
+    [
+      "web/components/thread-ui/message-scroller/index.tsx",
+      "@/components/ui/message-scroller",
+    ],
+    ["web/test/integration/list.spec.tsx", "@web/components/ui/switch.js"],
+  ])("blocks legacy UI imports in %s", async (filePath, source) => {
+    const config = await eslint.calculateConfigForFile(filePath);
+    const rules = {
+      "no-restricted-imports": config.rules["no-restricted-imports"],
+    };
+    const linter = new Linter();
+    expect(linter.verify(`import "${source}";`, { rules })).toContainEqual(
+      expect.objectContaining({ ruleId: "no-restricted-imports" }),
+    );
+  });
+
+  it.each([
     ["web/e2e/auth.spec.mjs", "testDirectory"],
     ["web/test/e2e/auth.spec.mjs", "testDirectory"],
     ["web/e2e/stale.test.mjs", "testSuffix"],
@@ -187,12 +206,8 @@ describe("project ESLint configuration", () => {
     );
   });
 
-  it("enforces test-layout in the web app while ignoring generated/vendor directories", async () => {
-    for (const ignoredPath of [
-      "web/gql/graphql.ts",
-      "web/components/ui/button.tsx",
-      "dist/index.js",
-    ]) {
+  it("enforces test-layout in the web app while ignoring generated directories", async () => {
+    for (const ignoredPath of ["web/gql/graphql.ts", "dist/index.js"]) {
       expect(await eslint.isPathIgnored(ignoredPath), ignoredPath).toBe(true);
     }
 

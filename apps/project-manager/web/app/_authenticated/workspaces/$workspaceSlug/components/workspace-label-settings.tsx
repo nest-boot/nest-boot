@@ -20,7 +20,7 @@ import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
 import { Textarea } from "@/components/thread-ui/textarea";
-import { FieldSet } from "@/components/ui/field";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { SettingsPage } from "../settings/settings-page.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";

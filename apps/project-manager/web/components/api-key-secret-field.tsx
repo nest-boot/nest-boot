@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Field, FieldLabel } from "./ui/field";
+import { Field, FieldLabel } from "@/components/thread-ui/field/index.js";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "./ui/input-group";
+} from "@/components/thread-ui/input-group/index.js";
 import { toast } from "./thread-ui/toast";
 
 interface ApiKeySecretFieldProps {

@@ -12,7 +12,7 @@ import {
   SunMoon,
 } from "lucide-react";
 
-import { useSidebar } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/thread-ui/sidebar/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import {
   SidebarAccountMenuItem,

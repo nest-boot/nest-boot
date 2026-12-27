@@ -1,5 +1,8 @@
-import { getDataFilterBetweenValue } from "./get-data-filter-between-value";
-import type { DataFilterConditionValue, DataFilterOperator } from "../types";
+import { getDataFilterBetweenValue } from "./get-data-filter-between-value.js";
+import type {
+  DataFilterConditionValue,
+  DataFilterOperator,
+} from "../types/index.js";
 
 export const createDataFilterCondition = (
   operator: DataFilterOperator,

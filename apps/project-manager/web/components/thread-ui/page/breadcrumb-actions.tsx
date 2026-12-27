@@ -1,5 +1,6 @@
 "use client";
 
+import { twMerge } from "tailwind-variants";
 import {
   Children,
   Fragment,
@@ -21,8 +22,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu.js";
-import { cn } from "@/lib/utils.js";
+} from "@/components/thread-ui/dropdown-menu/index.js";
 import type { ComponentProps, DOMAttributes, ReactNode, Ref } from "react";
 
 const BreadcrumbContext = createContext<boolean | null>(null);
@@ -62,7 +62,7 @@ export function BreadcrumbActions({
         aria-label={t("page.breadcrumbs", "Breadcrumbs")}
         {...props}
         data-slot="page-breadcrumb-actions"
-        className={cn(
+        className={twMerge(
           "col-start-1 row-start-1 me-1 flex shrink-0 items-center gap-1 justify-self-start max-md:me-3",
           className,
         )}
@@ -148,7 +148,7 @@ export function BreadcrumbAction({
       <DropdownMenuItem
         ref={handleRef}
         {...props}
-        className={cn("min-w-0", className)}
+        className={twMerge("min-w-0", className)}
         data-slot="breadcrumb-action"
         nativeButton={nativeButton ?? false}
         render={render}
@@ -170,7 +170,7 @@ export function BreadcrumbAction({
       size="icon"
       type="button"
       variant="secondary"
-      className={cn(
+      className={twMerge(
         "max-md:border-border max-md:bg-background max-md:size-10 max-md:rounded-full max-md:shadow-sm",
         className,
       )}

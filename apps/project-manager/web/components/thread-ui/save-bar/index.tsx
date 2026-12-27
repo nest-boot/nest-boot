@@ -1,7 +1,7 @@
 import { Check, X } from "lucide-react";
+import { twMerge } from "tailwind-variants";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { LayoutTopOverlay } from "@/components/thread-ui/layout/index.js";
-import { cn } from "@/lib/utils.js";
 
 const actionClassName = "size-10 rounded-full p-0 md:h-8 md:w-auto md:px-3";
 
@@ -41,7 +41,7 @@ export function SaveBar({
           type="button"
           variant="outline"
           aria-label={discardLabel}
-          className={cn(
+          className={twMerge(
             actionClassName,
             "md:bg-background/15 md:hover:bg-background/25 md:border-transparent",
           )}
@@ -56,7 +56,7 @@ export function SaveBar({
           type="submit"
           aria-label={saveLabel}
           loading={pending}
-          className={cn(
+          className={twMerge(
             actionClassName,
             "max-md:bg-clip-border",
             destructive

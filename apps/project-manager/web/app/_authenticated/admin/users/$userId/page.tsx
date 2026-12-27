@@ -16,7 +16,7 @@ import { adminUsersResourceKey } from "@/lib/resource-keys";
 import { createConnectionCursor } from "@/lib/graphql-connection";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { FieldError } from "@/components/ui/field";
+import { FieldError } from "@/components/thread-ui/field/index.js";
 import {
   PageLayout,
   PageLayoutSection,

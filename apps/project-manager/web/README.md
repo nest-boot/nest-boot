@@ -3,9 +3,8 @@
 TanStack Start client for the Nest Boot reference application. It uses Apollo
 Client and GraphQL for browser authentication and application APIs, including
 social and generic OAuth authorization flows. Better Auth remains an internal
-server implementation detail. The UI uses shadcn, internationalization, and
-Playwright end-to-end tests. The shadcn components use the Base UI Rhea style
-(`base-rhea`) with the neutral color palette and Lucide icons.
+server implementation detail. The UI uses Thread UI, internationalization and Playwright end-to-end
+tests. Thread UI combines React, Base UI, Tailwind Variants and Lucide icons.
 
 Email/password flows use GraphQL end to end. The example includes persistent
 and browser-session sign-in, enumeration-safe password recovery, reset-token
@@ -25,7 +24,7 @@ See [nest-boot-frontend](../../../.agents/skills/nest-boot-frontend/SKILL.md) fo
 
 `components.json` selects the shadcn `base-rhea` style and the
 [Thread UI registry](https://thread-ui.vercel.app/r/registry.json). Components
-are checked into `web/components/ui` and `web/components/thread-ui`; Thread UI
+are checked into `web/components/thread-ui`. Thread UI
 translations are in `locales/{en,zh}/thread-ui.json` under the [application root](../).
 
 Business pages use `Page` for the header, one `PageLayout` for the content grid
@@ -81,7 +80,7 @@ matching Base UI toaster. Keep `i18next` as a runtime dependency and
 Check a registry update in a disposable copy before overwriting local source.
 Preserve the text filter's `maxLength`, boolean labels and the exported
 `useStoredResourceSearch` hook. Check [workspace interactions](../e2e/workspace-interactions.spec.ts)
-after updating filters. Preserve the localized shadcn accessibility labels.
+after updating filters. Preserve localized accessibility labels.
 Follow the [namespace map and Chinese terminology](../README.md#translations).
 Sort labels in [useListSort](hooks/use-list-sort.ts) share `common:field.*`
 with the editor. Define each field alongside its directions. A member’s creation
@@ -245,7 +244,7 @@ Escape or an outside press dismisses the popover. The complete text stays
 accessible to screen readers. A title that fits has no extra button.
 A wrapping span or a string shortened by the route bypasses this behavior.
 
-When refreshing `@thread-ui/page`, check that `page-title.tsx` and the shadcn
+When refreshing `@thread-ui/page`, check that `page-title.tsx` and the Thread UI
 Popover are installed. Verify title edits, read-only pages, touch dismissal
 and resizing in [the compact workspace tests](../e2e/compact-workspace.spec.ts).
 
@@ -615,10 +614,14 @@ persist preferences in the browser, with Chinese/English and light/dark/system
 options. Use `useTranslation` in rendered components so text updates when the
 language changes; route metadata can use the shared i18next instance.
 
-The rules recognize both shadcn/ui and Thread UI imports. Thread UI
-implementations can define their own variants and structural styles; the
-Badge implementation permits its palette-based color variants. The existing
-ignore for generated `web/components/ui` source remains in place.
+Thread UI implementations define their own variants and structural styles.
+Badge permits palette-based color variants. Keep the shadcn CLI for registry
+installation, its Tailwind stylesheet for state selectors and scroll utilities,
+and the lint plugin for design checks. Application code imports components
+from Thread UI. Use `Alert` for inline feedback and `Message`, `Bubble` and
+`MessageScroller` for conversations. Keep message IDs stable when older
+history is prepended. Give the viewport a bounded height and each scroll
+button a localized accessible name.
 
 ## Generated GraphQL types
 

@@ -2,7 +2,7 @@ import { useMutation } from "@apollo/client/react";
 import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FieldSet } from "@/components/ui/field.js";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import {
   FormLayout,
   FormLayoutItem,
@@ -25,7 +25,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@/components/thread-ui/dropdown-menu/index.js";
 import { graphql } from "@/gql";
 import {
   formValue,

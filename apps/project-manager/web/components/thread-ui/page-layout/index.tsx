@@ -1,6 +1,5 @@
-import { cva } from "class-variance-authority";
-import { cn } from "@/lib/utils.js";
-import type { VariantProps } from "class-variance-authority";
+import { tv, twMerge } from "tailwind-variants";
+import type { VariantProps } from "tailwind-variants";
 import type { ComponentProps, ReactNode } from "react";
 
 export type PageLayoutProps = ComponentProps<"div">;
@@ -11,7 +10,7 @@ export function PageLayout({ className, ...props }: PageLayoutProps) {
     <div
       {...props}
       data-slot="page-layout"
-      className={cn(
+      className={twMerge(
         "@container/page-layout grid min-w-0 grid-cols-6 items-start gap-4",
         className,
       )}
@@ -19,7 +18,8 @@ export function PageLayout({ className, ...props }: PageLayoutProps) {
   );
 }
 
-const sectionVariants = cva("col-span-full flex min-w-0 flex-col gap-4", {
+const sectionVariants = tv({
+  base: "col-span-full flex min-w-0 flex-col gap-4",
   variants: {
     span: {
       full: "",
@@ -52,7 +52,7 @@ export function PageLayoutSection({
     <div
       {...props}
       data-slot="page-layout-section"
-      className={cn(
+      className={twMerge(
         sectionVariants({ span }),
         hasHeading && "gap-3",
         hasHeading &&

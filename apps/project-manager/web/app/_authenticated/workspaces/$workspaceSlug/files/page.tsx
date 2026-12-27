@@ -31,7 +31,7 @@ import {
 import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import { fileSearchSchema } from "@/schemas/file-search-schema.js";
-import { FieldSet } from "@/components/ui/field";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import {

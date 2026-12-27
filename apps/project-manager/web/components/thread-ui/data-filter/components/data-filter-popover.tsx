@@ -1,11 +1,12 @@
 "use client";
 
+import { twMerge } from "tailwind-variants";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+} from "@/components/thread-ui/popover/index.js";
+import { mergeClassName } from "@/components/thread-ui/common/index.js";
 import type { ComponentProps } from "react";
 
 export type DataFilterPopoverProps = ComponentProps<typeof Popover>;
@@ -35,7 +36,7 @@ export function DataFilterPopoverContent({
     <PopoverContent
       align={align}
       data-slot="data-filter-popover-content"
-      className={cn(
+      className={mergeClassName(
         "grid w-fit max-w-64 min-w-48 gap-1 rounded-2xl p-2",
         className,
       )}
@@ -53,7 +54,7 @@ export function DataFilterPopoverHeader({
   return (
     <div
       data-slot="data-filter-popover-header"
-      className={cn(
+      className={twMerge(
         "flex min-w-0 items-center justify-between gap-2",
         className,
       )}
@@ -70,7 +71,7 @@ export function DataFilterPopoverBody({
 }: DataFilterPopoverBodyProps) {
   return (
     <div
-      className={cn("grid min-w-0 gap-2", className)}
+      className={twMerge("grid min-w-0 gap-2", className)}
       data-slot="data-filter-popover-body"
       {...props}
     />

@@ -21,7 +21,6 @@ export default defineConfig({
       exclude: [
         '**/*.spec.{ts,tsx}',
         '**/*.spec-d.{ts,tsx}',
-        'web/components/ui/**',
         'web/components/thread-ui/**',
         'web/gql/**',
         'web/routeTree.gen.ts',

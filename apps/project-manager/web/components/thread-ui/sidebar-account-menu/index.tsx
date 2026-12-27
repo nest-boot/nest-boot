@@ -1,10 +1,11 @@
 "use client";
 
+import { twMerge } from "tailwind-variants";
 import { Building2Icon, ChevronsUpDownIcon } from "lucide-react";
 import { Children } from "react";
 import { useTranslation } from "react-i18next";
 import { buttonVariants } from "@/components/thread-ui/button/index.js";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner } from "@/components/thread-ui/spinner/index.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,10 +19,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
-import { useIsMobile } from "@/hooks/use-mobile";
+} from "@/components/thread-ui/dropdown-menu/index.js";
+import { Avatar, AvatarFallback } from "@/components/thread-ui/avatar/index.js";
+import { mergeClassName } from "@/components/thread-ui/common/index.js";
+import { useIsMobile } from "@/hooks/use-mobile.js";
 import type { ComponentProps, ReactNode } from "react";
 
 export type Workspace = Pick<
@@ -84,7 +85,7 @@ function WorkspaceIcon({ workspace }: { workspace?: Workspace }) {
         render={(props: ComponentProps<"span">, state) => (
           <span
             {...props}
-            className={cn(
+            className={twMerge(
               props.className,
               workspace?.icon != null &&
                 state.imageLoadingStatus === "idle" &&
@@ -116,7 +117,7 @@ function UserAvatar({
         render={(props: ComponentProps<"span">, state) => (
           <span
             {...props}
-            className={cn(
+            className={twMerge(
               props.className,
               user.avatar != null &&
                 state.imageLoadingStatus === "idle" &&
@@ -187,7 +188,7 @@ function AccountMenuTrigger({
       {...props}
       data-loading={config.loading}
       disabled={config.disabled || config.loading || props.disabled}
-      className={cn(
+      className={twMerge(
         buttonVariants({ variant: "ghost" }),
         "bg-sidebar text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground relative h-12 w-full justify-start gap-2 rounded-lg px-2 text-left group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0",
         className,
@@ -264,7 +265,7 @@ function AccountMenuContent({
       side={isMobile ? "top" : "right"}
       sideOffset={8}
       {...props}
-      className={cn(
+      className={mergeClassName(
         "w-72 max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain",
         className,
       )}
@@ -290,7 +291,7 @@ function AccountMenuContent({
   );
 }
 
-/** Workspace choices use native shadcn radio items as children. */
+/** Workspace choices use Thread UI radio items as children. */
 type WorkspaceGroupProps = ComponentProps<typeof DropdownMenuRadioGroup>;
 function WorkspaceGroup(props: WorkspaceGroupProps) {
   const { t } = useTranslation("thread-ui");
@@ -342,7 +343,7 @@ function WorkspaceItem({
       {...props}
       disabled={workspace.disabled || disabled}
       value={workspace.id}
-      className={cn(
+      className={mergeClassName(
         "focus:[&_[data-slot=workspace-icon]]:text-primary-foreground focus:[&_[data-slot=workspace-icon]_*]:text-primary-foreground min-h-12 gap-2",
         className,
       )}
@@ -376,7 +377,7 @@ function UserRow({
 }: SidebarAccountMenuUserConfig) {
   const { t } = useTranslation("thread-ui");
   const interactive = Boolean(onClick || render);
-  const rowClassName = cn(
+  const rowClassName = twMerge(
     "text-foreground flex min-h-12 items-center gap-2 px-2 py-1.5",
     className,
   );

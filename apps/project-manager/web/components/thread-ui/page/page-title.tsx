@@ -1,13 +1,12 @@
 "use client";
 
+import { twMerge } from "tailwind-variants";
 import { useEffect, useRef, useState } from "react";
-
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover.js";
-import { cn } from "@/lib/utils.js";
+} from "@/components/thread-ui/popover/index.js";
 import type { ComponentProps } from "react";
 
 export type PageTitleProps = ComponentProps<"h1">;
@@ -16,7 +15,7 @@ export function PageTitle({ className, children, ...props }: PageTitleProps) {
   return (
     <h1
       data-slot="page-title"
-      className={cn(
+      className={twMerge(
         "col-start-2 row-start-1 min-w-0 truncate py-0.5 text-lg font-semibold tracking-tight max-md:text-base md:@2xl/page:text-xl",
         className,
       )}
