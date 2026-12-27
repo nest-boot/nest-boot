@@ -4,7 +4,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card.js";
+} from "@/components/thread-ui/card/index.js";
 import {
   unsetPriority,
   usePriorityOptions,
@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
 export function DetailProperties({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common");
   return (
-    <Card size="sm">
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2>{t("detail.properties")}</h2>

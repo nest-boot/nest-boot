@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { MenuIcon } from "lucide-react";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button.js";
+import { Button } from "@/components/thread-ui/button/index.js";
 import {
   Sidebar,
   SidebarHeader,

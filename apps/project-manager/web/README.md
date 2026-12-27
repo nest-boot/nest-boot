@@ -147,7 +147,9 @@ filtered results with no matches from an empty collection.
 
 ### Card boundaries
 
-On the workspace canvas, place independent content in a shadcn `Card`.
+On the workspace canvas, place independent content in a Thread UI `Card`.
+Install `@thread-ui/card` and import from `@/components/thread-ui/card/index.js`.
+Card uses one responsive spacing scale (12px on mobile, 16px from md) without a `size` prop.
 The theme supplies the surface in both color modes. Keep page headings,
 navigation and short loading or permission messages on the canvas. Check
 what shared children render before adding a wrapper.
@@ -588,7 +590,7 @@ Use local UI state for dialogs/success screens, URL state for DataFilter and
 pagination, and direct mutations for actions with no editable fields.
 
 Application JSX also rejects native form controls and tables in favor of the
-existing components, and uses Thread UI's form controls and buttons instead of
+existing components, and uses Thread UI's Card, form controls and buttons instead of
 importing their lower-level shadcn counterparts. The local `client-ui/card-structure`
 rule checks Card section nesting, title/description placement, form field
 placement, and explicit submit buttons. It rejects nested Cards visible

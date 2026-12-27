@@ -2,7 +2,11 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InlineEditor } from "@/components/form/inline-editor.js";
-import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
   FormLayout,

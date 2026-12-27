@@ -7,7 +7,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card.js";
+} from "@/components/thread-ui/card/index.js";
 
 import { Button } from "@/components/thread-ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -59,7 +59,7 @@ export function AssignedLabels({
   const { t } = useTranslation("label");
   const [editing, setEditing] = useState(false);
   return (
-    <Card size="sm">
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2>{title}</h2>

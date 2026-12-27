@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { RadioGroup } from "@/components/thread-ui/radio-group";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/thread-ui/button/index.js";
 import {
   Popover,
   PopoverContent,

@@ -2,7 +2,7 @@ import { HistoryIcon } from "lucide-react";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent } from "@/components/ui/card.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import {
   Sheet,
   SheetContent,
@@ -154,7 +154,7 @@ export function WorkspaceConversations({
   return (
     <PageLayout>
       <PageLayoutSection span="1/3">
-        <Card size="sm">
+        <Card>
           <CardContent>
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap gap-2">

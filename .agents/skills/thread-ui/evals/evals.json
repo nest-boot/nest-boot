@@ -185,6 +185,16 @@
         "Checks the installed tag and uses one h1 with inline title content.",
         "Starts content sections at h2 and verifies the full name on a narrow screen."
       ]
+    },
+    {
+      "id": 18,
+      "prompt": "我们要从 shadcn Card 迁移到 Thread UI，旧页面有小号卡片和独立卡片，刷新布局还要做什么？",
+      "expected_output": "Install the standalone Thread UI Card and migrate consumers.",
+      "files": [],
+      "expectations": [
+        "Installs @thread-ui/card and replaces the old Card imports and size props.",
+        "Verifies padding independently of PageLayoutSection on phones and desktop."
+      ]
     }
   ]
 }

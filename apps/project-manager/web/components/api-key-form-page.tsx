@@ -24,7 +24,11 @@ import {
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { toast } from "@/components/thread-ui/toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
 import { SubmitButton } from "@/components/form/submit-button";

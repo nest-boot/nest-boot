@@ -18,7 +18,11 @@ import { FieldError } from "@/components/ui/field";
 import { getPermissionOptions } from "@/lib/permissions";
 import { getFormErrorMessage } from "@/lib/form-errors";
 
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 import type { GetWorkspaceServiceAccountGrantsFromCreateWorkspaceMemberRouteQuery } from "@/gql/graphql";

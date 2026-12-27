@@ -9,7 +9,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card.js";
+} from "@/components/thread-ui/card/index.js";
 import { AuthPageShell } from "@/app/auth/components/auth-page-shell";
 import { LoginForm } from "@/app/auth/components/login-form";
 import { QueryLoading } from "@/components/query-feedback";

@@ -1,4 +1,4 @@
-const cardSource = "@/components/ui/card";
+const cardSource = "@/components/thread-ui/card";
 const sections = new Set(["CardHeader", "CardContent", "CardFooter"]);
 const headerParts = new Set(["CardTitle", "CardDescription", "CardAction"]);
 const fields = new Set([
@@ -22,7 +22,7 @@ const portals = new Set([
 ]);
 
 // Resolve the actual import, including aliases and namespaces. A local component
-// named Card or a shadowed import must not acquire shadcn's composition rules.
+// named Card or a shadowed import must not acquire Thread UI's composition rules.
 function getImport(context, element) {
   const tag = element.name;
   const identifier = tag.type === "JSXIdentifier" ? tag : tag.object;
@@ -42,6 +42,7 @@ function getImport(context, element) {
     const specifier = definition.node;
     const source = definition.parent.source.value
       .replace(/\.js$/, "")
+      .replace(/\/index$/, "")
       .replace(/^@web\//, "@/");
     if (specifier.type === "ImportSpecifier" && tag.type === "JSXIdentifier") {
       return {

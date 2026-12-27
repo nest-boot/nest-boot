@@ -3,7 +3,11 @@ import { useMutation } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { formatCalendarDate } from "@/lib/workspace-date.js";
 import { Select } from "@/components/thread-ui/select/index.js";
 import {
@@ -212,7 +216,7 @@ function CycleSchedule() {
         {selected && (
           <>
             <PageLayoutSection className="@3xl/page-layout:col-span-1">
-              <Card size="sm">
+              <Card>
                 <CardContent>
                   <div className="flex flex-col gap-3">
                     <div className="@3xl/page-layout:hidden">
@@ -290,7 +294,7 @@ function CycleSchedule() {
               </Card>
             </PageLayoutSection>
             <PageLayoutSection className="@3xl/page-layout:col-span-1">
-              <Card size="sm">
+              <Card>
                 <CardContent>
                   <section className="grid min-w-0 gap-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">

@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
-import { Card, CardContent } from "@/components/ui/card.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import {
   ListEmpty,
@@ -263,7 +263,7 @@ function WorkspaceProjects() {
               }
             />
           )}
-          <Card size="sm">
+          <Card>
             <CardContent>
               <div className="space-y-4">
                 <Select<typeof view>

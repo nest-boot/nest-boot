@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InlineEditor } from "@/components/form/inline-editor.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
-import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { QueryReadError } from "@/components/query-feedback.js";
 import {
@@ -303,7 +307,7 @@ function ProjectStatusSettings({ canEdit }: { canEdit: boolean }) {
             </Card>
           </InlineEditor>
         )}
-        <Card size="sm">
+        <Card>
           <CardContent>
             <div className="space-y-4">
               {loading && <p role="status">{t("common:query.loading")}</p>}

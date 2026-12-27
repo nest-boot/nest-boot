@@ -6,7 +6,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
 import { InlineEditor } from "@/components/form/inline-editor.js";
-import { Card, CardContent, CardFooter } from "@/components/ui/card.js";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/thread-ui/card/index.js";
 import { useIsMobile } from "@/hooks/use-mobile.js";
 import {
   DataTable,
@@ -330,7 +334,7 @@ function WorkspaceTriage() {
               </Card>
             </InlineEditor>
           )}
-          <Card size="sm">
+          <Card>
             <CardContent>
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">

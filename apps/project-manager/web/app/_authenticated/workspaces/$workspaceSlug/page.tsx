@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { FolderKanban, ListTodo } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { Link } from "@/components/link.js";
 import { OverviewCard, OverviewError } from "@/components/overview-card.js";
 import { Button } from "@/components/thread-ui/button/index.js";
@@ -140,7 +140,7 @@ function WorkspaceOverview() {
         )}
         {cycle && (
           <PageLayoutSection>
-            <Card size="sm">
+            <Card>
               <CardContent>
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">

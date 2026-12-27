@@ -22,7 +22,7 @@ import {
   PageLayout,
   PageLayoutSection,
 } from "@/components/thread-ui/page-layout/index.js";
-import { Card, CardContent } from "@/components/ui/card.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { IssueSuggestionMode } from "@/gql/graphql.js";
@@ -241,7 +241,7 @@ function SettingsIndex() {
           if (!links.length) return null;
           return (
             <PageLayoutSection key={label} title={label}>
-              <Card size="sm">
+              <Card>
                 <CardContent>
                   <List aria-label={label}>
                     {links.map(

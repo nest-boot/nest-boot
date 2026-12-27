@@ -2,7 +2,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent } from "@/components/ui/card.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
 import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
@@ -246,7 +246,7 @@ export function WorkspaceIssues() {
               }}
             />
           )}
-          <Card size="sm">
+          <Card>
             <CardContent>
               <section aria-label={t("title")} className="space-y-3">
                 <div className="flex flex-wrap items-end gap-3">

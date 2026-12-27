@@ -33,7 +33,7 @@ import { useAbility } from "@/contexts/ability-context";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 
 import { graphql } from "@/gql";
@@ -357,7 +357,7 @@ function SettingsComponent() {
         onDiscard={() => form.reset(workspaceChanges.defaultValues)}
       />
       <PageLayoutSection title={t("workspace:settings.danger_zone.title")}>
-        <Card size="sm">
+        <Card>
           <CardContent>
             <List aria-label={t("workspace:settings.danger_zone.title")}>
               <ListItem

@@ -32,7 +32,7 @@ import {
   getNextSearch,
   getPreviousSearch,
 } from "@/lib/graphql-connection";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import type { DataFilterField } from "@/components/thread-ui/data-filter";
 
 const GET_USERS_FROM_USERS_ROUTE = graphql(`

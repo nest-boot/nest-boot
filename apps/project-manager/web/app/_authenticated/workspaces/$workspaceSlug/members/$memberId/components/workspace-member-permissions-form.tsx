@@ -7,7 +7,7 @@ import { defaultFormOptions, resetFormAfterSave, submitForm } from "@/lib/form";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
 import { getFormErrorMessage } from "@/lib/form-errors";
 
-import { CardContent, CardFooter } from "@/components/ui/card";
+import { CardContent, CardFooter } from "@/components/thread-ui/card/index.js";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { Permission } from "@/gql/graphql";
 import { graphql } from "@/gql";

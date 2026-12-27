@@ -22,7 +22,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/thread-ui/card/index.js";
 import { graphql } from "@/gql";
 import { createAbilitySubject } from "@/lib/ability";
 import { SubmitButton } from "@/components/form/submit-button";

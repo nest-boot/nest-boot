@@ -27,7 +27,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/thread-ui/card/index.js";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/thread-ui/badge/index.js";
 import { graphql } from "@/gql";

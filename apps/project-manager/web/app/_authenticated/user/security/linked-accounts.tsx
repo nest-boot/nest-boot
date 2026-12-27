@@ -13,7 +13,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/thread-ui/card/index.js";
 import { graphql } from "@/gql";
 
 const GET_ACCOUNTS_FROM_USER_SECURITY = graphql(`

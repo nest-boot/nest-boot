@@ -14,7 +14,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/components/thread-ui/card/index.js";
 import { graphql } from "@/gql";
 import { createEmailVerificationCallbackUrl } from "@/lib/auth-redirect";
 import { AuthPageShell } from "../components/auth-page-shell";

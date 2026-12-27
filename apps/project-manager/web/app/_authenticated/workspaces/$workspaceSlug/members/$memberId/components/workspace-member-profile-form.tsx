@@ -11,7 +11,7 @@ import {
 } from "@/lib/form";
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
 
-import { CardContent, CardFooter } from "@/components/ui/card";
+import { CardContent, CardFooter } from "@/components/thread-ui/card/index.js";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { graphql } from "@/gql";
 import { WorkspaceMemberType } from "@/gql/graphql";

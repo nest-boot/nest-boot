@@ -24,7 +24,7 @@ import { toast } from "@/components/thread-ui/toast";
 import { useAbility } from "@/contexts/ability-context";
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Page } from "@/components/thread-ui/page";
-import { Card } from "@/components/ui/card";
+import { Card } from "@/components/thread-ui/card/index.js";
 import { WorkspaceMemberStatus } from "@/gql/graphql";
 import { graphql } from "@/gql";
 import { createAbilitySubject } from "@/lib/ability";

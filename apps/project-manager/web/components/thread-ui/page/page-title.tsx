@@ -17,7 +17,7 @@ export function PageTitle({ className, children, ...props }: PageTitleProps) {
     <h1
       data-slot="page-title"
       className={cn(
-        "col-start-2 row-start-1 min-w-0 truncate py-0.5 text-lg font-semibold tracking-tight max-md:text-sm max-md:font-medium md:@2xl/page:text-xl",
+        "col-start-2 row-start-1 min-w-0 truncate py-0.5 text-lg font-semibold tracking-tight max-md:text-base md:@2xl/page:text-xl",
         className,
       )}
       {...props}

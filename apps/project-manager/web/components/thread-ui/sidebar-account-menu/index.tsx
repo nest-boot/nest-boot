@@ -3,7 +3,7 @@
 import { Building2Icon, ChevronsUpDownIcon } from "lucide-react";
 import { Children } from "react";
 import { useTranslation } from "react-i18next";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/thread-ui/button/index.js";
 import { Spinner } from "@/components/ui/spinner";
 import {
   DropdownMenu,
