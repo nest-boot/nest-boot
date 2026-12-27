@@ -3,7 +3,7 @@ import { GraphQLError } from 'graphql';
 import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
 
 /**
- * Translates `label_id` comparisons into MikroORM `$some`/`$none` filters over `labels`.
+ * Translates `label_id` and `label_group_id` comparisons into MikroORM `$some`/`$none` filters over `labels`.
  * @param args - Parsed comparison operator and operand value for `label_id`.
  * @param args.field - The public label filter field name.
  * @param args.operator - The comparison operator from the connection.
@@ -19,6 +19,9 @@ export function createLabelAssignmentFilter({
   operator: string;
   value: unknown;
 }) {
+  const grouped = field === 'label_group_id';
+  const key = grouped ? 'parent' : 'id';
+  const anyMatch = grouped ? { parent: { $ne: null } } : {};
   const assertUuidValue = (candidate: unknown): string | null => {
     if (candidate === null) {
       return null;
@@ -37,15 +40,15 @@ export function createLabelAssignmentFilter({
   if (operator === '$eq') {
     const id = assertUuidValue(value);
     return id === null
-      ? { labels: { $none: {} } }
-      : { labels: { $some: { id } } };
+      ? { labels: { $none: anyMatch } }
+      : { labels: { $some: { [key]: id } } };
   }
 
   if (operator === '$ne') {
     const id = assertUuidValue(value);
     return id === null
-      ? { labels: { $some: {} } }
-      : { labels: { $none: { id } } };
+      ? { labels: { $some: anyMatch } }
+      : { labels: { $none: { [key]: id } } };
   }
 
   if (operator === '$in' || operator === '$nin') {
@@ -69,34 +72,34 @@ export function createLabelAssignmentFilter({
     if (operator === '$in') {
       if (!hasNull) {
         return {
-          labels: { $some: { id: { $in: uniqueIds } } },
+          labels: { $some: { [key]: { $in: uniqueIds } } },
         };
       }
       if (uniqueIds.length === 0) {
-        return { labels: { $none: {} } };
+        return { labels: { $none: anyMatch } };
       }
       return {
         $or: [
           {
-            labels: { $some: { id: { $in: uniqueIds } } },
+            labels: { $some: { [key]: { $in: uniqueIds } } },
           },
-          { labels: { $none: {} } },
+          { labels: { $none: anyMatch } },
         ],
       };
     }
 
     if (!hasNull) {
       return {
-        labels: { $none: { id: { $in: uniqueIds } } },
+        labels: { $none: { [key]: { $in: uniqueIds } } },
       };
     }
     if (uniqueIds.length === 0) {
-      return { labels: { $some: {} } };
+      return { labels: { $some: anyMatch } };
     }
     return {
       $and: [
-        { labels: { $some: {} } },
-        { labels: { $none: { id: { $in: uniqueIds } } } },
+        { labels: { $some: anyMatch } },
+        { labels: { $none: { [key]: { $in: uniqueIds } } } },
       ],
     };
   }

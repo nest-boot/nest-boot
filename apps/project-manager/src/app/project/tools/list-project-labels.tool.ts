@@ -20,7 +20,7 @@ const inputSchema = toolPaginationSchema.extend({
 @Injectable()
 export class ListProjectLabelsTool extends BaseTool({
   description:
-    'List a page of project labels in the current workspace. Filter by project ID to see labels already assigned to that project.',
+    'List active project labels and groups in the current workspace. Only assign ordinary labels. Filter by project ID to see labels already assigned to that project.',
   inputSchema,
   outputSchema: z.object({
     labels: z.array(projectLabelToolResultSchema),
@@ -43,7 +43,11 @@ export class ListProjectLabelsTool extends BaseTool({
     if (project === null) {
       throw new NotFoundException(t('project:not_found'));
     }
-    const page = await this.projectLabelService.list(workspace, args, project);
+    const page = await this.projectLabelService.list(
+      workspace,
+      { ...args, activeOnly: true },
+      project,
+    );
     return {
       labels: page.edges.map(({ node }) =>
         projectLabelToolResultSchema.parse(node),

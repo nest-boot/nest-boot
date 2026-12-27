@@ -26,6 +26,12 @@ import {
 } from "@/components/thread-ui/page-layout";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import {
+  GroupContinuation,
+  LabelCell,
+  LabelSections,
+  useLabelView,
+} from "../components/label-view.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { ConnectionNavigation } from "../components/connection-navigation";
 import { ProjectListFilters } from "./components/project-list-filters.js";
@@ -35,6 +41,7 @@ import { ProjectStatusLabel } from "./components/project-status-label";
 const projectPageQuery = graphql(`
   query WorkspaceProjects(
     $after: String
+    $withLabels: Boolean!
     $orderBy: ProjectOrder!
     $includeTrashed: Boolean!
     $includeArchived: Boolean!
@@ -55,6 +62,7 @@ const projectPageQuery = graphql(`
           id
           name
           description
+          labelIds @include(if: $withLabels)
           status {
             id
             name
@@ -148,6 +156,10 @@ function WorkspaceProjects() {
     search,
   });
 
+  const labelView = useLabelView("ProjectLabel", search, (next) => {
+    setCursors([null]);
+    changeSearch({ ...search, ...next });
+  });
   function changeSearch(next: typeof search) {
     // A detail link can be followed before the router commits the new list.
     setSearch(next);
@@ -169,11 +181,35 @@ function WorkspaceProjects() {
     query: search.query || null,
     filter: Object.keys(filter).length ? filter : null,
   };
-  const { data, loading, error, refetch } = useQuery(projectPageQuery, {
-    variables: { ...filters, orderBy: search.orderBy, after: cursors.at(-1) },
-    context,
-    fetchPolicy: "no-cache",
-  });
+  const { data, loading, error, refetch, fetchMore } = useQuery(
+    projectPageQuery,
+    {
+      variables: {
+        withLabels:
+          ability.can("read", "ProjectLabel") &&
+          Boolean(search.groupByLabel || search.labelColumn),
+        ...filters,
+        orderBy: search.orderBy,
+        after: cursors.at(-1),
+      },
+      context,
+      fetchPolicy: "no-cache",
+    },
+  );
+  async function appendGroupPage(after: string) {
+    await fetchMore({
+      variables: { after },
+      updateQuery: (previous, { fetchMoreResult }) => ({
+        projects: {
+          ...fetchMoreResult.projects,
+          edges: [
+            ...previous.projects.edges,
+            ...fetchMoreResult.projects.edges,
+          ],
+        },
+      }),
+    });
+  }
   const { data: countData, refetch: refetchCount } = useQuery(
     projectsCountQuery,
     {
@@ -266,20 +302,23 @@ function WorkspaceProjects() {
           <Card>
             <CardContent>
               <div className="space-y-4">
-                <Select<typeof view>
-                  label={t("list.view")}
-                  className="w-auto min-w-40"
-                  items={[
-                    { value: "active", label: t("list.active") },
-                    { value: "archive", label: t("list.archived") },
-                    { value: "trash", label: t("common:trash.title") },
-                  ]}
-                  value={view}
-                  disabled={actionPending || creating}
-                  onValueChange={(value) => {
-                    if (value && value !== view) selectView(value);
-                  }}
-                />
+                <div className="flex flex-wrap items-end gap-3">
+                  <Select<typeof view>
+                    label={t("list.view")}
+                    className="w-auto min-w-40"
+                    items={[
+                      { value: "active", label: t("list.active") },
+                      { value: "archive", label: t("list.archived") },
+                      { value: "trash", label: t("common:trash.title") },
+                    ]}
+                    value={view}
+                    disabled={actionPending || creating}
+                    onValueChange={(value) => {
+                      if (value && value !== view) selectView(value);
+                    }}
+                  />
+                  {labelView.controls}
+                </div>
                 <ProjectListFilters
                   includeArchived={view !== "active"}
                   loading={loading}
@@ -293,6 +332,8 @@ function WorkspaceProjects() {
                     changeSearch({
                       ...getListSearch(projectSearchSchema, value),
                       view: search.view,
+                      labelColumn: search.labelColumn,
+                      groupByLabel: search.groupByLabel,
                     });
                   }}
                 />
@@ -328,78 +369,103 @@ function WorkspaceProjects() {
                         }
                       />
                     ) : (
-                      <ul className="divide-y">
-                        {projects.edges.map(({ node }) => (
-                          <li className="space-y-1 p-4" key={node.id}>
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-3">
-                                <Link
-                                  className="font-medium hover:underline"
-                                  to="/workspaces/$workspaceSlug/projects/$projectId"
-                                  params={{
-                                    workspaceSlug: workspace.slug,
-                                    projectId: node.id,
-                                  }}
-                                >
-                                  {node.name}
-                                </Link>
-                                <ProjectStatusLabel status={node.status} />
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                {view === "active" && canUpdate && (
-                                  <Button
-                                    variant="ghost"
-                                    disabled={actionPending}
-                                    onClick={() =>
-                                      void runAction(() =>
-                                        projectArchive({
-                                          variables: { id: node.id },
-                                        }),
-                                      )
-                                    }
-                                  >
-                                    {t("common:action.archive")}
-                                  </Button>
+                      <LabelSections
+                        group={labelView.group}
+                        items={projects.edges.map(({ node }) => node)}
+                      >
+                        {(rows) => (
+                          <ul className="divide-y">
+                            {rows.map((node) => (
+                              <li className="space-y-1 p-4" key={node.id}>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex min-w-40 flex-1 flex-wrap items-center gap-3">
+                                    <Link
+                                      className="font-medium hover:underline"
+                                      to="/workspaces/$workspaceSlug/projects/$projectId"
+                                      params={{
+                                        workspaceSlug: workspace.slug,
+                                        projectId: node.id,
+                                      }}
+                                    >
+                                      {node.name}
+                                    </Link>
+                                    <ProjectStatusLabel status={node.status} />
+                                  </div>
+                                  {labelView.column && (
+                                    <div className="min-w-32 flex-1 space-y-1">
+                                      <span className="text-muted-foreground text-xs">
+                                        {labelView.column.name}
+                                      </span>
+                                      <LabelCell
+                                        row={node}
+                                        column={labelView.column}
+                                      />
+                                    </div>
+                                  )}
+                                  <div className="flex flex-wrap gap-2">
+                                    {view === "active" && canUpdate && (
+                                      <Button
+                                        variant="ghost"
+                                        disabled={actionPending}
+                                        onClick={() =>
+                                          void runAction(() =>
+                                            projectArchive({
+                                              variables: { id: node.id },
+                                            }),
+                                          )
+                                        }
+                                      >
+                                        {t("common:action.archive")}
+                                      </Button>
+                                    )}
+                                    {((trashOpen && canDelete) ||
+                                      (archiveOpen && canUpdate)) && (
+                                      <Button
+                                        variant="ghost"
+                                        disabled={actionPending}
+                                        onClick={() =>
+                                          void runAction(() =>
+                                            projectUnarchive({
+                                              variables: { id: node.id },
+                                            }),
+                                          )
+                                        }
+                                      >
+                                        {t("common:action.restore")}
+                                      </Button>
+                                    )}
+                                    {!trashOpen && canDelete && (
+                                      <Button
+                                        variant="ghost"
+                                        disabled={actionPending}
+                                        onClick={() => void confirmDelete(node)}
+                                      >
+                                        {t("common:trash.move")}
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
+                                {node.description && (
+                                  <p className="text-sm">{node.description}</p>
                                 )}
-                                {((trashOpen && canDelete) ||
-                                  (archiveOpen && canUpdate)) && (
-                                  <Button
-                                    variant="ghost"
-                                    disabled={actionPending}
-                                    onClick={() =>
-                                      void runAction(() =>
-                                        projectUnarchive({
-                                          variables: { id: node.id },
-                                        }),
-                                      )
-                                    }
-                                  >
-                                    {t("common:action.restore")}
-                                  </Button>
-                                )}
-                                {!trashOpen && canDelete && (
-                                  <Button
-                                    variant="ghost"
-                                    disabled={actionPending}
-                                    onClick={() => void confirmDelete(node)}
-                                  >
-                                    {t("common:trash.move")}
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                            {node.description && (
-                              <p className="text-sm">{node.description}</p>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </LabelSections>
                     )}
-                    <ConnectionNavigation
-                      cursors={cursors}
-                      setCursors={setCursors}
-                      pageInfo={projects.pageInfo}
-                    />
+                    {labelView.group ? (
+                      <GroupContinuation
+                        page={projects.pageInfo}
+                        load={appendGroupPage}
+                      />
+                    ) : (
+                      <ConnectionNavigation
+                        cursors={cursors}
+                        setCursors={setCursors}
+                        pageInfo={projects.pageInfo}
+                      />
+                    )}
                   </>
                 )}
               </div>

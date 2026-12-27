@@ -19,7 +19,7 @@ const inputSchema = toolPaginationSchema.extend({
 @Injectable()
 export class ListIssueLabelsTool extends BaseTool({
   description:
-    'List a page of issue labels in the current workspace. Filter by issue ID to see labels already assigned to that issue.',
+    'List active issue labels and groups in the current workspace. Only assign ordinary labels. Filter by issue ID to see labels already assigned to that issue.',
   inputSchema,
   outputSchema: z.object({
     labels: z.array(issueLabelToolResultSchema),
@@ -39,7 +39,11 @@ export class ListIssueLabelsTool extends BaseTool({
     const issue = issueId
       ? await this.issueService.getIssue(workspace, issueId)
       : undefined;
-    const page = await this.issueLabelService.list(workspace, args, issue);
+    const page = await this.issueLabelService.list(
+      workspace,
+      { ...args, activeOnly: true },
+      issue,
+    );
     return {
       labels: page.edges.map(({ node }) =>
         issueLabelToolResultSchema.parse(node),

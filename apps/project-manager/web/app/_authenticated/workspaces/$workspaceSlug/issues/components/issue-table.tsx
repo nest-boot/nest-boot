@@ -10,10 +10,12 @@ import {
 } from "@/components/thread-ui/data-table/index.js";
 import { ListEmpty } from "@/components/query-feedback.js";
 import { useAbility } from "@/contexts/ability-context.js";
+import { LabelCell } from "../../components/label-view.js";
 import { WorkspaceDate } from "../../components/workspace-date.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { useWorkspaceToday } from "../../hooks/use-workspace-today.js";
 import { IssueTitle } from "./issue-title.js";
+import type { DisplayGroup } from "../../components/label-view.js";
 import type { DataTableProps } from "@/components/thread-ui/data-table/index.js";
 import type { IssueMoveInput } from "@/gql/graphql.js";
 import type { ListedIssue } from "./use-issue-list.js";
@@ -23,6 +25,7 @@ const helper = createDataTableColumnHelper<ListedIssue>();
 
 type Props = Pick<DataTableProps<ListedIssue>, "rowActions" | "pagination"> & {
   issues: Array<ListedIssue>;
+  column?: DisplayGroup;
   active: boolean;
   filtered: boolean;
   busy: boolean;
@@ -33,6 +36,7 @@ type Props = Pick<DataTableProps<ListedIssue>, "rowActions" | "pagination"> & {
 
 export function IssueTable({
   issues,
+  column,
   active,
   filtered,
   busy,
@@ -143,6 +147,17 @@ export function IssueTable({
           header: t("common:field.status"),
           size: 86,
           getValue: (issue) => statusName(issue.status),
+        }),
+        helper.column("labelGroup", {
+          field: null,
+          header: column?.name ?? "",
+          size: 160,
+          hidden: !column,
+          render: (props, { row }) => (
+            <div {...props}>
+              {column && <LabelCell row={row.original} column={column} />}
+            </div>
+          ),
         }),
         helper.column("assignee.name", { header: t("assignee"), size: 84 }),
         helper.column("estimate", {

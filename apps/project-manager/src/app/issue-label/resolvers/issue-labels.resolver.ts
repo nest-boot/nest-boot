@@ -1,5 +1,5 @@
 import { AuthWorkspace, type Workspace } from '@nest-boot/auth';
-import { Args, Parent, ResolveField, Resolver } from '@nest-boot/graphql';
+import { Args, ID, Parent, ResolveField, Resolver } from '@nest-boot/graphql';
 
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
@@ -11,6 +11,16 @@ import { IssueLabelService } from '../services/issue-label.service.js';
 export class IssueLabelsResolver {
   constructor(private readonly issueLabelService: IssueLabelService) {}
 
+  @ResolveField(() => [ID], {
+    description:
+      'IDs of the labels applied to this issue, including retired labels.',
+  })
+  async labelIds(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() issue: Issue,
+  ) {
+    return await this.issueLabelService.assignedIds(workspace, issue);
+  }
   @ResolveField(() => IssueLabelConnection, {
     description:
       'Labels assigned to this issue, ordered by `name` ascending by default.',

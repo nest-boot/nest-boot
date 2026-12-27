@@ -83,7 +83,19 @@ export function ProjectListFilters({
       type: "select",
       label: t("label:field"),
       ...options(
-        labels?.edges.map(({ node }) => node),
+        labels?.edges.map(({ node }) => node).filter((node) => !node.isGroup),
+        projectLabelOption,
+        namedOption,
+      ),
+      operators: ["$in"],
+    });
+  if (canReadLabels)
+    fields.push({
+      field: "label_group_id",
+      type: "select",
+      label: t("label:group"),
+      ...options(
+        labels?.edges.map(({ node }) => node).filter((node) => node.isGroup),
         projectLabelOption,
         namedOption,
       ),

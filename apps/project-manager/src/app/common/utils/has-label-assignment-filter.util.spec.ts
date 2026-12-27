@@ -19,6 +19,18 @@ describe('hasLabelAssignmentFilter', () => {
     expect(hasLabelAssignmentFilter({ label_id: labelId })).toBe(true);
   });
 
+  it('detects group filters in both structured and text queries', () => {
+    expect(
+      hasLabelAssignmentFilter({ $or: [{ label_group_id: labelId }] }),
+    ).toBe(true);
+    expect(hasLabelAssignmentFilter(null, `-label_group_id:${labelId}`)).toBe(
+      true,
+    );
+    expect(hasLabelAssignmentFilter(null, '"label_group_id:value"')).toBe(
+      false,
+    );
+  });
+
   it('ignores non-label filters', () => {
     expect(
       hasLabelAssignmentFilter({

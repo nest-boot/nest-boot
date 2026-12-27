@@ -1,4 +1,4 @@
-import { useQuery } from "@apollo/client/react";
+import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -17,10 +17,14 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/thread-ui/field/index.js";
+import { Input } from "@/components/thread-ui/input/index.js";
+import { useAbility } from "@/contexts/ability-context.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { ConnectionNavigation } from "./connection-navigation";
+import { useLabelCatalog } from "../hooks/use-label-catalog.js";
 import { LabelChip } from "./label-chip";
 import { workspaceRequest } from "./workspace-form";
+import type { IssueLabelCreateInput } from "@/gql/graphql.js";
+import type { CatalogDocument, Label } from "../hooks/use-label-catalog.js";
 
 import type { TypedDocumentNode } from "@apollo/client";
 
@@ -28,29 +32,26 @@ type LabelChanges = {
   labelIdsToAdd: Array<string>;
   labelIdsToRemove: Array<string>;
 };
-type Label = { id: string; name: string; color: string };
-type ChoicesDocument = TypedDocumentNode<
-  {
-    labels: {
-      edges: Array<{ node: Label }>;
-      pageInfo: { hasNextPage: boolean; endCursor?: string | null };
-    };
-  },
-  { after?: string | null }
->;
+type Choices = {
+  subject: "IssueLabel" | "ProjectLabel";
+  choices: CatalogDocument;
+  create: TypedDocumentNode<{ label: Label }, { input: IssueLabelCreateInput }>;
+};
 
 export function AssignedLabels({
   title,
   labels,
   choices,
+  subject,
+  create,
   editable,
   loading,
   error,
   saveLabels,
-}: {
+}: Choices & {
   title: string;
   labels?: Array<Label>;
-  choices: ChoicesDocument;
+
   editable: boolean;
   loading: boolean;
   error?: Error;
@@ -98,8 +99,10 @@ export function AssignedLabels({
           {labels && editing && (
             <LabelEditor
               choices={choices}
+              subject={subject}
+              create={create}
               saveLabels={saveLabels}
-              assignedIds={labels.map(({ id }) => id)}
+              assigned={labels}
               close={() => setEditing(false)}
             />
           )}
@@ -111,35 +114,79 @@ export function AssignedLabels({
 
 function LabelEditor({
   choices,
+  subject,
+  create,
   saveLabels,
-  assignedIds,
+  assigned,
   close,
-}: {
-  choices: ChoicesDocument;
+}: Choices & {
   saveLabels: (changes: LabelChanges) => Promise<unknown>;
-  assignedIds: Array<string>;
+  assigned: Array<Label>;
   close: () => void;
 }) {
   const { t } = useTranslation(["label", "common"]);
   const workspace = useSelectedWorkspaceContext();
-  const [initial] = useState(assignedIds);
-  const [ids, setIds] = useState(initial);
-  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const [initial] = useState(assigned);
+  const [selected, setSelected] = useState(initial);
+  const ids = selected.map((l) => l.id);
+  const [query, setQuery] = useState("");
+  const [newLabels, setNewLabels] = useState<Array<Label>>([]);
+  const canCreate = useAbility().can("create", subject);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const context = workspaceRequest(workspace.slug);
-  const { data, loading, error } = useQuery(choices, {
-    variables: { after: cursors.at(-1) },
-    context,
-    fetchPolicy: "no-cache",
-  });
+  const { labels, loading, error } = useLabelCatalog(choices);
+  const [quickCreate] = useMutation(create, { context });
+  const all = [...newLabels, ...labels].filter(
+    (l) => !l.isGroup && (!l.retiredAt || ids.includes(l.id)),
+  );
+  const groups = new Map<string, Array<Label>>();
+  for (const l of all) {
+    const group = l.parent?.name ?? "";
+    if (
+      !(group + " " + l.name).toLowerCase().includes(query.trim().toLowerCase())
+    )
+      continue;
+    const values = groups.get(group) ?? [];
+    values.push(l);
+    groups.set(group, values);
+  }
+  function next(label: Label) {
+    return label.parent?.groupType === "SINGLE_SELECT"
+      ? selected.filter((l) => l.parent?.id !== label.parent?.id)
+      : selected;
+  }
+  async function quick() {
+    setPending(true);
+    setFailed(false);
+    try {
+      const raw = query.trim();
+      const match = /^([^/:]+)[/:]([^/:]+)$/.exec(raw);
+      const input = match
+        ? { parentName: match[1].trim(), name: match[2].trim() }
+        : { name: raw };
+      const { data } = await quickCreate({ variables: { input } });
+      if (!data) throw new Error("Missing label");
+      setNewLabels([data.label, ...newLabels]);
+      setSelected([...next(data.label), data.label]);
+      setQuery("");
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }
 
   async function save() {
     setPending(true);
     setFailed(false);
     try {
-      const labelIdsToAdd = ids.filter((id) => !initial.includes(id));
-      const labelIdsToRemove = initial.filter((id) => !ids.includes(id));
+      const labelIdsToAdd = ids.filter(
+        (id) => !initial.some((l) => l.id === id),
+      );
+      const labelIdsToRemove = initial
+        .map((l) => l.id)
+        .filter((id) => !ids.includes(id));
       if (labelIdsToAdd.length || labelIdsToRemove.length) {
         await saveLabels({ labelIdsToAdd, labelIdsToRemove });
       }
@@ -155,40 +202,66 @@ function LabelEditor({
     <div className="space-y-3 border-t pt-3">
       {loading && <p role="status">{t("loading")}</p>}
       {error && <p role="alert">{t("load_failed")}</p>}
-      {data && (
+      {!loading && !error && (
         <>
-          {data.labels.edges.length === 0 && cursors.length === 1 && (
-            <p>{t("empty")}</p>
-          )}
-          <FieldSet disabled={pending}>
-            <FieldLegend className="sr-only">
-              {t("edit_assignment")}
-            </FieldLegend>
-            {data.labels.edges.map(({ node }) => (
-              <Field orientation="horizontal" key={node.id}>
-                <Checkbox
-                  id={`label-${node.id}`}
-                  checked={ids.includes(node.id)}
-                  disabled={!ids.includes(node.id) && ids.length === 100}
-                  onCheckedChange={(checked) => {
-                    setIds((current) =>
-                      checked
-                        ? [...current, node.id]
-                        : current.filter((id) => id !== node.id),
-                    );
-                  }}
-                />
-                <FieldLabel htmlFor={`label-${node.id}`}>
-                  <LabelChip label={node} />
-                </FieldLabel>
-              </Field>
-            ))}
-          </FieldSet>
-          <ConnectionNavigation
-            cursors={cursors}
-            setCursors={setCursors}
-            pageInfo={data.labels.pageInfo}
+          <Input
+            label={t("search")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            disabled={pending}
           />
+          {canCreate &&
+            query.trim() &&
+            !all.some(
+              (l) => l.name.toLowerCase() === query.trim().toLowerCase(),
+            ) && (
+              <div className="space-y-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending || ids.length >= 100}
+                  onClick={() => void quick()}
+                >
+                  {t("quick")} “{query.trim()}”
+                </Button>
+                <p className="text-muted-foreground text-sm">{t("hint")}</p>
+              </div>
+            )}
+          {!groups.size && <p>{query ? t("no_match") : t("empty")}</p>}
+          {[...groups].map(([name, items]) => (
+            <FieldSet disabled={pending} key={name}>
+              <FieldLegend>
+                {name || t("ungrouped")}{" "}
+                {name &&
+                  (items[0].parent?.groupType === "SINGLE_SELECT"
+                    ? t("single")
+                    : t("multi"))}
+              </FieldLegend>
+              {items.map((node) => (
+                <Field orientation="horizontal" key={node.id}>
+                  <Checkbox
+                    id={`label-${node.id}`}
+                    checked={ids.includes(node.id)}
+                    disabled={
+                      !ids.includes(node.id) &&
+                      (next(node).length >= 100 || Boolean(node.retiredAt))
+                    }
+                    onCheckedChange={(checked) =>
+                      setSelected(
+                        checked
+                          ? [...next(node), node]
+                          : selected.filter((l) => l.id !== node.id),
+                      )
+                    }
+                  />
+                  <FieldLabel htmlFor={`label-${node.id}`}>
+                    <LabelChip label={{ name: node.name, color: node.color }} />
+                    {node.retiredAt && t("retired")}
+                  </FieldLabel>
+                </Field>
+              ))}
+            </FieldSet>
+          ))}
         </>
       )}
       <p className="text-muted-foreground text-sm">

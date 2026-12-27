@@ -1279,7 +1279,7 @@ type Cycle {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -1358,7 +1358,7 @@ type Cycle {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -1605,7 +1605,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -1798,8 +1798,16 @@ type Issue implements HasCustomFields {
     query: String
   ): IssueRelationConnection!
 
+  """IDs of the labels applied to this issue, including retired labels."""
+  labelIds: [ID!]!
+
   """Labels assigned to this issue, ordered by `name` ascending by default."""
   labels(
+    """
+    Exclude retired labels from the picker. Existing assignments always remain visible.
+    """
+    activeOnly: Boolean
+
     """Returns the elements that come after the specified cursor."""
     after: String
 
@@ -1825,7 +1833,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`
+    `name`, `parent_id`, `is_group`
     """
     query: String
   ): IssueLabelConnection!
@@ -2317,7 +2325,7 @@ enum IssueEstimationType {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, cycle_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, cycle_id, project_id, parent_id, label_group_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
 """
 scalar IssueFilter
 
@@ -2481,6 +2489,43 @@ enum IssueHistoryOrderField {
 A workspace label used to categorize and filter issues, such as Bug or Feature.
 """
 type IssueLabel {
+  """Labels in this group, empty for ordinary labels."""
+  children(
+    """
+    Exclude retired labels from the picker. Existing assignments always remain visible.
+    """
+    activeOnly: Boolean
+
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issue labels using MongoDB query syntax."""
+    filter: IssueLabelFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issue labels."""
+    orderBy: IssueLabelOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `parent_id`, `is_group`
+    """
+    query: String
+  ): IssueLabelConnection!
+
   """
   The label’s color as a 6-digit hexadecimal CSS color, such as `#EB5757`.
   """
@@ -2499,8 +2544,14 @@ type IssueLabel {
   """
   description: String
 
+  """Selection mode for groups. Null for ordinary labels."""
+  groupType: LabelGroupType
+
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
+
+  """Groups organize labels and cannot be assigned directly."""
+  isGroup: Boolean!
 
   """
   When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
@@ -2512,8 +2563,17 @@ type IssueLabel {
   """
   lastModifiedBy: WorkspaceMember
 
-  """The label’s display name, unique within the workspace."""
+  """The label’s display name, unique within this workspace."""
   name: String!
+
+  """Containing label group. Null for root labels."""
+  parent: IssueLabel
+
+  """When this label was retired. Historical assignments are retained."""
+  retiredAt: DateTime
+
+  """Workspace member who retired this label."""
+  retiredBy: WorkspaceMember
 
   """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
@@ -2532,18 +2592,40 @@ type IssueLabelConnection {
 
 """The details for creating a new workspace issue label."""
 input IssueLabelCreateInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String!
+  """
+  Move existing labels into this group atomically. New groups created from labels default to MULTI_SELECT.
+  """
+  childIds: [ID!]
 
   """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  Optional color inherited from the parent or #4EA7FC. Specify a 6-digit hexadecimal CSS color, such as `#EB5757`.
+  """
+  color: String
+
+  """
+  Optional description of the label’s purpose, up to 255 characters. Pass null to clear.
   """
   description: String
 
+  """Group selection mode. Defaults to SINGLE_SELECT for new groups."""
+  groupType: LabelGroupType
+
+  """Create a group instead of an assignable label."""
+  isGroup: Boolean
+
   """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  The label name, trimmed and between 1 and 80 characters, unique within this workspace.
   """
   name: String!
+
+  """Containing group ID. Null moves the label to the workspace root."""
+  parentId: ID
+
+  """Find or create a root group by name when creating a child."""
+  parentName: String
+
+  """Archive time. Pass null to restore this label."""
+  retiredAt: DateTime
 }
 
 """
@@ -2559,7 +2641,7 @@ type IssueLabelEdge {
 
 """
 A filter for IssueLabel that accepts MongoDB query syntax.
-Supported fields: name
+Supported fields: name, parent_id, is_group
 """
 scalar IssueLabelFilter
 
@@ -2585,18 +2667,40 @@ enum IssueLabelOrderField {
 The changes to apply to an existing workspace issue label. Omit a field to keep its current value; pass null on `description` to clear it.
 """
 input IssueLabelUpdateInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  """
+  Move existing labels into this group atomically. New groups created from labels default to MULTI_SELECT.
+  """
+  childIds: [ID!]
+
+  """
+  Optional color inherited from the parent or #4EA7FC. Specify a 6-digit hexadecimal CSS color, such as `#EB5757`.
+  """
   color: String
 
   """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  Optional description of the label’s purpose, up to 255 characters. Pass null to clear.
   """
   description: String
 
+  """Group selection mode. Defaults to SINGLE_SELECT for new groups."""
+  groupType: LabelGroupType
+
+  """Create a group instead of an assignable label."""
+  isGroup: Boolean
+
   """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  The label name, trimmed and between 1 and 80 characters, unique within this workspace.
   """
   name: String
+
+  """Containing group ID. Null moves the label to the workspace root."""
+  parentId: ID
+
+  """Find or create a root group by name when creating a child."""
+  parentName: String
+
+  """Archive time. Pass null to restore this label."""
+  retiredAt: DateTime
 }
 
 """
@@ -2881,7 +2985,7 @@ type IssueStatus {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -3372,6 +3476,15 @@ The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](
 """
 scalar JSONObject
 
+"""How many labels from this group can be assigned together."""
+enum LabelGroupType {
+  """Allow multiple labels from this group."""
+  MULTI_SELECT
+
+  """Choosing a label replaces the previous selection."""
+  SINGLE_SELECT
+}
+
 type Mutation {
   """
   Starts a new empty AI assistant conversation for the current caller in the active workspace.
@@ -3688,6 +3801,26 @@ type Mutation {
   ): ID!
 
   """
+  Remove an empty or populated group, keeping all child labels and assignments.
+  """
+  issueLabelDissolve(
+    """Group ID."""
+    id: ID!
+  ): ID!
+
+  """Restore an archived label."""
+  issueLabelRestore(
+    """Label ID."""
+    id: ID!
+  ): IssueLabel!
+
+  """Archive a label without removing historical assignments."""
+  issueLabelRetire(
+    """Label ID."""
+    id: ID!
+  ): IssueLabel!
+
+  """
   Updates an existing issue label by UUID. Omitted fields keep their current values.
   """
   issueLabelUpdate(
@@ -3697,6 +3830,15 @@ type Mutation {
     """The partial fields to update on the issue label."""
     input: IssueLabelUpdateInput!
   ): IssueLabel!
+
+  """Move labels together. A null parent moves them to the workspace root."""
+  issueLabelsMove(
+    """Label IDs to move."""
+    ids: [ID!]!
+
+    """Destination group ID, or null to ungroup."""
+    parentId: ID
+  ): [ID!]!
 
   """
   Reorders an active issue in manually sorted workspace lists relative to another active issue.
@@ -3899,6 +4041,26 @@ type Mutation {
   ): ID!
 
   """
+  Remove an empty or populated group, keeping all child labels and assignments.
+  """
+  projectLabelDissolve(
+    """Group ID."""
+    id: ID!
+  ): ID!
+
+  """Restore an archived label."""
+  projectLabelRestore(
+    """Label ID."""
+    id: ID!
+  ): ProjectLabel!
+
+  """Archive a label without removing historical assignments."""
+  projectLabelRetire(
+    """Label ID."""
+    id: ID!
+  ): ProjectLabel!
+
+  """
   Updates an existing project label by UUID. Omitted fields keep their current values.
   """
   projectLabelUpdate(
@@ -3908,6 +4070,15 @@ type Mutation {
     """The partial fields to update on the project label."""
     input: ProjectLabelUpdateInput!
   ): ProjectLabel!
+
+  """Move labels together. A null parent moves them to the workspace root."""
+  projectLabelsMove(
+    """Label IDs to move."""
+    ids: [ID!]!
+
+    """Destination group ID, or null to ungroup."""
+    parentId: ID
+  ): [ID!]!
 
   """
   Archives a project status with no active projects assigned. Each category must retain an active status.
@@ -4932,7 +5103,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -4942,10 +5113,18 @@ type Project implements HasCustomFields {
     triage: IssueTriageView
   ): IssueConnection!
 
+  """IDs of the labels applied to this project, including retired labels."""
+  labelIds: [ID!]!
+
   """
   Labels assigned to this project, ordered by `name` ascending by default.
   """
   labels(
+    """
+    Exclude retired labels from the picker. Existing assignments always remain visible.
+    """
+    activeOnly: Boolean
+
     """Returns the elements that come after the specified cursor."""
     after: String
 
@@ -4971,7 +5150,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`
+    `name`, `parent_id`, `is_group`
     """
     query: String
   ): ProjectLabelConnection!
@@ -5376,7 +5555,7 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, priority, status_id, status_type, leader_id, label_id, created_at, updated_at, archived_at, trashed_at
+Supported fields: name, priority, status_id, status_type, leader_id, label_group_id, label_id, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
 
@@ -5510,6 +5689,43 @@ enum ProjectHistoryOrderField {
 A workspace label used to categorize and filter projects, such as Platform or Launch.
 """
 type ProjectLabel {
+  """Labels in this group, empty for ordinary labels."""
+  children(
+    """
+    Exclude retired labels from the picker. Existing assignments always remain visible.
+    """
+    activeOnly: Boolean
+
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project labels using MongoDB query syntax."""
+    filter: ProjectLabelFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project labels."""
+    orderBy: ProjectLabelOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`, `parent_id`, `is_group`
+    """
+    query: String
+  ): ProjectLabelConnection!
+
   """
   The label’s color as a 6-digit hexadecimal CSS color, such as `#EB5757`.
   """
@@ -5528,8 +5744,14 @@ type ProjectLabel {
   """
   description: String
 
+  """Selection mode for groups. Null for ordinary labels."""
+  groupType: LabelGroupType
+
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
+
+  """Groups organize labels and cannot be assigned directly."""
+  isGroup: Boolean!
 
   """
   When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.
@@ -5541,8 +5763,17 @@ type ProjectLabel {
   """
   lastModifiedBy: WorkspaceMember
 
-  """The label’s display name, unique within the workspace."""
+  """The label’s display name, unique within this workspace."""
   name: String!
+
+  """Containing label group. Null for root labels."""
+  parent: ProjectLabel
+
+  """When this label was retired. Historical assignments are retained."""
+  retiredAt: DateTime
+
+  """Workspace member who retired this label."""
+  retiredBy: WorkspaceMember
 
   """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
@@ -5561,18 +5792,40 @@ type ProjectLabelConnection {
 
 """The details for creating a new workspace project label."""
 input ProjectLabelCreateInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
-  color: String!
+  """
+  Move existing labels into this group atomically. New groups created from labels default to MULTI_SELECT.
+  """
+  childIds: [ID!]
 
   """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  Optional color inherited from the parent or #4EA7FC. Specify a 6-digit hexadecimal CSS color, such as `#EB5757`.
+  """
+  color: String
+
+  """
+  Optional description of the label’s purpose, up to 255 characters. Pass null to clear.
   """
   description: String
 
+  """Group selection mode. Defaults to SINGLE_SELECT for new groups."""
+  groupType: LabelGroupType
+
+  """Create a group instead of an assignable label."""
+  isGroup: Boolean
+
   """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  The label name, trimmed and between 1 and 80 characters, unique within this workspace.
   """
   name: String!
+
+  """Containing group ID. Null moves the label to the workspace root."""
+  parentId: ID
+
+  """Find or create a root group by name when creating a child."""
+  parentName: String
+
+  """Archive time. Pass null to restore this label."""
+  retiredAt: DateTime
 }
 
 """
@@ -5588,7 +5841,7 @@ type ProjectLabelEdge {
 
 """
 A filter for ProjectLabel that accepts MongoDB query syntax.
-Supported fields: name
+Supported fields: name, parent_id, is_group
 """
 scalar ProjectLabelFilter
 
@@ -5614,18 +5867,40 @@ enum ProjectLabelOrderField {
 The changes to apply to an existing workspace project label. Omit a field to keep its current value; pass null on `description` to clear it.
 """
 input ProjectLabelUpdateInput {
-  """The label color as a 6-digit hexadecimal CSS color, such as `#EB5757`."""
+  """
+  Move existing labels into this group atomically. New groups created from labels default to MULTI_SELECT.
+  """
+  childIds: [ID!]
+
+  """
+  Optional color inherited from the parent or #4EA7FC. Specify a 6-digit hexadecimal CSS color, such as `#EB5757`.
+  """
   color: String
 
   """
-  Optional description of the label’s purpose, up to 5,000 characters. Pass null to clear.
+  Optional description of the label’s purpose, up to 255 characters. Pass null to clear.
   """
   description: String
 
+  """Group selection mode. Defaults to SINGLE_SELECT for new groups."""
+  groupType: LabelGroupType
+
+  """Create a group instead of an assignable label."""
+  isGroup: Boolean
+
   """
-  The label name, trimmed and between 1 and 120 characters, unique within the workspace.
+  The label name, trimmed and between 1 and 80 characters, unique within this workspace.
   """
   name: String
+
+  """Containing group ID. Null moves the label to the workspace root."""
+  parentId: ID
+
+  """Find or create a root group by name when creating a child."""
+  parentName: String
+
+  """Archive time. Pass null to restore this label."""
+  retiredAt: DateTime
 }
 
 """Ordering options for project connections."""
@@ -6116,6 +6391,11 @@ type Query {
   Lists issue labels in the current workspace, ordered by `name` ascending by default.
   """
   issueLabels(
+    """
+    Exclude retired labels from the picker. Existing assignments always remain visible.
+    """
+    activeOnly: Boolean
+
     """Returns the elements that come after the specified cursor."""
     after: String
 
@@ -6141,7 +6421,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`
+    `name`, `parent_id`, `is_group`
     """
     query: String
   ): IssueLabelConnection!
@@ -6188,7 +6468,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -6221,7 +6501,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -6275,6 +6555,11 @@ type Query {
   Lists project labels in the current workspace, ordered by `name` ascending by default.
   """
   projectLabels(
+    """
+    Exclude retired labels from the picker. Existing assignments always remain visible.
+    """
+    activeOnly: Boolean
+
     """Returns the elements that come after the specified cursor."""
     after: String
 
@@ -6300,7 +6585,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`
+    `name`, `parent_id`, `is_group`
     """
     query: String
   ): ProjectLabelConnection!
@@ -6347,7 +6632,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): ProjectConnection!
@@ -6375,7 +6660,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!

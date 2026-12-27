@@ -118,6 +118,40 @@ describe('Issue suggestions (e2e)', () => {
     };
   }
 
+  it('auto-applies only the highest ranked label in an empty single-select group and preserves that choice', async () => {
+    const { run, review, label, secondId } = await setup();
+    expectNoGraphQLErrors(
+      await run(`mutation {
+      issueLabelCreate(input:{name:"Area",isGroup:true,groupType:SINGLE_SELECT,childIds:["${label.labelId}","${secondId}"]}){id}
+      workspaceSettingsUpdate(input:{triageIntelligenceLabelMode:AUTO_APPLY}){settings{triageIntelligenceLabelMode}}
+    }`),
+    );
+    const preferred = { ...label, labelId: secondId, score: 90 };
+    const result = await review([label, preferred]);
+    expectNoGraphQLErrors(result);
+    expect(result.body.data.issueSuggestionsGenerate.autoApplied).toMatchObject(
+      [{ suggestedLabel: { id: secondId } }],
+    );
+    const next = await review([label]);
+    expectNoGraphQLErrors(next);
+    expect(next.body.data.issueSuggestionsGenerate.autoApplied).toEqual([]);
+    const saved = await run('query($id:ID!){issue(id:$id){labelIds}}');
+    expect(saved.body.data.issue.labelIds).toEqual([secondId]);
+  });
+
+  it('hides pending suggestions when a label is retired', async () => {
+    const { run, review, label, rows } = await setup();
+    expectNoGraphQLErrors(await review([label]));
+    expect(await rows()).toHaveLength(1);
+    expectNoGraphQLErrors(
+      await run(
+        'mutation($id:ID!){issueLabelRetire(id:$id){id}}',
+        label.labelId,
+      ),
+    );
+    expect(await rows()).toEqual([]);
+  });
+
   it('auto-applies the highest-scoring owner, project, labels and related links while duplicates wait for confirmation', async () => {
     const {
       run,

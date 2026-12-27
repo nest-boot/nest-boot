@@ -81,6 +81,7 @@ const issueLabelsQuery = graphql(`
     issueLabels(first: 30, after: $after) {
       edges {
         node {
+          isGroup
           id
           name
         }
@@ -265,7 +266,20 @@ export function IssueListFilters({
         "label_id",
         t("label:field"),
         options(
-          labelsPage?.edges.map(({ node }) => node),
+          labelsPage?.edges
+            .map(({ node }) => node)
+            .filter((node) => !node.isGroup),
+          issueLabelOption,
+          namedOption,
+        ),
+      ),
+      select(
+        "label_group_id",
+        t("label:group"),
+        options(
+          labelsPage?.edges
+            .map(({ node }) => node)
+            .filter((node) => node.isGroup),
           issueLabelOption,
           namedOption,
         ),

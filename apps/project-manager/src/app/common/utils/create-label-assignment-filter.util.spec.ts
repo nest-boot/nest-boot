@@ -4,6 +4,22 @@ describe('createLabelAssignmentFilter', () => {
   const labelA = '01900000-0000-7000-8000-000000000001';
   const labelB = '01900000-0000-7000-8000-000000000002';
 
+  it('distinguishes ungrouped labels from missing assignments', () => {
+    const filter = (operator: string, value: unknown) =>
+      createLabelAssignmentFilter({ field: 'label_group_id', operator, value });
+    const grouped = { parent: { $ne: null } };
+    expect(filter('$eq', null)).toEqual({ labels: { $none: grouped } });
+    expect(filter('$ne', labelA)).toEqual({
+      labels: { $none: { parent: labelA } },
+    });
+    expect(filter('$in', [labelA, null])).toEqual({
+      $or: [
+        { labels: { $some: { parent: { $in: [labelA] } } } },
+        { labels: { $none: grouped } },
+      ],
+    });
+  });
+
   it('builds collection quantifier filters for $eq and $ne including null', () => {
     expect(
       createLabelAssignmentFilter({

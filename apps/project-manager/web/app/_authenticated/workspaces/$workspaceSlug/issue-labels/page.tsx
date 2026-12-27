@@ -7,13 +7,21 @@ import { WorkspaceLabelSettings } from "../components/workspace-label-settings";
 
 const labelsQuery = graphql(`
   query WorkspaceIssueLabels($after: String) {
-    labels: issueLabels(first: 20, after: $after) {
+    labels: issueLabels(first: 100, after: $after) {
       edges {
         node {
           id
           name
           color
           description
+          groupType
+          isGroup
+          retiredAt
+          parent {
+            id
+            name
+            groupType
+          }
         }
       }
       pageInfo {
@@ -44,7 +52,35 @@ const issueLabelDeleteMutation = graphql(`
   }
 `);
 
+const move = graphql(`
+  mutation IssueLabelsMove($ids: [ID!]!, $parentId: ID) {
+    issueLabelsMove(ids: $ids, parentId: $parentId)
+  }
+`);
+const dissolve = graphql(`
+  mutation IssueLabelDissolve($id: ID!) {
+    issueLabelDissolve(id: $id)
+  }
+`);
+const retire = graphql(`
+  mutation IssueLabelRetire($id: ID!) {
+    issueLabelRetire(id: $id) {
+      id
+    }
+  }
+`);
+const restore = graphql(`
+  mutation IssueLabelRestore($id: ID!) {
+    issueLabelRestore(id: $id) {
+      id
+    }
+  }
+`);
 const documents = {
+  retire,
+  restore,
+  move,
+  dissolve,
   list: labelsQuery,
   create: issueLabelCreateMutation,
   update: issueLabelUpdateMutation,

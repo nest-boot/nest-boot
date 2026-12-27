@@ -276,7 +276,7 @@ describe('Agent tools (e2e)', () => {
       reader.apiKey,
     );
     const projectLabel = await gql(
-      'mutation { projectLabelCreate(input: { name: "Delivery", color: "#5e6ad2" }) { id name color description } }',
+      'mutation { projectLabelCreate(input: { name: "Delivery", color: "#5e6ad2" }) { id name color description isGroup groupType parent { id } } }',
       { cookies: owner.cookies, workspaceId: workspace.id },
     );
     expectNoGraphQLErrors(projectLabel);

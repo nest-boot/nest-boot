@@ -1,17 +1,8 @@
-import { useMutation, useQuery } from "@apollo/client/react";
+import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InlineEditor } from "@/components/form/inline-editor.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-} from "@/components/thread-ui/card/index.js";
-import {
-  FormLayout,
-  FormLayoutItem,
-} from "@/components/thread-ui/form-layout/index.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { Empty } from "@/components/thread-ui/empty/index.js";
 import { ListReadError, QueryLoading } from "@/components/query-feedback.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
@@ -19,28 +10,29 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
 import { Input } from "@/components/thread-ui/input";
-import { Textarea } from "@/components/thread-ui/textarea";
-import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context";
+import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import { SettingsPage } from "../settings/settings-page.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { ConnectionNavigation } from "./connection-navigation";
+import { useLabelCatalog } from "../hooks/use-label-catalog.js";
+import { LabelForm } from "./label-form.js";
+import { LabelGroupSelect } from "./label-group-controls.js";
 import { LabelChip } from "./label-chip";
-import { formValue, useFormRequest, workspaceRequest } from "./workspace-form";
+import { workspaceRequest } from "./workspace-form";
+import type { IssueLabelCreateInput } from "@/gql/graphql.js";
+import type { CatalogDocument, Label } from "../hooks/use-label-catalog.js";
 import type { TypedDocumentNode } from "@apollo/client";
 
-type LabelInput = { name: string; color: string; description?: string | null };
-type Label = LabelInput & { id: string };
-type LabelDocuments = {
-  list: TypedDocumentNode<
-    {
-      labels: {
-        edges: Array<{ node: Label }>;
-        pageInfo: { hasNextPage: boolean; endCursor?: string | null };
-      };
-    },
-    { after?: string | null }
+type LabelInput = IssueLabelCreateInput;
+export type LabelDocuments = {
+  list: CatalogDocument;
+  move: TypedDocumentNode<
+    unknown,
+    { ids: Array<string>; parentId: string | null }
   >;
+  retire: TypedDocumentNode<unknown, { id: string }>;
+  restore: TypedDocumentNode<unknown, { id: string }>;
+  dissolve: TypedDocumentNode<unknown, { id: string }>;
   create: TypedDocumentNode<unknown, { input: LabelInput }>;
   update: TypedDocumentNode<
     unknown,
@@ -96,22 +88,71 @@ function WorkspaceLabels({
   const { t } = useTranslation(["label", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
-  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const [selected, setSelected] = useState<Array<string>>([]);
+  const [target, setTarget] = useState("");
+  const [newGroup, setNewGroup] = useState(false);
+  const [query, setQuery] = useState("");
+  const [working, setWorking] = useState(false);
   const [editing, setEditing] = useState<Label | null>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"delete_failed" | "conflict">();
   const context = workspaceRequest(workspace.slug);
-  const { data, loading, error, refetch } = useQuery(documents.list, {
-    variables: { after: cursors.at(-1) },
-    context,
-    fetchPolicy: "no-cache",
-  });
+  const { labels, groups, loading, error, refetch } = useLabelCatalog(
+    documents.list,
+  );
+  const rows = labels
+    .filter((l) =>
+      [l.name, l.parent?.name].some((name) =>
+        name?.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+    )
+    .sort((a, b) => {
+      const key = (l: Label) => l.parent?.name ?? l.name;
+      return (
+        key(a).localeCompare(key(b)) ||
+        Number(b.isGroup) - Number(a.isGroup) ||
+        a.name.localeCompare(b.name)
+      );
+    });
+  const [retire] = useMutation(documents.retire, { context });
+  const [restore] = useMutation(documents.restore, { context });
+  const [move] = useMutation(documents.move, { context });
+  const [dissolve] = useMutation(documents.dissolve, { context });
+  const busy = working || editing !== undefined || loading;
+  async function act(
+    run: () => Promise<unknown>,
+    title?: string,
+    description?: string,
+  ) {
+    if (
+      title &&
+      !(await alertDialog({
+        title,
+        description,
+        confirmText: title,
+        cancelText: t("common:action.cancel"),
+      }))
+    )
+      return;
+    setWorking(true);
+    setFailed(undefined);
+    try {
+      await run();
+      await refresh();
+    } catch {
+      setFailed("conflict");
+    } finally {
+      setWorking(false);
+    }
+  }
   const [labelDelete, { loading: removing }] = useMutation(documents.remove, {
     context,
   });
 
   async function refresh() {
-    setCursors([null]);
-    await refreshAfterMutation(() => refetch({ after: null }), {
+    setSelected([]);
+    setTarget("");
+    setQuery("");
+    await refreshAfterMutation(() => refetch(), {
       retryInPage: true,
     });
   }
@@ -119,19 +160,19 @@ function WorkspaceLabels({
   async function removeLabel(label: Label) {
     const confirmed = await alertDialog({
       title: t("delete_title", { name: label.name }),
-      description: deleteDescription,
+      description: label.isGroup ? t("delete_group") : deleteDescription,
       confirmText: t("common:action.delete"),
       cancelText: t("common:action.cancel"),
       variant: "destructive",
     });
     if (!confirmed) return;
-    setFailed(false);
+    setFailed(undefined);
     try {
       await labelDelete({ variables: { id: label.id } });
       setEditing(undefined);
       await refresh();
     } catch {
-      setFailed(true);
+      setFailed("delete_failed");
     }
   }
 
@@ -147,8 +188,11 @@ function WorkspaceLabels({
         ability.can("create", subject) && editing === undefined
           ? {
               label: t("common:action.create"),
-              disabled: removing,
-              onAction: () => setEditing(null),
+              disabled: removing || working || loading || Boolean(error),
+              onAction: () => {
+                setNewGroup(false);
+                setEditing(null);
+              },
             }
           : undefined
       }
@@ -158,6 +202,9 @@ function WorkspaceLabels({
           <LabelForm
             key={editing?.id ?? "new"}
             label={editing}
+            groups={groups}
+            createGroup={newGroup}
+            selected={selected}
             documents={documents}
             cancel={() => setEditing(undefined)}
             saved={async () => {
@@ -171,31 +218,174 @@ function WorkspaceLabels({
             <div className="space-y-3">
               {loading && <QueryLoading />}
               {error && <ListReadError error={error} retry={refetch} />}
-              {failed && <p role="alert">{t("delete_failed")}</p>}
-              {data && (
+              {failed && (
+                <p role="alert">
+                  {failed === "delete_failed"
+                    ? t("delete_failed")
+                    : t("conflict")}
+                </p>
+              )}
+              {!loading && !error && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <Input
+                    label={t("search")}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  {ability.can("create", subject) && (
+                    <Button
+                      variant="outline"
+                      disabled={busy || removing}
+                      onClick={() => {
+                        setNewGroup(true);
+                        setEditing(null);
+                      }}
+                    >
+                      {t("new_group")}
+                    </Button>
+                  )}
+                  {selected.length > 0 && (
+                    <>
+                      <LabelGroupSelect
+                        moving
+                        disabled={busy}
+                        groups={groups}
+                        value={target}
+                        onChange={setTarget}
+                      />
+                      <Button
+                        disabled={busy || removing}
+                        onClick={() =>
+                          void act(() =>
+                            move({
+                              variables: {
+                                ids: selected,
+                                parentId: target || null,
+                              },
+                            }),
+                          )
+                        }
+                      >
+                        {t("move")} ({selected.length})
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => setSelected([])}
+                      >
+                        {t("clear")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+              {!loading && !error && (
                 <>
-                  {data.labels.edges.length === 0 && (
-                    <Empty title={t("empty")} />
+                  {rows.length === 0 && (
+                    <Empty title={query ? t("no_match") : t("empty")} />
                   )}
                   <ul className="divide-y empty:hidden">
-                    {data.labels.edges.map(({ node }) => (
+                    {rows.map((node) => (
                       <li
-                        className="flex flex-wrap items-center justify-between gap-3 p-3"
+                        className="flex flex-wrap items-center justify-between gap-2 py-3"
                         key={node.id}
                       >
-                        <div className="space-y-1">
-                          <LabelChip label={node} />
+                        <div
+                          className={
+                            node.parent ? "ms-5 space-y-1" : "space-y-1"
+                          }
+                        >
+                          <div className="flex items-center gap-2">
+                            {ability.can("update", subject) &&
+                              !node.isGroup && (
+                                <Checkbox
+                                  aria-label={t("choose", { name: node.name })}
+                                  checked={selected.includes(node.id)}
+                                  disabled={
+                                    busy ||
+                                    removing ||
+                                    (!selected.includes(node.id) &&
+                                      selected.length >= 250)
+                                  }
+                                  onCheckedChange={(checked) =>
+                                    setSelected((prev) =>
+                                      checked
+                                        ? [...prev, node.id]
+                                        : prev.filter((id) => id !== node.id),
+                                    )
+                                  }
+                                />
+                              )}
+                            <LabelChip label={node} />
+                            {node.isGroup && (
+                              <span className="text-muted-foreground text-sm">
+                                {node.groupType === "MULTI_SELECT"
+                                  ? t("multi")
+                                  : t("single")}
+                              </span>
+                            )}
+                            {node.retiredAt && (
+                              <span className="text-muted-foreground text-sm">
+                                {t("retired")}
+                              </span>
+                            )}
+                          </div>
                           {node.description && (
                             <p className="text-muted-foreground text-sm wrap-anywhere">
                               {node.description}
                             </p>
                           )}
                         </div>
-                        <div className="flex gap-1">
+                        <div className="flex flex-wrap gap-1">
+                          {ability.can("update", subject) && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                disabled={busy || removing}
+                                onClick={() =>
+                                  void act(
+                                    () =>
+                                      (node.retiredAt ? restore : retire)({
+                                        variables: { id: node.id },
+                                      }),
+                                    node.isGroup
+                                      ? t(node.retiredAt ? "restore" : "retire")
+                                      : undefined,
+                                    t(
+                                      node.retiredAt
+                                        ? "restore_group"
+                                        : "retire_group",
+                                    ),
+                                  )
+                                }
+                              >
+                                {t(node.retiredAt ? "restore" : "retire")}
+                              </Button>
+                              {node.isGroup &&
+                                ability.can("delete", subject) && (
+                                  <Button
+                                    variant="ghost"
+                                    disabled={busy || removing}
+                                    onClick={() =>
+                                      void act(
+                                        () =>
+                                          dissolve({
+                                            variables: { id: node.id },
+                                          }),
+                                        t("dissolve"),
+                                        t("keep"),
+                                      )
+                                    }
+                                  >
+                                    {t("dissolve")}
+                                  </Button>
+                                )}
+                            </>
+                          )}
                           {ability.can("update", subject) && (
                             <Button
                               variant="ghost"
-                              disabled={editing !== undefined || removing}
+                              disabled={busy || removing}
                               onClick={() => setEditing(node)}
                             >
                               {t("common:action.edit")}
@@ -204,7 +394,7 @@ function WorkspaceLabels({
                           {ability.can("delete", subject) && (
                             <Button
                               variant="ghost"
-                              disabled={removing || editing !== undefined}
+                              disabled={removing || busy}
                               onClick={() => void removeLabel(node)}
                             >
                               {t("common:action.delete")}
@@ -214,11 +404,6 @@ function WorkspaceLabels({
                       </li>
                     ))}
                   </ul>
-                  <ConnectionNavigation
-                    cursors={cursors}
-                    setCursors={setCursors}
-                    pageInfo={data.labels.pageInfo}
-                  />
                 </>
               )}
             </div>
@@ -226,92 +411,5 @@ function WorkspaceLabels({
         </Card>
       </PageLayoutSection>
     </SettingsPage>
-  );
-}
-
-function LabelForm({
-  label,
-  documents,
-  cancel,
-  saved,
-}: {
-  label: Label | null;
-  documents: LabelDocuments;
-  cancel: () => void;
-  saved: () => Promise<void>;
-}) {
-  const { t } = useTranslation(["label", "common"]);
-  const workspace = useSelectedWorkspaceContext();
-  const context = workspaceRequest(workspace.slug);
-  const [labelCreate] = useMutation(documents.create, { context });
-  const [labelUpdate] = useMutation(documents.update, { context });
-  const { pending, failed, submit } = useFormRequest();
-  return (
-    <InlineEditor
-      pending={pending}
-      onSubmit={(event) =>
-        void submit(event, async (data) => {
-          const input = {
-            name: formValue(data, "name"),
-            color: formValue(data, "color"),
-            description: formValue(data, "description") || null,
-          };
-          if (label) await labelUpdate({ variables: { id: label.id, input } });
-          else await labelCreate({ variables: { input } });
-          await saved();
-        })
-      }
-    >
-      <Card>
-        <CardContent>
-          <FieldSet disabled={pending}>
-            <FormLayout>
-              <FormLayoutItem span="1/2">
-                <Input
-                  name="name"
-                  label={t("name")}
-                  defaultValue={label?.name}
-                  maxLength={120}
-                  required
-                />
-              </FormLayoutItem>
-              <FormLayoutItem span="1/2">
-                <Input
-                  name="color"
-                  label={t("color")}
-                  className="w-24"
-                  type="color"
-                  defaultValue={label?.color ?? "#64748b"}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem>
-                <Textarea
-                  name="description"
-                  label={t("common:field.description")}
-                  defaultValue={label?.description ?? ""}
-                  maxLength={5000}
-                />
-              </FormLayoutItem>
-            </FormLayout>
-            {failed && <p role="alert">{t("save_failed")}</p>}
-          </FieldSet>
-        </CardContent>
-        <CardFooter>
-          <div className="flex gap-2">
-            <Button type="submit" loading={pending}>
-              {t(label ? "common:action.save" : "common:action.create")}
-            </Button>
-            <Button
-              type="button"
-              disabled={pending}
-              variant="outline"
-              onClick={cancel}
-            >
-              {t("common:action.cancel")}
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
-    </InlineEditor>
   );
 }

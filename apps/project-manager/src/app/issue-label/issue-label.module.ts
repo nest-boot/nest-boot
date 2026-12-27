@@ -1,7 +1,10 @@
 import { AuthModule } from '@nest-boot/auth';
 import { DatabaseModule } from '@nest-boot/database';
+import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { Module } from '@nestjs/common';
+
+import { LabelGroupType } from '@/app/common/enums/label-group-type.enum.js';
 
 import { IssueLabelRepository } from './repositories/issue-label.repository.js';
 import { IssueLabelResolver } from './resolvers/issue-label.resolver.js';
@@ -20,7 +23,12 @@ const tools = [
 ];
 
 @Module({
-  imports: [DatabaseModule, AuthModule, GraphQLConnectionModule],
+  imports: [
+    GraphQLModule.forFeature({ enums: [LabelGroupType] }),
+    DatabaseModule,
+    AuthModule,
+    GraphQLConnectionModule,
+  ],
   providers: [
     IssueLabelRepository,
     IssueLabelService,

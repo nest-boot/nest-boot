@@ -16,9 +16,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { LabelGroupType } from '@/app/common/enums/label-group-type.enum.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
+import { IssueLabelService } from '@/app/issue-label/services/issue-label.service.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 
@@ -72,6 +74,7 @@ export class IssueSuggestionService {
     private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly issueRelationRepository: IssueRelationRepository,
     private readonly cycleAssignmentService: CycleAssignmentService,
+    private readonly issueLabelService: IssueLabelService,
     private readonly issueService: IssueService,
     private readonly issueRelationService: IssueRelationService,
   ) {}
@@ -144,7 +147,13 @@ export class IssueSuggestionService {
     workspace: Workspace,
   ): FilterQuery<IssueSuggestion>[] {
     return [
-      { suggestedLabel: { $ne: null } },
+      {
+        suggestedLabel: {
+          workspace: workspace.id,
+          isGroup: false,
+          retiredAt: null,
+        },
+      },
       {
         suggestedAssignee: {
           workspace: workspace.id,
@@ -231,9 +240,17 @@ export class IssueSuggestionService {
         if (revision !== expected) {
           throw new ConflictException('Review changed during analysis');
         }
-        const labels = new Set(
-          (await issue.labels.loadItems()).map((label) => label.id),
-        );
+        const labels = new Set<string>();
+        const occupiedGroups = new Set<string>();
+        if (enabledTypes.includes(IssueSuggestionType.LABEL)) {
+          await this.issueLabelService.lockForSuggestions(workspace);
+          for (const label of await issue.labels.loadItems()) {
+            labels.add(label.id);
+            if (label.parent) {
+              occupiedGroups.add(label.parent.id);
+            }
+          }
+        }
         const related = new Set(
           (
             await this.issueRelationRepository.find({
@@ -272,6 +289,17 @@ export class IssueSuggestionService {
             continue;
           }
           const auto = autoApplyTypes.includes(candidate.type);
+          // Candidates are ranked. Never replace a user's selection during auto-apply.
+          if (auto && target.fields.suggestedLabel?.parent) {
+            const group =
+              await target.fields.suggestedLabel.parent.loadOrFail();
+            if (group.groupType === LabelGroupType.SINGLE_SELECT) {
+              if (occupiedGroups.has(group.id)) {
+                continue;
+              }
+              occupiedGroups.add(group.id);
+            }
+          }
           const single =
             candidate.type === IssueSuggestionType.ASSIGNEE ||
             candidate.type === IssueSuggestionType.PROJECT;
@@ -363,6 +391,9 @@ export class IssueSuggestionService {
           candidate.labelId,
         );
         if (label && label.workspace.id === workspace && can('read', label)) {
+          if (label.isGroup || label.retiredAt) {
+            return null;
+          }
           return { id: label.id, fields: { suggestedLabel: label } };
         }
         break;
