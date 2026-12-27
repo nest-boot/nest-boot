@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { List, ListItem } from "@/components/thread-ui/list/index.js";
+import { List } from "@/components/thread-ui/list/index.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
 import {
   defaultFormOptions,
@@ -33,7 +33,14 @@ import { useAbility } from "@/contexts/ability-context";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
-import { Card, CardContent } from "@/components/thread-ui/card/index.js";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/thread-ui/card/index.js";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 
 import { graphql } from "@/gql";
@@ -222,7 +229,7 @@ function SettingsComponent() {
       title: t("workspace:settings.leave.confirm_title", {
         name: workspace.name,
       }),
-      description: t("workspace:settings.leave.confirm_description"),
+      description: t("workspace:settings.leave.description"),
       confirmText: t("workspace:settings.leave.action"),
       cancelText: t("action.cancel"),
       variant: "destructive",
@@ -300,7 +307,7 @@ function SettingsComponent() {
                         onBlur={() => handleFieldBlur(field)}
                         error={getFormErrorMessage(field.state.meta.errors)}
                         id="slug"
-                        label={t("workspace:settings.form.slug.label")}
+                        label={t("common:field.slug")}
                         description={t("workspace:settings.form.slug.hint")}
                         required
                         {...urlIdentifierInput}
@@ -358,57 +365,58 @@ function SettingsComponent() {
       />
       <PageLayoutSection title={t("workspace:settings.danger_zone.title")}>
         <Card>
-          <CardContent>
-            <List aria-label={t("workspace:settings.danger_zone.title")}>
-              <ListItem
-                description={t("workspace:settings.leave.description")}
-                actions={
-                  <Button
-                    variant="outline"
-                    disabled={pending || deleting}
-                    loading={leaving}
-                    onClick={handleLeaveWorkspace}
-                  >
-                    {t("workspace:settings.leave.action")}
-                  </Button>
-                }
-              >
-                {t("workspace:settings.leave.title")}
-              </ListItem>
-              {canDeleteWorkspace && (
-                <ListItem
-                  description={t("workspace:settings.danger_zone.description")}
-                  actions={
-                    <Button
-                      variant="destructive"
-                      disabled={pending || leaving}
-                      loading={deleting}
-                      onClick={async () => {
-                        const confirmed = await alertDialog({
-                          title: t(
-                            "workspace:settings.danger_zone.confirm_title",
-                            { name: workspace.name },
-                          ),
-                          description: t(
-                            "workspace:settings.danger_zone.description",
-                          ),
-                          variant: "destructive",
-                          confirmText: t("action.delete"),
-                          cancelText: t("action.cancel"),
-                        });
-                        if (confirmed) await handleDelete();
-                      }}
-                    >
-                      {t("workspace:settings.danger_zone.delete_button")}
-                    </Button>
-                  }
-                >
-                  {t("workspace:settings.danger_zone.delete_title")}
-                </ListItem>
-              )}
-            </List>
-          </CardContent>
+          <CardHeader>
+            <CardTitle>{t("workspace:settings.leave.title")}</CardTitle>
+            <CardDescription>
+              {t("workspace:settings.leave.description")}
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="justify-end">
+            <Button
+              variant="outline"
+              disabled={pending || deleting}
+              loading={leaving}
+              onClick={handleLeaveWorkspace}
+            >
+              {t("workspace:settings.leave.action")}
+            </Button>
+          </CardFooter>
         </Card>
+        {canDeleteWorkspace && (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {t("workspace:settings.danger_zone.delete_title")}
+              </CardTitle>
+              <CardDescription>
+                {t("workspace:settings.danger_zone.description")}
+              </CardDescription>
+            </CardHeader>
+            <CardFooter className="justify-end">
+              <Button
+                variant="destructive"
+                disabled={pending || leaving}
+                loading={deleting}
+                onClick={async () => {
+                  const confirmed = await alertDialog({
+                    title: t("workspace:settings.danger_zone.confirm_title", {
+                      name: workspace.name,
+                    }),
+                    description: t(
+                      "workspace:settings.danger_zone.description",
+                    ),
+                    variant: "destructive",
+                    confirmText: t("action.delete"),
+                    cancelText: t("action.cancel"),
+                  });
+                  if (confirmed) await handleDelete();
+                }}
+              >
+                {t("workspace:settings.danger_zone.delete_button")}
+              </Button>
+            </CardFooter>
+          </Card>
+        )}
       </PageLayoutSection>
     </SettingsPage>
   );

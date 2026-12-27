@@ -2,7 +2,11 @@
 
 import { useId } from "react";
 
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/components/thread-ui/field/index.js";
 import { Input as InputComponent } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { ComponentProps, FC } from "react";

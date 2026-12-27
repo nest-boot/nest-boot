@@ -190,7 +190,7 @@
   },
   "workspace__update": {
     "name": "Update Workspace",
-    "description": "Change the workspace name, URL slug, language, and time zone"
+    "description": "Change the workspace name, slug, language, and time zone"
   },
   "workspace__delete": {
     "name": "Delete Workspace",

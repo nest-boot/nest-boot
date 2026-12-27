@@ -35,11 +35,11 @@ Check shared forms and screens before adding a grid to a route. Dedicated
 authentication and invitation screens keep their own shells. Brief loading,
 error and permission messages can render directly inside `Page`.
 
-The [local List](components/thread-ui/list/index.tsx) displays short groups of
-rows with optional icons, descriptions and actions. It lives in this project
-and is not installed from the Thread UI registry. Use `items` for data-driven
-rows or compose `ListItem` children for custom JSX. Both forms share the same
-layout. Keep the surrounding `Card` and control labels in the caller.
+The [Thread UI List](components/thread-ui/list/index.tsx) displays short groups of
+rows with optional icons, descriptions and actions. Install it from the registry
+with `@thread-ui/list`. Use `items` for data-driven rows or compose `ListItem`
+children for custom JSX. Both forms share the same layout. Keep the surrounding
+`Card` and control labels in the caller.
 
 For settings, use `ListItemValue` in a link’s actions for the current summary
 and a right chevron for navigation. Use `ListSelect` with up/down chevrons
@@ -67,8 +67,9 @@ The parent form owns the draft, permissions and save action.
 ```
 
 Use the regular `Select` for a separate form field. Keep `ListItem.actions`
-generic for independent buttons and switches. The row uses flex wrapping
-for long values, including time zones. Check [list keyboard and layout
+for independent controls such as a labeled switch. Put destructive actions in
+separate Cards with full descriptions and right-aligned footer buttons.
+Rows wrap long values, including time zones. Check [list keyboard and layout
 tests](test/integration/list.spec.tsx) and [regional preferences](../e2e/regional-preferences.spec.ts)
 when changing the picker or refreshing the Select primitives.
 

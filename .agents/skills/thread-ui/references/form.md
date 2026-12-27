@@ -6,6 +6,8 @@
 - Read the [Input event](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/examples/input.tsx) from `event.target.value`. The [multiple Select](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/examples/select-multiple.tsx) uses `multiple`, an array value and `onValueChange`. Use [CheckboxGroup](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/examples/checkbox-group.tsx) for a short visible set of choices.
 - Keep IDs separate from translated labels. Normalize values at the form boundary and send only editable fields. Disable repeat submission while saving.
 
+Use `@thread-ui/select` for labeled fields. It installs Thread UI Field, Label and Separator. For a custom trigger, compose `SelectRoot`, `SelectTrigger`, `SelectValue`, `SelectContent` and `SelectItem` from the same module. Keep `Select` for the props-based form control. Use [ListSelect](list.md) for inline settings.
+
 For an inline editor, keep one draft mounted until save, cancel or an explicit discard. Disable competing actions that would replace its record. For a [Dialog](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/dialog.stories.tsx), use controlled `open` and `onOpenChange` when closing during a write would lose work. Check Escape, outside clicks and the close button during a delayed save, then verify dismissal works again after failure.
 
 Try submitting by keyboard, fixing a validation error and retrying a failed save. Retain input on failure. After success update the saved baseline so unchanged fields no longer appear dirty.

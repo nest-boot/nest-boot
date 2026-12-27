@@ -1,18 +1,38 @@
 "use client";
 
+import { cva } from "class-variance-authority";
 import { useId } from "react";
-
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/components/thread-ui/field/index.js";
 import {
   SelectContent,
   SelectItem,
-  Select as SelectRoot,
+  SelectRoot,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
-import type { ReactNode } from "react";
+} from "./primitives.js";
 import type { SelectRootProps } from "@base-ui/react/select";
+import type { ReactNode } from "react";
+
+export {
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectRoot,
+  SelectScrollDownButton,
+  SelectScrollUpButton,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "./primitives.js";
+
+const hintVariants = cva("", {
+  variants: { invalid: { true: "text-destructive" } },
+});
 
 export type SelectItemProps = {
   label: ReactNode;
@@ -59,7 +79,7 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
 
   return (
     <Field
-      className={cn(className)}
+      className={className}
       data-disabled={disabled}
       data-invalid={!!error}
     >
@@ -86,7 +106,7 @@ export function Select<Value, Multiple extends boolean | undefined = false>({
 
       {(error || description) && (
         <FieldDescription
-          className={cn(error && "text-destructive")}
+          className={hintVariants({ invalid: !!error })}
           id={descriptionId}
           role={error ? "alert" : undefined}
         >

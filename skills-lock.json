@@ -1,8 +1,8 @@
 {
   "skills": {
     "thread-ui": {
-      "commit": "209f57d410c362b2ed24fcc0c2d54647f329d0c3",
-      "computedHash": "275a9f64ae666e2ebc85e4c2c37c4b4de54d2df288c0a83cfa2b48eccd2e7c5e",
+      "commit": "842327554a658c5602730926665b61773d482905",
+      "computedHash": "d8bbe24f75c353b1b45300c44848e6d7ce52940a74567fee450327bcc547c546",
       "installMode": "copy",
       "skillPath": ".agents/skills/thread-ui/SKILL.md",
       "source": "xudongcc/thread-ui",

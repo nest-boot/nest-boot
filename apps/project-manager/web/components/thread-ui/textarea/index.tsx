@@ -1,6 +1,10 @@
 import { useId } from "react";
 
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/components/thread-ui/field/index.js";
 import { Textarea as TextareaComponent } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { ComponentProps, FC } from "react";

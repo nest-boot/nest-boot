@@ -190,7 +190,7 @@
   },
   "workspace__update": {
     "name": "更新工作区",
-    "description": "修改工作区名称、网址标识、语言和时区"
+    "description": "修改工作区名称、标识、语言和时区"
   },
   "workspace__delete": {
     "name": "删除工作区",

@@ -45,7 +45,7 @@ for (const kind of ["profile", "workspace"] as const) {
       ? "workspaceUpdateFromSettingsRoute"
       : "currentUserUpdateFromUserRoute";
     const formId = workspace ? "workspace-settings-form" : "user-profile-form";
-    const draftField = page.getByLabel(workspace ? "Workspace slug" : "Name", {
+    const draftField = page.getByLabel(workspace ? "Slug" : "Name", {
       exact: true,
     });
     const draft = `pending-${randomUUID().slice(0, 12)}`;
@@ -113,7 +113,7 @@ test("changing a workspace slug preserves its externally updated name", async ({
     headers,
   );
   const slug = `changed-${randomUUID().slice(0, 12)}`;
-  await page.getByLabel("Workspace slug", { exact: true }).fill(slug);
+  await page.getByLabel("Slug", { exact: true }).fill(slug);
   expect(
     await submitInput(page, "workspaceUpdateFromSettingsRoute", () =>
       page.locator("button[form='workspace-settings-form']").click(),

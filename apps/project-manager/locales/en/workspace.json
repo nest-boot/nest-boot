@@ -33,13 +33,12 @@
       "delete_button": "Delete Workspace",
       "description": "Permanently delete this workspace, its memberships, invitations and member API keys. This cannot be undone. User accounts will be retained.",
       "title": "Danger zone",
-      "delete_title": "Permanent deletion",
+      "delete_title": "Permanently delete workspace",
       "confirm_title": "Permanently delete “{{name}}”?"
     },
-    "description": "Manage the workspace name, URL, language and time zone.",
+    "description": "Manage the workspace name, slug, language and time zone.",
     "form": {
       "slug": {
-        "label": "Workspace slug",
         "format": "Use 3–30 lowercase letters, digits, or single hyphens. Start with a letter and end with a letter or digit.",
         "hint": "Part of the workspace URL. Update shared links if you change it."
       },
@@ -49,12 +48,11 @@
     },
     "leave": {
       "action": "Leave workspace",
-      "confirm_description": "You will lose access to this workspace. You must be invited again to return.",
       "confirm_title": "Leave “{{name}}”?",
-      "description": "Remove your membership from this workspace.",
+      "description": "You will lose access to this workspace. You must be invited again to return.",
       "failed": "Failed to leave the workspace",
       "success": "You left the workspace",
-      "title": "Membership"
+      "title": "Leave workspace"
     },
     "title": "Settings",
     "workflows": "Workflows",

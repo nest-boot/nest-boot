@@ -1,4 +1,13 @@
-# Search, sort and page a list
+# Choose a list
+
+Use [List](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/list.stories.tsx) for short groups of settings, navigation or information. Install `@thread-ui/list` and preserve local changes to its `@thread-ui/select` dependency. Give the list an accessible name. Use `items` with stable IDs or compose `ListItem` children.
+
+- Render a link row with `ListItemValue` in `actions` for a summary and directional chevron.
+- Use `ListSelect` for an in-place choice. Keep the value and save handler in the parent form. Check keyboard selection and focus after Escape.
+- Place a labeled switch in the `actions` of a plain row. Avoid nesting controls inside a link or picker.
+- Titles truncate to one line and descriptions to two. Give each destructive operation a separate Card with a full description and a right-aligned footer action.
+
+## Search, sort and page a list
 
 Start with the [orders screen](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/examples/layout-orders.tsx) for local filtering and table composition. For server data, apply the criteria to the full query before pagination.
 
