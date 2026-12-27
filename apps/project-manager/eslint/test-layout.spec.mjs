@@ -176,7 +176,7 @@ describe("project ESLint configuration", () => {
     ["web/components/query-feedback.tsx", "@/components/ui/alert"],
     [
       "web/components/thread-ui/message-scroller/index.tsx",
-      "@shadcn/react/message-scroller",
+      "@/components/ui/message-scroller",
     ],
     ["web/test/integration/list.spec.tsx", "@web/components/ui/switch.js"],
   ])("blocks legacy UI imports in %s", async (filePath, source) => {

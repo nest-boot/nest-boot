@@ -64,13 +64,7 @@ export default defineConfig([
             {
               patterns: [
                 {
-                  group: [
-                    '**/components/ui/**',
-                    './ui/**',
-                    '../ui/**',
-                    '@shadcn/react',
-                    '@shadcn/react/**',
-                  ],
+                  group: ['**/components/ui/**', './ui/**', '../ui/**'],
                   message:
                     'Install the matching Thread UI component and import it from @/components/thread-ui.',
                 },
