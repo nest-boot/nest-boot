@@ -16,6 +16,7 @@
     "custom-field",
     "custom-view",
     "file",
+    "billing",
     "---认证与安全---",
     "auth",
     "jwt",

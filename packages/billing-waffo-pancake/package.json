@@ -1,0 +1,104 @@
+{
+  "name": "@nest-boot/billing-waffo-pancake",
+  "version": "8.0.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nest-boot/nest-boot.git",
+    "directory": "packages/billing-waffo-pancake"
+  },
+  "description": "Waffo Pancake Merchant of Record module and driver for @nest-boot/billing.",
+  "author": {
+    "name": "Xudong Huang",
+    "email": "me@huangxudong.com",
+    "url": "https://www.huangxudong.com/"
+  },
+  "homepage": "",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "directories": {
+    "lib": "dist"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "prebuild": "pnpm run clean",
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "tsc -b --clean tsconfig.build.json && rm -rf dist",
+    "dev": "tsc -w -p tsconfig.build.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "vitest run --project e2e",
+    "test:cov": "vitest run --coverage",
+    "test:mutation": "stryker run",
+    "test:watch": "vitest",
+    "test:debug": "vitest --inspect-brk --no-file-parallelism"
+  },
+  "dependencies": {
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^",
+    "@waffo/pancake-ts": "^0.30.0"
+  },
+  "devDependencies": {
+    "@mikro-orm/core": "7.2.13",
+    "@mikro-orm/decorators": "7.2.13",
+    "@mikro-orm/sql": "7.2.13",
+    "@nest-boot/auth": "workspace:^",
+    "@nest-boot/billing": "workspace:^",
+    "@nest-boot/database": "workspace:^",
+    "@nest-boot/eslint": "workspace:^",
+    "@nest-boot/graphql": "workspace:^",
+    "@nest-boot/graphql-connection": "workspace:^",
+    "@nest-boot/middleware": "workspace:^",
+    "@nest-boot/queue": "workspace:^",
+    "@nest-boot/request-context": "workspace:^",
+    "@nest-boot/schedule": "workspace:^",
+    "@nest-boot/tsconfig": "workspace:^",
+    "@nest-boot/validator": "workspace:^",
+    "@nestjs/common": "catalog:dev",
+    "@nestjs/core": "catalog:dev",
+    "@nestjs/testing": "catalog:dev",
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "catalog:dev",
+    "eslint": "catalog:dev",
+    "graphql": "catalog:dev",
+    "graphql-type-json": "^0.3.2",
+    "reflect-metadata": "^0.2.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vitest": "catalog:dev",
+    "zod": "catalog:dev"
+  },
+  "peerDependencies": {
+    "@nest-boot/billing": "workspace:^",
+    "@nestjs/common": "catalog:peer",
+    "@nestjs/core": "catalog:peer",
+    "reflect-metadata": "catalog:peer"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "prettier --write",
+      "eslint --fix"
+    ]
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24.21.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  }
+}

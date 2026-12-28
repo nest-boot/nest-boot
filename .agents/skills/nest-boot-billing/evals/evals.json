@@ -1,0 +1,38 @@
+{
+  "skill_name": "nest-boot-billing",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们要给 Nest Boot v8 多工作空间 SaaS 接入 Stripe + Waffo Pancake 双网关计费：支持 Pro 月付订阅（每月赠送 500 Credits）和 1,000 Credits 储值包（1 年有效期），同时允许工作区 owner/admin 管理账单、普通 member 只读查看余额与流水。请给出 main.ts、AppModule 配置、CASL buildAbility 映射以及需要启动的后台 Worker。",
+      "expected_output": "Enables rawBody: true on NestFactory.create, registers BillingStripeModule, BillingWaffoPancakeModule, and BillingModule.forRoot in AppModule (relying on DiscoveryService auto-discovery), maps billing:read to read on all 5 GraphQL-exposed billing entities and billing:write to read/write/create/update/delete on BillingOrder and BillingSubscription, and documents running nb queue start for both billing and schedule queues.",
+      "files": [],
+      "expectations": [
+        "Enables rawBody: true when creating the NestExpressApplication so POST /billing/webhooks/:driver receives unparsed bytes",
+        "Registers BillingStripeModule and BillingWaffoPancakeModule alongside BillingModule.forRoot without passing manual driver arrays (DiscoveryService auto-discovery)",
+        "Maps billing:read to CASL read on BillingWallet, BillingOrder, BillingSubscription, BillingCreditGrant, and BillingCreditTransaction, and billing:write to create/update on BillingOrder and BillingSubscription",
+        "Lists background workers for both the billing webhook queue and schedule expiration queue"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "How should an AI streaming service check and deduct workspace Credits with `@nest-boot/billing` without floating-point drift or double-charging on retries, and why don't subscription cycle Credits get spent after 1-year top-up packs?",
+      "expected_output": "Converts display Credit amounts to atomic BIGINT units via BillingCatalogService.toAtomic, runs assertSufficientCredits before streaming, calls BillingCreditService.consume with an idempotencyKey and default overdraft absorption after streaming, and explains priority + FEFO ordering (SUBSCRIPTION priority 10 before TOP_UP priority 30, then earliest expiresAt).",
+      "files": [],
+      "expectations": [
+        "Imports static BillingModule in the feature module and converts decimal/number Credits to atomic bigint units via BillingCatalogService.toAtomic",
+        "Preflights with assertSufficientCredits (or check) before streaming and calls consume with an idempotencyKey afterward",
+        "Explains that SUBSCRIPTION grants default to priority 10 while TOP_UP grants default to priority 30, and equal priorities drain by earliest expiresAt (FEFO)"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Why did `BillingModule` fail to boot when I marked my custom `BillingDriver` subclass `@Injectable({ scope: Scope.REQUEST })`, and what GraphQL mutations should our frontend call to start a top-up checkout, cancel a subscription, and undo a scheduled period-end cancellation?",
+      "expected_output": "Explains that BillingDriverRegistry enforces singleton scope on all BillingDriver providers and their dependency trees because webhook controllers and background queue workers resolve drivers outside request scope, and provides the resource-first mutations billingTopUpCheckoutCreate, billingSubscriptionCancel, and billingSubscriptionResume.",
+      "files": [],
+      "expectations": [
+        "Explains that BillingDriver subclasses and their dependencies must be singleton-scoped so startup DiscoveryService validation and background workers succeed",
+        "Uses resource-first GraphQL mutation names billingTopUpCheckoutCreate, billingSubscriptionCancel, and billingSubscriptionResume with BillingCheckoutSessionCreateInput, BillingSubscriptionCancelInput, and BillingSubscriptionResumeInput"
+      ]
+    }
+  ]
+}
