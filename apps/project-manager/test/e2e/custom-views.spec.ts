@@ -27,20 +27,40 @@ describe('Workspace custom views (e2e)', () => {
     });
     const scope = { bearerToken: apiKey, workspaceId: workspace.id };
     const created = await gql(
-      'mutation { workspaceCustomViewCreate(input: { resourceType: PROJECT, name: "Mine", definition: {} }) { id shared } }',
+      'mutation { workspaceCustomViewCreate(input: { resourceType: PROJECT, name: "Mine", definition: { columns: ["description","status"] } }) { id shared definition { columns } } }',
       scope,
     );
     expect(
       created.body.data?.workspaceCustomViewCreate.shared,
       created.text,
     ).toBe(false);
+    expect(
+      created.body.data.workspaceCustomViewCreate.definition.columns,
+    ).toEqual(['description', 'status']);
     const id = created.body.data.workspaceCustomViewCreate.id;
     const reader = { ...scope, variables: { id } };
     const updated = await gql(
-      'mutation($id: ID!) { workspaceCustomViewUpdate(input: { id: $id, name: "Updated" }) { name } }',
+      'mutation($id: ID!) { workspaceCustomViewUpdate(input: { id: $id, name: "Updated" }) { name definition { columns } } }',
       reader,
     );
     expect(updated.body.data?.workspaceCustomViewUpdate.name).toBe('Updated');
+    expect(
+      updated.body.data.workspaceCustomViewUpdate.definition.columns,
+    ).toEqual(['description', 'status']);
+    for (const columns of [['status', 'status'], [' ']]) {
+      const rejected = await gql(
+        'mutation($id: ID!, $columns: [String!]!) { workspaceCustomViewUpdate(input: { id: $id, definition: { columns: $columns } }) { id } }',
+        { ...scope, variables: { id, columns } },
+      );
+      expect(rejected.body.errors?.length, rejected.text).toBeGreaterThan(0);
+    }
+    const cleared = await gql(
+      'mutation($id: ID!) { workspaceCustomViewUpdate(input: { id: $id, definition: { columns: [] } }) { definition { columns } } }',
+      reader,
+    );
+    expect(
+      cleared.body.data?.workspaceCustomViewUpdate.definition.columns,
+    ).toEqual([]);
     const denied = await gql(
       'mutation($id: ID!) { workspaceCustomViewUpdate(input: { id: $id, shared: true }) { shared } }',
       reader,
@@ -77,6 +97,7 @@ describe('Workspace custom views (e2e)', () => {
     const viewId = await save({
       query: 'priority:1 OR priority:2',
       filter: savedFilter,
+      columns: ['status', 'project'],
     });
     const saved = await gql(
       'query ($id: ID!, $filter: IssueFilter!) { issues(first: 3, customViewId: $id, query: "priority:2", filter: $filter) { edges { node { id } } } issuesCount(customViewId: $id, query: "priority:2", filter: $filter) { count } }',

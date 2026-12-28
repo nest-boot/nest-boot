@@ -8,9 +8,17 @@ import { CustomViewOrder } from "./custom-view-order.input.js";
     "Reusable list arguments in their public GraphQL variable format.",
 })
 @InputType("CustomViewDefinitionInput", {
-  description: "Search, filters and ordering to save together.",
+  description:
+    "Search, filters, ordering and display columns to save together.",
 })
 export class CustomViewDefinition {
+  @Field(() => [String], {
+    nullable: true,
+    description:
+      "Visible column IDs in display order. Null uses the client defaults. Does not select fields or grant access.",
+  })
+  columns?: string[] | null;
+
   @Field(() => String, {
     nullable: true,
     description: "Search expression accepted by the target connection.",

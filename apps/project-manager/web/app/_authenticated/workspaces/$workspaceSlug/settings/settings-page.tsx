@@ -5,28 +5,29 @@ import { PageLayout } from "@/components/thread-ui/page-layout/index.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import type { PageProps } from "@/components/thread-ui/page/index.js";
 
+export function useSettingsBreadcrumbActions() {
+  const { t } = useTranslation("workspace");
+  const { slug: workspaceSlug } = useSelectedWorkspaceContext();
+  return [
+    {
+      label: t("settings.title"),
+      render: (
+        <Link
+          to="/workspaces/$workspaceSlug/settings"
+          params={{ workspaceSlug }}
+        />
+      ),
+    },
+  ];
+}
+
 export function SettingsPage({
   children,
   ...props
 }: Pick<PageProps, "title" | "description" | "primaryAction" | "children">) {
-  const { t } = useTranslation("workspace");
-  const workspace = useSelectedWorkspaceContext();
+  const breadcrumbActions = useSettingsBreadcrumbActions();
   return (
-    <Page
-      {...props}
-      variant="compact"
-      breadcrumbActions={[
-        {
-          label: t("settings.title"),
-          render: (
-            <Link
-              to="/workspaces/$workspaceSlug/settings"
-              params={{ workspaceSlug: workspace.slug }}
-            />
-          ),
-        },
-      ]}
-    >
+    <Page {...props} variant="compact" breadcrumbActions={breadcrumbActions}>
       <PageLayout>{children}</PageLayout>
     </Page>
   );

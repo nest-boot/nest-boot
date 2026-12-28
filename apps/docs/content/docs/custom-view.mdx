@@ -38,6 +38,7 @@ mutation {
       resourceType: ISSUE
       name: "High priority"
       definition: {
+        columns: ["status", "assignee"]
         filter: { priority: 1 }
         orderBy: { field: "UPDATED_AT", direction: DESC }
       }
@@ -47,6 +48,7 @@ mutation {
     ownerId
     shared
     definition {
+      columns
       query
       filter
       orderBy {
@@ -57,6 +59,8 @@ mutation {
   }
 }
 ```
+
+`definition.columns` stores the IDs of visible columns in display order. The client defines which columns are available and how to display them. Omit the field or use `null` for the default layout, or use `[]` to hide every optional column. Supply up to 128 unique IDs of 1–128 characters each without whitespace. Column IDs do not affect GraphQL selection, access checks, filtering or counts.
 
 Each scope exposes list, get-by-ID, create, update and delete operations. For example, list issue views with `workspaceCustomViews(resourceType: ISSUE, first: 20)`. Use `userCustomViews` and `userCustomViewCreate` for account-owned resources. Only registered resource types are accepted. Update by ID to rename a view or replace its entire definition, and use an empty definition to clear all criteria.
 

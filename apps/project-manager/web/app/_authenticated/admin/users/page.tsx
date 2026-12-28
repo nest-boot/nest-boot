@@ -182,7 +182,7 @@ function AdminUsersPage() {
                   data={users}
                   columns={usersColumnHelper.columns([
                     usersColumnHelper.column("name", {
-                      listSlot: "primary",
+                      listSlot: "title",
                       header: t("common:field.name"),
                       render: (props, { row }) => (
                         <div {...props}>
@@ -222,7 +222,6 @@ function AdminUsersPage() {
                       ),
                     }),
                     usersColumnHelper.column("banned", {
-                      listSlot: "inline",
                       header: t("common:field.status"),
                       render: (props, { row }) => (
                         <Badge

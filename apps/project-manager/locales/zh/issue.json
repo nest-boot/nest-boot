@@ -8,7 +8,6 @@
   "details": "任务详情",
   "drag_issue_to_reorder": "拖动排序",
   "edit": "编辑任务",
-  "edit_named": "编辑 {{identifier}}",
   "empty": "暂无任务。",
   "estimate": {
     "default": "未估算的任务按 1 点计算",
@@ -46,12 +45,9 @@
     "hint": "用标签给任务分类，方便筛选和查找。"
   },
   "list": {
-    "active": "未归档",
-    "archived": "已归档",
     "result_count_at_least": "至少 {{formatted}} 个任务",
     "result_count_other": "{{formatted}} 个任务",
-    "search": "搜索任务",
-    "view": "任务视图"
+    "search": "搜索任务"
   },
   "load_failed": "无法加载任务管理页面。",
   "load_more_assignees": "加载更多负责人",

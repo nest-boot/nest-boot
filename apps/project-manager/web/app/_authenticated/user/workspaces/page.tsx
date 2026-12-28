@@ -296,7 +296,7 @@ function UserWorkspacesComponent() {
                   empty={error ? false : loading ? <QueryLoading /> : undefined}
                   columns={invitationsColumnHelper.columns([
                     invitationsColumnHelper.column("workspace.name", {
-                      listSlot: "primary",
+                      listSlot: "title",
                       header: t("workspace:title"),
                       render: (props, { row }) => (
                         <span {...props} className="font-medium">
@@ -407,7 +407,7 @@ function UserWorkspacesComponent() {
                   locale={i18n.resolvedLanguage}
                   columns={workspacesColumnHelper.columns([
                     workspacesColumnHelper.column("name", {
-                      listSlot: "primary",
+                      listSlot: "title",
                       header: t("common:field.name"),
                       render: (props, { row }) => (
                         <Link

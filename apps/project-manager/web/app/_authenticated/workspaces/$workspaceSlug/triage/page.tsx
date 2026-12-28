@@ -249,7 +249,7 @@ function WorkspaceTriage() {
                     <div>
                       <Link
                         className="text-sm underline"
-                        to="/workspaces/$workspaceSlug/issue-statuses"
+                        to="/workspaces/$workspaceSlug/settings/issue-statuses"
                         params={{ workspaceSlug: workspace.slug }}
                       >
                         {t("status_settings.title")}
@@ -396,7 +396,7 @@ function WorkspaceTriage() {
                     data={rows}
                     columns={helper.columns([
                       helper.column("title", {
-                        listSlot: "primary",
+                        listSlot: "title",
                         header: t("field.title"),
                         size: 300,
                         render: (props, { row }) => (
@@ -406,7 +406,6 @@ function WorkspaceTriage() {
                         ),
                       }),
                       helper.column("status", {
-                        listSlot: "inline",
                         header: t("common:field.status"),
                         size: 140,
                         render: (props, { row: { original: issue } }) => (

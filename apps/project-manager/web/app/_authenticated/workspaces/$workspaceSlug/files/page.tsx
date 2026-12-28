@@ -257,7 +257,7 @@ function WorkspaceFiles() {
                     }
                     columns={columns.columns([
                       columns.column("filename", {
-                        listSlot: "primary",
+                        listSlot: "title",
                         header: t("common:field.filename"),
                         render: (props, { row }) => (
                           <a
@@ -272,7 +272,6 @@ function WorkspaceFiles() {
                         ),
                       }),
                       columns.column("mimeType", {
-                        listSlot: "secondary",
                         header: t("mime_type"),
                       }),
                       columns.column("size", {

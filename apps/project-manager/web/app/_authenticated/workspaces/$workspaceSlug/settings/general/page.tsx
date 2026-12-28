@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { List } from "@/components/thread-ui/list/index.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
 import {
   defaultFormOptions,
@@ -45,7 +44,7 @@ import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 
 import { graphql } from "@/gql";
 import { createAbilitySubject } from "@/lib/ability";
-import { RegionalPreferenceSelect } from "@/components/form/regional-preference-select";
+import { RegionalPreferencesSection } from "@/components/form/regional-preferences-section.js";
 import { SaveBar } from "@/components/form/save-bar.js";
 import { Input } from "@/components/thread-ui/input";
 import { getFormErrorMessage } from "@/lib/form-errors";
@@ -263,16 +262,17 @@ function SettingsComponent() {
       title={t("workspace:settings.general")}
       description={t("workspace:settings.description")}
     >
-      <PageLayoutSection>
-        <Card>
-          <CardContent>
-            <form
-              id="workspace-settings-form"
-              noValidate
-              onSubmit={(event) => {
-                void submitForm(event, form);
-              }}
-            >
+      <form
+        id="workspace-settings-form"
+        className="contents"
+        noValidate
+        onSubmit={(event) => {
+          void submitForm(event, form);
+        }}
+      >
+        <PageLayoutSection>
+          <Card>
+            <CardContent>
               <FormLayout>
                 <FormLayoutItem>
                   <form.Field name="name">
@@ -315,48 +315,25 @@ function SettingsComponent() {
                     )}
                   </form.Field>
                 </FormLayoutItem>
-                <FormLayoutItem>
-                  <List aria-label={t("workspace:settings.regional")}>
-                    <form.Field name="language">
-                      {(field) => (
-                        <RegionalPreferenceSelect
-                          asListItem
-                          preference="language"
-                          description={t(
-                            "workspace:settings.form.language_hint",
-                          )}
-                          value={field.state.value}
-                          disabled={!canUpdateWorkspace}
-                          onChange={field.handleChange}
-                        />
-                      )}
-                    </form.Field>
-                    <form.Field name="timezone">
-                      {(field) => (
-                        <RegionalPreferenceSelect
-                          asListItem
-                          preference="timezone"
-                          description={t(
-                            "workspace:settings.form.timezone_hint",
-                          )}
-                          value={field.state.value}
-                          disabled={!canUpdateWorkspace}
-                          onChange={field.handleChange}
-                        />
-                      )}
-                    </form.Field>
-                  </List>
-                </FormLayoutItem>
               </FormLayout>
-            </form>
-          </CardContent>
-        </Card>
-        {failed && (
-          <p className="text-destructive text-sm" role="alert">
-            {t("workspace:settings.save_failed")}
-          </p>
-        )}
-      </PageLayoutSection>
+            </CardContent>
+          </Card>
+          {failed && (
+            <p className="text-destructive text-sm" role="alert">
+              {t("workspace:settings.save_failed")}
+            </p>
+          )}
+        </PageLayoutSection>
+        <RegionalPreferencesSection
+          values={values}
+          onChange={(field, value) => form.setFieldValue(field, value)}
+          disabled={!canUpdateWorkspace}
+          descriptions={{
+            language: t("workspace:settings.form.language_hint"),
+            timezone: t("workspace:settings.form.timezone_hint"),
+          }}
+        />
+      </form>
       <SaveBar
         form="workspace-settings-form"
         dirty={dirty}

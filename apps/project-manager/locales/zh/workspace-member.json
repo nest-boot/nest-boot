@@ -3,7 +3,7 @@
     "description": "您确定要删除此成员吗？",
     "title": "删除成员"
   },
-  "description": "管理工作区成员和邀请",
+  "description": "管理工作区成员和邀请。",
   "details": {
     "form": {
       "email": {

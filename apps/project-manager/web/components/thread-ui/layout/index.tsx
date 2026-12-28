@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { MenuIcon } from "lucide-react";
 import { ScrollArea } from "@base-ui/react/scroll-area";
 import { useTranslation } from "react-i18next";
-import { twMerge } from "tailwind-variants";
+import { tv, twMerge } from "tailwind-variants";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
   Sidebar,
@@ -202,13 +202,24 @@ export function LayoutSidebarTitle({
   );
 }
 
-const TopOverlayContext = createContext<HTMLDivElement | null>(null);
+const TopOverlayContext = createContext<HTMLDivElement | null | undefined>(
+  undefined,
+);
 
 /** Mount page controls outside the scrolling viewport, within the current main pane. */
 export function LayoutTopOverlay({ children }: { children: ReactNode }) {
   const container = useContext(TopOverlayContext);
+  if (container === undefined) return children;
   return container && createPortal(children, container);
 }
+
+const overlayStyles = tv({
+  slots: {
+    target:
+      "pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center",
+    pane: "max-md:[&:has([data-slot=save-bar])_[data-slot=page-header]]:invisible max-md:[&:has([data-slot=save-bar])_[data-slot=layout-content-viewport]]:scroll-pt-16 md:[&:has([data-slot=save-bar])_[data-slot=layout-content-viewport]]:scroll-pt-14",
+  },
+})();
 
 function LayoutToolbar({
   navigation,
@@ -271,12 +282,14 @@ export function LayoutContent({
       id={id}
       className={twMerge(
         "bg-canvas focus-visible:ring-ring/50 min-h-0 min-w-0 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset",
+        overlayStyles.pane(),
         className,
       )}
     >
       <div
+        data-slot="layout-top-overlay"
         ref={setOverlay}
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center"
+        className={overlayStyles.target()}
       />
       {hasToolbar && (
         <LayoutToolbar navigation={toolbarNavigation}>

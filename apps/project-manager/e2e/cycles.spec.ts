@@ -44,7 +44,7 @@ test("plans workspace cycles, assigns issues and filters the issue list", async 
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const issue = page.getByRole("link", { name: "Review release notes" });
   await expect(issue).toBeVisible();
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   const cycle = page.getByRole("combobox", { name: "Cycle", exact: true });
   for (const name of ["Backlog", "Todo"]) {
     await status.click();
@@ -422,7 +422,7 @@ test("preserves an explicit no-cycle choice when only the title changes", async 
     headers,
   );
   await page.goto(`/workspaces/${workspace.slug}/issues`);
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   await expect(
     page.getByRole("combobox", { name: "Cycle", exact: true }),
   ).toContainText("No cycle");
@@ -485,7 +485,7 @@ for (const enabled of [true, false])
         headers,
       );
     await page.goto(`/workspaces/${workspace.slug}/issues`);
-    await issueAction(page, 1, "Edit #1");
+    await issueAction(page, 1, "Edit");
     await page.getByRole("combobox", { name: "Status", exact: true }).click();
     await page.getByRole("option", { name: "Todo", exact: true }).click();
     const cycle = page.getByRole("combobox", { name: "Cycle", exact: true });

@@ -15,7 +15,7 @@ test("validates and retries invitations on their own page with recoverable copy 
   });
   const { slug: workspaceSlug } = await createFirstWorkspace(page, seed);
   const otherWorkspace = await createWorkspaceByApi(page, `${seed}-other`);
-  const path = `/workspaces/${workspaceSlug}/members/invite`;
+  const path = `/workspaces/${workspaceSlug}/settings/members/invite`;
   const email = `${seed}-invited@example.com`;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -119,7 +119,7 @@ test("validates and retries invitations on their own page with recoverable copy 
     .getByRole("link", { name: "Members", exact: true })
     .click();
   await expect(page).toHaveURL(
-    new RegExp(`/workspaces/${workspaceSlug}/members(?:\\?.*)?$`),
+    new RegExp(`/workspaces/${workspaceSlug}/settings/members(?:\\?.*)?$`),
   );
   await expect(
     page
@@ -129,7 +129,7 @@ test("validates and retries invitations on their own page with recoverable copy 
   await page.unrouteAll({ behavior: "wait" });
 
   // Another workspace must not inherit the completed invitation or its draft.
-  await page.goto(`/workspaces/${otherWorkspace.slug}/members/invite`);
+  await page.goto(`/workspaces/${otherWorkspace.slug}/settings/members/invite`);
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("");
   await expect(page.getByRole("code")).toHaveCount(0);
   await page

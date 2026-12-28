@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/thread-ui/button";
+import { Button } from "@/components/thread-ui/button/index.js";
+import type { DataTablePaginationProps } from "@/components/thread-ui/data-table/index.js";
 import type { Dispatch, SetStateAction } from "react";
 
 type Cursors = Array<string | null>;
@@ -28,9 +29,12 @@ export function connectionPagination({
 }
 
 export function ConnectionNavigation(props: ConnectionProps) {
-  const { t } = useTranslation("common");
   const pagination = connectionPagination(props);
-  if (!pagination) return null;
+  return pagination ? <PaginationButtons {...pagination} /> : null;
+}
+
+export function PaginationButtons(pagination: DataTablePaginationProps) {
+  const { t } = useTranslation("common");
   return (
     <div className="flex gap-2">
       {pagination.hasPreviousPage && (

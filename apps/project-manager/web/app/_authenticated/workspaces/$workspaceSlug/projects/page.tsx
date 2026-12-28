@@ -1,9 +1,11 @@
 import { CombinedGraphQLErrors } from "@apollo/client";
-import { useMutation, useQuery } from "@apollo/client/react";
+import { useMutation } from "@apollo/client/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
+import { viewScope } from "@/schemas/list-view-search.js";
+import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
 import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import {
@@ -11,35 +13,31 @@ import {
   ListReadError,
   QueryLoading,
 } from "@/components/query-feedback.js";
-import { Select } from "@/components/thread-ui/select/index.js";
-import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
-import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 
-import { Link } from "@/components/link";
-import { alertDialog } from "@/components/thread-ui/alert-dialog";
-import { Button } from "@/components/thread-ui/button";
-import { Page } from "@/components/thread-ui/page";
+import { DataTable } from "@/components/thread-ui/data-table/index.js";
+import { alertDialog } from "@/components/thread-ui/alert-dialog/index.js";
+import { Page } from "@/components/thread-ui/page/index.js";
 import {
   PageLayout,
   PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
-import { useAbility } from "@/contexts/ability-context";
-import { graphql } from "@/gql";
-import {
-  GroupContinuation,
-  LabelCell,
-  LabelSections,
-  useLabelView,
-} from "../components/label-view.js";
-import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { ConnectionNavigation } from "../components/connection-navigation";
-import { ProjectListFilters } from "./components/project-list-filters.js";
-import { ProjectForm } from "./components/project-form";
-import { ProjectStatusLabel } from "./components/project-status-label";
+} from "@/components/thread-ui/page-layout/index.js";
+import { useAbility } from "@/contexts/ability-context.js";
+import { graphql } from "@/gql/index.js";
+import { useWorkspaceDataView } from "../hooks/use-workspace-data-view.js";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
+import { useProjectListFilters } from "./components/use-project-list-filters.js";
+import { ProjectForm } from "./components/project-form.js";
+import { useProjectColumns } from "./components/use-project-columns.js";
+import type {
+  DataTableRow,
+  DataTableRowActionProps,
+} from "@/components/thread-ui/data-table/index.js";
+import type { ListedProject } from "./components/use-project-columns.js";
 
 const projectPageQuery = graphql(`
   query WorkspaceProjects(
+    $first: Int!
     $after: String
     $withLabels: Boolean!
     $orderBy: ProjectOrder!
@@ -49,7 +47,7 @@ const projectPageQuery = graphql(`
     $query: String
   ) {
     projects(
-      first: 30
+      first: $first
       after: $after
       orderBy: $orderBy
       includeTrashed: $includeTrashed
@@ -139,115 +137,63 @@ function ProjectsPage() {
 }
 
 function WorkspaceProjects() {
-  const { t, i18n } = useTranslation("project");
+  const { t } = useTranslation("project");
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const search = Route.useSearch();
-  const view = search.view ?? "active";
-  const trashOpen = view === "trash";
-  const archiveOpen = view === "archive";
-
-  const updateSearch = Route.useNavigate();
-  const { setSearch } = useStoredResourceSearch({
-    key: [useAuthUserContext().id, workspace.id, "projects"],
-    searchSchema: projectSearchSchema,
-    search,
+  const includeArchived = Route.useSearch({
+    select: ({ filter }) => viewScope(filter) !== "active",
   });
-
-  const labelView = useLabelView("ProjectLabel", search, (next) => {
-    setCursors([null]);
-    changeSearch({ ...search, ...next });
-  });
-  function changeSearch(next: typeof search) {
-    // A detail link can be followed before the router commits the new list.
-    setSearch(next);
-    void updateSearch({ replace: true, search: next });
-  }
-
   const [actionPending, setActionPending] = useState(false);
   const [actionFailed, setActionFailed] = useState<string>();
-  const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const context = { headers: { "x-workspace": workspace.slug } };
-  const filter = {
-    ...search.filter,
-    ...(trashOpen && { trashed_at: { $ne: null } }),
-    ...(archiveOpen && { archived_at: { $ne: null } }),
-  };
-  const filters = {
-    includeTrashed: trashOpen,
-    includeArchived: archiveOpen,
-    query: search.query || null,
-    filter: Object.keys(filter).length ? filter : null,
-  };
-  const { data, loading, error, refetch, fetchMore } = useQuery(
-    projectPageQuery,
-    {
-      variables: {
-        withLabels:
-          ability.can("read", "ProjectLabel") &&
-          Boolean(search.groupByLabel || search.labelColumn),
-        ...filters,
-        orderBy: search.orderBy,
-        after: cursors.at(-1),
-      },
-      context,
-      fetchPolicy: "no-cache",
+  const fields = useProjectListFilters(includeArchived);
+  const busy = actionPending || creating;
+  const list = useWorkspaceDataView({
+    resource: "PROJECT",
+    route: Route,
+    onSearchChange: () => setActionFailed(undefined),
+    viewsDisabled: busy,
+    filters: fields.filters,
+    search: fields.search,
+    sort: fields.sort,
+    getColumns: useProjectColumns(),
+    async request(client, params) {
+      const { data, error } = await client.query({
+        query: projectPageQuery,
+        ...params,
+      });
+      if (!data) throw error ?? new Error("Missing projects response");
+      return data.projects;
     },
-  );
-  async function appendGroupPage(after: string) {
-    await fetchMore({
-      variables: { after },
-      updateQuery: (previous, { fetchMoreResult }) => ({
-        projects: {
-          ...fetchMoreResult.projects,
-          edges: [
-            ...previous.projects.edges,
-            ...fetchMoreResult.projects.edges,
-          ],
-        },
-      }),
-    });
-  }
-  const { data: countData, refetch: refetchCount } = useQuery(
-    projectsCountQuery,
-    {
-      variables: filters,
-      context: { ...context, queryDeduplication: false },
-      fetchPolicy: "no-cache",
+    async requestCount(client, params) {
+      const { data, error } = await client.query({
+        query: projectsCountQuery,
+        ...params,
+      });
+      if (!data) throw error ?? new Error("Missing projectsCount response");
+      return data.projectsCount;
     },
-  );
-  const count = countData?.projectsCount;
-  const formattedCount =
-    count && new Intl.NumberFormat(i18n.resolvedLanguage).format(count.count);
+  });
+  const { scope, filtered, error, loading } = list;
+  const trashOpen = scope === "trash";
+  const archiveOpen = scope === "archive";
+
   const [projectArchive] = useMutation(projectArchiveMutation, { context });
   const canUpdate = ability.can("update", "Project");
   const canDelete = ability.can("delete", "Project");
+  const canChangeArchive = trashOpen ? canDelete : canUpdate;
+  const canMoveToTrash = !trashOpen && canDelete;
   const [projectDelete] = useMutation(projectDeleteMutation, { context });
   const [projectUnarchive] = useMutation(projectUnarchiveMutation, { context });
-  const projects = data?.projects;
-
-  function selectView(target: typeof view) {
-    setActionFailed(undefined);
-    const { status_id: _, ...filter } = search.filter ?? {};
-    changeSearch({
-      ...search,
-      view: target,
-      filter: Object.keys(filter).length ? filter : undefined,
-    });
-    setCursors([null]);
-  }
 
   async function runAction(action: () => Promise<unknown>) {
     setActionPending(true);
     setActionFailed(undefined);
     try {
       await action();
-      setCursors([null]);
-      await refreshAfterMutation(() =>
-        Promise.all([refetch({ after: null }), refetchCount()]),
-      );
+      await refreshAfterMutation(() => list.refresh({ firstPage: true }));
     } catch (error) {
       setActionFailed(
         CombinedGraphQLErrors.is(error) &&
@@ -260,7 +206,7 @@ function WorkspaceProjects() {
     }
   }
 
-  async function confirmDelete(project: { id: string; name: string }) {
+  async function confirmDelete(project: ListedProject) {
     const confirmed = await alertDialog({
       title: t("trash.confirm_title", { name: project.name }),
       description: t("trash.description"),
@@ -273,13 +219,43 @@ function WorkspaceProjects() {
     }
   }
 
+  function actions({ original: project }: DataTableRow<ListedProject>) {
+    const items: Array<DataTableRowActionProps<ListedProject>> = [];
+    const variables = { id: project.id };
+    if (canChangeArchive) {
+      const active = scope === "active";
+      items.push({
+        label: active ? t("common:action.archive") : t("common:action.restore"),
+        icon: active ? <Archive /> : <ArchiveRestore />,
+        disabled: busy,
+        onClick: () =>
+          runAction(() =>
+            active
+              ? projectArchive({ variables })
+              : projectUnarchive({ variables }),
+          ),
+      });
+    }
+    if (canMoveToTrash) {
+      items.push({
+        label: t("common:trash.move"),
+        icon: <Trash2 />,
+        disabled: busy,
+        onClick: () => confirmDelete(project),
+      });
+    }
+    return items;
+  }
+
   return (
     <Page
+      variant="full"
       title={t("title")}
       primaryAction={
-        view === "active" && ability.can("create", "Project") && !creating
+        scope === "active" && ability.can("create", "Project") && !creating
           ? {
               label: t("common:action.create"),
+              disabled: actionPending,
               onAction: () => setCreating(true),
             }
           : undefined
@@ -301,65 +277,24 @@ function WorkspaceProjects() {
           )}
           <Card>
             <CardContent>
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-end gap-3">
-                  <Select<typeof view>
-                    label={t("list.view")}
-                    className="w-auto min-w-40"
-                    items={[
-                      { value: "active", label: t("list.active") },
-                      { value: "archive", label: t("list.archived") },
-                      { value: "trash", label: t("common:trash.title") },
-                    ]}
-                    value={view}
-                    disabled={actionPending || creating}
-                    onValueChange={(value) => {
-                      if (value && value !== view) selectView(value);
-                    }}
-                  />
-                  {labelView.controls}
+              <section aria-label={t("title")} className="space-y-3">
+                <div className="space-y-2">
+                  <DataFilter {...list.filterProps} />
+                  {list.feedback}
+                  {fields.feedback}
                 </div>
-                <ProjectListFilters
-                  includeArchived={view !== "active"}
-                  loading={loading}
-                  value={{
-                    query: search.query ?? "",
-                    filter: search.filter ?? {},
-                    orderBy: search.orderBy,
-                  }}
-                  onChange={(value) => {
-                    setCursors([null]);
-                    changeSearch({
-                      ...getListSearch(projectSearchSchema, value),
-                      view: search.view,
-                      labelColumn: search.labelColumn,
-                      groupByLabel: search.groupByLabel,
-                    });
-                  }}
-                />
-                {count && (
-                  <p
-                    className="text-muted-foreground text-sm"
-                    aria-live="polite"
-                  >
-                    {count.precision === "AT_LEAST"
-                      ? t("list.result_count_at_least", {
-                          formatted: formattedCount,
-                        })
-                      : t("list.result_count", {
-                          count: count.count,
-                          formatted: formattedCount,
-                        })}
-                  </p>
-                )}
-                {error && <ListReadError error={error} retry={refetch} />}
+                {list.labelError && <p role="alert">{list.labelError}</p>}
                 {actionFailed && <p role="alert">{actionFailed}</p>}
-                {loading && <QueryLoading />}
-                {!loading && projects && (
-                  <>
-                    {projects.edges.length === 0 ? (
+                {loading ? (
+                  <QueryLoading />
+                ) : error ? (
+                  <ListReadError error={error} retry={list.retry} />
+                ) : (
+                  <DataTable
+                    {...list.tableProps}
+                    empty={
                       <ListEmpty
-                        filtered={hasListFilters(search)}
+                        filtered={filtered}
                         title={
                           trashOpen
                             ? t("trash.empty")
@@ -368,107 +303,13 @@ function WorkspaceProjects() {
                               : t("empty")
                         }
                       />
-                    ) : (
-                      <LabelSections
-                        group={labelView.group}
-                        items={projects.edges.map(({ node }) => node)}
-                      >
-                        {(rows) => (
-                          <ul className="divide-y">
-                            {rows.map((node) => (
-                              <li className="space-y-1 p-4" key={node.id}>
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex min-w-40 flex-1 flex-wrap items-center gap-3">
-                                    <Link
-                                      className="font-medium hover:underline"
-                                      to="/workspaces/$workspaceSlug/projects/$projectId"
-                                      params={{
-                                        workspaceSlug: workspace.slug,
-                                        projectId: node.id,
-                                      }}
-                                    >
-                                      {node.name}
-                                    </Link>
-                                    <ProjectStatusLabel status={node.status} />
-                                  </div>
-                                  {labelView.column && (
-                                    <div className="min-w-32 flex-1 space-y-1">
-                                      <span className="text-muted-foreground text-xs">
-                                        {labelView.column.name}
-                                      </span>
-                                      <LabelCell
-                                        row={node}
-                                        column={labelView.column}
-                                      />
-                                    </div>
-                                  )}
-                                  <div className="flex flex-wrap gap-2">
-                                    {view === "active" && canUpdate && (
-                                      <Button
-                                        variant="ghost"
-                                        disabled={actionPending}
-                                        onClick={() =>
-                                          void runAction(() =>
-                                            projectArchive({
-                                              variables: { id: node.id },
-                                            }),
-                                          )
-                                        }
-                                      >
-                                        {t("common:action.archive")}
-                                      </Button>
-                                    )}
-                                    {((trashOpen && canDelete) ||
-                                      (archiveOpen && canUpdate)) && (
-                                      <Button
-                                        variant="ghost"
-                                        disabled={actionPending}
-                                        onClick={() =>
-                                          void runAction(() =>
-                                            projectUnarchive({
-                                              variables: { id: node.id },
-                                            }),
-                                          )
-                                        }
-                                      >
-                                        {t("common:action.restore")}
-                                      </Button>
-                                    )}
-                                    {!trashOpen && canDelete && (
-                                      <Button
-                                        variant="ghost"
-                                        disabled={actionPending}
-                                        onClick={() => void confirmDelete(node)}
-                                      >
-                                        {t("common:trash.move")}
-                                      </Button>
-                                    )}
-                                  </div>
-                                </div>
-                                {node.description && (
-                                  <p className="text-sm">{node.description}</p>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </LabelSections>
-                    )}
-                    {labelView.group ? (
-                      <GroupContinuation
-                        page={projects.pageInfo}
-                        load={appendGroupPage}
-                      />
-                    ) : (
-                      <ConnectionNavigation
-                        cursors={cursors}
-                        setCursors={setCursors}
-                        pageInfo={projects.pageInfo}
-                      />
-                    )}
-                  </>
+                    }
+                    rowActions={
+                      canChangeArchive || canMoveToTrash ? actions : undefined
+                    }
+                  />
                 )}
-              </div>
+              </section>
             </CardContent>
           </Card>
         </PageLayoutSection>

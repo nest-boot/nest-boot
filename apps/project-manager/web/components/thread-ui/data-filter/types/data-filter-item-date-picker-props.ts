@@ -11,3 +11,10 @@ export interface DataFilterItemDatePickerProps extends DataFilterItemBaseProps<
   max?: Date | string;
   placeholder?: string;
 }
+
+export interface DataFilterItemDateTimePickerProps extends Omit<
+  DataFilterItemDatePickerProps,
+  "type"
+> {
+  type: "datetime-picker";
+}

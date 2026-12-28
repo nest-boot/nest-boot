@@ -29,3 +29,4 @@ export type * from "./data-filter-sort-direction.js";
 export type * from "./data-filter-sort-options.js";
 export type * from "./data-filter-sort-value.js";
 export type * from "./data-filter-value.js";
+export type * from "./data-filter-views.js";

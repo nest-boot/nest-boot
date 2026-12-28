@@ -341,7 +341,7 @@ function ProjectDetails({
                   data={issues}
                   columns={issueColumns.columns([
                     issueColumns.column("title", {
-                      listSlot: "primary",
+                      listSlot: "title",
                       header: t("issue:field.title"),
                       render: (props, { row }) => (
                         <div {...props}>

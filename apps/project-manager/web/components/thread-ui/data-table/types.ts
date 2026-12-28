@@ -103,8 +103,8 @@ export interface DataTableCellContext<
 /** Column options with mutually exclusive field and computed data sources. */
 export type DataTableBaseColumnProps<TData extends object, TValue = unknown> = {
   id?: string;
-  /** Placement in the responsive list. Columns without a slot keep their label. */
-  listSlot?: "kicker" | "primary" | "inline" | "secondary" | "labeled";
+  /** The title shares a line with row actions. Other columns default to a labeled field. */
+  listSlot?: "title" | "field";
   /** Header content, or a render function receiving DOM props and column context. */
   header?:
     | ReactNode
@@ -263,6 +263,8 @@ export interface DataTableProps<TData extends object, TValue = unknown> {
   ) => Array<DataTableRowActionProps<TData>>;
   /** Use a list below a 48rem viewport, or always render a list. */
   variant?: "auto" | "list";
+  /** Footer content before the pagination controls, e.g. a localized result count. */
+  summary?: ReactNode;
   pagination?: DataTablePaginationProps;
   /** Selection is limited to supplied data; missing row IDs are removed on updates. */
   onRowSelectionChange?: (rows: Array<TData>) => void;

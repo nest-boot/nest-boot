@@ -14,7 +14,9 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("link", { name: "Issue labels", exact: true }).click();
-  await expect(page).toHaveURL(`/workspaces/${workspace.slug}/issue-labels`);
+  await expect(page).toHaveURL(
+    `/workspaces/${workspace.slug}/settings/issue-labels`,
+  );
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Label name").fill("Release");
   await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -139,6 +141,14 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .getByRole("row")
     .filter({ has: page.getByRole("link", { name: png.name, exact: true }) });
   await expect(used).toContainText(/image\/png.*In use/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const file = page.getByRole("listitem").filter({ hasText: png.name });
+  await expect(file.locator('[data-list-slot="title"]')).toHaveText(png.name);
+  await expect(
+    file.locator('[data-list-slot="field"]').filter({ hasText: "Media type" }),
+  ).toContainText(png.mimeType);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(used).toBeVisible();
   await page.getByRole("button", { name: "Upload file" }).click();
   const upload = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Select file" }).click();

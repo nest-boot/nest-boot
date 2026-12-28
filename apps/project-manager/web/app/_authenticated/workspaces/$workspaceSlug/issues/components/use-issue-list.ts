@@ -1,23 +1,16 @@
-import { useMutation, useQuery } from "@apollo/client/react";
-import { useAbility } from "@/contexts/ability-context.js";
+import { useMutation } from "@apollo/client/react";
+
 import { graphql } from "@/gql/index.js";
 
 import { workspaceRequest } from "../../components/workspace-form.js";
 import { useIssueStatusOptions } from "./use-issue-status-options.js";
 import { useIssueStatusName } from "./use-issue-status-name.js";
-import type { IssueSearch } from "@/schemas/issue-search-schema.js";
+
 import type { WorkspaceIssueListQuery } from "@/gql/graphql.js";
 
 const issueArchiveMutation = graphql(`
   mutation IssueArchive($id: ID!) {
     issueArchive(id: $id) {
-      id
-    }
-  }
-`);
-const issueMoveMutation = graphql(`
-  mutation IssueMove($id: ID!, $input: IssueMoveInput!) {
-    issueMove(id: $id, input: $input) {
       id
     }
   }
@@ -36,6 +29,7 @@ const issueDeleteMutation = graphql(`
 `);
 const issuesQuery = graphql(`
   query WorkspaceIssueList(
+    $first: Int!
     $after: String
     $withLabels: Boolean!
     $orderBy: IssueOrder!
@@ -50,7 +44,7 @@ const issuesQuery = graphql(`
       includeTrashed: $includeTrashed
       filter: $filter
       query: $query
-      first: 30
+      first: $first
       after: $after
       orderBy: $orderBy
     ) {
@@ -119,26 +113,7 @@ const issuesCountQuery = graphql(`
 
 export type ListedIssue =
   WorkspaceIssueListQuery["issues"]["edges"][number]["node"];
-export type IssueView = "ACTIVE" | "ARCHIVED" | "DELETED";
-const issueViewFilters = {
-  ACTIVE: null,
-  ARCHIVED: { archived_at: { $ne: null } },
-  DELETED: { trashed_at: { $ne: null } },
-};
-
-export function useIssueList({
-  workspaceSelector,
-  view,
-  search,
-  after,
-}: {
-  workspaceSelector: string;
-  view: IssueView;
-  search: IssueSearch;
-
-  after: string | null | undefined;
-}) {
-  const ability = useAbility();
+export function useIssueList(workspaceSelector: string) {
   const statusName = useIssueStatusName();
   const request = workspaceRequest(workspaceSelector);
   const [issueArchive] = useMutation(issueArchiveMutation, {
@@ -147,75 +122,16 @@ export function useIssueList({
   const [issueUnarchive] = useMutation(issueUnarchiveMutation, {
     context: request,
   });
-  const [issueMove] = useMutation(issueMoveMutation, { context: request });
   const [issueDelete] = useMutation(issueDeleteMutation, { context: request });
   const { workspaceIssueStatuses, statusOptions, defaultStatusId } =
     useIssueStatusOptions(workspaceSelector);
-  const mergedFilter: Record<string, unknown> = {
-    ...search.filter,
-    ...issueViewFilters[view],
-  };
-  const priority = search.filter?.priority;
-  if (Array.isArray(priority))
-    mergedFilter.priority = { $in: priority.map(Number) };
-  else if (priority?.$in)
-    mergedFilter.priority = { $in: priority.$in.map(Number) };
-  else if (priority?.$nin)
-    mergedFilter.priority = { $nin: priority.$nin.map(Number) };
-  const filters = {
-    includeArchived: view === "ARCHIVED",
-    includeTrashed: view === "DELETED",
-    filter: Object.keys(mergedFilter).length > 0 ? mergedFilter : null,
-    query: search.query || null,
-  };
-  const { data, loading, error, refetch, fetchMore } = useQuery(issuesQuery, {
-    variables: {
-      ...filters,
-      after,
-      withLabels:
-        ability.can("read", "IssueLabel") &&
-        Boolean(search.groupByLabel || search.labelColumn),
-      withCycles: ability.can("read", "Cycle"),
-      orderBy: search.orderBy,
-    },
-    context: request,
-    fetchPolicy: "no-cache",
-  });
-  async function appendGroupPage(after: string) {
-    await fetchMore({
-      variables: { after },
-      updateQuery: (previous, { fetchMoreResult }) => ({
-        issues: {
-          ...fetchMoreResult.issues,
-          edges: [...previous.issues.edges, ...fetchMoreResult.issues.edges],
-        },
-      }),
-    });
-  }
-  const { data: countData, refetch: refetchCount } = useQuery(
-    issuesCountQuery,
-    {
-      variables: filters,
-      context: request,
-      fetchPolicy: "no-cache",
-    },
-  );
-  const count = countData?.issuesCount;
-  const page = data?.issues;
-
   return {
-    appendGroupPage,
+    issuesQuery,
+    issuesCountQuery,
     issueArchive,
     issueUnarchive,
-    issueMove,
     issueDelete,
     statusName,
-    page,
-    loading,
-    error,
-    refetch,
-    count,
-    refetchCount,
     workspaceIssueStatuses,
     statusOptions,
     defaultStatusId,

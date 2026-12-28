@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
+import { tv } from "tailwind-variants";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
@@ -37,7 +38,20 @@ import type {
 } from "../types/index.js";
 import type { FC, ReactNode } from "react";
 
+const tagStyles = tv({
+  slots: {
+    standalone: "max-w-72 min-w-0",
+    trigger:
+      "h-6 max-w-80 gap-0 rounded-md border-0 bg-muted p-0 text-[13px] font-normal focus-visible:ring-inset",
+    field: "max-w-36 truncate px-1.5",
+    value:
+      "flex h-full min-w-0 items-center gap-1 rounded-md bg-primary/10 px-1.5 text-foreground dark:bg-primary/25",
+    text: "truncate",
+    more: "shrink-0",
+  },
+})();
 interface DataFilterTagItemProps {
+  inline?: boolean;
   item: DataFilterField;
   defaultOpen?: boolean;
   showRemoveAction?: boolean;
@@ -46,6 +60,7 @@ interface DataFilterTagItemProps {
 
 export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
   item,
+  inline,
   defaultOpen,
   showRemoveAction = true,
   onRemove,
@@ -63,6 +78,11 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
   const [open, setOpen] = useState(
     defaultOpen ?? isEmptyDataFilterValue(fieldValue),
   );
+  const trigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (inline && open)
+      trigger.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [inline, open, fieldValue]);
   const operators = getDataFilterOperators(item);
   const getOperator = (value: unknown): DataFilterOperator => {
     const condition = getDataFilterCondition(value);
@@ -81,7 +101,11 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
     | DataFilterItemBaseProps<unknown>["renderValue"]
     | undefined;
 
-  const getDefaultValue = (): unknown => {
+  const extra =
+    inline && !renderValue && item.type === "select" && Array.isArray(rawValue)
+      ? Math.max(0, rawValue.length - 3)
+      : 0;
+  const getDefaultValue = (value: unknown = rawValue): unknown => {
     return getDataFilterDefaultRenderValue({
       field,
       item,
@@ -89,7 +113,7 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
       operator,
       selectOptionCache: selectOptionCache[field],
       uncheckedLabel: t("dataFilter.unchecked"),
-      value: rawValue,
+      value,
     });
   };
 
@@ -166,12 +190,41 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
               <DataFilterPopoverTrigger
                 render={
                   <Button
-                    className="max-w-72 min-w-0"
+                    ref={trigger}
                     size="xs"
                     variant="secondary"
+                    className={
+                      inline ? tagStyles.trigger() : tagStyles.standalone()
+                    }
                   >
-                    <span className="truncate">{labelValue}</span>
-                    <ChevronDown />
+                    {inline ? (
+                      <>
+                        <span className={tagStyles.field()}>
+                          {label} {operatorLabel}
+                        </span>
+                        {value != null && value !== false && (
+                          <span className={tagStyles.value()}>
+                            <span className={tagStyles.text()}>
+                              {extra && Array.isArray(rawValue)
+                                ? String(getDefaultValue(rawValue.slice(0, 3)))
+                                : value}
+                            </span>
+                            {extra > 0 && (
+                              <span className={tagStyles.more()}>
+                                {t("dataFilter.views.moreValues", {
+                                  amount: extra,
+                                })}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span className={tagStyles.text()}>{labelValue}</span>
+                        <ChevronDown />
+                      </>
+                    )}
                   </Button>
                 }
               />

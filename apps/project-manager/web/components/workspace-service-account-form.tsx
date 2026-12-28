@@ -90,7 +90,7 @@ export function WorkspaceServiceAccountForm({
         if (!memberId)
           throw new Error(t("workspace-member:service_account.failed"));
         await navigate({
-          to: "/workspaces/$workspaceSlug/members/$memberId",
+          to: "/workspaces/$workspaceSlug/settings/members/$memberId",
           params: { workspaceSlug, memberId },
         });
       } catch (cause) {

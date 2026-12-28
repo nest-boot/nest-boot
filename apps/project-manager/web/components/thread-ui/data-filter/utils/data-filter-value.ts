@@ -25,6 +25,7 @@ export const normalizeDataFilterValue = (
 ): DataFilterValue => {
   return {
     filter: hydrateDataFilterValueFilter(value?.filter),
+    ...(value?.columns && { columns: value.columns }),
     ...(value?.orderBy ? { orderBy: value.orderBy } : {}),
     query: value?.query ?? "",
   };

@@ -141,8 +141,8 @@ test("member navigation and invitation return searches stay isolated by workspac
       await addWorkspaceMemberByApi(page, firstWorkspace.id, user.email),
     );
   await addWorkspaceMemberByApi(page, secondWorkspace.id, users[0].email);
-  const firstList = `/workspaces/${firstWorkspace.slug}/members`;
-  const secondList = `/workspaces/${secondWorkspace.slug}/members`;
+  const firstList = `/workspaces/${firstWorkspace.slug}/settings/members`;
+  const secondList = `/workspaces/${secondWorkspace.slug}/settings/members`;
   await page.goto(filteredPath(firstList, `${seed}*`, "CREATED_AT", "DESC"));
   await expect(page.getByRole("row").nth(1)).toContainText(users[2].name);
   await page

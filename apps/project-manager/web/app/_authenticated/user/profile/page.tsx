@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { CircleX, MailCheck } from "lucide-react";
 import { z } from "zod";
 
-import { useForm } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
+import { SaveBar } from "@/components/form/save-bar.js";
 import {
   defaultFormOptions,
   handleFieldBlur,
@@ -38,7 +39,7 @@ import {
 } from "@/components/thread-ui/card/index.js";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { graphql } from "@/gql";
-import { RegionalPreferenceSelect } from "@/components/form/regional-preference-select";
+import { RegionalPreferencesSection } from "@/components/form/regional-preferences-section.js";
 import { SubmitButton } from "@/components/form/submit-button";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { useAuthUserContext } from "../../contexts/auth-user-context";
@@ -145,6 +146,9 @@ function UserProfile() {
     },
   });
   useSyncFormChanges(form, profileChanges);
+  const values = useSelector(form.store, (state) => state.values);
+  const pending = useSelector(form.store, (state) => state.isSubmitting);
+  const dirty = Object.keys(profileChanges.getChanges(values)).length > 0;
   const emailForm = useForm({
     ...defaultFormOptions,
     defaultValues: {
@@ -243,22 +247,23 @@ function UserProfile() {
           </PageLayoutSection>
         )}
 
-        <PageLayoutSection>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("user:profile.card.title")}</CardTitle>
-              <CardDescription>
-                {t("user:profile.card.description")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form
-                id="user-profile-form"
-                noValidate
-                onSubmit={(event) => {
-                  void submitForm(event, form);
-                }}
-              >
+        <form
+          id="user-profile-form"
+          className="contents"
+          noValidate
+          onSubmit={(event) => {
+            void submitForm(event, form);
+          }}
+        >
+          <PageLayoutSection>
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("user:profile.card.title")}</CardTitle>
+                <CardDescription>
+                  {t("user:profile.card.description")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
                 <FormLayout>
                   <FormLayoutItem>
                     <form.Field name="name">
@@ -277,42 +282,21 @@ function UserProfile() {
                       )}
                     </form.Field>
                   </FormLayoutItem>
-                  <FormLayoutItem>
-                    <form.Field name="language">
-                      {(field) => (
-                        <RegionalPreferenceSelect
-                          preference="language"
-                          value={field.state.value}
-                          onChange={field.handleChange}
-                        />
-                      )}
-                    </form.Field>
-                  </FormLayoutItem>
-                  <FormLayoutItem>
-                    <form.Field name="timezone">
-                      {(field) => (
-                        <RegionalPreferenceSelect
-                          preference="timezone"
-                          value={field.state.value}
-                          onChange={field.handleChange}
-                        />
-                      )}
-                    </form.Field>
-                  </FormLayoutItem>
                 </FormLayout>
-              </form>
-            </CardContent>
-            <CardFooter>
-              <SubmitButton
-                formApi={form}
-                form="user-profile-form"
-                requireDirty
-              >
-                {t("action.save")}
-              </SubmitButton>
-            </CardFooter>
-          </Card>
-        </PageLayoutSection>
+              </CardContent>
+            </Card>
+          </PageLayoutSection>
+          <RegionalPreferencesSection
+            values={values}
+            onChange={(field, value) => form.setFieldValue(field, value)}
+          />
+        </form>
+        <SaveBar
+          form="user-profile-form"
+          dirty={dirty}
+          pending={pending}
+          onDiscard={() => form.reset(profileChanges.defaultValues)}
+        />
 
         <PageLayoutSection>
           <Card>

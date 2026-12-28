@@ -1,16 +1,20 @@
 import { z } from "zod";
-import {
-  createFilterSchema,
-  createSelectFilterItemSearchSchema,
-} from "@/lib/graphql-connection.js";
+import { createSelectFilterItemSearchSchema } from "@/lib/graphql-connection.js";
+import { createListViewSearchSchema } from "./list-view-search.js";
 
 const ids = createSelectFilterItemSearchSchema(z.uuid());
-export const issueSearchSchema = z.object({
-  labelColumn: z.uuid().optional().catch(undefined),
-  groupByLabel: z.uuid().optional().catch(undefined),
-  view: z.enum(["ACTIVE", "ARCHIVED", "DELETED"]).optional(),
-  query: z.string().trim().max(240).optional().catch(undefined),
-  orderBy: z
+export const issueSearchSchema = createListViewSearchSchema(
+  "ISSUE",
+  {
+    status_id: ids,
+    assignee_id: ids,
+    cycle_id: ids,
+    project_id: ids,
+    label_id: ids,
+    label_group_id: ids,
+    priority: createSelectFilterItemSearchSchema(z.enum(["0", "1", "2", "3"])),
+  },
+  z
     .object({
       field: z.enum([
         "NUMBER",
@@ -24,14 +28,4 @@ export const issueSearchSchema = z.object({
       direction: z.enum(["ASC", "DESC"]),
     })
     .default({ field: "NUMBER", direction: "DESC" }),
-  filter: createFilterSchema({
-    status_id: ids,
-    assignee_id: ids,
-    cycle_id: ids,
-    project_id: ids,
-    label_id: ids,
-    label_group_id: ids,
-    priority: createSelectFilterItemSearchSchema(z.enum(["0", "1", "2", "3"])),
-  }),
-});
-export type IssueSearch = z.infer<typeof issueSearchSchema>;
+);

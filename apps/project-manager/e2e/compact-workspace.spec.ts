@@ -234,7 +234,7 @@ test("mobile headers group the primary link and secondary links in one menu", as
   page,
 }) => {
   const { base } = await setup(page);
-  await page.goto(base + "/members");
+  await page.goto(base + "/settings/members");
   const actions = page.locator('[data-slot="page-actions"]');
   const more = actions.getByRole("button", { name: "More actions" });
   for (const width of [390, 740]) {
@@ -256,5 +256,5 @@ test("mobile headers group the primary link and secondary links in one menu", as
   await page.setViewportSize({ width: 390, height: 844 });
   await more.click();
   await page.getByRole("menuitem", { name: "Invite" }).click();
-  await expect(page).toHaveURL(base + "/members/invite");
+  await expect(page).toHaveURL(base + "/settings/members/invite");
 });

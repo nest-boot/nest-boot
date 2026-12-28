@@ -52,7 +52,7 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
       .filter({ hasText: "Sized work" })
       .getByText("XXXL", { exact: true }),
   ).toBeVisible();
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   await estimate.click();
   await page.getByRole("option", { name: "0 pts", exact: true }).click();
   const update = page.waitForRequest(
@@ -75,7 +75,7 @@ test("keeps zero distinct from no estimate and renders extended T-shirt sizes", 
   await expect(page.getByText("Estimate settings saved")).toBeVisible();
   await page.goto(url + "/issues");
   await expect(page.getByText("0 pts", { exact: true })).toBeVisible();
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   await expect(page.getByText(/outside the current scale/)).toBeVisible();
   await page.getByLabel("Title", { exact: true }).fill("Updated size");
   await save.click();

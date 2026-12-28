@@ -68,8 +68,6 @@ function WorkspaceOverview() {
   const projects = ability.can("read", "Project");
   const issues = ability.can("read", "Issue");
   const cycles = ability.can("read", "Cycle") && issues;
-  const members = ability.can("read", "WorkspaceMember");
-  const keys = ability.can("read", "WorkspaceApiKey");
   const { data, error, refetch } = useQuery(overviewCounts, {
     context: { ...workspaceRequest(workspace.slug), queryDeduplication: false },
     variables: {
@@ -201,38 +199,6 @@ function WorkspaceOverview() {
                 </OverviewCard>
               </PageLayoutSection>
             ),
-        )}
-        {(members || keys) && (
-          <PageLayoutSection>
-            <div className="flex flex-wrap gap-2">
-              {members && (
-                <Button
-                  variant="ghost"
-                  render={
-                    <Link
-                      to="/workspaces/$workspaceSlug/members"
-                      params={{ workspaceSlug: workspace.slug }}
-                    />
-                  }
-                >
-                  {t("workspace:overview.manage_members")}
-                </Button>
-              )}
-              {keys && (
-                <Button
-                  variant="ghost"
-                  render={
-                    <Link
-                      to="/workspaces/$workspaceSlug/api-keys"
-                      params={{ workspaceSlug: workspace.slug }}
-                    />
-                  }
-                >
-                  {t("common:overview.view_api_keys")}
-                </Button>
-              )}
-            </div>
-          </PageLayoutSection>
         )}
       </PageLayout>
     </Page>

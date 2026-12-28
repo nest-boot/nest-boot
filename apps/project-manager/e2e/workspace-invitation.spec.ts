@@ -140,7 +140,7 @@ test.describe("workspace invitations", () => {
         workspaceName,
       );
 
-      await page.goto(`/workspaces/${workspaceSlug}/members`);
+      await page.goto(`/workspaces/${workspaceSlug}/settings/members`);
       await expect(
         page.getByRole("heading", { name: "Members", exact: true }),
       ).toBeVisible();
@@ -227,14 +227,14 @@ test.describe("workspace invitations", () => {
       workspaceName,
     );
 
-    await page.goto(`/workspaces/${workspaceSlug}/members`);
+    await page.goto(`/workspaces/${workspaceSlug}/settings/members`);
     await expect(
       page.getByRole("heading", { name: "Members", exact: true }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Invite", exact: true }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceSlug}/members/invite$`),
+      new RegExp(`/workspaces/${workspaceSlug}/settings/members/invite$`),
     );
     await page.reload();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -316,7 +316,7 @@ test.describe("workspace invitations", () => {
       await inviteeContext.close();
     }
 
-    await page.goto(`/workspaces/${workspaceSlug}/members`);
+    await page.goto(`/workspaces/${workspaceSlug}/settings/members`);
     await expect(
       page.getByRole("cell").getByText("Accepted Member", { exact: true }),
     ).toBeVisible();
@@ -338,7 +338,7 @@ test.describe("workspace invitations", () => {
       .getByRole("link", { name: "Members", exact: true })
       .click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceSlug}/members(?:\\?.*)?$`),
+      new RegExp(`/workspaces/${workspaceSlug}/settings/members(?:\\?.*)?$`),
     );
   });
 
@@ -363,14 +363,14 @@ test.describe("workspace invitations", () => {
       workspaceName,
     );
 
-    await page.goto(`/workspaces/${workspaceSlug}/members`);
+    await page.goto(`/workspaces/${workspaceSlug}/settings/members`);
     await expect(
       page.getByRole("heading", { name: "Members", exact: true }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Invite", exact: true }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceSlug}/members/invite$`),
+      new RegExp(`/workspaces/${workspaceSlug}/settings/members/invite$`),
     );
     await page.reload();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -439,7 +439,7 @@ test.describe("workspace invitations", () => {
         new RegExp(`/workspaces/${workspaceSlug}$`),
       );
 
-      await page.goto(`/workspaces/${workspaceSlug}/members`);
+      await page.goto(`/workspaces/${workspaceSlug}/settings/members`);
       const memberRow = page.getByRole("row").filter({
         has: page
           .getByRole("cell")
@@ -511,7 +511,7 @@ test.describe("workspace invitations", () => {
       );
 
       await memberPage.goto(
-        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/settings/members/${currentWorkspaceMember.id}`,
       );
       const permission = memberPage.getByRole("checkbox", {
         name: "Update Workspace",
@@ -519,9 +519,11 @@ test.describe("workspace invitations", () => {
       });
       await expect(memberPage.locator("#member-name")).toBeDisabled();
       await expect(permission).toBeDisabled();
-      await memberPage.goto(`/workspaces/${workspaceSlug}/members/invite`);
+      await memberPage.goto(
+        `/workspaces/${workspaceSlug}/settings/members/invite`,
+      );
       await expect(memberPage).toHaveURL(
-        new RegExp(`/workspaces/${workspaceSlug}/members(?:\\?.*)?$`),
+        new RegExp(`/workspaces/${workspaceSlug}/settings/members(?:\\?.*)?$`),
       );
       await expect(
         memberPage.getByRole("heading", {
@@ -530,7 +532,7 @@ test.describe("workspace invitations", () => {
         }),
       ).toHaveCount(0);
       await memberPage.goto(
-        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/settings/members/${currentWorkspaceMember.id}`,
       );
 
       // Direct-permission editors do not need profile-write or role-setting ability.
@@ -587,11 +589,13 @@ test.describe("workspace invitations", () => {
         { id: memberId, input: { roles: ["ADMIN"] } },
         { "x-workspace": workspaceSlug },
       );
-      await memberPage.goto(`/workspaces/${workspaceSlug}/members/${memberId}`);
+      await memberPage.goto(
+        `/workspaces/${workspaceSlug}/settings/members/${memberId}`,
+      );
       await expect(
         memberPage.getByRole("checkbox", { name: "Owner", exact: true }),
       ).toBeDisabled();
-      await memberPage.goto(`/workspaces/${workspaceSlug}/members`);
+      await memberPage.goto(`/workspaces/${workspaceSlug}/settings/members`);
       await memberPage
         .getByRole("link", { name: "Invite", exact: true })
         .click();
@@ -612,7 +616,7 @@ test.describe("workspace invitations", () => {
         .click();
       await expect(memberPage.getByRole("code")).toBeVisible();
       await memberPage.goto(
-        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/settings/members/${currentWorkspaceMember.id}`,
       );
       // An existing owner role stays selected and may be removed, not silently discarded.
       await expect(
@@ -714,7 +718,9 @@ test.describe("workspace invitations", () => {
         memberPage.getByRole("button", { name: "Save", exact: true }),
       ).toHaveCount(0);
 
-      await page.goto(`/workspaces/${workspaceSlug}/members/${memberId}`);
+      await page.goto(
+        `/workspaces/${workspaceSlug}/settings/members/${memberId}`,
+      );
       await expect(
         page.locator('[data-slot="page"]').filter({
           has: page.getByRole("group", { name: "Profile", exact: true }),
@@ -928,7 +934,7 @@ test.describe("workspace invitations", () => {
         { "x-workspace": workspaceSlug },
       );
       await page.goto(
-        `/workspaces/${workspaceSlug}/members/${currentWorkspaceMember.id}`,
+        `/workspaces/${workspaceSlug}/settings/members/${currentWorkspaceMember.id}`,
       );
       await page.getByRole("checkbox", { name: "Member", exact: true }).click();
       await page.getByRole("checkbox", { name: "Owner", exact: true }).click();

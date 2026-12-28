@@ -12,7 +12,7 @@ for (const kind of ["issue", "project"]) {
     const base = "/workspaces/" + w.slug;
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
-    await page.goto(base + "/" + kind + "-labels");
+    await page.goto(base + "/settings/" + kind + "-labels");
     await button("Create group").click();
     await page.getByLabel("Label name").fill("Platform");
     await button("Create").click();
@@ -63,22 +63,45 @@ for (const kind of ["issue", "project"]) {
     await expect(
       page.getByText("Check selection", { exact: true }).first(),
     ).toBeVisible();
-    for (const name of ["Group by", "Label column"]) {
-      const control = page.getByRole("combobox", { name, exact: true });
-      await control.click();
-      await page.getByRole("option", { name: "Platform", exact: true }).click();
-      await expect(control).toContainText("Platform");
-    }
-    await expect(
-      page.getByRole("heading", { name: "Mobile · 1" }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("Mobile", { exact: true }).first(),
-    ).toBeVisible();
+    await button("Display options").click();
+    await expect(page.getByRole("tab")).toHaveText(["Sort", "Columns"]);
+    await page.getByRole("tab", { name: "Columns" }).click();
+    const column = page.getByRole("combobox", {
+      name: "Label column",
+      exact: true,
+    });
+    await column.click();
+    await page.getByRole("option", { name: "Platform", exact: true }).click();
+    await expect(column).toContainText("Platform");
+    await page.keyboard.press("Escape");
+    const chip = page.getByText("Mobile", { exact: true });
+    await expect(chip).toBeVisible();
+    await button("Save").click();
+    await page.getByRole("menuitem", { name: "Save as new view" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "View name" }).fill("Platforms");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await button("View: Platforms").click();
+    await page
+      .getByRole("menuitemradio", { name: "Active", exact: true })
+      .click();
+    await expect(chip).toHaveCount(0);
+    await button("View: Active").click();
+    await page
+      .getByRole("menuitemradio", { name: "Platforms", exact: true })
+      .click();
+    await expect(chip).toBeVisible();
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: "Mobile · 1" }),
-    ).toBeVisible();
+    await expect(button("View: Platforms")).toBeEnabled();
+    await expect(chip).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Mobile · 1" })).toHaveCount(
+      0,
+    );
+    if (kind === "issue") {
+      await expect(
+        page.locator("footer").getByText("1 issue", { exact: true }),
+      ).toBeVisible();
+    }
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(
       page.getByText("Check selection", { exact: true }).first(),
@@ -94,7 +117,7 @@ for (const kind of ["issue", "project"]) {
 test("moves, archives and ungroups existing labels", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Manage groups");
-  await page.goto("/workspaces/" + workspace.slug + "/issue-labels");
+  await page.goto("/workspaces/" + workspace.slug + "/settings/issue-labels");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   for (const label of ["Chrome", "Safari"]) {

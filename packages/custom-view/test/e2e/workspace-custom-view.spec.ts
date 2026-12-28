@@ -107,6 +107,7 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
           resourceType: "ISSUE",
           name: "Priority",
           definition: {
+            columns: ["priority", "status"],
             query: "issue_priority:1 OR issue_priority:>=2",
             filter: { issue_priority: { $lt: 5 } },
             orderBy: {
@@ -124,7 +125,7 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
         const saved = await graphql({
           schema: executable,
           contextValue: { req: {} },
-          source: `mutation WorkspaceCustomViewCreate($input: WorkspaceCustomViewCreateInput!) { workspaceCustomViewCreate(input: $input) { id ownerId shared ... on CustomView { resourceType definition { filter } } } }`,
+          source: `mutation WorkspaceCustomViewCreate($input: WorkspaceCustomViewCreateInput!) { workspaceCustomViewCreate(input: $input) { id ownerId shared ... on CustomView { resourceType definition { filter columns } } } }`,
           variableValues: { input: { ...input, shared: true } },
         });
         expect(saved.errors).toBeUndefined();
@@ -135,7 +136,11 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
           shared: boolean;
           resourceType: string;
         };
-        expect(shared).toMatchObject({ shared: true, resourceType: "ISSUE" });
+        expect(shared).toMatchObject({
+          shared: true,
+          resourceType: "ISSUE",
+          definition: { columns: ["priority", "status"] },
+        });
         expect(shared.id).toMatch(/^[0-9a-f-]{14}7/);
         expect(shared.ownerId).toBe(alice.id);
         expect((await service.list("ISSUE", { first: 10 })).edges).toHaveLength(

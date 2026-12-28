@@ -180,7 +180,7 @@ export function ApiKeysPage({
                   locale={i18n.resolvedLanguage}
                   columns={apiKeysColumnHelper.columns([
                     apiKeysColumnHelper.column("name", {
-                      listSlot: "primary",
+                      listSlot: "title",
                       header: t("common:field.name"),
                       render: (props, { row }) => {
                         const apiKey = row.original;
@@ -222,7 +222,6 @@ export function ApiKeysPage({
                         ]
                       : []),
                     apiKeysColumnHelper.column("status", {
-                      listSlot: "inline",
                       field: null,
                       header: t("common:field.status"),
                       size: 80,

@@ -16,7 +16,7 @@ export const getDataFilterOperators = (
     return [...dataFilterDefaultNumberInputOperators];
   }
 
-  if (item.type === "date-picker") {
+  if (item.type === "date-picker" || item.type === "datetime-picker") {
     return [...dataFilterDefaultDatePickerOperators];
   }
 

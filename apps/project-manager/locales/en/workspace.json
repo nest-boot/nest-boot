@@ -62,12 +62,10 @@
     "labels_other": "{{count}} labels",
     "statuses_other": "{{count}} statuses",
     "labels_one": "{{count}} label",
-    "statuses_one": "{{count}} status",
-    "regional": "Language and time zone"
+    "statuses_one": "{{count}} status"
   },
   "overview": {
     "description": "An overview of {{name}}.",
-    "manage_members": "Manage members",
     "projects": "Projects in progress",
     "issues": "Open issues, including backlog and triage",
     "view_projects": "View projects",

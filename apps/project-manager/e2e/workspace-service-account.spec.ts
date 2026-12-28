@@ -19,7 +19,7 @@ test("validates service account names and preserves grants when creation is retr
   });
   const workspace = await createWorkspaceByApi(page, "Service form workspace");
   await page.goto(
-    `/workspaces/${workspace.slug}/members/create-service-account`,
+    `/workspaces/${workspace.slug}/settings/members/create-service-account`,
   );
   let attempts = 0;
   await page.route("**/api/graphql", async (route) => {
@@ -56,7 +56,7 @@ test("validates service account names and preserves grants when creation is retr
   await expect(getPermissionCheckbox(page, "WORKSPACE__READ")).toBeChecked();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page).toHaveURL(
-    isMemberDetailUrl(`/workspaces/${workspace.slug}/members`),
+    isMemberDetailUrl(`/workspaces/${workspace.slug}/settings/members`),
   );
   expect(attempts).toBe(2);
 });
@@ -78,7 +78,7 @@ for (const language of ["en", "zh"]) {
       language,
     );
     await page.goto(
-      `/workspaces/${workspace.slug}/members/create-service-account`,
+      `/workspaces/${workspace.slug}/settings/members/create-service-account`,
     );
     const name = page.getByLabel(language === "en" ? "Name" : "名称", {
       exact: true,
@@ -126,7 +126,7 @@ test("creates service accounts with default, role and direct permission grants",
     name: "Service account owner",
   });
   const workspace = await createWorkspaceByApi(page, seed);
-  const path = `/workspaces/${workspace.slug}/members`;
+  const path = `/workspaces/${workspace.slug}/settings/members`;
   await page.goto(`${path}?query=${seed}`);
   await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
   await expect(
@@ -205,7 +205,7 @@ test("guards service account creation and limits available grants", async ({
     const email = `${seed}-issuer@example.com`;
     await registerUserByApi(issuer.request, { email, name: "Issuer" });
     const memberId = await addWorkspaceMemberByApi(page, workspace.id, email);
-    const path = `/workspaces/${workspace.slug}/members`;
+    const path = `/workspaces/${workspace.slug}/settings/members`;
     await issuer.goto(`${path}/create-service-account`);
     await expect(issuer).toHaveURL((url) => url.pathname === path);
     await expect(

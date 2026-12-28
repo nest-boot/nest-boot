@@ -38,8 +38,6 @@ import { Route as AuthenticatedUserProfilePageRouteImport } from './app/_authent
 import { Route as AuthenticatedUserSecurityPageRouteImport } from './app/_authenticated/user/security/page'
 import { Route as AuthenticatedUserWorkspacesPageRouteImport } from './app/_authenticated/user/workspaces/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/api-keys/layout'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/members/layout'
 import { Route as AuthenticatedAdminApiKeysApiKeyIdPageRouteImport } from './app/_authenticated/admin/api-keys/$apiKeyId/page'
 import { Route as AuthenticatedAdminApiKeysCreatePageRouteImport } from './app/_authenticated/admin/api-keys/create/page'
 import { Route as AuthenticatedAdminSystemAccountsSystemAccountIdPageRouteImport } from './app/_authenticated/admin/system-accounts/$systemAccountId/page'
@@ -51,30 +49,32 @@ import { Route as AuthenticatedUserApiKeysCreatePageRouteImport } from './app/_a
 import { Route as AuthenticatedUserWorkspacesCreatePageRouteImport } from './app/_authenticated/user/workspaces/create/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/agent-skills/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugAgentPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/agent/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/api-keys/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugCyclesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/cycles/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugFilesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/files/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/issue-labels/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/issue-statuses/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugIssuesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/issues/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugMembersPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/members/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/project-labels/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/project-statuses/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/projects/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/api-keys/layout'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/members/layout'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugTriagePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/triage/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/workflow/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/api-keys/create/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/issues/$issueId/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/members/$memberId/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/members/create-service-account/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/members/invite/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/projects/$projectId/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/api-keys/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/cycles/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/estimates/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/general/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/issue-labels/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/issue-statuses/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/members/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/project-labels/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/members/create-service-account/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/members/invite/page'
 
 const AuthenticatedLayoutRoute = AuthenticatedLayoutRouteImport.update({
   id: '/_authenticated',
@@ -237,18 +237,6 @@ const AuthenticatedWorkspacesWorkspaceSlugPageRoute =
     path: '/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
-const AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute =
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteImport.update({
-    id: '/api-keys',
-    path: '/api-keys',
-    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
-  } as any)
-const AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute =
-  AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteImport.update({
-    id: '/members',
-    path: '/members',
-    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
-  } as any)
 const AuthenticatedAdminApiKeysApiKeyIdPageRoute =
   AuthenticatedAdminApiKeysApiKeyIdPageRouteImport.update({
     id: '/$apiKeyId/',
@@ -316,13 +304,6 @@ const AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute =
     path: '/agent/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
-const AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () =>
-      AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute,
-  } as any)
 const AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugCyclesPageRouteImport.update({
     id: '/cycles/',
@@ -335,41 +316,10 @@ const AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute =
     path: '/files/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
-const AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRouteImport.update({
-    id: '/issue-labels/',
-    path: '/issue-labels/',
-    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
-  } as any)
-const AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRouteImport.update({
-    id: '/issue-statuses/',
-    path: '/issue-statuses/',
-    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
-  } as any)
 const AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugIssuesPageRouteImport.update({
     id: '/issues/',
     path: '/issues/',
-    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
-  } as any)
-const AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugMembersPageRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () =>
-      AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute,
-  } as any)
-const AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRouteImport.update({
-    id: '/project-labels/',
-    path: '/project-labels/',
-    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
-  } as any)
-const AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRouteImport.update({
-    id: '/project-statuses/',
-    path: '/project-statuses/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
 const AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute =
@@ -384,6 +334,18 @@ const AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute =
     path: '/settings/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
+const AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteImport.update({
+    id: '/settings/api-keys',
+    path: '/settings/api-keys',
+    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+  } as any)
+const AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteImport.update({
+    id: '/settings/members',
+    path: '/settings/members',
+    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+  } as any)
 const AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute =
   AuthenticatedWorkspacesWorkspaceSlugTriagePageRouteImport.update({
     id: '/triage/',
@@ -396,54 +358,24 @@ const AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute =
     path: '/workflow/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
-const AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRouteImport.update({
-    id: '/$apiKeyId/',
-    path: '/$apiKeyId/',
-    getParentRoute: () =>
-      AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute,
-  } as any)
-const AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRouteImport.update({
-    id: '/create/',
-    path: '/create/',
-    getParentRoute: () =>
-      AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute,
-  } as any)
 const AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRouteImport.update({
     id: '/issues/$issueId/',
     path: '/issues/$issueId/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
-const AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRouteImport.update({
-    id: '/$memberId/',
-    path: '/$memberId/',
-    getParentRoute: () =>
-      AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute,
-  } as any)
-const AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRouteImport.update(
-    {
-      id: '/create-service-account/',
-      path: '/create-service-account/',
-      getParentRoute: () =>
-        AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute,
-    } as any,
-  )
-const AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRouteImport.update({
-    id: '/invite/',
-    path: '/invite/',
-    getParentRoute: () =>
-      AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute,
-  } as any)
 const AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRouteImport.update({
     id: '/projects/$projectId/',
     path: '/projects/$projectId/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+  } as any)
+const AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () =>
+      AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute,
   } as any)
 const AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRouteImport.update({
@@ -463,12 +395,96 @@ const AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute =
     path: '/settings/general/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
+const AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRouteImport.update(
+    {
+      id: '/settings/issue-labels/',
+      path: '/settings/issue-labels/',
+      getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRouteImport.update(
+    {
+      id: '/settings/issue-statuses/',
+      path: '/settings/issue-statuses/',
+      getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () =>
+      AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute,
+  } as any)
+const AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRouteImport.update(
+    {
+      id: '/settings/project-labels/',
+      path: '/settings/project-labels/',
+      getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRouteImport.update(
+    {
+      id: '/settings/project-statuses/',
+      path: '/settings/project-statuses/',
+      getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+    } as any,
+  )
 const AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute =
   AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRouteImport.update(
     {
       id: '/settings/triage-intelligence/',
       path: '/settings/triage-intelligence/',
       getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRouteImport.update(
+    {
+      id: '/$apiKeyId/',
+      path: '/$apiKeyId/',
+      getParentRoute: () =>
+        AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRouteImport.update(
+    {
+      id: '/create/',
+      path: '/create/',
+      getParentRoute: () =>
+        AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRouteImport.update(
+    {
+      id: '/$memberId/',
+      path: '/$memberId/',
+      getParentRoute: () =>
+        AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRouteImport.update(
+    {
+      id: '/create-service-account/',
+      path: '/create-service-account/',
+      getParentRoute: () =>
+        AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute,
+    } as any,
+  )
+const AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRouteImport.update(
+    {
+      id: '/invite/',
+      path: '/invite/',
+      getParentRoute: () =>
+        AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute,
     } as any,
   )
 
@@ -492,8 +508,6 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password/': typeof AuthResetPasswordPageRoute
   '/auth/verify-email/': typeof AuthVerifyEmailPageRoute
   '/admin/system-accounts/$systemAccountId': typeof AuthenticatedAdminSystemAccountsSystemAccountIdLayoutRouteWithChildren
-  '/workspaces/$workspaceSlug/api-keys': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteWithChildren
-  '/workspaces/$workspaceSlug/members': typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteWithChildren
   '/admin/api-keys/': typeof AuthenticatedAdminApiKeysPageRoute
   '/admin/system-accounts/': typeof AuthenticatedAdminSystemAccountsPageRoute
   '/admin/users/': typeof AuthenticatedAdminUsersPageRoute
@@ -503,6 +517,8 @@ export interface FileRoutesByFullPath {
   '/user/security/': typeof AuthenticatedUserSecurityPageRoute
   '/user/workspaces/': typeof AuthenticatedUserWorkspacesPageRoute
   '/workspaces/$workspaceSlug/': typeof AuthenticatedWorkspacesWorkspaceSlugPageRoute
+  '/workspaces/$workspaceSlug/settings/api-keys': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteWithChildren
+  '/workspaces/$workspaceSlug/settings/members': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteWithChildren
   '/admin/api-keys/$apiKeyId/': typeof AuthenticatedAdminApiKeysApiKeyIdPageRoute
   '/admin/api-keys/create/': typeof AuthenticatedAdminApiKeysCreatePageRoute
   '/admin/system-accounts/$systemAccountId/': typeof AuthenticatedAdminSystemAccountsSystemAccountIdPageRoute
@@ -514,30 +530,30 @@ export interface FileRoutesByFullPath {
   '/user/workspaces/create/': typeof AuthenticatedUserWorkspacesCreatePageRoute
   '/workspaces/$workspaceSlug/agent-skills/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   '/workspaces/$workspaceSlug/agent/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
-  '/workspaces/$workspaceSlug/api-keys/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute
   '/workspaces/$workspaceSlug/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   '/workspaces/$workspaceSlug/files/': typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
-  '/workspaces/$workspaceSlug/issue-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute
-  '/workspaces/$workspaceSlug/issue-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute
   '/workspaces/$workspaceSlug/issues/': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute
-  '/workspaces/$workspaceSlug/members/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute
-  '/workspaces/$workspaceSlug/project-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute
-  '/workspaces/$workspaceSlug/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   '/workspaces/$workspaceSlug/projects/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   '/workspaces/$workspaceSlug/settings/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
   '/workspaces/$workspaceSlug/triage/': typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
   '/workspaces/$workspaceSlug/workflow/': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
-  '/workspaces/$workspaceSlug/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute
-  '/workspaces/$workspaceSlug/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute
   '/workspaces/$workspaceSlug/issues/$issueId/': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
-  '/workspaces/$workspaceSlug/members/$memberId/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute
-  '/workspaces/$workspaceSlug/members/create-service-account/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute
-  '/workspaces/$workspaceSlug/members/invite/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute
   '/workspaces/$workspaceSlug/projects/$projectId/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
+  '/workspaces/$workspaceSlug/settings/api-keys/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute
   '/workspaces/$workspaceSlug/settings/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   '/workspaces/$workspaceSlug/settings/estimates/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
   '/workspaces/$workspaceSlug/settings/general/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute
+  '/workspaces/$workspaceSlug/settings/issue-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute
+  '/workspaces/$workspaceSlug/settings/issue-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute
+  '/workspaces/$workspaceSlug/settings/members/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute
+  '/workspaces/$workspaceSlug/settings/project-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
+  '/workspaces/$workspaceSlug/settings/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
   '/workspaces/$workspaceSlug/settings/triage-intelligence/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
+  '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute
+  '/workspaces/$workspaceSlug/settings/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute
+  '/workspaces/$workspaceSlug/settings/members/$memberId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute
+  '/workspaces/$workspaceSlug/settings/members/create-service-account/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute
+  '/workspaces/$workspaceSlug/settings/members/invite/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthLayoutRouteWithChildren
@@ -571,30 +587,30 @@ export interface FileRoutesByTo {
   '/user/workspaces/create': typeof AuthenticatedUserWorkspacesCreatePageRoute
   '/workspaces/$workspaceSlug/agent-skills': typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   '/workspaces/$workspaceSlug/agent': typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
-  '/workspaces/$workspaceSlug/api-keys': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute
   '/workspaces/$workspaceSlug/cycles': typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   '/workspaces/$workspaceSlug/files': typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
-  '/workspaces/$workspaceSlug/issue-labels': typeof AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute
-  '/workspaces/$workspaceSlug/issue-statuses': typeof AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute
   '/workspaces/$workspaceSlug/issues': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute
-  '/workspaces/$workspaceSlug/members': typeof AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute
-  '/workspaces/$workspaceSlug/project-labels': typeof AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute
-  '/workspaces/$workspaceSlug/project-statuses': typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   '/workspaces/$workspaceSlug/projects': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   '/workspaces/$workspaceSlug/settings': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
   '/workspaces/$workspaceSlug/triage': typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
   '/workspaces/$workspaceSlug/workflow': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
-  '/workspaces/$workspaceSlug/api-keys/$apiKeyId': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute
-  '/workspaces/$workspaceSlug/api-keys/create': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute
   '/workspaces/$workspaceSlug/issues/$issueId': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
-  '/workspaces/$workspaceSlug/members/$memberId': typeof AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute
-  '/workspaces/$workspaceSlug/members/create-service-account': typeof AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute
-  '/workspaces/$workspaceSlug/members/invite': typeof AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute
   '/workspaces/$workspaceSlug/projects/$projectId': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
+  '/workspaces/$workspaceSlug/settings/api-keys': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute
   '/workspaces/$workspaceSlug/settings/cycles': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   '/workspaces/$workspaceSlug/settings/estimates': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
   '/workspaces/$workspaceSlug/settings/general': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute
+  '/workspaces/$workspaceSlug/settings/issue-labels': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute
+  '/workspaces/$workspaceSlug/settings/issue-statuses': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute
+  '/workspaces/$workspaceSlug/settings/members': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute
+  '/workspaces/$workspaceSlug/settings/project-labels': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
+  '/workspaces/$workspaceSlug/settings/project-statuses': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
   '/workspaces/$workspaceSlug/settings/triage-intelligence': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
+  '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute
+  '/workspaces/$workspaceSlug/settings/api-keys/create': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute
+  '/workspaces/$workspaceSlug/settings/members/$memberId': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute
+  '/workspaces/$workspaceSlug/settings/members/create-service-account': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute
+  '/workspaces/$workspaceSlug/settings/members/invite': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -618,8 +634,6 @@ export interface FileRoutesById {
   '/auth/reset-password/': typeof AuthResetPasswordPageRoute
   '/auth/verify-email/': typeof AuthVerifyEmailPageRoute
   '/_authenticated/admin/system-accounts/$systemAccountId': typeof AuthenticatedAdminSystemAccountsSystemAccountIdLayoutRouteWithChildren
-  '/_authenticated/workspaces/$workspaceSlug/api-keys': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteWithChildren
-  '/_authenticated/workspaces/$workspaceSlug/members': typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteWithChildren
   '/_authenticated/admin/api-keys/': typeof AuthenticatedAdminApiKeysPageRoute
   '/_authenticated/admin/system-accounts/': typeof AuthenticatedAdminSystemAccountsPageRoute
   '/_authenticated/admin/users/': typeof AuthenticatedAdminUsersPageRoute
@@ -629,6 +643,8 @@ export interface FileRoutesById {
   '/_authenticated/user/security/': typeof AuthenticatedUserSecurityPageRoute
   '/_authenticated/user/workspaces/': typeof AuthenticatedUserWorkspacesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/': typeof AuthenticatedWorkspacesWorkspaceSlugPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/api-keys': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteWithChildren
+  '/_authenticated/workspaces/$workspaceSlug/settings/members': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteWithChildren
   '/_authenticated/admin/api-keys/$apiKeyId/': typeof AuthenticatedAdminApiKeysApiKeyIdPageRoute
   '/_authenticated/admin/api-keys/create/': typeof AuthenticatedAdminApiKeysCreatePageRoute
   '/_authenticated/admin/system-accounts/$systemAccountId/': typeof AuthenticatedAdminSystemAccountsSystemAccountIdPageRoute
@@ -640,30 +656,30 @@ export interface FileRoutesById {
   '/_authenticated/user/workspaces/create/': typeof AuthenticatedUserWorkspacesCreatePageRoute
   '/_authenticated/workspaces/$workspaceSlug/agent-skills/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   '/_authenticated/workspaces/$workspaceSlug/agent/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/api-keys/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute
   '/_authenticated/workspaces/$workspaceSlug/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/files/': typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/issue-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/issue-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/issues/': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/members/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/project-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/projects/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
   '/_authenticated/workspaces/$workspaceSlug/triage/': typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
   '/_authenticated/workspaces/$workspaceSlug/workflow/': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute
   '/_authenticated/workspaces/$workspaceSlug/issues/$issueId/': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/members/$memberId/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/members/create-service-account/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/members/invite/': typeof AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute
   '/_authenticated/workspaces/$workspaceSlug/projects/$projectId/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/estimates/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/general/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/issue-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/issue-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/members/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/project-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/members/create-service-account/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/members/invite/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -687,8 +703,6 @@ export interface FileRouteTypes {
     | '/auth/reset-password/'
     | '/auth/verify-email/'
     | '/admin/system-accounts/$systemAccountId'
-    | '/workspaces/$workspaceSlug/api-keys'
-    | '/workspaces/$workspaceSlug/members'
     | '/admin/api-keys/'
     | '/admin/system-accounts/'
     | '/admin/users/'
@@ -698,6 +712,8 @@ export interface FileRouteTypes {
     | '/user/security/'
     | '/user/workspaces/'
     | '/workspaces/$workspaceSlug/'
+    | '/workspaces/$workspaceSlug/settings/api-keys'
+    | '/workspaces/$workspaceSlug/settings/members'
     | '/admin/api-keys/$apiKeyId/'
     | '/admin/api-keys/create/'
     | '/admin/system-accounts/$systemAccountId/'
@@ -709,30 +725,30 @@ export interface FileRouteTypes {
     | '/user/workspaces/create/'
     | '/workspaces/$workspaceSlug/agent-skills/'
     | '/workspaces/$workspaceSlug/agent/'
-    | '/workspaces/$workspaceSlug/api-keys/'
     | '/workspaces/$workspaceSlug/cycles/'
     | '/workspaces/$workspaceSlug/files/'
-    | '/workspaces/$workspaceSlug/issue-labels/'
-    | '/workspaces/$workspaceSlug/issue-statuses/'
     | '/workspaces/$workspaceSlug/issues/'
-    | '/workspaces/$workspaceSlug/members/'
-    | '/workspaces/$workspaceSlug/project-labels/'
-    | '/workspaces/$workspaceSlug/project-statuses/'
     | '/workspaces/$workspaceSlug/projects/'
     | '/workspaces/$workspaceSlug/settings/'
     | '/workspaces/$workspaceSlug/triage/'
     | '/workspaces/$workspaceSlug/workflow/'
-    | '/workspaces/$workspaceSlug/api-keys/$apiKeyId/'
-    | '/workspaces/$workspaceSlug/api-keys/create/'
     | '/workspaces/$workspaceSlug/issues/$issueId/'
-    | '/workspaces/$workspaceSlug/members/$memberId/'
-    | '/workspaces/$workspaceSlug/members/create-service-account/'
-    | '/workspaces/$workspaceSlug/members/invite/'
     | '/workspaces/$workspaceSlug/projects/$projectId/'
+    | '/workspaces/$workspaceSlug/settings/api-keys/'
     | '/workspaces/$workspaceSlug/settings/cycles/'
     | '/workspaces/$workspaceSlug/settings/estimates/'
     | '/workspaces/$workspaceSlug/settings/general/'
+    | '/workspaces/$workspaceSlug/settings/issue-labels/'
+    | '/workspaces/$workspaceSlug/settings/issue-statuses/'
+    | '/workspaces/$workspaceSlug/settings/members/'
+    | '/workspaces/$workspaceSlug/settings/project-labels/'
+    | '/workspaces/$workspaceSlug/settings/project-statuses/'
     | '/workspaces/$workspaceSlug/settings/triage-intelligence/'
+    | '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/'
+    | '/workspaces/$workspaceSlug/settings/api-keys/create/'
+    | '/workspaces/$workspaceSlug/settings/members/$memberId/'
+    | '/workspaces/$workspaceSlug/settings/members/create-service-account/'
+    | '/workspaces/$workspaceSlug/settings/members/invite/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -766,30 +782,30 @@ export interface FileRouteTypes {
     | '/user/workspaces/create'
     | '/workspaces/$workspaceSlug/agent-skills'
     | '/workspaces/$workspaceSlug/agent'
-    | '/workspaces/$workspaceSlug/api-keys'
     | '/workspaces/$workspaceSlug/cycles'
     | '/workspaces/$workspaceSlug/files'
-    | '/workspaces/$workspaceSlug/issue-labels'
-    | '/workspaces/$workspaceSlug/issue-statuses'
     | '/workspaces/$workspaceSlug/issues'
-    | '/workspaces/$workspaceSlug/members'
-    | '/workspaces/$workspaceSlug/project-labels'
-    | '/workspaces/$workspaceSlug/project-statuses'
     | '/workspaces/$workspaceSlug/projects'
     | '/workspaces/$workspaceSlug/settings'
     | '/workspaces/$workspaceSlug/triage'
     | '/workspaces/$workspaceSlug/workflow'
-    | '/workspaces/$workspaceSlug/api-keys/$apiKeyId'
-    | '/workspaces/$workspaceSlug/api-keys/create'
     | '/workspaces/$workspaceSlug/issues/$issueId'
-    | '/workspaces/$workspaceSlug/members/$memberId'
-    | '/workspaces/$workspaceSlug/members/create-service-account'
-    | '/workspaces/$workspaceSlug/members/invite'
     | '/workspaces/$workspaceSlug/projects/$projectId'
+    | '/workspaces/$workspaceSlug/settings/api-keys'
     | '/workspaces/$workspaceSlug/settings/cycles'
     | '/workspaces/$workspaceSlug/settings/estimates'
     | '/workspaces/$workspaceSlug/settings/general'
+    | '/workspaces/$workspaceSlug/settings/issue-labels'
+    | '/workspaces/$workspaceSlug/settings/issue-statuses'
+    | '/workspaces/$workspaceSlug/settings/members'
+    | '/workspaces/$workspaceSlug/settings/project-labels'
+    | '/workspaces/$workspaceSlug/settings/project-statuses'
     | '/workspaces/$workspaceSlug/settings/triage-intelligence'
+    | '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId'
+    | '/workspaces/$workspaceSlug/settings/api-keys/create'
+    | '/workspaces/$workspaceSlug/settings/members/$memberId'
+    | '/workspaces/$workspaceSlug/settings/members/create-service-account'
+    | '/workspaces/$workspaceSlug/settings/members/invite'
   id:
     | '__root__'
     | '/_authenticated'
@@ -812,8 +828,6 @@ export interface FileRouteTypes {
     | '/auth/reset-password/'
     | '/auth/verify-email/'
     | '/_authenticated/admin/system-accounts/$systemAccountId'
-    | '/_authenticated/workspaces/$workspaceSlug/api-keys'
-    | '/_authenticated/workspaces/$workspaceSlug/members'
     | '/_authenticated/admin/api-keys/'
     | '/_authenticated/admin/system-accounts/'
     | '/_authenticated/admin/users/'
@@ -823,6 +837,8 @@ export interface FileRouteTypes {
     | '/_authenticated/user/security/'
     | '/_authenticated/user/workspaces/'
     | '/_authenticated/workspaces/$workspaceSlug/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/api-keys'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/members'
     | '/_authenticated/admin/api-keys/$apiKeyId/'
     | '/_authenticated/admin/api-keys/create/'
     | '/_authenticated/admin/system-accounts/$systemAccountId/'
@@ -834,30 +850,30 @@ export interface FileRouteTypes {
     | '/_authenticated/user/workspaces/create/'
     | '/_authenticated/workspaces/$workspaceSlug/agent-skills/'
     | '/_authenticated/workspaces/$workspaceSlug/agent/'
-    | '/_authenticated/workspaces/$workspaceSlug/api-keys/'
     | '/_authenticated/workspaces/$workspaceSlug/cycles/'
     | '/_authenticated/workspaces/$workspaceSlug/files/'
-    | '/_authenticated/workspaces/$workspaceSlug/issue-labels/'
-    | '/_authenticated/workspaces/$workspaceSlug/issue-statuses/'
     | '/_authenticated/workspaces/$workspaceSlug/issues/'
-    | '/_authenticated/workspaces/$workspaceSlug/members/'
-    | '/_authenticated/workspaces/$workspaceSlug/project-labels/'
-    | '/_authenticated/workspaces/$workspaceSlug/project-statuses/'
     | '/_authenticated/workspaces/$workspaceSlug/projects/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/'
     | '/_authenticated/workspaces/$workspaceSlug/triage/'
     | '/_authenticated/workspaces/$workspaceSlug/workflow/'
-    | '/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/'
-    | '/_authenticated/workspaces/$workspaceSlug/api-keys/create/'
     | '/_authenticated/workspaces/$workspaceSlug/issues/$issueId/'
-    | '/_authenticated/workspaces/$workspaceSlug/members/$memberId/'
-    | '/_authenticated/workspaces/$workspaceSlug/members/create-service-account/'
-    | '/_authenticated/workspaces/$workspaceSlug/members/invite/'
     | '/_authenticated/workspaces/$workspaceSlug/projects/$projectId/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/cycles/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/estimates/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/general/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/issue-labels/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/issue-statuses/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/members/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/project-labels/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/members/create-service-account/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/members/invite/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1071,20 +1087,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
-    '/_authenticated/workspaces/$workspaceSlug/api-keys': {
-      id: '/_authenticated/workspaces/$workspaceSlug/api-keys'
-      path: '/api-keys'
-      fullPath: '/workspaces/$workspaceSlug/api-keys'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/members': {
-      id: '/_authenticated/workspaces/$workspaceSlug/members'
-      path: '/members'
-      fullPath: '/workspaces/$workspaceSlug/members'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
-    }
     '/_authenticated/admin/api-keys/$apiKeyId/': {
       id: '/_authenticated/admin/api-keys/$apiKeyId/'
       path: '/$apiKeyId'
@@ -1162,13 +1164,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
-    '/_authenticated/workspaces/$workspaceSlug/api-keys/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/api-keys/'
-      path: '/'
-      fullPath: '/workspaces/$workspaceSlug/api-keys/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute
-    }
     '/_authenticated/workspaces/$workspaceSlug/cycles/': {
       id: '/_authenticated/workspaces/$workspaceSlug/cycles/'
       path: '/cycles'
@@ -1183,46 +1178,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
-    '/_authenticated/workspaces/$workspaceSlug/issue-labels/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/issue-labels/'
-      path: '/issue-labels'
-      fullPath: '/workspaces/$workspaceSlug/issue-labels/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/issue-statuses/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/issue-statuses/'
-      path: '/issue-statuses'
-      fullPath: '/workspaces/$workspaceSlug/issue-statuses/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
-    }
     '/_authenticated/workspaces/$workspaceSlug/issues/': {
       id: '/_authenticated/workspaces/$workspaceSlug/issues/'
       path: '/issues'
       fullPath: '/workspaces/$workspaceSlug/issues/'
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssuesPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/members/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/members/'
-      path: '/'
-      fullPath: '/workspaces/$workspaceSlug/members/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/project-labels/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/project-labels/'
-      path: '/project-labels'
-      fullPath: '/workspaces/$workspaceSlug/project-labels/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/project-statuses/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/project-statuses/'
-      path: '/project-statuses'
-      fullPath: '/workspaces/$workspaceSlug/project-statuses/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
     '/_authenticated/workspaces/$workspaceSlug/projects/': {
@@ -1239,6 +1199,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
+    '/_authenticated/workspaces/$workspaceSlug/settings/api-keys': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/api-keys'
+      path: '/settings/api-keys'
+      fullPath: '/workspaces/$workspaceSlug/settings/api-keys'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/members': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/members'
+      path: '/settings/members'
+      fullPath: '/workspaces/$workspaceSlug/settings/members'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
     '/_authenticated/workspaces/$workspaceSlug/triage/': {
       id: '/_authenticated/workspaces/$workspaceSlug/triage/'
       path: '/triage'
@@ -1253,20 +1227,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
-    '/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/api-keys/$apiKeyId/'
-      path: '/$apiKeyId'
-      fullPath: '/workspaces/$workspaceSlug/api-keys/$apiKeyId/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/api-keys/create/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/api-keys/create/'
-      path: '/create'
-      fullPath: '/workspaces/$workspaceSlug/api-keys/create/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute
-    }
     '/_authenticated/workspaces/$workspaceSlug/issues/$issueId/': {
       id: '/_authenticated/workspaces/$workspaceSlug/issues/$issueId/'
       path: '/issues/$issueId'
@@ -1274,33 +1234,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
-    '/_authenticated/workspaces/$workspaceSlug/members/$memberId/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/members/$memberId/'
-      path: '/$memberId'
-      fullPath: '/workspaces/$workspaceSlug/members/$memberId/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/members/create-service-account/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/members/create-service-account/'
-      path: '/create-service-account'
-      fullPath: '/workspaces/$workspaceSlug/members/create-service-account/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute
-    }
-    '/_authenticated/workspaces/$workspaceSlug/members/invite/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/members/invite/'
-      path: '/invite'
-      fullPath: '/workspaces/$workspaceSlug/members/invite/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute
-    }
     '/_authenticated/workspaces/$workspaceSlug/projects/$projectId/': {
       id: '/_authenticated/workspaces/$workspaceSlug/projects/$projectId/'
       path: '/projects/$projectId'
       fullPath: '/workspaces/$workspaceSlug/projects/$projectId/'
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/'
+      path: '/'
+      fullPath: '/workspaces/$workspaceSlug/settings/api-keys/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute
     }
     '/_authenticated/workspaces/$workspaceSlug/settings/cycles/': {
       id: '/_authenticated/workspaces/$workspaceSlug/settings/cycles/'
@@ -1323,12 +1269,82 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
+    '/_authenticated/workspaces/$workspaceSlug/settings/issue-labels/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/issue-labels/'
+      path: '/settings/issue-labels'
+      fullPath: '/workspaces/$workspaceSlug/settings/issue-labels/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/issue-statuses/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/issue-statuses/'
+      path: '/settings/issue-statuses'
+      fullPath: '/workspaces/$workspaceSlug/settings/issue-statuses/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/members/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/members/'
+      path: '/'
+      fullPath: '/workspaces/$workspaceSlug/settings/members/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/project-labels/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/project-labels/'
+      path: '/settings/project-labels'
+      fullPath: '/workspaces/$workspaceSlug/settings/project-labels/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/'
+      path: '/settings/project-statuses'
+      fullPath: '/workspaces/$workspaceSlug/settings/project-statuses/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
     '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/': {
       id: '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/'
       path: '/settings/triage-intelligence'
       fullPath: '/workspaces/$workspaceSlug/settings/triage-intelligence/'
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/'
+      path: '/$apiKeyId'
+      fullPath: '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/'
+      path: '/create'
+      fullPath: '/workspaces/$workspaceSlug/settings/api-keys/create/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/'
+      path: '/$memberId'
+      fullPath: '/workspaces/$workspaceSlug/settings/members/$memberId/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/members/create-service-account/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/members/create-service-account/'
+      path: '/create-service-account'
+      fullPath: '/workspaces/$workspaceSlug/settings/members/create-service-account/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/members/invite/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/members/invite/'
+      path: '/invite'
+      fullPath: '/workspaces/$workspaceSlug/settings/members/invite/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute
     }
   }
 }
@@ -1478,64 +1494,60 @@ const AuthenticatedUserLayoutRouteWithChildren =
     AuthenticatedUserLayoutRouteChildren,
   )
 
-interface AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteChildren {
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute
+interface AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteChildren {
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute
 }
 
-const AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteChildren: AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteChildren =
+const AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteChildren: AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteChildren =
   {
-    AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugApiKeysPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugApiKeysApiKeyIdPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugApiKeysCreatePageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute,
   }
 
-const AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteWithChildren =
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute._addFileChildren(
-    AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteChildren,
+const AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteWithChildren =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute._addFileChildren(
+    AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteChildren,
   )
 
-interface AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteChildren {
-  AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute
+interface AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteChildren {
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute
 }
 
-const AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteChildren: AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteChildren =
+const AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteChildren: AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteChildren =
   {
-    AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugMembersPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugMembersMemberIdPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugMembersCreateServiceAccountPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugMembersInvitePageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsMembersCreateServiceAccountPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsMembersInvitePageRoute,
   }
 
-const AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteWithChildren =
-  AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute._addFileChildren(
-    AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteChildren,
+const AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteWithChildren =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute._addFileChildren(
+    AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteChildren,
   )
 
 interface AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren {
-  AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute: typeof AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteWithChildren
-  AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute: typeof AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteWithChildren
   AuthenticatedWorkspacesWorkspaceSlugPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteWithChildren
+  AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteWithChildren
   AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
   AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute
   AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugTriagePageRoute
@@ -1545,17 +1557,21 @@ interface AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren {
   AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
 }
 
 const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren =
   {
-    AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRoute:
-      AuthenticatedWorkspacesWorkspaceSlugApiKeysLayoutRouteWithChildren,
-    AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRoute:
-      AuthenticatedWorkspacesWorkspaceSlugMembersLayoutRouteWithChildren,
     AuthenticatedWorkspacesWorkspaceSlugPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteWithChildren,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteWithChildren,
     AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute:
@@ -1564,16 +1580,8 @@ const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWork
       AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugIssueLabelsPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugIssueStatusesPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugIssuesPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugProjectLabelsPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugProjectStatusesPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugProjectsPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugSettingsPageRoute:
@@ -1592,6 +1600,14 @@ const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWork
       AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsIssueLabelsPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute:
       AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute,
   }

@@ -48,7 +48,7 @@ restoring the original values all behave correctly.
 
 ## Choose a width for the workflow
 
-Set `Page.variant` where the screen is rendered. Use `full` when comparing columns or working across panels, including the task list, cycles, triage, members, files, administrator users and the shared API key list. Keep the default for overviews, projects and task details. Use `compact` for focused forms, workspace settings, profile, security, labels and statuses. See the [page width guide](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/web/README.md#page-width-and-sections).
+Set `Page.variant` where the screen is rendered. Use `full` when comparing columns or working across panels, including task and project lists, cycles, triage, members, files, administrator users and the shared API key list. Keep the default for overviews and project and task details. Use `compact` for focused forms, workspace settings, profile, security, labels and statuses. See the [page width guide](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/web/README.md#page-width-and-sections).
 
 Keep the header aligned during loading, permission checks and editing. Constrain inline forms separately, as in `issues/components/issue-editor.tsx`. A section with `span="full"` fills the existing grid. Check the actual page width beside the sidebar and verify mobile controls remain reachable.
 
@@ -64,28 +64,28 @@ In `e2e/compact-workspace.spec.ts`, check a title after editing, a read-only det
 
 In `cycles/page.tsx` cap navigation at 20rem and switch to `Select` below 48rem of page width. In `agent/workspace-conversations.tsx` switch the picker to a `Sheet` while keeping the conversation mounted. Verify that the selected work is in view with long lists in [compact workspace tests](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/e2e/compact-workspace.spec.ts).
 
-Scope the active cycle, in-progress project count and open task count to the selected workspace. Keep permission gates, lower bounds, management links and retry.
+Scope the active cycle, in-progress project count and open task count to the selected workspace. Keep permission gates, lower bounds and retry. Put workspace Members and API Keys under Settings with separate read permissions and a breadcrumb back to Settings.
 
 ## Trace a list change
 
-In `issues/components/workspace-issues.tsx`, follow a search from `DataFilter` to `schemas/issue-search-schema.ts` and the Apollo variables.
+In `issues/components/workspace-issues.tsx` and `projects/page.tsx`, follow `DataFilter` through `useWorkspaceDataView` to the route schema and Apollo variables. The workspace hook connects saved views, URL state and resource permissions to `useDataView`.
 
 - Use one controlled `query`, `filter` and `orderBy`. Match text limits, operators and allowed order pairs to the schema. Preserve meaningful `0` and `false` values. Apply ordering to the server query before paging.
-- Parse through `getListSearch` in `lib/graphql-connection.ts`, preserve the active view and reset the cursor when criteria change. Keep page controls on the current criteria. Translate UI-only view choices to the operation's supported variables.
-- For forward-only connections, `components/connection-navigation.tsx` exposes `connectionPagination` for `DataTable` and `ConnectionNavigation` for custom lists such as `projects/page.tsx`. Retain existing URL cursor helpers where present.
-- Keep the current view visible at phone width. In `projects/page.tsx` switching between active, archive and trash clears an incompatible status filter. Page commands can collapse into overflow.
+- Keep list and count requests separate. With `useDataView`, changes to search and filters reset the cursor and refresh both requests. Sorting and paging only fetch rows. Use `requestKey` for additional fields needed by the row query.
+- Pass `filterProps` to `DataFilter` and `tableProps` to `DataTable`. In Project Manager, `useWorkspaceDataView` supplies the localized count or retry action through `tableProps.summary`. Let `DataTable` render it alongside `pagination`. For a custom card layout, render `data` in `visibleColumns` order and use `PaginationButtons`. Retain existing URL cursor helpers on other lists.
+- Use `viewId` for preset IDs (`active`, `archive`, `trash`) and custom view UUIDs. Derive archive and trash behavior from `filter`. Keep the current view visible at phone width. Page commands can collapse into overflow.
 
 ## Review a task table
 
-Keep one `DataTable` for desktop and mobile. The viewport controls automatic list mode below 48rem. A narrow page grid on desktop still uses a table. Use `listSlot` for primary links and inline status and leave other values labeled. Keep sorting in `DataFilter` and preserve actions and cursors across viewport changes. Use role `listitem` on a phone and `row` on desktop.
+Keep one `DataTable` for desktop and mobile. The viewport controls automatic list mode below 48rem. A narrow page grid on desktop still uses a table. Use `listSlot: "title"` for the main link. Other columns default to `field`. Check that row actions share the title line and the fields use the full width below it. Keep sorting in `DataFilter` and preserve actions and cursors across viewport changes. Use role `listitem` on a phone and `row` on desktop.
 
-Start at `issues/components/issue-table.tsx`. The list, project detail, cycle and triage tables share `IssueTitle`. Keep context-specific columns and interactions local. Use `rowActions` for permitted edit, archive, restore and trash commands. Omit the menu when no actions apply. A triage decision with its own form can stay in a cell.
+Start at `issues/components/use-issue-columns.tsx`. The list, project detail, cycle and triage tables share `IssueTitle`. Keep context-specific columns and interactions local. Use `rowActions` for permitted edit, archive, restore and trash commands. Omit the menu when no actions apply. A triage decision with its own form can stay in a cell.
 
-Show task move controls only for active tasks in ascending manual order with update permission and multiple rows. Disable them during edits and writes. Convert the pointer position on the target row to a single `beforeId` or `afterId`. Use the same mutation for keyboard buttons. In `../e2e/issue-order.spec.ts`, check persistence, sorting, narrow-screen status visibility and the project column beside pinned actions when estimates are enabled. Use 任务 for Issue in Chinese UI copy.
+Manual order displays the stored task order without move controls. In `../e2e/issue-order.spec.ts`, check sorting, narrow-screen status visibility and the project column beside pinned actions when estimates are enabled. Use 任务 for Issue in Chinese UI copy.
 
 ## Open a shared URL with a selected label
 
-The first page of options can omit the selected ID. Inspect `issues/components/issue-list-filters.tsx` and `hooks/use-filter-options.ts`. Keep IDs in the URL and GraphQL filter. Supply labels through `resolveSelectedOptions` for missing values, using the same workspace and permissions as the list. Batch when the schema supports filtering by IDs. Otherwise fetch just the missing records, leaving normal option paging intact.
+The first page of options can omit the selected ID. Inspect `issues/components/use-issue-list-filters.tsx` and `hooks/use-filter-options.ts`. Keep IDs in the URL and GraphQL filter. Supply labels through `resolveSelectedOptions` for missing values, using the same workspace and permissions as the list. Batch when the schema supports filtering by IDs. Otherwise fetch just the missing records, leaving normal option paging intact.
 
 Reload with a label from page two and inspect the closed tag and outgoing variables. Also try an invalid search. Keep the filter editable beside `ListReadError` and reserve the empty state for a successful zero-row result.
 

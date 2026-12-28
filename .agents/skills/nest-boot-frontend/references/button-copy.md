@@ -27,8 +27,8 @@ or a command may move into an overflow menu.
   same record check as the mutation. Use **创建 / Create** for a new issue and
   **保存 / Save** when updating it. Hide a competing page-level Create while
   the editor is open. Keep existing permissions and pending guards.
-- Keep an object when it distinguishes actions, especially in a menu or a
-  confirmation. Examples include **编辑 #12 / Edit #12**, **移入回收站 / Move to
+- Use **编辑 / Edit** in the issue row menu. The row identifies the task.
+  Keep the object when it distinguishes actions, as in **移入回收站 / Move to
   trash** and **删除工作区 / Delete workspace**. Distinguish creating a relation
   from **标记为重复 / Mark as duplicate** in the shared relation form. Use a
   complete domain translation for each phrase so languages can reorder words.

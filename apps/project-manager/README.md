@@ -247,7 +247,7 @@ project permission. Project history records the leader. Membership links are sto
 ### Workspace label groups
 
 Manage **Issue labels** and **Project labels** under workspace settings at
-`/workspaces/$workspaceSlug/issue-labels` and `/workspaces/$workspaceSlug/project-labels`.
+`/workspaces/$workspaceSlug/settings/issue-labels` and `/workspaces/$workspaceSlug/settings/project-labels`.
 Each catalog has its own permissions and case-insensitive namespace across all groups.
 Existing labels stay at the root and retain their IDs and assignments.
 
@@ -273,10 +273,9 @@ labels. Only ordinary labels can be assigned.
   removes the group, its children and their assignments.
 
 Filter issues or projects by `label_group_id` to match any child in a group.
-Filtering and reading assignments require label read access. The **Group by**
-and **Label column** controls are independent and saved in the URL. Each
-record appears under every matching child or in the unassigned section.
-Counts cover loaded records and increase as you load more pages.
+Filtering and reading assignments require label read access. Use **Label column**
+to display matching labels from one group in the list. The URL retains the
+selected column. Each record appears once, even with multiple matching labels.
 
 ### Assignments
 
@@ -1196,8 +1195,9 @@ For each behavior change, add GraphQL regression tests and cover affected user f
 
 ### P2 — Saved views, favorites and label groups
 
-- [x] **Saved view API** — `WorkspaceCustomView` persists personal and shared filter and sort presets.
-- [ ] **Saved view UI** — Create, open, edit, share, and delete views from lists. Add sidebar favorites and verify visibility across members.
+- [x] **Saved view API** — `WorkspaceCustomView` persists search, filters, sort order and ordered visible column IDs for personal and shared views.
+- [x] **Personal views** — Issue and project lists support switching, resetting, saving, duplicating, renaming and deleting views. The URL keeps the selected ID and the current search, filters and sort order. Active, Archived and Trash are read-only presets available in every workspace. Personal copies retain the scope through the archived_at or trashed_at filter. Use Display options to reorder visible columns or hide them. Changes stay in the current URL until saved. Updating or copying a view includes its column layout, including the selected label column. Paging stays outside the saved definition.
+- [ ] **Sharing and favorites** — The view menu checks `share` on `WorkspaceCustomView`. No application role currently grants it. Define a sharing policy, verify visibility across members and add sidebar favorites.
 - [ ] **Label groups** will support mutually exclusive parent groups for `IssueLabel`.
 
 ### Cycle follow-up

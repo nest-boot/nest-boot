@@ -5,7 +5,7 @@ export const Route = createFileRoute(
 )({
   beforeLoad: ({ params }) => {
     throw redirect({
-      to: "/workspaces/$workspaceSlug/issue-statuses",
+      to: "/workspaces/$workspaceSlug/settings/issue-statuses",
       params,
     });
   },

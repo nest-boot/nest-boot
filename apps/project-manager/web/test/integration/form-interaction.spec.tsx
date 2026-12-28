@@ -262,7 +262,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
           />
         </MockedProvider>
       ),
-      "/workspaces/ws-9/members/create-service-account",
+      "/workspaces/ws-9/settings/members/create-service-account",
     );
 
     const nameInput = page.getByLabelText("Name");
@@ -301,7 +301,7 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
     await expect.poll(() => attempts).toBe(2);
     await expect
       .poll(() => router.state.location.pathname)
-      .toBe("/workspaces/ws-9/members/member-42");
+      .toBe("/workspaces/ws-9/settings/members/member-42");
   });
 
   it("syncs incoming server snapshots in ApiKeyFormPage, confirms revocation via AlertDialog, and enforces SystemAccountFormPage field abilities", async () => {

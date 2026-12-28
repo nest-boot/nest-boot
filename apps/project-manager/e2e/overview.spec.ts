@@ -141,18 +141,24 @@ test("workspace overviews switch workspaces and respect read permissions", async
       memberPage.getByRole("heading", { name: "Overview", exact: true }),
     ).toBeVisible();
     await expect(
-      memberPage.getByRole("link", { name: "View API keys", exact: true }),
+      memberPage.getByRole("link", {
+        name: /^(View API keys|Manage members)$/,
+      }),
     ).toHaveCount(0);
-    await expect(
-      memberPage.getByRole("link", { name: "Manage members", exact: true }),
-    ).toBeVisible();
     await expect(
       memberPage.getByRole("link", { name: /^View (issues|projects)$/ }),
     ).toHaveCount(2);
     await expect(memberPage.getByRole("alert")).toHaveCount(0);
+    await memberPage
+      .getByRole("link", { name: "Settings", exact: true })
+      .click();
+    const settings = memberPage.getByRole("main");
     await expect(
-      memberPage.getByRole("link", { name: "Settings", exact: true }),
+      settings.getByRole("link", { name: "Members", exact: true }),
     ).toBeVisible();
+    await expect(
+      settings.getByRole("link", { name: "API Keys", exact: true }),
+    ).toHaveCount(0);
   } finally {
     await context.close();
   }

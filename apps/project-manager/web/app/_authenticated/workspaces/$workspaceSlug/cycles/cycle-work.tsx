@@ -162,7 +162,7 @@ export function CycleWork({ id }: { id: string }) {
             data={rows}
             columns={helper.columns([
               helper.column("title", {
-                listSlot: "primary",
+                listSlot: "title",
                 header: t("issue:field.title"),
                 size: 320,
                 render: (props, { row }) => (
@@ -172,7 +172,6 @@ export function CycleWork({ id }: { id: string }) {
                 ),
               }),
               helper.column("status", {
-                listSlot: "inline",
                 header: t("common:field.status"),
                 size: 110,
                 getValue: (issue) => statusName(issue.status),

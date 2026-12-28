@@ -3,13 +3,11 @@ import {
   FileText,
   FolderKanban,
   Inbox,
-  KeyRound,
   LayoutDashboard,
   ListTodo,
   MessageSquare,
   Settings,
   Sparkles,
-  User,
 } from "lucide-react";
 
 import { linkOptions, useParams } from "@tanstack/react-router";
@@ -47,7 +45,6 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
   });
   const { setOpenMobile } = useSidebar();
   const ability = useAbility();
-
   const sidebarGroups: Array<{
     title: string;
     items: Array<SidebarItem>;
@@ -145,30 +142,6 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
             search: {},
           }),
         },
-        ...(ability.can("read", "WorkspaceApiKey")
-          ? [
-              {
-                title: t("api-key:title"),
-                icon: KeyRound,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/api-keys",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
-        ...(ability.can("read", "WorkspaceMember")
-          ? [
-              {
-                title: t("workspace-member:title"),
-                icon: User,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/members",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
         {
           title: t("workspace:settings.title"),
           icon: Settings,

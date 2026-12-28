@@ -10,7 +10,7 @@
         "workspace-interactions.spec.ts",
         "project.spec.ts"
       ],
-      "notes": "Covers shortcuts, single selection, bulk moves, archiving, restoring, ungrouping, group filters, grouped lists and independent columns on desktop and mobile."
+      "notes": "Covers shortcuts, single selection, bulk moves, archiving, restoring, ungrouping, group filters and optional label columns on desktop and mobile."
     },
     {
       "domain": "Issue estimation",

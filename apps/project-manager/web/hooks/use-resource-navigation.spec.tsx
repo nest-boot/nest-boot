@@ -88,7 +88,7 @@ describe("record navigation", () => {
 
     it("queries supplied search immediately and retains schema-defined view metadata", async () => {
       const searchSchema = apiKeySearchSchema.and(
-        z.object({ savedViewId: z.string().optional() }),
+        z.object({ viewId: z.string().optional() }),
       );
       const query = vi.fn().mockResolvedValue(neighbors("previous", "next"));
       saveSearch({ query: "old" });
@@ -104,7 +104,7 @@ describe("record navigation", () => {
           initialProps: {
             search: {
               query: "incoming",
-              savedViewId: "view-one",
+              viewId: "view-one",
               first: 5,
               after: "old",
             },
@@ -116,19 +116,19 @@ describe("record navigation", () => {
       expect(query).toHaveBeenLastCalledWith({
         search: searchSchema.parse({
           query: "incoming",
-          savedViewId: "view-one",
+          viewId: "view-one",
           first: 5,
           after: "old",
         }),
       });
       expect(result.current.backSearch).toMatchObject({
-        savedViewId: "view-one",
+        viewId: "view-one",
         after: "previous",
       });
       rerender({
         search: {
           query: "incoming",
-          savedViewId: "view-two",
+          viewId: "view-two",
           first: 5,
           after: "old",
         },
@@ -138,13 +138,13 @@ describe("record navigation", () => {
       expect(query).toHaveBeenLastCalledWith({
         search: searchSchema.parse({
           query: "incoming",
-          savedViewId: "view-two",
+          viewId: "view-two",
           first: 5,
           after: "old",
         }),
       });
       expect(result.current.search).toMatchObject({
-        savedViewId: "view-two",
+        viewId: "view-two",
         after: "previous",
       });
     });

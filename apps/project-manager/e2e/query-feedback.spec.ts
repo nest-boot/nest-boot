@@ -10,7 +10,7 @@ test("lets the user correct invalid list searches", async ({ page }) => {
   const workspace = await createWorkspaceByApi(page, "Search errors");
 
   for (const path of [
-    `/workspaces/${workspace.slug}/members`,
+    `/workspaces/${workspace.slug}/settings/members`,
     "/user/api-keys",
   ]) {
     await page.goto(path);

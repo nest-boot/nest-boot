@@ -96,7 +96,7 @@ export const DataFilterDefaultField: FC<DataFilterDefaultFieldProps> = ({
     );
   }
 
-  if (item.type === "date-picker") {
+  if (item.type === "date-picker" || item.type === "datetime-picker") {
     return (
       <DataFilterDefaultDatePickerField
         item={item}

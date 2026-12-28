@@ -1,8 +1,14 @@
 {
+  "saved_views": {
+    "active": "Active",
+    "archived": "Archived",
+    "load_failed": "Could not load saved views.",
+    "unavailable": "This view is no longer available.",
+    "unsupported": "Some saved views use unavailable fields or filters."
+  },
   "action": {
     "archive": "Archive",
     "cancel": "Cancel",
-    "clear_filters": "Clear filters",
     "close": "Close",
     "confirm": "Confirm",
     "create": "Create",
@@ -63,6 +69,7 @@
     "previous": "Previous"
   },
   "preferences": {
+    "title": "Language and time zone",
     "language": "Language",
     "timezone": "Time zone"
   },

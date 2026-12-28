@@ -25,5 +25,5 @@ function IssuesPage() {
         <p>{t("read_denied")}</p>
       </Page>
     );
-  return <WorkspaceIssues key={workspace.id} />;
+  return <WorkspaceIssues key={workspace.id} route={Route} />;
 }

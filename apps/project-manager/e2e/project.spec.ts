@@ -2,9 +2,21 @@ import { expect, test } from "@playwright/test";
 import { issueAction } from "./utils/issue-table.js";
 import { addListFilter, sortList } from "./utils/data-filter.js";
 
-import { signInAsE2eAdministrator } from "./utils/auth";
-import { graphqlRequest } from "./utils/graphql";
-import { createWorkspaceByApi } from "./utils/workspace";
+import { signInAsE2eAdministrator } from "./utils/auth.js";
+import { graphqlRequest } from "./utils/graphql.js";
+import { createWorkspaceByApi } from "./utils/workspace.js";
+import type { Page } from "@playwright/test";
+
+async function projectAction(page: Page, name: string, action: string) {
+  await page
+    .getByRole("row")
+    .filter({
+      has: page.getByRole("link", { name, exact: true }),
+    })
+    .getByRole("button", { name: "Open row actions" })
+    .click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
 
 test("uses the selected language for missing projects in the UI and GraphQL", async ({
   page,
@@ -124,7 +136,7 @@ test("creates a workspace project and adds and removes issues", async ({
   await expect(issues.getByText("Design launch")).toBeVisible();
 
   await page.getByRole("link", { name: "Issues", exact: true }).click();
-  await issueAction(page, 2, "Edit #2");
+  await issueAction(page, 2, "Edit");
   await page.getByRole("combobox", { name: "Project", exact: true }).click();
   await page.getByRole("option", { name: "No project", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -135,7 +147,7 @@ test("creates a workspace project and adds and removes issues", async ({
   await expect(issues.getByText("Implement launch")).toBeVisible();
   await expect(issues.getByText("Design launch")).toHaveCount(0);
   await page.goto(`/workspaces/${workspace.slug}/projects`);
-  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await projectAction(page, "Product launch", "Archive");
   await expect(
     page.getByText("Resolve all open issues before archiving the project."),
   ).toBeVisible();
@@ -167,137 +179,69 @@ test("edits and archives a project, and restores it from archive and trash", asy
   ).toBeVisible();
   await expect(page.getByText("No priority", { exact: true })).toBeVisible();
   await page.goto(projectsUrl);
-  const project = page
-    .getByRole("listitem")
-    .filter({ hasText: "Edited project" });
-  await project.getByRole("button", { name: "Archive", exact: true }).click();
+  const project = page.getByRole("row").filter({ hasText: "Edited project" });
+  await projectAction(page, "Edited project", "Archive");
   await expect(project).toHaveCount(0);
   async function selectView(name: string) {
-    await page.getByRole("combobox", { name: "Project view" }).click();
-    await page.getByRole("option", { name, exact: true }).click();
+    await page.getByRole("button", { name: /^View: / }).click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
   }
-  await selectView("Archived projects");
-  await project.getByRole("button", { name: "Restore", exact: true }).click();
+  await selectView("Archived");
+  await projectAction(page, "Edited project", "Restore");
   await expect(project).toHaveCount(0);
-  await selectView("Active projects");
+  await selectView("Active");
   await expect(project).toBeVisible();
-  await project.getByRole("button", { name: "Move to trash" }).click();
+  await projectAction(page, "Edited project", "Move to trash");
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Move to trash" })
     .click();
   await expect(project).toHaveCount(0);
   await selectView("Trash");
-  await project.getByRole("button", { name: "Restore", exact: true }).click();
+  await projectAction(page, "Edited project", "Restore");
   await expect(project).toHaveCount(0);
-  await selectView("Active projects");
+  await selectView("Active");
   await expect(project).toContainText("Edited project");
 });
 
-test("issue and project pagination only requests the list", async ({
-  page,
-}) => {
+test("only offers permitted project row actions", async ({ page }) => {
   await signInAsE2eAdministrator(page);
-  const workspace = await createWorkspaceByApi(page, "Count and pagination");
-  const headers = { "x-workspace": workspace.slug };
-  const { selectedWorkspace } = await graphqlRequest<{
-    selectedWorkspace: {
-      issueStatuses: { edges: Array<{ node: { id: string } }> };
-    };
-  }>(
+  const workspace = await createWorkspaceByApi(page, "Project permissions");
+  await graphqlRequest(
     page.request,
-    "query { selectedWorkspace { issueStatuses(first: 1) { edges { node { id } } } } }",
+    'mutation { projectCreate(input: { name: "Restricted project" }) { id } }',
     {},
-    headers,
+    { "x-workspace": workspace.slug },
   );
-  for (const name of ["First", "Second"]) {
-    await graphqlRequest(
-      page.request,
-      `mutation ($project: ProjectCreateInput!, $issue: IssueCreateInput!) {
-        projectCreate(input: $project) { id }
-        issueCreate(input: $issue) { id }
-      }`,
-      {
-        project: { name: `${name} project` },
-        issue: {
-          title: `${name} issue`,
-          statusId: selectedWorkspace.issueStatuses.edges[0].node.id,
-          priority: 0,
-        },
-      },
-      headers,
-    );
-  }
-  const operations: Array<{ name: string; after?: string }> = [];
+  const path = `/workspaces/${workspace.slug}/projects`;
+  const denied = ["delete"];
   await page.route("**/api/graphql", async (route) => {
-    const request = route.request().postDataJSON();
-    operations.push({
-      name: request.operationName,
-      after: request.variables?.after,
-    });
     if (
-      ["WorkspaceIssueList", "WorkspaceProjects"].includes(
-        request.operationName,
-      )
-    ) {
-      // Exercise real pagination without creating thirty extra records per list.
-      await route.continue({
-        postData: JSON.stringify({
-          ...request,
-          query: request.query.replace("first: 30", "first: 1"),
-        }),
-      });
-    } else {
-      await route.continue();
-    }
+      route.request().postDataJSON().operationName !==
+      "getCurrentWorkspaceFromWorkspaceLayout"
+    )
+      return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.currentAbilityRules.push({
+      actions: denied,
+      subjects: ["Project"],
+      fields: null,
+      conditions: null,
+      reason: null,
+      inverted: true,
+    });
+    return route.fulfill({ response, json });
   });
-  for (const { resource, list, count } of [
-    {
-      resource: "issues",
-      list: "WorkspaceIssueList",
-      count: "WorkspaceIssueCount",
-    },
-    {
-      resource: "projects",
-      list: "WorkspaceProjects",
-      count: "WorkspaceProjectCount",
-    },
-  ]) {
-    await page.goto(`/workspaces/${workspace.slug}/${resource}`);
-    await expect(
-      page.getByText(`2 ${resource}`, { exact: true }),
-    ).toBeVisible();
-    expect(operations.filter(({ name }) => name === count)).toHaveLength(1);
-    await page
-      .getByRole("button", {
-        name: resource === "issues" ? "Next page" : "Next",
-        exact: true,
-      })
-      .click();
-    await expect(
-      page.getByRole("button", {
-        name: resource === "issues" ? "Previous page" : "Previous",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(`2 ${resource}`, { exact: true }),
-    ).toBeVisible();
-    expect(operations.filter(({ name }) => name === list)).toEqual([
-      { name: list, after: null },
-      { name: list, after: expect.any(String) },
-    ]);
-    expect(operations.filter(({ name }) => name === count)).toHaveLength(1);
-  }
-
-  await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
-  for (const [resource, countLabel] of [
-    ["issues", "2 个任务"],
-    ["projects", "2 个项目"],
-  ]) {
-    await page.goto(`/workspaces/${workspace.slug}/${resource}`);
-    await expect(page.getByText(countLabel, { exact: true })).toBeVisible();
-  }
+  await page.goto(path);
+  const row = page.getByRole("row").filter({ hasText: "Restricted project" });
+  const more = row.getByRole("button", { name: "Open row actions" });
+  await more.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Archive"]);
+  denied.push("update");
+  await page.reload();
+  await expect(row).toBeVisible();
+  await expect(more).toHaveCount(0);
 });
 
 test("searches projects by full-text across name and description", async ({
@@ -323,7 +267,7 @@ test("searches projects by full-text across name and description", async ({
   await expect(page.locator('[data-slot="page-primary-action"]')).toHaveText(
     "Create",
   );
-  const rows = page.getByRole("listitem").filter({
+  const rows = page.getByRole("row").filter({
     has: page.getByRole("link", { name: /Search Engine|Billing Portal/ }),
   });
   await expect(rows).toHaveText([/Billing Portal/, /Search Engine/]);

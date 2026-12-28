@@ -7,7 +7,6 @@ import { QueryLoading, QueryReadError } from "@/components/query-feedback.js";
 
 import { SaveBar } from "@/components/form/save-bar.js";
 import { List, ListSelect } from "@/components/thread-ui/list/index.js";
-import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { IssueSuggestionMode } from "@/gql/graphql";
@@ -142,35 +141,31 @@ function TriageIntelligenceForm({
   return (
     <>
       <PageLayoutSection>
-        <Card>
-          <CardContent>
-            <form
-              id="triage-intelligence-settings"
-              className="grid gap-4"
-              onSubmit={onSubmit}
-            >
-              <List aria-label={t("triage_intelligence.title")}>
-                {triageFields.map(([type, key, Icon]) => (
-                  <ListSelect<IssueSuggestionMode>
-                    key={key}
-                    icon={<Icon />}
-                    label={labels[type]}
-                    description={descriptions[type]}
-                    items={modes}
-                    value={values[key]}
-                    disabled={!writable || pending}
-                    onValueChange={(value) => {
-                      if (value) form.setFieldValue(key, value);
-                    }}
-                  />
-                ))}
-              </List>
-              {dirty && failed && (
-                <p role="alert">{t("triage_intelligence.failed")}</p>
-              )}
-            </form>
-          </CardContent>
-        </Card>
+        <form
+          id="triage-intelligence-settings"
+          className="grid gap-4"
+          onSubmit={onSubmit}
+        >
+          <List aria-label={t("triage_intelligence.title")}>
+            {triageFields.map(([type, key, Icon]) => (
+              <ListSelect<IssueSuggestionMode>
+                key={key}
+                icon={<Icon />}
+                label={labels[type]}
+                description={descriptions[type]}
+                items={modes}
+                value={values[key]}
+                disabled={!writable || pending}
+                onValueChange={(value) => {
+                  if (value) form.setFieldValue(key, value);
+                }}
+              />
+            ))}
+          </List>
+          {dirty && failed && (
+            <p role="alert">{t("triage_intelligence.failed")}</p>
+          )}
+        </form>
       </PageLayoutSection>
       <SaveBar
         form="triage-intelligence-settings"

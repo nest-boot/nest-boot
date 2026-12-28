@@ -73,7 +73,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   ).toBeVisible();
   await issueCreate("Platform issue", workspace.slug);
   await expect(page.getByText("#2", { exact: true })).toBeVisible();
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -93,7 +93,7 @@ test("numbers issues within the selected workspace", async ({ page }) => {
     .getByRole("link", { name: "Issues", exact: true })
     .click();
   await expect(engineeringIssue).toBeVisible();
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   await page.getByRole("combobox", { name: "Estimate", exact: true }).click();
   await page.getByRole("option", { name: "No estimate" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -132,10 +132,10 @@ test("restores issues from the archive and trash", async ({ page }) => {
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   const issue = page.getByRole("row").filter({ hasText: "Keep this issue" });
-  const view = page.getByRole("combobox", { name: "Issue view", exact: true });
+  const view = page.getByRole("button", { name: /^View: / });
   async function selectView(name: "Active" | "Archived" | "Trash") {
     await view.click();
-    await page.getByRole("option", { name, exact: true }).click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
   }
 
   await issueAction(page, 1, "Archive");
@@ -416,7 +416,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   await page.reload();
   await expect(childRow.getByText("Parent #1", { exact: true })).toBeVisible();
 
-  await issueAction(page, 3, "Edit #3");
+  await issueAction(page, 3, "Edit");
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -469,7 +469,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     page.getByText("No relations yet.", { exact: true }),
   ).toBeVisible();
   await page.goto(`/workspaces/${workspace.slug}/issues`);
-  await issueAction(page, 2, "Edit #2");
+  await issueAction(page, 2, "Edit");
   await expect(
     page.getByRole("combobox", { name: "Status", exact: true }),
   ).toContainText("Backlog");

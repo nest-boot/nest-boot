@@ -30,7 +30,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   );
 
   await page.goto(`${base}/workflow`);
-  await expect(page).toHaveURL(`${base}/issue-statuses`);
+  await expect(page).toHaveURL(`${base}/settings/issue-statuses`);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Status name").fill("Needs review");
   await page.getByLabel("Color", { exact: true }).fill("#2563eb");
@@ -113,7 +113,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await expect(issue).toContainText(currentWorkspaceMember.name);
   await expect(issue.locator("time")).toHaveAttribute("datetime", "2027-03-14");
   await expect(issue.getByText("Overdue", { exact: true })).toBeVisible();
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   await expect(deadline).toHaveValue("2027-03-14");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const { issues } = await graphqlRequest<{
@@ -163,7 +163,7 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await expect(page.getByText("0 issues", { exact: true })).toBeVisible();
 
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
-  await page.goto(`${base}/issue-statuses`);
+  await page.goto(`${base}/settings/issue-statuses`);
   await expect(
     page.getByRole("heading", { name: "任务状态", exact: true }),
   ).toBeVisible();

@@ -38,6 +38,7 @@ mutation {
       resourceType: ISSUE
       name: "高优先级"
       definition: {
+        columns: ["status", "assignee"]
         filter: { priority: 1 }
         orderBy: { field: "UPDATED_AT", direction: DESC }
       }
@@ -47,6 +48,7 @@ mutation {
     ownerId
     shared
     definition {
+      columns
       query
       filter
       orderBy {
@@ -57,6 +59,8 @@ mutation {
   }
 }
 ```
+
+`definition.columns` 按显示顺序保存可见列 ID。客户端决定哪些列可用以及如何展示。省略该字段或传入 `null` 时使用默认布局，传入 `[]` 时隐藏全部可选列。最多可保存 128 个不重复的 ID，每个 ID 长 1 至 128 个字符，不能包含空白字符。列配置不影响 GraphQL 字段选择、权限检查、筛选和计数。
 
 两种范围分别提供列表、按 ID 查询、创建、更新和删除操作。例如使用 `workspaceCustomViews(resourceType: ISSUE, first: 20)` 列出 Issue 视图。账号资源使用 `userCustomViews` 和 `userCustomViewCreate`。每个入口只接受对应范围已注册的资源类型。按 ID 更新时，可以重命名视图或整体替换定义；传入空定义可清除所有条件。
 

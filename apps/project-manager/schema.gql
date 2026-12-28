@@ -1107,6 +1107,11 @@ interface CustomView {
 
 """Reusable list arguments in their public GraphQL variable format."""
 type CustomViewDefinition {
+  """
+  Visible column IDs in display order. Null uses the client defaults. Does not select fields or grant access.
+  """
+  columns: [String!]
+
   """Structured filter accepted by the target connection."""
   filter: JSONObject
 
@@ -1117,8 +1122,13 @@ type CustomViewDefinition {
   query: String
 }
 
-"""Search, filters and ordering to save together."""
+"""Search, filters, ordering and display columns to save together."""
 input CustomViewDefinitionInput {
+  """
+  Visible column IDs in display order. Null uses the client defaults. Does not select fields or grant access.
+  """
+  columns: [String!]
+
   """Structured filter accepted by the target connection."""
   filter: JSONObject
 

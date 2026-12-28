@@ -73,7 +73,7 @@ function RoutedApiKeysPage({
       showOwner={showOwner}
       ownerPath={(owner) =>
         owner.type === "SERVICE_ACCOUNT"
-          ? `/workspaces/ws-1/members/${owner.id}`
+          ? `/workspaces/ws-1/settings/members/${owner.id}`
           : undefined
       }
       createPath="/user/api-keys/create"
@@ -100,7 +100,7 @@ describe("ApiKeysPage browser integration", () => {
       .toBeDisabled();
     await expect
       .element(page.getByRole("link", { name: "Release Bot", exact: true }))
-      .toHaveAttribute("href", "/workspaces/ws-1/members/sa-1");
+      .toHaveAttribute("href", "/workspaces/ws-1/settings/members/sa-1");
     await expect
       .element(page.getByText("Active", { exact: true }))
       .toBeVisible();

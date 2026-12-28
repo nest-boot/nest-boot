@@ -4,6 +4,36 @@
     "confirm": "确认"
   },
   "dataFilter": {
+    "views": {
+      "choose": "选择视图",
+      "current": "当前视图：{{name}}",
+      "reset": "重置视图",
+      "save": "保存",
+      "cancel": "取消",
+      "name": "视图名称",
+      "create": "另存为新视图",
+      "update": "更新视图",
+      "duplicate": "复制视图",
+      "rename": "重命名视图",
+      "delete": "删除视图",
+      "share": "共享视图",
+      "unshare": "停止共享",
+      "shared": "已共享",
+      "confirmDelete": "删除“{{name}}”后无法恢复。",
+      "confirmShare": "将“{{name}}”及其已保存的筛选条件共享给其他成员？",
+      "confirmUnshare": "其他成员将无法再使用“{{name}}”。",
+      "confirmUpdate": "用当前搜索、筛选、排序和列布局覆盖“{{name}}”的设置？",
+      "failed": "未能保存更改，请重试。",
+      "actions": "{{name}}的视图操作",
+      "search": "搜索和筛选",
+      "clear": "清除筛选",
+      "more": "视图操作",
+      "moreValues": "+ {{amount}} 项",
+      "display": "显示选项",
+      "reorderColumn": "移动「{{name}}」列",
+      "reorderHint": "拖动或按上下方向键调整列顺序。",
+      "columns": "列"
+    },
     "loading": "加载中",
     "loadFailed": "无法加载选项",
     "noOptions": "没有找到选项",
@@ -31,7 +61,10 @@
     "sort": "排序",
     "sortField": "排序字段",
     "ascending": "升序",
-    "descending": "降序"
+    "descending": "降序",
+    "time": "时间",
+    "startTime": "开始时间",
+    "endTime": "结束时间"
   },
   "dataTable": {
     "allSelected": "已全选",
@@ -234,5 +267,19 @@
     "removeItem": "移除 {{item}}",
     "removeSelection": "移除所选项",
     "clearSelection": "清除选择"
+  },
+  "timePicker": {
+    "hours": "小时",
+    "minutes": "分钟",
+    "seconds": "秒",
+    "period": "时段",
+    "hourShort": "时",
+    "minuteShort": "分",
+    "secondShort": "秒",
+    "periodShort": "时段",
+    "am": "上午",
+    "pm": "下午",
+    "now": "此刻",
+    "confirm": "确定"
   }
 }

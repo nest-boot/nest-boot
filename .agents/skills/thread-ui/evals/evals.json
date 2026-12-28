@@ -250,6 +250,41 @@
         "Preserves the state callback and merges caller overrides last.",
         "Checks installed dependencies and avoids editing upstream."
       ]
+    },
+    {
+      "id": 24,
+      "prompt": "项目列表的 DataFilter 要支持保存视图。如何让成员复制只读共享视图，并在保存出错时保留输入？",
+      "expected_output": "Use the installed optional views API with caller-owned persistence.",
+      "files": [],
+      "expectations": [
+        "Checks DataFilterProps.views and handles onSelect together with pagination.",
+        "Keeps shared presets read-only and distinguishes duplicate from saving the draft.",
+        "Rejects failed writes and verifies the name remains editable."
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "用 Thread UI 做项目列表，筛选、列顺序和列显隐随视图保存。翻页时不要重复查总数，移动端操作放在标题旁，怎么接？",
+      "expected_output": "Connect a controlled useDataView to DataFilter and DataTable with a separate count.",
+      "files": [],
+      "expectations": [
+        "Checks installed APIs and binds filterProps and tableProps to the same hook.",
+        "Uses views.presets for defaults and views.items for saved layouts, persisting ordered IDs in value.columns.",
+        "Provides requestCount separately and shows the formatted count in summary alongside pagination.",
+        "Uses title for the identifier and field for other columns, with rowActions on the title line."
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "通用设置有两张卡片，修改后想在页面顶部显示同一个保存栏，手机上只显示图标。保存失败时还要保留输入。怎么接 Thread UI？",
+      "expected_output": "Connect a single SaveBar to the settings form inside LayoutContent.",
+      "files": [],
+      "expectations": [
+        "Checks the installed SaveBar and LayoutTopOverlay APIs and uses a single form ID.",
+        "Mounts the bar for unsaved changes with localized labels, pending and onDiscard.",
+        "Leaves validation, failed writes, reset and navigation guards in the application.",
+        "Checks the mobile header and accessibility after saving or discarding."
+      ]
     }
   ]
 }

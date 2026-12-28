@@ -54,7 +54,9 @@ test.describe("API keys", () => {
         },
         headers,
       );
-      await issuer.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
+      await issuer.goto(
+        `/workspaces/${workspaceSlug}/settings/api-keys/create`,
+      );
       await expect(
         issuer.getByRole("tab", { name: "You", exact: true }),
       ).toHaveAttribute("aria-selected", "true");
@@ -151,7 +153,7 @@ test.describe("API keys", () => {
         },
         { "x-workspace": workspaceSlug },
       );
-      await issuerPage.goto(`/workspaces/${workspaceSlug}/api-keys`);
+      await issuerPage.goto(`/workspaces/${workspaceSlug}/settings/api-keys`);
       await issuerPage
         .getByRole("button", { name: "Create", exact: true })
         .click();
@@ -244,7 +246,7 @@ test.describe("API keys", () => {
         { id },
         headers,
       );
-    await page.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
+    await page.goto(`/workspaces/${workspaceSlug}/settings/api-keys/create`);
     await page
       .getByRole("tab", { name: "Service account", exact: true })
       .click();
@@ -272,7 +274,7 @@ test.describe("API keys", () => {
       member: { __typename: "WorkspaceMember", id: workspaceMemberAdd.id },
     });
 
-    await page.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
+    await page.goto(`/workspaces/${workspaceSlug}/settings/api-keys/create`);
     await page
       .getByRole("tab", { name: "Service account", exact: true })
       .click();
@@ -329,7 +331,7 @@ test.describe("API keys", () => {
       roles: ["MEMBER"],
       permissions: [],
     });
-    await page.goto(`/workspaces/${workspaceSlug}/api-keys/create`);
+    await page.goto(`/workspaces/${workspaceSlug}/settings/api-keys/create`);
     await page
       .getByRole("tab", { name: "Service account", exact: true })
       .click();
@@ -381,10 +383,14 @@ test.describe("API keys", () => {
 
     await page
       .locator('[data-slot="sidebar"]')
+      .getByRole("link", { name: "Settings", exact: true })
+      .click();
+    await page
+      .getByRole("main")
       .getByRole("link", { name: "API Keys", exact: true })
       .click();
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceSlug}/api-keys(\\?.*)?$`),
+      new RegExp(`/workspaces/${workspaceSlug}/settings/api-keys(\\?.*)?$`),
     );
 
     await exerciseApiKeyLifecycle(page, {
@@ -450,25 +456,27 @@ test.describe("API keys", () => {
     }`,
     );
     await page.goto(
-      `/workspaces/${workspaceSlug}/api-keys/${memberKey.entity.id}`,
+      `/workspaces/${workspaceSlug}/settings/api-keys/${memberKey.entity.id}`,
     );
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
       "Workspace scoped key",
     );
     await page.goto(
-      `/workspaces/${otherWorkspace.slug}/api-keys/${memberKey.entity.id}`,
+      `/workspaces/${otherWorkspace.slug}/settings/api-keys/${memberKey.entity.id}`,
     );
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${otherWorkspace.slug}/api-keys(?:\\?.*)?$`),
+      new RegExp(
+        `/workspaces/${otherWorkspace.slug}/settings/api-keys(?:\\?.*)?$`,
+      ),
     );
     await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
     await page.goto(`/user/api-keys/${memberKey.entity.id}`);
     await expect(page).toHaveURL(/\/user\/api-keys(\?.*)?$/);
     await page.goto(
-      `/workspaces/${workspaceSlug}/api-keys/${userKey.entity.id}`,
+      `/workspaces/${workspaceSlug}/settings/api-keys/${userKey.entity.id}`,
     );
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspaceSlug}/api-keys(?:\\?.*)?$`),
+      new RegExp(`/workspaces/${workspaceSlug}/settings/api-keys(?:\\?.*)?$`),
     );
 
     const otherContext = await browser.newContext();
@@ -617,7 +625,7 @@ async function exerciseApiKeyLifecycle(
     .getAttribute("href");
   // A non-link cell opens the same detail route as the name link.
   if (scope === "USER")
-    await row.locator('[data-list-slot="labeled"]').first().click();
+    await row.locator('[data-list-slot="field"]').first().click();
   else await row.getByRole("cell").nth(2).click();
   await expect(page).toHaveURL(new URL(detailPath!, listUrl).href);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(

@@ -13,3 +13,9 @@ For an inline editor, keep one draft mounted until save, cancel or an explicit d
 Try submitting by keyboard, fixing a validation error and retrying a failed save. Retain input on failure. After success update the saved baseline so unchanged fields no longer appear dirty.
 
 For a localized file picker, check whether the app already owns upload and retry. A translated `Button` can open a hidden file `Input` via a ref. Give the button `type="button"` and expose only one accessible trigger. Show the selected filename for deferred submission. Keep the selected file in app state before clearing the input for repeat selection. Test cancellation and selecting the same file again.
+
+## Page-level save actions
+
+For sections that save together, use one native form and one [SaveBar](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/save-bar.stories.tsx). Check that the installed `layout` exports `LayoutTopOverlay`. Mount the bar for unsaved changes, pass the form ID as `form`, and supply localized `label`, `saveLabel` and `discardLabel`. Bind `pending` to the write and `onDiscard` to the form reset. Keep submission, validation and navigation guards in the application.
+
+Inside `LayoutContent` the bar floats above the current pane and replaces the page header on phones. Outside that layout it renders inline. Check that the header returns after saving or discarding and a failed save keeps the draft.

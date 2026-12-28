@@ -47,7 +47,7 @@ test("preserves a triage draft when a poll fails", async ({ page }) => {
 test("retries only the read after deleting a label", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const w = await createWorkspaceByApi(page, "Review labels");
-  await page.goto("/workspaces/" + w.slug + "/issue-labels");
+  await page.goto("/workspaces/" + w.slug + "/settings/issue-labels");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Label name").fill("Review demo");
   await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -125,7 +125,7 @@ test("keeps an issue draft and restores search from the detail breadcrumb", asyn
   await create.click();
   await title.fill("Demo");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   await title.fill("unsaved draft");
   await expect(create).toHaveCount(0);
   await expect(title).toHaveValue("unsaved draft");
@@ -160,14 +160,14 @@ test("keeps the current project view visible on mobile", async ({ page }) => {
     h,
   );
   await page.goto("/workspaces/" + w.slug + "/projects");
-  await page.getByRole("combobox", { name: "Project view" }).click();
-  await page.getByRole("option", { name: "Archived projects" }).click();
+  await page.getByRole("button", { name: /^View: / }).click();
+  await page.getByRole("menuitemradio", { name: "Archived" }).click();
   await expect(
     page.getByRole("link", { name: "Review project" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("combobox", { name: "Project view" }),
-  ).toContainText("Archived projects");
+  await expect(page.getByRole("button", { name: /^View: / })).toContainText(
+    "Archived",
+  );
 });
 
 test("caps text filter input at the schema limit", async ({ page }) => {

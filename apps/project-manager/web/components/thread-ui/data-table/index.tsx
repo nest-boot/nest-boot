@@ -1,13 +1,12 @@
 "use client";
 
 import { useTable } from "@tanstack/react-table";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { twMerge } from "tailwind-variants";
 import { Empty } from "@/components/thread-ui/empty/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
-import { ButtonGroup } from "@/components/thread-ui/button-group/index.js";
 import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import {
   ScrollArea,
@@ -28,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/thread-ui/table/index.js";
+import { DataTableFooter } from "./footer.js";
 import { DataListRow, useListLayout } from "./list.js";
 import { features, publicRow, useTableColumns } from "./use-table-columns.js";
 import type { DataTableProps } from "./types.js";
@@ -36,6 +36,7 @@ import type { Column, RowSelectionState } from "@tanstack/react-table";
 import type { InternalColumn } from "./use-table-columns.js";
 
 export type * from "./types.js";
+export { DataTablePagination } from "./footer.js";
 export { createDataTableColumnHelper } from "./column-helper.js";
 export type {
   DataTableColumnHelper,
@@ -68,6 +69,14 @@ function getColumnClassNames<TData extends object>(
   );
 }
 
+function getColumnOffset<TData extends object>(
+  column: Column<typeof features, TData>,
+) {
+  return column.getIsPinned() === "end"
+    ? column.getAfter("end")
+    : column.getStart("start");
+}
+
 function defaultGetRowId<TData extends object>(
   row: TData,
   index: number,
@@ -89,6 +98,7 @@ export function DataTable<TData extends object, TValue = unknown>({
   data,
   locale,
   timeZone,
+  summary,
   pagination,
   variant = "auto",
   bulkActions,
@@ -365,7 +375,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                         style={
                           {
                             "--column-width": `${header.column.getSize()}px`,
-                            "--column-offset": `${header.column.getIsPinned() === "end" ? header.column.getAfter("end") : header.column.getStart("start")}px`,
+                            "--column-offset": `${getColumnOffset(header.column)}px`,
                           } as CSSProperties
                         }
                         className={twMerge(
@@ -412,7 +422,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                           style={
                             {
                               "--column-width": `${cell.column.getSize()}px`,
-                              "--column-offset": `${cell.column.getIsPinned() === "end" ? cell.column.getAfter("end") : cell.column.getStart("start")}px`,
+                              "--column-offset": `${getColumnOffset(cell.column)}px`,
                             } as CSSProperties
                           }
                           className={twMerge(
@@ -453,30 +463,7 @@ export function DataTable<TData extends object, TValue = unknown>({
         )}
       </div>
 
-      {pagination && (
-        <div className="flex items-center justify-center">
-          <ButtonGroup>
-            <Button
-              aria-label={t("dataTable.previousPage")}
-              disabled={!pagination.hasPreviousPage}
-              size="icon"
-              variant="outline"
-              onClick={pagination.onPreviousPage}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              aria-label={t("dataTable.nextPage")}
-              disabled={!pagination.hasNextPage}
-              size="icon"
-              variant="outline"
-              onClick={pagination.onNextPage}
-            >
-              <ChevronRight />
-            </Button>
-          </ButtonGroup>
-        </div>
-      )}
+      <DataTableFooter summary={summary} pagination={pagination} />
     </div>
   );
 }

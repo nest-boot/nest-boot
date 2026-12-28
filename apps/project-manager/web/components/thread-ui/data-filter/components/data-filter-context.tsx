@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 import {
-  getDataFilterBetweenValue,
   getDataFilterCondition,
   hydrateDataFilterValueFilter,
   isEmptyDataFilterValue,
@@ -63,10 +62,8 @@ const getFilterGroups = (
 ): DataFilterGroups => {
   return filters.reduce<DataFilterGroups>(
     (groups, item) => {
-      if (
-        visibleFields.has(item.field) ||
-        !isEmptyDataFilterValue(values[item.field])
-      ) {
+      // Drafts include incomplete ranges until the editor closes.
+      if (visibleFields.has(item.field) || values[item.field] !== undefined) {
         groups.visibleFilters.push(item);
       } else {
         groups.hiddenFilters.push(item);
@@ -79,21 +76,6 @@ const getFilterGroups = (
       hiddenFilters: [],
     },
   );
-};
-
-const isIncompleteBetweenValue = (value: unknown) => {
-  const condition = getDataFilterCondition(value);
-
-  if (condition.operator !== "$between") {
-    return false;
-  }
-
-  const range = getDataFilterBetweenValue(condition.value);
-  const hasValue = range.some(
-    (rangeValue) => !isEmptyDataFilterValue(rangeValue),
-  );
-
-  return hasValue && isEmptyDataFilterValue(value);
 };
 
 const getSelectValues = (value: unknown) => {
@@ -157,7 +139,7 @@ export const DataFilterProvider: FC<DataFilterProviderProps> = ({
     isFieldControlled,
   });
 
-  // Reconcile external values before children render, while retaining partial ranges.
+  // Reconcile external values before children render, while retaining unfinished conditions.
   if (
     previousInputs.filters !== filters ||
     previousInputs.filter !== value.filter ||
@@ -171,7 +153,9 @@ export const DataFilterProvider: FC<DataFilterProviderProps> = ({
         for (const item of filters) {
           const currentValue = currentValues[item.field];
           if (
-            isIncompleteBetweenValue(currentValue) &&
+            // Keep the chosen operator until the editor closes, even before the first date.
+            getDataFilterCondition(currentValue).operator &&
+            isEmptyDataFilterValue(currentValue) &&
             isEmptyDataFilterValue(hydratedValues[item.field])
           ) {
             mergedValues[item.field] = currentValue;
@@ -205,11 +189,12 @@ export const DataFilterProvider: FC<DataFilterProviderProps> = ({
     (nextFilterValues: Record<string, unknown>): DataFilterValue => {
       return {
         filter: serializeDataFilterValueFilter(nextFilterValues),
+        ...(value.columns && { columns: value.columns }),
         ...(value.orderBy ? { orderBy: value.orderBy } : {}),
         query: value.query,
       };
     },
-    [value.orderBy, value.query],
+    [value.columns, value.orderBy, value.query],
   );
 
   const setQuery = useCallback(

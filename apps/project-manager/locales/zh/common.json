@@ -1,8 +1,14 @@
 {
+  "saved_views": {
+    "active": "未归档",
+    "archived": "已归档",
+    "load_failed": "无法加载已保存的视图。",
+    "unavailable": "该视图已不可用。",
+    "unsupported": "部分视图使用了当前不可用的字段或筛选条件。"
+  },
   "action": {
     "archive": "归档",
     "cancel": "取消",
-    "clear_filters": "清除筛选",
     "close": "关闭",
     "confirm": "确认",
     "create": "创建",
@@ -63,6 +69,7 @@
     "previous": "上一页"
   },
   "preferences": {
+    "title": "语言和时区",
     "language": "语言",
     "timezone": "时区"
   },

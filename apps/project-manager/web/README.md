@@ -37,14 +37,18 @@ error and permission messages can render directly inside `Page`.
 The [Thread UI List](components/thread-ui/list/index.tsx) displays short groups of
 rows with optional icons, descriptions and actions. Install it from the registry
 with `@thread-ui/list`. Use `items` for data-driven rows or compose `ListItem`
-children for custom JSX. Both forms share the same layout. Keep the surrounding
-`Card` and control labels in the caller.
+children for custom JSX. Both forms share the same layout.
+
+By default, `List` renders a Card as its list element. Use it directly in a
+section or form. Set `variant="plain"` when the list shares an existing card
+with other fields. Rows own the padding so highlights fill the card and
+dividers align with the icon and trailing action.
 
 For settings, use `ListItemValue` in a link’s actions for the current summary
 and a right chevron for navigation. Use `ListSelect` with up/down chevrons
 for one editable choice on the current page. The row is a single
 combobox with an accessible label and description. On mobile and desktop,
-titles use one line and descriptions use up to two. CSS adds an ellipsis
+titles and descriptions each use one line. CSS adds an ellipsis
 on overflow and keeps the full text available to assistive technology.
 A long value wraps onto the next line when it cannot fit beside the text.
 The parent form owns the draft, permissions and save action.
@@ -64,6 +68,12 @@ The parent form owns the draft, permissions and save action.
   />
 </List>
 ```
+
+The profile and general workspace settings pages share
+[RegionalPreferencesSection](components/form/regional-preferences-section.tsx).
+Keep the name fields and the language and time zone list in separate cards
+inside one form. Its SaveBar saves or discards both cards together. Email
+verification and workspace leave/delete actions stay outside that form.
 
 Use the regular `Select` for a separate form field. Keep `ListItem.actions`
 for independent controls such as a labeled switch. Put destructive actions in
@@ -85,7 +95,7 @@ Follow the [namespace map and Chinese terminology](../README.md#translations).
 Sort labels in [useListSort](hooks/use-list-sort.ts) share `common:field.*`
 with the editor. Define each field alongside its directions. A member’s creation
 time is the date they joined, so the member list supplies its own label for
-`CREATED_AT` to match the filter and column. Thread UI supplies the direction labels. For tables, keep the local column helper split and verify
+`CREATED_AT` to match the filter and column. Thread UI supplies the direction labels. For tables, update `use-table-columns.tsx` alongside `index.tsx` and verify
 row drop events, pinned actions and [task ordering](../e2e/issue-order.spec.ts).
 For layout changes, check [mobile navigation](../e2e/sidebar-layout.spec.ts)
 at the bottom of the viewport and the workspace action passed to `LayoutContent`.
@@ -174,8 +184,15 @@ destination a router link through `ListItem.render`. The whole row is clickable.
 Keep the accessible link name equal to the destination title. Associate the
 description and optional summary with the link via `aria-describedby`.
 
+The Workspace group contains General, Members and API Keys. Show each management
+link only to members with the corresponding read permission. The two lists
+live under `/workspaces/$workspaceSlug/settings/members` and
+`/workspaces/$workspaceSlug/settings/api-keys`. Keep their full-width layout
+and breadcrumb back to Settings. Personal and administrator API keys stay in
+their own navigation.
+
 The index requests only permitted summaries in `WorkspaceSettingsOverview`.
-It skips the query when only General is visible. Label counts stop at the
+It skips the query when only the Workspace group is visible. Label counts stop at the
 first page and show `20+` if there is more. An unavailable summary leaves
 the link usable. Avoid displaying missing data as zero or disabled.
 
@@ -194,7 +211,7 @@ submission and reset. [useSettingsForm](app/_authenticated/workspaces/$workspace
 shares this behavior across estimates, triage intelligence and cycle settings.
 Keep dialog actions in the dialog.
 
-The [local SaveBar view](components/thread-ui/save-bar/index.tsx) owns button
+The [`@thread-ui/save-bar` view](components/thread-ui/save-bar/index.tsx) owns button
 styles and responsive layout. Its form wrapper supplies localized labels and
 guards navigation. [LayoutTopOverlay](components/thread-ui/layout/index.tsx)
 renders the bar through a portal above the scroll viewport. On desktop the pill stays
@@ -204,10 +221,10 @@ when the overlay appears. On phones the bar covers the page header with
 **×** (Discard) and **✓** (Save). Align the buttons with the bottom toolbar
 at 16px plus each side’s safe area. Keep the covered back button out of
 the tab order and give both buttons localized accessible names.
-[Scroll padding](styles.css) keeps focused fields below the bar.
+Scroll padding in `LayoutContent` keeps focused fields below the bar.
 Place the consequences of disabling cycles directly below the scheduling
 switch so they are visible before saving, including in the dialog.
-Check this local layout extension after refreshing the registry.
+Refresh `@thread-ui/layout` with `@thread-ui/save-bar` and verify [save bar behavior](../e2e/save-bar.spec.ts).
 
 See the [settings guide](../../../.agents/skills/nest-boot-frontend/references/settings.md)
 and [browser regressions](../e2e/save-bar.spec.ts).
@@ -218,14 +235,14 @@ and [browser regressions](../e2e/save-bar.spec.ts).
   check cycle read access before loading. Save actions require cycle write
   access. Estimates split the scale and scoring rules into two cards.
   Turning estimates off drops unsaved rule edits and preserves saved rules.
-  Keep the scale-change note visible outside the two-line description.
+  Keep the scale-change note visible outside the single-line description.
   Triage uses one short description per row across all three modes. The
   [cycle form](app/_authenticated/workspaces/$workspaceSlug/cycles/cycle-settings.tsx)
   is shared with the Cycles dialog. While scheduling is off, schedule fields
   are hidden and assignment rules stay visible but disabled. Disabling
   scheduling sends only `cyclesEnabled: false` and preserves saved rules.
-- `issue-labels`, `issue-statuses`, `project-labels` and `project-statuses`
-  each use their own permissions. Open them through Settings in the sidebar.
+- `settings/issue-labels`, `settings/issue-statuses`, `settings/project-labels` and
+  `settings/project-statuses` each use their own permissions. Open them through Settings in the sidebar.
 
 Exercise [settings navigation](../e2e/settings.spec.ts) and the affected save
 flow after changing a destination. See the [Linear settings reference](../LINEAR-SETTINGS.md)
@@ -254,11 +271,11 @@ Choose the outer `Page` variant for the task. Keep it stable across viewport
 sizes, loading states and permission checks. Each `PageLayoutSection` spans
 the grid inside that width. A full section still respects the page limit.
 
-| Page variant              | Content width                             | Project Manager examples                                                                                              |
-| ------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `full`                    | Available space after sidebar and padding | Task list, cycles, triage, workspace members, files, all three API key lists and the administrator user list          |
-| `default` (omit the prop) | Up to 64rem                               | Overviews, projects, task and project details, system account list and personal workspace list                        |
-| `compact`                 | Up to 42rem                               | Workspace settings, profile, security, task and project labels and statuses, focused create, invite and account forms |
+| Page variant              | Content width                             | Project Manager examples                                                                                                  |
+| ------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `full`                    | Available space after sidebar and padding | Task and project lists, cycles, triage, workspace members, files, all three API key lists and the administrator user list |
+| `default` (omit the prop) | Up to 64rem                               | Overviews, task and project details, system account list and personal workspace list                                      |
+| `compact`                 | Up to 42rem                               | Workspace settings, profile, security, task and project labels and statuses, focused create, invite and account forms     |
 
 Keep the task editor and triage form at a readable width within their wide lists.
 Use `FormLayout` for their fields. With the default theme, fractional page sections
@@ -351,10 +368,16 @@ creation opens the new workspace Overview.
 
 API key lists use `DataFilter` and `DataTable`; rows and name links open details.
 `DataTable` defaults to `variant="auto"`. A viewport below 48rem turns rows
-into list items. Use `listSlot: "primary"` for a title, `inline` for status,
-`secondary` for supporting text and `kicker` for a short identifier. The default
-`labeled` slot displays the header beside the value. Keep one column model,
+into list items. Use `listSlot: "title"` for the main link. Row actions sit
+at the end of the title line. Other columns default to `field`, with the
+header beside the value across the full width. Keep one column model,
 one request and one pagination state. Place sort controls in `DataFilter`.
+
+Pass `summary` to `DataTable` for optional footer content. The summary sits
+at the start and `pagination` at the end. Pagination alone stays centered.
+Omit both props to hide the footer. `useWorkspaceDataView` supplies both
+through `tableProps`, including localized totals and independent count retries.
+
 In a narrow panel on a wide screen, tables scroll horizontally inside DataTable's `ScrollArea`. Its scrollbar
 stays above pinned columns, while pagination and bulk actions stay outside the
 scrolling content. Do not add another overflow wrapper around the table.
@@ -375,9 +398,51 @@ empty labels in the accessor. Use `align` for column alignment.
 Use `DataFilterField` for toolbar filter configurations. `DataFilterItem` is a
 standalone controlled condition; `DataFilterItemProps` describes its component
 props, including `value` and `onChange`.
+Pass built-in views through `views.presets` and saved views through `views.items`.
+Both use the same `selectedId` and `onSelect`. Keep IDs unique across the two
+lists. Presets appear first and are always read-only. Set `readOnly` on saved
+views when the current member cannot edit them.
+
+Configure the display menu with independent `sort` and `columns` props on
+`DataFilter`. A single enabled panel opens directly. When both are enabled
+the same button opens tabs. Provide `columns.onReorder` to support pointer
+dragging and the up and down arrow keys on a column handle. The page supplies
+`value.columns` in display order to track edits alongside `orderBy`.
+Each entry in `columns.items` has an ID, label and change handler.
+Use `visible` for a checkbox or `options` and `value` for a selectable column
+such as a label group.
+
+[useDataView](hooks/use-data-view.ts) accepts a page `request`, an optional
+`requestCount`, and the column definitions. Pass `filterProps` to DataFilter
+and `tableProps` to DataTable. Card layouts can read `data` and `visibleColumns`
+directly. The request receives an abort signal, search conditions, order and
+cursor. Change `scopeKey` when the dataset changes, or `requestKey` when only
+the fields requested for each row change.
+
+Both hooks accept an optional `requestCount`. Pagination and sorting reuse the
+separate count. Without this callback, return `count` alongside `pageInfo` in
+each page response or omit it for a list without a total. A count has the
+shape `{ count: number, precision: "EXACT" | "AT_LEAST" }`.
+Call `refresh()` after editing or `refresh({ firstPage: true })` after archiving.
+
+Task and project lists use `useWorkspaceDataView` to synchronize URL parameters,
+saved views and workspace-scoped Apollo requests. Pass the TanStack file route
+as `route: Route` and declare the Zod schema once in its `validateSearch` option.
+The hook reads the current search and replaces the URL on list changes.
+The URL uses `viewId` for the selected preset (`active`, `archive`, `trash`) or
+custom view UUID. Both lists derive archive and trash behavior from
+`filter.archived_at` and `filter.trashed_at`. Clearing the other filters
+preserves these predicates.
+
+Views store only visible optional columns. The title stays
+first and row actions stay last. A selected label group uses `label:<uuid>`.
+The client ignores unknown IDs and only renders columns the member can read.
+An absent layout uses the list defaults. An empty array hides all optional
+columns. Changing the layout leaves the current page and filters intact.
+
 Creation and details use separate pages at `/user/api-keys/create`,
-`/user/api-keys/$apiKeyId`, `/workspaces/$workspaceSlug/api-keys/create`, and
-`/workspaces/$workspaceSlug/api-keys/$apiKeyId`. Creation and details both use
+`/user/api-keys/$apiKeyId`, `/workspaces/$workspaceSlug/settings/api-keys/create`, and
+`/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId`. Creation and details both use
 compact pages. Details include `PagePagination` and its previous/next
 actions, following the registry's narrow-container visibility rule.
 The create page reveals the full
@@ -415,9 +480,12 @@ definitions and inferred types in `schemas`.
 Resource key constants and factories live in `lib/resource-keys.ts`; callers add
 their user scope. Validated search parameters are passed directly as GraphQL
 variables; date-only filter boundaries are normalized by the backend.
-Preserve the local DataFilter date-value adapter when refreshing the registry:
-it emits `YYYY-MM-DD` for both individual dates and ranges so the backend can
-apply request-time timezone offsets and whole-day boundaries.
+Use `date-picker` for calendar days. It sends `YYYY-MM-DD` for both individual
+dates and ranges so the backend can apply the request timezone and whole-day
+boundaries. Use `datetime-picker` when the API expects exact instants. Its
+time controls use the browser timezone and emit UTC ISO timestamps to the
+second. The two editors support the same comparison operators and `$between`.
+Refresh `@thread-ui/time-picker` and the `thread-ui` translations with DataFilter.
 
 API keys, administrator users, members, and workspaces share
 `useResourceNavigation({ key, searchSchema, search?, query? })` for list state and
@@ -455,7 +523,7 @@ The hook returns `search`, `setSearch`, `clearSearch`, `backSearch`,
   key segments.
 - Pass the same `searchSchema` for every caller sharing a key. It must accept
   `{}` and normalize JSON-compatible search values idempotently, including any
-  client-side default sort. Resource-specific fields such as `savedViewId` stay
+  client-side default sort. Resource-specific fields such as `viewId` stay
   in this schema. Invalid stored data is discarded; unavailable storage falls
   back to shared memory for the current tab.
 - Supplied `search` is validated and synchronized on mount, value changes, and
@@ -515,7 +583,7 @@ Workspace settings has no previous/next actions or neighbor requests. Profile
 and security remain independent compact forms without record navigation.
 
 Create users at `/admin/users/create` and invite members at
-`/workspaces/$workspaceSlug/members/invite`. Both routes check the relevant creation
+`/workspaces/$workspaceSlug/settings/members/invite`. Both routes check the relevant creation
 ability, validate with TanStack Form, and keep submit actions in `CardFooter`.
 User creation returns to the refreshed user list. WorkspaceInvitations show the link in a
 success Card on the same page; automatic clipboard failures leave the link

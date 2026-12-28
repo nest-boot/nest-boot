@@ -83,3 +83,68 @@ test("sets regional preferences in the user and workspace forms", async ({
       currentWorkspace: { language: "en", timezone: "Asia/Singapore" },
     });
 });
+
+for (const scope of ["profile", "workspace"] as const) {
+  test(`${scope} saves and discards both cards together`, async ({ page }) => {
+    const original = "Original name";
+    await registerUser(page, {
+      name: original,
+      email: `regional-${crypto.randomUUID()}@example.com`,
+    });
+    const workspace =
+      scope === "workspace"
+        ? await createWorkspaceByApi(page, original)
+        : undefined;
+    const formId = workspace ? "workspace-settings-form" : "user-profile-form";
+    const operation = workspace
+      ? "workspaceUpdateFromSettingsRoute"
+      : "currentUserUpdateFromUserRoute";
+    const writes: Array<unknown> = [];
+    page.on("request", (request) => {
+      if (
+        request.url().endsWith("/api/graphql") &&
+        request.method() === "POST"
+      ) {
+        const data = request.postDataJSON();
+        if (data.operationName === operation) writes.push(data.variables.input);
+      }
+    });
+    await page.goto(
+      workspace
+        ? `/workspaces/${workspace.slug}/settings/general`
+        : "/user/profile",
+    );
+    const form = page.locator("#" + formId);
+    const cards = form.locator('[data-slot="card"]');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.locator('[data-slot="card"]')).toHaveCount(0);
+    await expect(
+      form.getByRole("heading", { name: "Language and time zone" }),
+    ).toBeVisible();
+    const name = cards.first().getByLabel("Name", { exact: true });
+    const language = cards
+      .last()
+      .getByRole("combobox", { name: "Language", exact: true });
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    for (const action of ["Discard", "Save"]) {
+      await name.fill("New name");
+      await language.click();
+      await page.getByRole("option", { name: "日本語", exact: true }).click();
+      await expect(bar).toHaveCount(1);
+      await expect(
+        bar.getByRole("button", { name: "Save", exact: true }),
+      ).toHaveAttribute("form", formId);
+      await bar.getByRole("button", { name: action, exact: true }).click();
+      await expect(bar).toHaveCount(0);
+      if (action === "Discard") {
+        await expect(name).toHaveValue(original);
+        await expect(language).toContainText("English");
+        expect(writes).toEqual([]);
+      }
+    }
+    expect(writes).toEqual([{ name: "New name", language: "ja" }]);
+    await page.reload();
+    await expect(name).toHaveValue("New name");
+    await expect(language).toContainText("日本語");
+  });
+}

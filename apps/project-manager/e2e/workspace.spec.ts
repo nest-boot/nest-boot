@@ -68,7 +68,7 @@ test.describe("workspace management", () => {
       currentWorkspaceMember: { id: string };
     }>(page.request, "query { currentWorkspaceMember { id } }", {}, headers);
     await page.goto(
-      `/workspaces/${workspace.slug}/members/${currentWorkspaceMember.id}`,
+      `/workspaces/${workspace.slug}/settings/members/${currentWorkspaceMember.id}`,
     );
     await expect(
       page.getByRole("heading", { name: "Workspace owner", exact: true }),
@@ -149,7 +149,9 @@ test.describe("workspace management", () => {
         workspaceSlug,
         memberEmail,
       );
-      await page.goto(`/workspaces/${workspaceSlug}/members/${memberId}`);
+      await page.goto(
+        `/workspaces/${workspaceSlug}/settings/members/${memberId}`,
+      );
       await page.getByRole("checkbox", { name: "Owner", exact: true }).click();
       await page.getByRole("checkbox", { name: "Member", exact: true }).click();
       const saveRoles = page

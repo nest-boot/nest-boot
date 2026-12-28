@@ -6,10 +6,13 @@ import { createWorkspaceByApi } from "./utils/workspace.js";
 for (const [path, operation] of [
   ["/admin/system-accounts", "managedSystemAccounts"],
   ["/user/workspaces", "getWorkspacesFromUserWorkspacesRoute"],
-  ["/workspaces/:slug/members", "getWorkspaceMembersFromWorkspaceMembersRoute"],
+  [
+    "/workspaces/:slug/settings/members",
+    "getWorkspaceMembersFromWorkspaceMembersRoute",
+  ],
   ["/admin/api-keys", "systemApiKeys"],
   ["/user/api-keys", "getUserApiKeys"],
-  ["/workspaces/:slug/api-keys", "getWorkspaceApiKeys"],
+  ["/workspaces/:slug/settings/api-keys", "getWorkspaceApiKeys"],
 ] as const) {
   test(`applies the selected sort to ${path} and restores it on reload`, async ({
     page,

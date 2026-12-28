@@ -15,14 +15,11 @@
   "leader": "Project leader",
   "leader_help": "The leader is always a member. Changing the leader keeps the previous one as a member.",
   "list": {
-    "active": "Active projects",
-    "archived": "Archived projects",
     "empty_archived": "No archived projects.",
     "result_count_at_least": "At least {{formatted}} projects",
     "result_count_one": "{{formatted}} project",
     "result_count_other": "{{formatted}} projects",
-    "search": "Search projects",
-    "view": "Project view"
+    "search": "Search projects"
   },
   "load_before_edit": "Load all project members above to edit membership.",
   "load_failed": "Could not load projects.",

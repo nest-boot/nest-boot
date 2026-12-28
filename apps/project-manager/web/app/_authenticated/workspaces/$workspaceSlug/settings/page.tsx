@@ -5,9 +5,11 @@ import {
   CircleDashed,
   CircleGauge,
   Flag,
+  KeyRound,
   Settings,
   Sparkles,
   Tags,
+  Users,
   Workflow,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -22,7 +24,6 @@ import {
   PageLayout,
   PageLayoutSection,
 } from "@/components/thread-ui/page-layout/index.js";
-import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { IssueSuggestionMode } from "@/gql/graphql.js";
@@ -148,6 +149,22 @@ function SettingsIndex() {
           visible: true,
           value: undefined,
         },
+        {
+          title: t("workspace-member:title"),
+          description: t("workspace-member:description"),
+          icon: Users,
+          to: "/workspaces/$workspaceSlug/settings/members",
+          visible: ability.can("read", "WorkspaceMember"),
+          value: undefined,
+        },
+        {
+          title: t("api-key:title"),
+          description: t("api-key:description"),
+          icon: KeyRound,
+          to: "/workspaces/$workspaceSlug/settings/api-keys",
+          visible: ability.can("read", "WorkspaceApiKey"),
+          value: undefined,
+        },
       ],
     },
     {
@@ -157,7 +174,7 @@ function SettingsIndex() {
           title: t("issue:label_settings.title"),
           description: t("issue:label_settings.hint"),
           icon: Tags,
-          to: "/workspaces/$workspaceSlug/issue-labels",
+          to: "/workspaces/$workspaceSlug/settings/issue-labels",
           visible: access.issueLabels,
           value: labels(summary?.issueLabels),
         },
@@ -165,7 +182,7 @@ function SettingsIndex() {
           title: t("issue:status_settings.title"),
           description: t("issue:status_settings.hint"),
           icon: Workflow,
-          to: "/workspaces/$workspaceSlug/issue-statuses",
+          to: "/workspaces/$workspaceSlug/settings/issue-statuses",
           visible: access.issueStatuses,
           value: statuses(summary?.currentWorkspace?.issueStatuses),
         },
@@ -186,7 +203,7 @@ function SettingsIndex() {
           title: t("project:label_settings.title"),
           description: t("project:label_settings.hint"),
           icon: Tags,
-          to: "/workspaces/$workspaceSlug/project-labels",
+          to: "/workspaces/$workspaceSlug/settings/project-labels",
           visible: access.projectLabels,
           value: labels(summary?.projectLabels),
         },
@@ -194,7 +211,7 @@ function SettingsIndex() {
           title: t("project:status_settings.title"),
           description: t("project:status_settings.hint"),
           icon: Flag,
-          to: "/workspaces/$workspaceSlug/project-statuses",
+          to: "/workspaces/$workspaceSlug/settings/project-statuses",
           visible: access.projectStatuses,
           value: statuses(summary?.currentWorkspace?.projectStatuses),
         },
@@ -241,38 +258,28 @@ function SettingsIndex() {
           if (!links.length) return null;
           return (
             <PageLayoutSection key={label} title={label}>
-              <Card>
-                <CardContent>
-                  <List aria-label={label}>
-                    {links.map(
-                      ({ title, description, value, icon: Icon, to }) => (
-                        <ListItem
-                          key={to}
-                          render={
-                            <Link
-                              to={to}
-                              params={{ workspaceSlug: workspace.slug }}
-                              aria-label={title}
-                              aria-describedby={
-                                value ? to + " " + to + "-value" : to
-                              }
-                            />
-                          }
-                          icon={<Icon aria-hidden="true" />}
-                          description={<span id={to}>{description}</span>}
-                          actions={
-                            <ListItemValue id={to + "-value"}>
-                              {value}
-                            </ListItemValue>
-                          }
-                        >
-                          {title}
-                        </ListItem>
-                      ),
-                    )}
-                  </List>
-                </CardContent>
-              </Card>
+              <List aria-label={label}>
+                {links.map(({ title, description, value, icon: Icon, to }) => (
+                  <ListItem
+                    key={to}
+                    render={
+                      <Link
+                        to={to}
+                        params={{ workspaceSlug: workspace.slug }}
+                        aria-label={title}
+                        aria-describedby={value ? to + " " + to + "-value" : to}
+                      />
+                    }
+                    icon={<Icon aria-hidden="true" />}
+                    description={<span id={to}>{description}</span>}
+                    actions={
+                      <ListItemValue id={to + "-value"}>{value}</ListItemValue>
+                    }
+                  >
+                    {title}
+                  </ListItem>
+                ))}
+              </List>
             </PageLayoutSection>
           );
         })}

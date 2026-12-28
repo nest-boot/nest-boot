@@ -203,14 +203,17 @@ test("authorizes workspace API-key controls and deletion without an owner role",
       { input: { name: "Read-only workspace key", permissions: [] } },
       headers,
     );
-    await page.goto(`/workspaces/${workspace.slug}/api-keys`);
+    await page.goto(`/workspaces/${workspace.slug}/settings/api-keys`);
     await expect(page).not.toHaveURL(/\/api-keys(?:\?.*)?$/);
+    await page.goto(`/workspaces/${workspace.slug}/settings`);
+    const main = page.getByRole("main");
     await expect(
-      page
-        .locator('[data-slot="sidebar"]')
-        .getByRole("link", { name: "API Keys", exact: true }),
+      main.getByRole("link", { name: "General", exact: true }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "API Keys", exact: true }),
     ).toHaveCount(0);
-    await page.goto(`/workspaces/${workspace.slug}/settings/general`);
+    await main.getByRole("link", { name: "General", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Delete Workspace", exact: true }),
     ).toHaveCount(0);
@@ -234,7 +237,8 @@ test("authorizes workspace API-key controls and deletion without an owner role",
       },
       headers,
     );
-    await page.goto(`/workspaces/${workspace.slug}/api-keys`);
+    await page.goto(`/workspaces/${workspace.slug}/settings`);
+    await main.getByRole("link", { name: "API Keys", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "API Keys", exact: true }),
     ).toBeVisible();
@@ -255,9 +259,9 @@ test("authorizes workspace API-key controls and deletion without an owner role",
     await expect(
       page.getByRole("button", { name: "Save", exact: true }),
     ).toHaveCount(0);
-    await page.goto(`/workspaces/${workspace.slug}/api-keys/create`);
+    await page.goto(`/workspaces/${workspace.slug}/settings/api-keys/create`);
     await expect(page).toHaveURL(
-      new RegExp(`/workspaces/${workspace.slug}/api-keys(?:\\?.*)?$`),
+      new RegExp(`/workspaces/${workspace.slug}/settings/api-keys(?:\\?.*)?$`),
     );
     await page.goto(`/workspaces/${workspace.slug}/settings/general`);
     await expect(

@@ -362,7 +362,7 @@ test("editing a distant issue reveals the editor and protects the draft", async 
     { "x-workspace": base.split("/")[2] },
   );
   await page.goto(base + "/issues");
-  await issueAction(page, 1, "Edit #1");
+  await issueAction(page, 1, "Edit");
   const title = page.getByLabel("Title", { exact: true });
   await expect(title).toBeInViewport();
   await title.fill("Unsaved draft");
@@ -381,7 +381,7 @@ test("user and member details are links on desktop and mobile", async ({
   page,
 }) => {
   const base = await workspacePath(page);
-  for (const path of ["/admin/users", base + "/members"]) {
+  for (const path of ["/admin/users", base + "/settings/members"]) {
     for (const width of [1350, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(path);

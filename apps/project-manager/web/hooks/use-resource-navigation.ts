@@ -10,18 +10,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useStableSearchValue } from "./use-stable-search-value.js";
 import type z from "zod";
-
-// Conditional render-time state keeps committed comparisons isolated from an
-// interrupted render, without mutating refs or adding an extra effect cycle.
-function useStableSearchValue<Value>(value: Value): Value {
-  const [stable, setStable] = useState(() => value);
-  if (!isEqual(stable, value)) {
-    setStable(() => value);
-    return value;
-  }
-  return stable;
-}
 
 export type ResourceKey = ReadonlyArray<string | number>;
 

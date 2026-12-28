@@ -144,7 +144,7 @@ function Accounts() {
                   data={rows}
                   columns={columns.columns([
                     columns.column("name", {
-                      listSlot: "primary",
+                      listSlot: "title",
                       header: t("common:field.name"),
                       render: (props, { row }) => (
                         <span {...props}>
@@ -166,7 +166,6 @@ function Accounts() {
                       ),
                     }),
                     columns.column("enabled", {
-                      listSlot: "inline",
                       header: t("common:field.status"),
                       render: (props, { row }) => (
                         <Badge

@@ -5,7 +5,7 @@ import type { DataFilterBetweenValue } from "../types/index.js";
 
 export const getDataFilterDate = (value: unknown): Date | undefined => {
   if (value instanceof Date) {
-    return value;
+    return Number.isNaN(value.getTime()) ? undefined : value;
   }
 
   if (typeof value !== "string") {
@@ -17,13 +17,18 @@ export const getDataFilterDate = (value: unknown): Date | undefined => {
   return date.isValid() ? date.toDate() : undefined;
 };
 
-export const formatDataFilterDateValue = (value: unknown): unknown => {
+export const formatDataFilterDateValue = (
+  value: unknown,
+  withTime = false,
+): unknown => {
   const date =
     value instanceof Date || typeof value === "string"
       ? dayjs(value)
       : undefined;
 
-  return date?.isValid() ? date.format("YYYY-MM-DD") : value;
+  return date?.isValid()
+    ? date.format(withTime ? "YYYY-MM-DD HH:mm:ss" : "YYYY-MM-DD")
+    : value;
 };
 
 export const getDataFilterDateRange = (

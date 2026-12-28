@@ -83,8 +83,7 @@ for (const kind of ["profile", "workspace"] as const) {
       expect(await submitInput(page, operation, () => button.click())).toEqual(
         workspace ? { slug: draft } : { name: draft },
       );
-      if (workspace) await expect(button).toHaveCount(0);
-      else await expect(button).toBeDisabled();
+      await expect(button).toHaveCount(0);
       await page.reload();
       await expect(draftField).toHaveValue(draft);
     } finally {
@@ -197,7 +196,7 @@ test("member name edits preserve a concurrent contact email change", async ({
     currentWorkspaceMember: { id: string };
   }>(page.request, "query { currentWorkspaceMember { id } }", {}, headers);
   const id = currentWorkspaceMember.id;
-  await page.goto(`/workspaces/${workspace.slug}/members/${id}`);
+  await page.goto(`/workspaces/${workspace.slug}/settings/members/${id}`);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
     "Original member",
   );

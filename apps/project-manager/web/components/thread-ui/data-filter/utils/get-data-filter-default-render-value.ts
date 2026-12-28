@@ -25,17 +25,14 @@ export const getDataFilterDefaultRenderValue = ({
   uncheckedLabel: string;
   value: unknown;
 }): unknown => {
-  if (item.type === "date-picker" && operator === "$between") {
-    const range = getDataFilterBetweenValue(value);
-
-    return range
-      .map(formatDataFilterDateValue)
+  if (item.type === "date-picker" || item.type === "datetime-picker") {
+    const format = (input: unknown) =>
+      formatDataFilterDateValue(input, item.type === "datetime-picker");
+    if (operator !== "$between") return format(value);
+    return getDataFilterBetweenValue(value)
+      .map(format)
       .filter((rangeValue) => !isEmpty(rangeValue))
       .join(" - ");
-  }
-
-  if (item.type === "date-picker") {
-    return formatDataFilterDateValue(value);
   }
 
   if (item.type === "checkbox") {

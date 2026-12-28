@@ -211,7 +211,7 @@ test("account and API key lists use a responsive list in one page layout on mobi
     "/admin/system-accounts",
     "/admin/api-keys",
     "/user/api-keys",
-    `/workspaces/${workspace.slug}/api-keys`,
+    `/workspaces/${workspace.slug}/settings/api-keys`,
   ]) {
     await test.step(path, async () => {
       await page.goto(path);
@@ -245,20 +245,20 @@ test("wide lists fill the workspace while settings and ordinary pages stay cente
   const content = page.getByRole("main").locator('[data-slot="page"]');
   for (const [path, width] of [
     [`${base}/issues`, "full"],
+    [`${base}/projects`, "full"],
     [`${base}/cycles`, "full"],
     [`${base}/triage`, "full"],
-    [`${base}/members`, "full"],
+    [`${base}/settings/members`, "full"],
     [`${base}/files`, "full"],
-    [`${base}/api-keys`, "full"],
+    [`${base}/settings/api-keys`, "full"],
     ["/admin/users", "full"],
     ["/admin/api-keys", "full"],
     ["/user/api-keys", "full"],
-    [`${base}/projects`, 1024],
     [`${base}/settings`, 672],
-    [`${base}/issue-statuses`, 672],
-    [`${base}/project-statuses`, 672],
-    [`${base}/issue-labels`, 672],
-    [`${base}/project-labels`, 672],
+    [`${base}/settings/issue-statuses`, 672],
+    [`${base}/settings/project-statuses`, 672],
+    [`${base}/settings/issue-labels`, 672],
+    [`${base}/settings/project-labels`, 672],
   ] as const) {
     await test.step(path, async () => {
       await page.goto(path);

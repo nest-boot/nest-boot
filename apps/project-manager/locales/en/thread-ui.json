@@ -4,6 +4,36 @@
     "confirm": "Confirm"
   },
   "dataFilter": {
+    "views": {
+      "choose": "Choose view",
+      "current": "View: {{name}}",
+      "reset": "Reset view",
+      "save": "Save",
+      "cancel": "Cancel",
+      "name": "View name",
+      "create": "Save as new view",
+      "update": "Update view",
+      "duplicate": "Duplicate view",
+      "rename": "Rename view",
+      "delete": "Delete view",
+      "share": "Share view",
+      "unshare": "Stop sharing",
+      "shared": "Shared",
+      "confirmDelete": "Delete “{{name}}”? This cannot be undone.",
+      "confirmShare": "Share “{{name}}” and its saved filters with other members?",
+      "confirmUnshare": "Other members will lose access to “{{name}}”.",
+      "confirmUpdate": "Replace the saved search, filters, sort order and columns for “{{name}}”?",
+      "failed": "Could not save changes. Try again.",
+      "actions": "Actions for {{name}}",
+      "search": "Search and filter",
+      "clear": "Clear filters",
+      "more": "View actions",
+      "moreValues": "+ {{amount}} more",
+      "display": "Display options",
+      "reorderColumn": "Move {{name}}",
+      "reorderHint": "Drag or press the up and down arrow keys to move this column.",
+      "columns": "Columns"
+    },
     "loading": "Loading",
     "loadFailed": "Failed to load options",
     "noOptions": "No options found",
@@ -31,7 +61,10 @@
     "sort": "Sort",
     "sortField": "Sort field",
     "ascending": "Ascending",
-    "descending": "Descending"
+    "descending": "Descending",
+    "time": "Time",
+    "startTime": "Start time",
+    "endTime": "End time"
   },
   "dataTable": {
     "allSelected": "All selected",
@@ -223,5 +256,19 @@
     "removeItem": "Remove {{item}}",
     "removeSelection": "Remove selection",
     "clearSelection": "Clear selection"
+  },
+  "timePicker": {
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "seconds": "Seconds",
+    "period": "Period",
+    "hourShort": "Hr",
+    "minuteShort": "Min",
+    "secondShort": "Sec",
+    "periodShort": "AM/PM",
+    "am": "AM",
+    "pm": "PM",
+    "now": "Now",
+    "confirm": "OK"
   }
 }

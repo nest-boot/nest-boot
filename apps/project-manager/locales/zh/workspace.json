@@ -60,12 +60,10 @@
     "off": "已关闭",
     "labels_zero": "暂无标签",
     "labels_other": "{{count}} 个标签",
-    "statuses_other": "{{count}} 个状态",
-    "regional": "语言和时区"
+    "statuses_other": "{{count}} 个状态"
   },
   "overview": {
     "description": "{{name}}的概览。",
-    "manage_members": "管理成员",
     "projects": "当前进行中的项目",
     "issues": "尚未完成的任务，包括待规划和分诊中的任务",
     "view_projects": "查看项目",
