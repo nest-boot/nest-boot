@@ -88,14 +88,7 @@ export function CycleSettingsForm({
   const [save] = useMutation(updateSettings, {
     context: workspaceRequest(workspace.slug),
   });
-  const {
-    form,
-    values: draft,
-    pending,
-    dirty,
-    failed,
-    onSubmit,
-  } = useSettingsForm({
+  const form = useSettingsForm({
     defaultValues: {
       ...initialDraft(settings),
       cyclesEnabled: initial || settings.cyclesEnabled,
@@ -123,12 +116,20 @@ export function CycleSettingsForm({
         input.moveUnscheduledToBacklog = destination === "backlog";
       return input;
     },
+    saveAction: ({ cyclesEnabled }) => {
+      const disabling = settings.cyclesEnabled && !cyclesEnabled;
+      return {
+        destructive: disabling,
+        saveLabel: disabling ? t("settings.disable") : undefined,
+      };
+    },
     save: (input) => save({ variables: { input } }),
     refresh: onSaved,
     saved: t("settings.saved"),
     failed: t("settings.save_failed"),
     onSaved: close,
   });
+  const { values: draft, pending, dirty, failed } = form;
   const {
     cyclesEnabled: enabled,
     cycleLockToActive: locked,
@@ -138,7 +139,7 @@ export function CycleSettingsForm({
     enabled &&
     locked &&
     !(settings.cyclesEnabled && settings.cycleLockToActive);
-  const disabling = settings.cyclesEnabled && !enabled;
+  const disabling = form.saveAction?.destructive;
   const disabled = !writable || pending;
   const weekday = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     weekday: "long",
@@ -151,7 +152,7 @@ export function CycleSettingsForm({
 
   const dependentDisabled = disabled || !enabled;
   const schedule = (
-    <form id="cycle-settings-form" className="grid gap-2" onSubmit={onSubmit}>
+    <form id={form.formId} className="grid gap-2" onSubmit={form.onSubmit}>
       {!initial && (
         <SettingsToggle
           label={t("settings.scheduling")}
@@ -295,16 +296,14 @@ export function CycleSettingsForm({
   const saveButton = writable && (
     <Button
       type="submit"
-      form="cycle-settings-form"
+      form={form.formId}
       disabled={!dirty}
       variant={disabling ? "destructive" : "default"}
       loading={pending}
     >
       {initial
         ? t("settings.enable")
-        : disabling
-          ? t("settings.disable")
-          : t("common:action.save")}
+        : (form.saveAction?.saveLabel ?? t("common:action.save"))}
     </Button>
   );
   if (!close)
@@ -320,14 +319,7 @@ export function CycleSettingsForm({
             <CardContent>{rules}</CardContent>
           </Card>
         </PageLayoutSection>
-        <SaveBar
-          form="cycle-settings-form"
-          dirty={dirty}
-          pending={pending}
-          destructive={disabling}
-          saveLabel={disabling ? t("settings.disable") : undefined}
-          onDiscard={() => form.reset()}
-        />
+        <SaveBar form={form} />
       </>
     );
   return (

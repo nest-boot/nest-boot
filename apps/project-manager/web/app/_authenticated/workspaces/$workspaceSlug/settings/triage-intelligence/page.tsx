@@ -107,7 +107,7 @@ function TriageIntelligenceForm({
   });
   const writable = useAbility().can("write", "Cycle");
   const labels = useSuggestionTypeLabels();
-  const { form, values, pending, failed, dirty, onSubmit } = useSettingsForm({
+  const form = useSettingsForm({
     defaultValues: settings,
     writable,
     changes: (values) => getFormChanges(settings, values),
@@ -116,6 +116,7 @@ function TriageIntelligenceForm({
     saved: t("triage_intelligence.saved"),
     failed: t("triage_intelligence.failed"),
   });
+  const { values, pending, failed, dirty } = form;
   const descriptions = {
     ASSIGNEE: t("triage_intelligence.details.assignee"),
     PROJECT: t("triage_intelligence.details.project"),
@@ -141,11 +142,7 @@ function TriageIntelligenceForm({
   return (
     <>
       <PageLayoutSection>
-        <form
-          id="triage-intelligence-settings"
-          className="grid gap-4"
-          onSubmit={onSubmit}
-        >
+        <form id={form.formId} className="grid gap-4" onSubmit={form.onSubmit}>
           <List aria-label={t("triage_intelligence.title")}>
             {triageFields.map(([type, key, Icon]) => (
               <ListSelect<IssueSuggestionMode>
@@ -167,12 +164,7 @@ function TriageIntelligenceForm({
           )}
         </form>
       </PageLayoutSection>
-      <SaveBar
-        form="triage-intelligence-settings"
-        dirty={dirty}
-        pending={pending}
-        onDiscard={() => form.reset()}
-      />
+      <SaveBar form={form} />
     </>
   );
 }

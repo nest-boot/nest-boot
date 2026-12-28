@@ -66,8 +66,14 @@ for (const kind of ["profile", "workspace"] as const) {
       await route.fulfill({ response });
     });
     try {
-      await page.getByLabel("Name", { exact: true }).fill("Saved name");
+      const name = page.getByLabel("Name", { exact: true });
+      const original = await name.inputValue();
       const button = page.locator(`button[form='${formId}']`);
+      await name.fill("Temporary edit");
+      await expect(button).toBeVisible();
+      await name.fill(`  ${original}  `);
+      await expect(button).toHaveCount(0);
+      await name.fill("Saved name");
       await button.click();
       await intercepted;
       await draftField.fill(draft);

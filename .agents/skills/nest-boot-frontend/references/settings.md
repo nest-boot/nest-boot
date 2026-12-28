@@ -26,11 +26,13 @@ paths start in `app/_authenticated/workspaces/$workspaceSlug/`.
 
 Use TanStack Form for settings. Start with `settings/use-settings-form.ts`
 for workspace settings and `settings/general/page.tsx` for revisioned records.
-The local `components/form/save-bar.tsx` receives the form ID, effective dirty
-state, pending state and discard callback. Keep the mutation in the owner.
-The wrapper guards navigation and supplies labels to the local
-`components/thread-ui/save-bar/index.tsx` view. Keep responsive styling in
-that view so the form does not override shared Button styles.
+Pair `<form id={form.formId} onSubmit={form.onSubmit}>` with `<SaveBar form={form} />` from
+`components/form/save-bar.tsx`. The wrapper uses Thread UI’s `useSaveBar` to
+share change detection and pending state with the navigation guard. Configure
+`hooks/use-page-form.ts` with `changes` for normalized writes, `writable` for
+permissions and `saveAction` for special labels or destructive actions.
+TanStack Form handles reset. Keep the mutation in the owner and responsive
+styling in Thread UI.
 
 1. Compare normalized values with the saved baseline using the same function
    that prepares the update. A field touched and restored leaves no change.

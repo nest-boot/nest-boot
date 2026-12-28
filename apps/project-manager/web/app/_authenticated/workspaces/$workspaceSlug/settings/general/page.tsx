@@ -7,13 +7,13 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { useForm, useSelector } from "@tanstack/react-form";
+import { useForm } from "@tanstack/react-form";
+import { usePageForm } from "@/hooks/use-page-form.js";
 import { PageLayoutSection } from "@/components/thread-ui/page-layout/index.js";
 import {
   defaultFormOptions,
   handleFieldBlur,
   resetFormAfterSave,
-  submitForm,
 } from "@/lib/form";
 
 import { useFormChanges, useSyncFormChanges } from "@/hooks/use-form-changes";
@@ -133,8 +133,9 @@ function SettingsComponent() {
       }),
     },
   );
-  const form = useForm({
+  const api = useForm({
     ...defaultFormOptions,
+    formId: "workspace-settings-form",
     defaultValues: workspaceChanges.defaultValues,
     validators: {
       onDynamic: z.object({
@@ -174,7 +175,7 @@ function SettingsComponent() {
             : router.invalidate(),
         );
         workspaceChanges.accept(values);
-        resetFormAfterSave(form, value, values);
+        resetFormAfterSave(api, value, values);
         toast.add({ type: "success", title: t("workspace:settings.saved") });
       } catch {
         formApi.setErrorMap({
@@ -183,13 +184,12 @@ function SettingsComponent() {
       }
     },
   });
-  const values = useSelector(form.store, (state) => state.values);
-  const pending = useSelector(form.store, (state) => state.isSubmitting);
-  const failed = useSelector(form.store, (state) => !!state.errorMap.onSubmit);
-  const dirty =
-    canUpdateWorkspace &&
-    Object.keys(workspaceChanges.getChanges(values)).length > 0;
-  useSyncFormChanges(form, workspaceChanges);
+  useSyncFormChanges(api, workspaceChanges);
+  const form = usePageForm(api, {
+    changes: workspaceChanges.getChanges,
+    writable: canUpdateWorkspace,
+  });
+  const { values, pending, failed } = form;
 
   const handleDelete = async () => {
     try {
@@ -263,12 +263,10 @@ function SettingsComponent() {
       description={t("workspace:settings.description")}
     >
       <form
-        id="workspace-settings-form"
+        id={form.formId}
         className="contents"
         noValidate
-        onSubmit={(event) => {
-          void submitForm(event, form);
-        }}
+        onSubmit={form.onSubmit}
       >
         <PageLayoutSection>
           <Card>
@@ -334,12 +332,7 @@ function SettingsComponent() {
           }}
         />
       </form>
-      <SaveBar
-        form="workspace-settings-form"
-        dirty={dirty}
-        pending={pending}
-        onDiscard={() => form.reset(workspaceChanges.defaultValues)}
-      />
+      <SaveBar form={form} />
       <PageLayoutSection title={t("workspace:settings.danger_zone.title")}>
         <Card>
           <CardHeader>

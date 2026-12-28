@@ -99,7 +99,7 @@ function EstimationForm({
     issueEstimationExtended,
     defaultIssueEstimate,
   };
-  const { form, values, pending, failed, dirty, onSubmit } = useSettingsForm({
+  const form = useSettingsForm({
     defaultValues: defaults,
     writable,
     changes: (values) => getFormChanges(defaults, values),
@@ -108,6 +108,7 @@ function EstimationForm({
     saved: t("estimate.saved"),
     failed: t("estimate.save_failed"),
   });
+  const { values, pending, failed, dirty } = form;
   const type = values.issueEstimationType;
   const enabled = type !== IssueEstimationType.NOT_USED;
   const scales = useEstimateScales();
@@ -123,7 +124,7 @@ function EstimationForm({
   return (
     <>
       <PageLayoutSection>
-        <form id="estimation-form" onSubmit={onSubmit}>
+        <form id={form.formId} onSubmit={form.onSubmit}>
           <List aria-label={t("estimate.settings")}>
             <ListSelect<IssueEstimationType>
               icon={<CircleGauge />}
@@ -195,12 +196,7 @@ function EstimationForm({
           {t("estimate.save_failed")}
         </p>
       )}
-      <SaveBar
-        form="estimation-form"
-        dirty={dirty}
-        pending={pending}
-        onDiscard={() => form.reset()}
-      />
+      <SaveBar form={form} />
     </>
   );
 }

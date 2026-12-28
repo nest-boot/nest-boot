@@ -97,7 +97,6 @@
     "email_invalid": "Enter a valid email address"
   },
   "changes": {
-    "unsaved": "Unsaved changes",
     "leave": "Discard changes?",
     "warning": "Leaving this page will discard your unsaved changes."
   }

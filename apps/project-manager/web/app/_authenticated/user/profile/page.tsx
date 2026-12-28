@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { CircleX, MailCheck } from "lucide-react";
 import { z } from "zod";
 
-import { useForm, useSelector } from "@tanstack/react-form";
+import { useForm } from "@tanstack/react-form";
+import { usePageForm } from "@/hooks/use-page-form.js";
 import { SaveBar } from "@/components/form/save-bar.js";
 import {
   defaultFormOptions,
@@ -107,8 +108,9 @@ function UserProfile() {
       normalize: (values) => ({ ...values, name: values.name.trim() }),
     },
   );
-  const form = useForm({
+  const api = useForm({
     ...defaultFormOptions,
+    formId: "user-profile-form",
     defaultValues: profileChanges.defaultValues,
     validators: {
       onDynamic: z.object({
@@ -132,7 +134,7 @@ function UserProfile() {
         });
         await refreshAfterMutation(() => router.invalidate());
         profileChanges.accept(values);
-        resetFormAfterSave(form, value, values);
+        resetFormAfterSave(api, value, values);
         toast.add({ type: "success", title: t("user:profile.toast.updated") });
       } catch (error) {
         toast.add({
@@ -145,10 +147,11 @@ function UserProfile() {
       }
     },
   });
-  useSyncFormChanges(form, profileChanges);
-  const values = useSelector(form.store, (state) => state.values);
-  const pending = useSelector(form.store, (state) => state.isSubmitting);
-  const dirty = Object.keys(profileChanges.getChanges(values)).length > 0;
+  useSyncFormChanges(api, profileChanges);
+  const form = usePageForm(api, {
+    changes: profileChanges.getChanges,
+  });
+  const { values } = form;
   const emailForm = useForm({
     ...defaultFormOptions,
     defaultValues: {
@@ -248,12 +251,10 @@ function UserProfile() {
         )}
 
         <form
-          id="user-profile-form"
+          id={form.formId}
           className="contents"
           noValidate
-          onSubmit={(event) => {
-            void submitForm(event, form);
-          }}
+          onSubmit={form.onSubmit}
         >
           <PageLayoutSection>
             <Card>
@@ -291,12 +292,7 @@ function UserProfile() {
             onChange={(field, value) => form.setFieldValue(field, value)}
           />
         </form>
-        <SaveBar
-          form="user-profile-form"
-          dirty={dirty}
-          pending={pending}
-          onDiscard={() => form.reset(profileChanges.defaultValues)}
-        />
+        <SaveBar form={form} />
 
         <PageLayoutSection>
           <Card>

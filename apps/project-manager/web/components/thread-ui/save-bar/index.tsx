@@ -1,9 +1,12 @@
 "use client";
 
+import { useSelector } from "@tanstack/react-form";
+import { useTranslation } from "react-i18next";
 import { Check, X } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { LayoutTopOverlay } from "@/components/thread-ui/layout/index.js";
+import type { AnyFormApi } from "@tanstack/react-form";
 
 const actionClassName = "size-10 rounded-full p-0 md:h-8 md:w-auto md:px-3";
 
@@ -30,38 +33,82 @@ const saveBarStyles = tv({
   defaultVariants: { destructive: false },
 });
 
-export interface SaveBarProps {
+interface SaveBarOptions {
+  label?: string;
+  discardLabel?: string;
+  saveLabel?: string;
+  destructive?: boolean;
+  /** Override the default comparison when only some edits affect the update. */
+  dirty?: boolean;
+}
+
+export interface ControlledSaveBarProps extends SaveBarOptions {
   form: string;
   pending: boolean;
   onDiscard: () => void;
-  label: string;
-  discardLabel: string;
-  saveLabel: string;
-  destructive?: boolean;
 }
 
-export function SaveBar({
+export interface FormSaveBarProps extends SaveBarOptions {
+  form: AnyFormApi;
+  pending?: never;
+  onDiscard?: never;
+}
+
+export type SaveBarProps = ControlledSaveBarProps | FormSaveBarProps;
+
+/** Share the bar's effective state with application navigation guards. */
+export function useSaveBar(form: AnyFormApi, dirty?: boolean) {
+  const pending = useSelector(form.store, (state) => state.isSubmitting);
+  const changed = useSelector(form.store, (state) => !state.isDefaultValue);
+  return {
+    form: form.formId,
+    dirty: dirty ?? changed,
+    pending,
+    onDiscard: () => form.reset(),
+  };
+}
+
+export function SaveBar(props: SaveBarProps) {
+  return props.onDiscard === undefined ? (
+    <FormSaveBar {...props} />
+  ) : (
+    <SaveBarView {...props} />
+  );
+}
+
+function FormSaveBar({ form, dirty, ...options }: FormSaveBarProps) {
+  const state = useSaveBar(form, dirty);
+  return <SaveBarView {...options} {...state} />;
+}
+
+function SaveBarView({
   form,
   pending,
   onDiscard,
+  dirty = true,
   label,
   discardLabel,
   saveLabel,
   destructive,
-}: SaveBarProps) {
+}: ControlledSaveBarProps) {
+  const { t } = useTranslation("thread-ui");
+  if (!dirty) return null;
+  const status = label ?? t("saveBar.unsaved", "Unsaved changes");
+  const discard = discardLabel ?? t("saveBar.discard", "Discard");
+  const save = saveLabel ?? t("saveBar.save", "Save");
   const styles = saveBarStyles({ destructive });
   return (
     <LayoutTopOverlay>
       <section
-        aria-label={label}
+        aria-label={status}
         className={styles.root()}
         data-slot="save-bar"
       >
         <span className={styles.status()} role="status">
-          {label}
+          {status}
         </span>
         <Button
-          aria-label={discardLabel}
+          aria-label={discard}
           className={styles.discard()}
           disabled={pending}
           type="button"
@@ -69,17 +116,17 @@ export function SaveBar({
           onClick={onDiscard}
         >
           <X aria-hidden className={styles.icon()} />
-          <span className={styles.text()}>{discardLabel}</span>
+          <span className={styles.text()}>{discard}</span>
         </Button>
         <Button
-          aria-label={saveLabel}
+          aria-label={save}
           className={styles.save()}
           form={form}
           loading={pending}
           type="submit"
         >
           <Check aria-hidden className={styles.icon()} />
-          <span className={styles.text()}>{saveLabel}</span>
+          <span className={styles.text()}>{save}</span>
         </Button>
       </section>
     </LayoutTopOverlay>

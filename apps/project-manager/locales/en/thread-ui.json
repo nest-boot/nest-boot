@@ -270,5 +270,10 @@
     "pm": "PM",
     "now": "Now",
     "confirm": "OK"
+  },
+  "saveBar": {
+    "unsaved": "Unsaved changes",
+    "discard": "Discard",
+    "save": "Save"
   }
 }

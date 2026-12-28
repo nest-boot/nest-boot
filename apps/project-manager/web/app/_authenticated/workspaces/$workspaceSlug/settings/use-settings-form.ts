@@ -1,15 +1,17 @@
-import { useForm, useSelector } from "@tanstack/react-form";
-import { defaultFormOptions, submitForm } from "@/lib/form.js";
+import { useForm } from "@tanstack/react-form";
+import { usePageForm } from "@/hooks/use-page-form.js";
+import { defaultFormOptions } from "@/lib/form.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { toast } from "@/components/thread-ui/toast/index.js";
+import type { PageFormOptions } from "@/hooks/use-page-form.js";
 import type { WorkspaceSettingsUpdateInput } from "@/gql/graphql.js";
-import type { FormEvent } from "react";
 
 /** Use the same effective update for the action bar and the mutation. */
 export function useSettingsForm<Values extends object>({
   defaultValues,
   writable,
   changes,
+  saveAction,
   save,
   refresh,
   saved,
@@ -19,6 +21,7 @@ export function useSettingsForm<Values extends object>({
   defaultValues: Values;
   writable: boolean;
   changes: (value: Values) => WorkspaceSettingsUpdateInput;
+  saveAction?: PageFormOptions<Values>["saveAction"];
   save: (input: WorkspaceSettingsUpdateInput) => Promise<unknown>;
   refresh: () => Promise<unknown>;
   saved: string;
@@ -43,16 +46,5 @@ export function useSettingsForm<Values extends object>({
       onSaved?.();
     },
   });
-  const values = useSelector(form.store, (state) => state.values);
-  const pending = useSelector(form.store, (state) => state.isSubmitting);
-  const error = useSelector(form.store, (state) => state.errorMap.onSubmit);
-  return {
-    form,
-    values,
-    pending,
-    failed: !!error,
-    dirty: writable && Object.keys(changes(values)).length > 0,
-    onSubmit: (event: FormEvent<HTMLFormElement>) =>
-      void submitForm(event, form, !writable),
-  };
+  return usePageForm(form, { changes, writable, saveAction });
 }

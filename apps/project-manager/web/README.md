@@ -211,9 +211,14 @@ submission and reset. [useSettingsForm](app/_authenticated/workspaces/$workspace
 shares this behavior across estimates, triage intelligence and cycle settings.
 Keep dialog actions in the dialog.
 
-The [`@thread-ui/save-bar` view](components/thread-ui/save-bar/index.tsx) owns button
-styles and responsive layout. Its form wrapper supplies localized labels and
-guards navigation. [LayoutTopOverlay](components/thread-ui/layout/index.tsx)
+Pair `<form id={form.formId} onSubmit={form.onSubmit}>` with `<SaveBar form={form} />`. Pass a stable
+`formId` to `useForm` if the editor needs a specific HTML ID. The project wrapper
+shares [`useSaveBar`](components/thread-ui/save-bar/index.tsx) state with the
+navigation guard. Thread UI tracks reverted changes, submission and discard,
+and supplies localized labels. Configure [usePageForm](hooks/use-page-form.ts)
+with the same `changes` function used for writes, the write permission and
+any custom `saveAction`. This keeps visibility, reset and navigation consistent
+without passing state to the bar. Keep validation and writes in the form owner. Update the saved baseline only after success. [LayoutTopOverlay](components/thread-ui/layout/index.tsx)
 renders the bar through a portal above the scroll viewport. On desktop the pill stays
 centered in the main pane as the sidebar changes width. The pill may cover
 part of the title. Keep the normal page title width and ellipsis behavior

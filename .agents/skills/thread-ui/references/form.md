@@ -16,6 +16,8 @@ For a localized file picker, check whether the app already owns upload and retry
 
 ## Page-level save actions
 
-For sections that save together, use one native form and one [SaveBar](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/save-bar.stories.tsx). Check that the installed `layout` exports `LayoutTopOverlay`. Mount the bar for unsaved changes, pass the form ID as `form`, and supply localized `label`, `saveLabel` and `discardLabel`. Bind `pending` to the write and `onDiscard` to the form reset. Keep submission, validation and navigation guards in the application.
+For sections that save together, use one native form and one [SaveBar](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/save-bar.stories.tsx). Check that the installed `layout` exports `LayoutTopOverlay`. For TanStack Form, use `<form id={form.formId}>` with `<SaveBar form={form} />`. The bar tracks changes against defaults, subscribes to submission and resets on discard. Advance the baseline after success with `formApi.reset(savedValues)`. Override `dirty` for normalized changes. A navigation wrapper can use `useSaveBar(form, dirty)` and spread its result into `SaveBar`.
+
+For controlled forms, pass the native ID as `form` with `pending` and `onDiscard`. Mount only when changed or supply `dirty`. Both modes have localized labels. Keep submission, validation and navigation guards in the application.
 
 Inside `LayoutContent` the bar floats above the current pane and replaces the page header on phones. Outside that layout it renders inline. Check that the header returns after saving or discarding and a failed save keeps the draft.

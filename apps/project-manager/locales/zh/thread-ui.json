@@ -281,5 +281,10 @@
     "pm": "下午",
     "now": "此刻",
     "confirm": "确定"
+  },
+  "saveBar": {
+    "unsaved": "有未保存的更改",
+    "discard": "放弃更改",
+    "save": "保存"
   }
 }

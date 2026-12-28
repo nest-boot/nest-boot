@@ -281,9 +281,20 @@
       "files": [],
       "expectations": [
         "Checks the installed SaveBar and LayoutTopOverlay APIs and uses a single form ID.",
-        "Mounts the bar for unsaved changes with localized labels, pending and onDiscard.",
+        "Uses a TanStack Form instance, or supplies pending and onDiscard with a native form ID. Preserves localized labels.",
         "Leaves validation, failed writes, reset and navigation guards in the application.",
         "Checks the mobile header and accessibility after saving or discarding."
+      ]
+    },
+    {
+      "id": 27,
+      "prompt": "项目用 TanStack Form。修改后自动出现保存栏，改回原值就收起，保存失败不丢草稿。另一个原生表单怎么复用？",
+      "expected_output": "Use the two SaveBar APIs with a shared native submit path.",
+      "files": [],
+      "expectations": [
+        "Binds form.formId and passes the TanStack Form instance without pending or onDiscard.",
+        "Explains reverting to defaults and advances the baseline only on successful saves.",
+        "Uses a string form ID with explicit pending and onDiscard for a controlled editor."
       ]
     }
   ]

@@ -97,7 +97,6 @@
     "email_invalid": "请输入有效的邮箱地址"
   },
   "changes": {
-    "unsaved": "有未保存的更改",
     "leave": "放弃更改？",
     "warning": "离开此页后，未保存的更改将丢失。"
   }
