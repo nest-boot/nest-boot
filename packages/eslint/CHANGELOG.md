@@ -1,5 +1,14 @@
 # @nest-boot/eslint
 
+## 8.9.0
+
+### Minor Changes
+
+- a3e2638: Enable the recommended `nest-boot/enum-member-naming` rule and align TypeScript enum values with their uppercase member names. GraphQL schema names, Nest parameter positions and BullMQ state tokens stay unchanged.
+  
+  Breaking change for `WorkspaceInvitationStatus`, `CustomFieldType` and `FileStatus` consumers. Update raw filters and payloads and migrate stored values, defaults, check constraints, partial indexes and row-level security policies to uppercase before deploying. Review generated migrations for missing case-only changes.
+- 44fb773: Share the 500-line limit through `@nest-boot/eslint/max-lines`. Only files named `*.spec.*`, `*.test.*`, `*.spec-d.*` or `*.test-d.*` receive the 1,000-line allowance. Test helpers and fixtures now follow the source limit.
+
 ## 8.8.3
 
 ### Patch Changes

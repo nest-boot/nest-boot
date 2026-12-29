@@ -1,5 +1,18 @@
 # @nest-boot/custom-view
 
+## 8.6.0
+
+### Minor Changes
+
+- 14f5751: Allow user and workspace views to store visible column IDs in display order. Existing views keep the default layout.
+
+### Patch Changes
+
+- Updated dependencies [a3e2638]
+- Updated dependencies [07b8628]
+  - @nest-boot/graphql@8.6.1
+  - @nest-boot/auth@8.18.0
+
 ## 8.5.0
 
 ### Minor Changes
