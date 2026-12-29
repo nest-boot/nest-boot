@@ -19,7 +19,6 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
 import { useSuggestionTypeLabels } from "../../components/use-suggestion-type-labels";
-import { assignedLabelsQuery } from "./issue-labels";
 import { issueRelationsQuery } from "./issue-relations";
 import type { IssueSuggestionType, IssueSuggestionsQuery } from "@/gql/graphql";
 
@@ -249,10 +248,6 @@ export function IssueSuggestions({
         const updates: Array<Promise<unknown>> = [refetch()];
         if (applied.length) {
           updates.push(onApplied());
-          if (applied.includes("LABEL"))
-            updates.push(
-              client.refetchQueries({ include: [assignedLabelsQuery] }),
-            );
           if (
             applied.includes("RELATED_ISSUE") ||
             applied.includes("SIMILAR_ISSUE")
@@ -291,7 +286,6 @@ export function IssueSuggestions({
         {editable && (
           <CardAction>
             <Button
-              variant="outline"
               size="sm"
               loading={generating}
               disabled={pending || loading || !!error || !!review}
@@ -325,7 +319,7 @@ export function IssueSuggestions({
           </CardAction>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="has-[>div:empty]:hidden">
         <div className="space-y-3">
           {editable && automatic.length > 0 && (
             <p className="text-muted-foreground text-sm">
@@ -357,13 +351,7 @@ export function IssueSuggestions({
             <QueryReadError retry={refetch} />
           ) : loading ? (
             <p role="status">{t("common:query.loading")}</p>
-          ) : !rows.length ? (
-            appliedRows.length || (!generated && automatic.length) ? null : (
-              <p className="text-muted-foreground text-sm">
-                {generated ? t("suggestion.empty") : t("suggestion.hint")}
-              </p>
-            )
-          ) : (
+          ) : rows.length > 0 ? (
             <ul className="divide-y">
               {rows.map(({ node }) => {
                 const active =
@@ -473,7 +461,7 @@ export function IssueSuggestions({
                 );
               })}
             </ul>
-          )}
+          ) : null}
           {failed && <p role="alert">{t("suggestion.failed")}</p>}
         </div>
       </CardContent>

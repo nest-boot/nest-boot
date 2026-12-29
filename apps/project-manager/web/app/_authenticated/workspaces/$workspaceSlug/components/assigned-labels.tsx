@@ -21,6 +21,12 @@ import { Input } from "@/components/thread-ui/input/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
 import { useLabelCatalog } from "../hooks/use-label-catalog.js";
+import {
+  labelChanges,
+  labelGroups,
+  labelInput,
+  withLabel,
+} from "./label-selection.js";
 import { LabelChip } from "./label-chip";
 import { workspaceRequest } from "./workspace-form";
 import type { IssueLabelCreateInput } from "@/gql/graphql.js";
@@ -39,7 +45,6 @@ type Choices = {
 };
 
 export function AssignedLabels({
-  title,
   labels,
   choices,
   subject,
@@ -49,9 +54,7 @@ export function AssignedLabels({
   error,
   saveLabels,
 }: Choices & {
-  title: string;
   labels?: Array<Label>;
-
   editable: boolean;
   loading: boolean;
   error?: Error;
@@ -63,13 +66,12 @@ export function AssignedLabels({
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>{title}</h2>
+          <h2>{t("title")}</h2>
         </CardTitle>
         {editable && labels && !editing && (
           <CardAction>
             <Button
               size="sm"
-              variant="outline"
               aria-label={t("edit_assignment")}
               onClick={() => setEditing(true)}
             >
@@ -78,24 +80,19 @@ export function AssignedLabels({
           </CardAction>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="has-[>div:empty]:hidden">
         <div className="space-y-3">
           {loading && <p role="status">{t("loading")}</p>}
           {error && <p role="alert">{t("load_failed")}</p>}
-          {labels &&
-            (labels.length ? (
-              <ul className="flex flex-wrap gap-2">
-                {labels.map((label) => (
-                  <li key={label.id}>
-                    <LabelChip label={label} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                {t("none_assigned")}
-              </p>
-            ))}
+          {!!labels?.length && (
+            <ul className="flex flex-wrap gap-2">
+              {labels.map((label) => (
+                <li key={label.id}>
+                  <LabelChip label={label} />
+                </li>
+              ))}
+            </ul>
+          )}
           {labels && editing && (
             <LabelEditor
               choices={choices}
@@ -140,35 +137,16 @@ function LabelEditor({
   const all = [...newLabels, ...labels].filter(
     (l) => !l.isGroup && (!l.retiredAt || ids.includes(l.id)),
   );
-  const groups = new Map<string, Array<Label>>();
-  for (const l of all) {
-    const group = l.parent?.name ?? "";
-    if (
-      !(group + " " + l.name).toLowerCase().includes(query.trim().toLowerCase())
-    )
-      continue;
-    const values = groups.get(group) ?? [];
-    values.push(l);
-    groups.set(group, values);
-  }
-  function next(label: Label) {
-    return label.parent?.groupType === "SINGLE_SELECT"
-      ? selected.filter((l) => l.parent?.id !== label.parent?.id)
-      : selected;
-  }
+  const groups = labelGroups(all, query);
   async function quick() {
     setPending(true);
     setFailed(false);
     try {
-      const raw = query.trim();
-      const match = /^([^/:]+)[/:]([^/:]+)$/.exec(raw);
-      const input = match
-        ? { parentName: match[1].trim(), name: match[2].trim() }
-        : { name: raw };
+      const input = labelInput(query);
       const { data } = await quickCreate({ variables: { input } });
       if (!data) throw new Error("Missing label");
       setNewLabels([data.label, ...newLabels]);
-      setSelected([...next(data.label), data.label]);
+      setSelected(withLabel(selected, data.label));
       setQuery("");
     } catch {
       setFailed(true);
@@ -181,12 +159,10 @@ function LabelEditor({
     setPending(true);
     setFailed(false);
     try {
-      const labelIdsToAdd = ids.filter(
-        (id) => !initial.some((l) => l.id === id),
+      const { labelIdsToAdd, labelIdsToRemove } = labelChanges(
+        initial,
+        selected,
       );
-      const labelIdsToRemove = initial
-        .map((l) => l.id)
-        .filter((id) => !ids.includes(id));
       if (labelIdsToAdd.length || labelIdsToRemove.length) {
         await saveLabels({ labelIdsToAdd, labelIdsToRemove });
       }
@@ -244,12 +220,13 @@ function LabelEditor({
                     checked={ids.includes(node.id)}
                     disabled={
                       !ids.includes(node.id) &&
-                      (next(node).length >= 100 || Boolean(node.retiredAt))
+                      (withLabel(selected, node).length > 100 ||
+                        Boolean(node.retiredAt))
                     }
                     onCheckedChange={(checked) =>
                       setSelected(
                         checked
-                          ? [...next(node), node]
+                          ? withLabel(selected, node)
                           : selected.filter((l) => l.id !== node.id),
                       )
                     }

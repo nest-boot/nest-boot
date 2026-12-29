@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "@apollo/client/react";
-import { useTranslation } from "react-i18next";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { graphql } from "@/gql";
@@ -90,7 +89,6 @@ export function ProjectLabels({
   projectId: string;
   editable: boolean;
 }) {
-  const { t } = useTranslation("project");
   const { slug } = useSelectedWorkspaceContext();
   const context = workspaceRequest(slug);
   const { data, loading, error, refetch } = useQuery(assignedLabelsQuery, {
@@ -105,7 +103,6 @@ export function ProjectLabels({
     <AssignedLabels
       subject="ProjectLabel"
       create={createLabel}
-      title={t("label_settings.title")}
       choices={projectLabelChoicesQuery}
       labels={data?.project?.labels.edges.map(({ node }) => node)}
       editable={editable}

@@ -6,8 +6,8 @@
   "mime_type": "媒体类型",
   "size": "大小",
   "usage": "使用状态",
-  "in_use": "引用中",
-  "unused": "未引用",
+  "in_use": "使用中",
+  "unused": "未使用",
   "new_file": "上传文件",
   "select_file": "选择文件",
   "alt_text": "替代文本",
@@ -27,7 +27,5 @@
   "detach": "移除附件 {{filename}}",
   "attach_file": "添加附件",
   "uploading_file": "正在上传文件…",
-  "file_upload_failed": "无法上传文件，请重试。",
-  "description_files": "描述中的文件",
-  "load_failed": "无法加载文件。"
+  "file_upload_failed": "无法上传文件，请重试。"
 }

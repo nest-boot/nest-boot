@@ -27,7 +27,5 @@
   "detach": "Remove attachment {{filename}}",
   "attach_file": "Attach file",
   "uploading_file": "Uploading file…",
-  "file_upload_failed": "Could not upload the file.",
-  "description_files": "Files in description",
-  "load_failed": "Could not load files."
+  "file_upload_failed": "Could not upload the file."
 }

@@ -1,16 +1,17 @@
+import { GitFork } from "lucide-react";
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/thread-ui/button";
-import { Select } from "@/components/thread-ui/select";
-import { graphql } from "@/gql";
-import { workspaceRequest } from "../../components/workspace-form";
-import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import { graphql } from "@/gql/index.js";
+import { PropertySelect } from "@/components/thread-ui/property-list/index.js";
+import { workspaceRequest } from "../../components/workspace-form.js";
+import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
+import type { PropertySelectProps } from "@/components/thread-ui/property-list/index.js";
 
 const parentChoicesQuery = graphql(`
-  query IssueParentChoices($after: String) {
-    issues(first: 30, after: $after) {
+  query IssueParentChoices($after: String, $query: String) {
+    issues(first: 30, after: $after, query: $query) {
       edges {
         node {
           id
@@ -30,20 +31,26 @@ export function IssueParentSelect({
   currentIssueId,
   parent,
   disabled,
+  variant,
+  value = parent?.id,
   onChange,
 }: {
   currentIssueId?: string;
   parent?: { id: string; number: number; title: string } | null;
   disabled?: boolean;
+  variant?: PropertySelectProps["variant"];
+  value?: string | null;
   onChange: (parentId: string | null) => void;
 }) {
   const { t } = useTranslation("issue");
   const workspace = useSelectedWorkspaceContext();
-  const [value, setValue] = useState(parent?.id ?? "none");
+
+  const [query, setQuery] = useState("");
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
 
   const { data, loading, error, fetchMore } = useQuery(parentChoicesQuery, {
     context: workspaceRequest(workspace.slug),
+    variables: { query: query || undefined },
     fetchPolicy: "no-cache",
   });
 
@@ -52,8 +59,8 @@ export function IssueParentSelect({
     ? page.pageInfo.endCursor
     : null;
   const options = new Map<string, string>([
-    ["none", t("parent.none")],
-    ...(parent
+    ...(query ? [] : [["none", t("parent.none")] as const]),
+    ...(!query && parent
       ? ([[parent.id, `#${parent.number} · ${parent.title}`]] as const)
       : []),
     ...(page?.edges
@@ -81,30 +88,29 @@ export function IssueParentSelect({
   }
 
   return (
-    <div className="space-y-2">
-      <Select<string>
+    <div className="min-w-0 space-y-2">
+      <PropertySelect
+        icon={<GitFork aria-hidden />}
+        emptyValue="none"
+        variant={variant}
         label={t("parent.label")}
-        value={value}
-        disabled={disabled || loading}
+        value={value ?? "none"}
+        disabled={disabled || (variant === "field" && loading)}
+        search={{
+          query,
+          onQueryChange: setQuery,
+          loading,
+          error: error || loadMoreFailed ? t("load_failed") : undefined,
+          loadMore: nextCursor ? () => void loadMore(nextCursor) : null,
+          loadMoreLabel: t("load_more_issues"),
+        }}
         items={[...options].map(([id, label]) => ({ value: id, label }))}
         onValueChange={(id) => {
           if (id) {
-            setValue(id);
             onChange(id === "none" ? null : id);
           }
         }}
       />
-      {(error || loadMoreFailed) && <p role="alert">{t("load_failed")}</p>}
-      {nextCursor && (
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={disabled || loading}
-          onClick={() => void loadMore(nextCursor)}
-        >
-          {t("load_more_issues")}
-        </Button>
-      )}
     </div>
   );
 }

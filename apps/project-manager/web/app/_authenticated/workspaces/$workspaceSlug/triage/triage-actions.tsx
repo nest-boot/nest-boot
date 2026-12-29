@@ -26,12 +26,14 @@ const issueTriageMutation = graphql(`
 `);
 
 export function TriageActions({
+  issueNumber,
   issueId,
   needsPriority,
   snoozed,
   refresh,
 }: {
   issueId: string;
+  issueNumber: number;
   needsPriority: boolean;
   snoozed: boolean;
   refresh: () => Promise<void>;
@@ -68,6 +70,7 @@ export function TriageActions({
     return (
       <div className="space-y-2">
         <IssueRelationForm
+          issueNumber={issueNumber}
           issueId={issueId}
           relation={null}
           onDuplicate={async (relatedIssueId) => {

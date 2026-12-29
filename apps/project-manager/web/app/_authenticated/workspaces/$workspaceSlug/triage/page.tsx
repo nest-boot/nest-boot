@@ -271,6 +271,7 @@ function WorkspaceTriage() {
           render: (props, { row }) => (
             <div {...props}>
               <TriageActions
+                issueNumber={row.original.number}
                 issueId={row.original.id}
                 needsPriority={
                   !!inbox?.selectedWorkspace?.workflowSettings

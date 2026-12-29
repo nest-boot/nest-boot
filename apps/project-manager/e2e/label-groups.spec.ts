@@ -48,7 +48,8 @@ for (const kind of ["issue", "project"]) {
       headers,
     );
     await page.goto(base + "/" + kind + "s/" + resource.id);
-    await button("Edit labels").click();
+    const picker = button(kind === "issue" ? "Add labels" : "Edit labels");
+    await picker.click();
     const check = (name: string) =>
       page.getByRole("checkbox", { name, exact: true });
     await expect(check("Platform")).toHaveCount(0);
@@ -56,8 +57,10 @@ for (const kind of ["issue", "project"]) {
     await check("Mobile").click();
     await expect(check("Browser")).not.toBeChecked();
     await expect(check("Mobile")).toBeChecked();
+    if (kind === "issue") await page.keyboard.press("Escape");
     await button("Save").click();
-    await expect(button("Edit labels")).toBeVisible();
+    await expect(button("Save")).toHaveCount(0);
+    await expect(picker).toBeVisible();
     await page.goto(base + "/" + kind + "s");
     await addListFilter(page, "Label group", "Platform");
     await expect(
@@ -167,4 +170,82 @@ test("moves, archives and ungroups existing labels", async ({ page }) => {
   await expect(
     page.getByRole("checkbox", { name: "Select Chrome" }),
   ).toBeVisible();
+});
+
+test("searches and assigns existing labels without creating them in the issue draft", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const w = await createWorkspaceByApi(page, "Label drafts");
+  const headers = { "x-workspace": w.slug };
+  const { issueCreate, issueLabelCreate } = await graphqlRequest<{
+    issueCreate: { id: string };
+    issueLabelCreate: { id: string };
+  }>(
+    page.request,
+    'mutation{issueCreate(input:{title:"Triage report"}){id} issueLabelCreate(input:{name:"Support"}){id} feedback:issueLabelCreate(input:{name:"Product feedback"}){id}}',
+    {},
+    headers,
+  );
+  const updates: Array<unknown> = [];
+  page.on("request", (request) => {
+    if (
+      request.url().endsWith("/api/graphql") &&
+      request.method() === "POST" &&
+      request.postDataJSON().operationName === "IssueUpdate"
+    )
+      updates.push(request.postDataJSON().variables.input);
+  });
+  await page.goto("/workspaces/" + w.slug + "/issues/" + issueCreate.id);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const picker = button("Add labels");
+  const popup = page.getByRole("dialog", { name: "Labels" });
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  const search = popup.getByRole("combobox", { name: "Search labels" });
+  const chip = page.getByRole("list", { name: "Labels" });
+  await picker.click();
+  await expect(popup.getByRole("heading")).toHaveCount(0);
+  await expect(search).toBeFocused();
+  await search.fill("supp");
+  await expect(
+    popup.getByRole("checkbox", { name: "Product feedback" }),
+  ).toHaveCount(0);
+  await popup.getByRole("checkbox", { name: "Support" }).check();
+  await page.keyboard.press("Escape");
+  await expect(chip).toContainText("Support");
+  await title.fill("Search report");
+  await button("Save").click();
+  await expect(button("Save")).toHaveCount(0);
+  expect(updates).toEqual([
+    { title: "Search report", labelIdsToAdd: [issueLabelCreate.id] },
+  ]);
+  await chip.getByText("Support").hover();
+  await expect(button("Remove Support")).toHaveCSS("pointer-events", "auto");
+  await button("Remove Support").click();
+  await expect(chip).toHaveCount(0);
+  await button("Discard").click();
+  await expect(chip).toContainText("Support");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await picker.click();
+  await expect(search).toHaveAttribute("placeholder", "Search labels");
+  await expect(button("Add new label")).toHaveCount(0);
+  await search.fill("Missing label");
+  await search.press("Enter");
+  await expect(popup.getByText("No matching labels")).toBeVisible();
+  await expect(button("Save")).toHaveCount(0);
+  await search.fill("feedback");
+  await popup.getByRole("checkbox", { name: "Product feedback" }).check();
+  await page.keyboard.press("Escape");
+  await button("Save").click();
+  await expect(button("Save")).toHaveCount(0);
+  await page.reload();
+  await expect(chip).toContainText("Product feedback");
+  await chip.getByText("Support").hover();
+  await button("Remove Support").click();
+  await button("Save").click();
+  await expect(button("Save")).toHaveCount(0);
+  expect(updates.at(-1)).toEqual({ labelIdsToRemove: [issueLabelCreate.id] });
+  await page.reload();
+  await expect(chip).toHaveText("Product feedback");
 });

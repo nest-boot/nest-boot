@@ -8,6 +8,7 @@ import { LabelCell } from "../../components/label-view.js";
 import { WorkspaceDate } from "../../components/workspace-date.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { useWorkspaceToday } from "../../hooks/use-workspace-today.js";
+import { renderIssueStatus } from "./issue-status-label.js";
 import { IssueTitle } from "./issue-title.js";
 import type { DisplayGroup } from "../../components/label-view.js";
 
@@ -16,10 +17,7 @@ import type { useEstimation } from "./use-estimation.js";
 
 const helper = createDataTableColumnHelper<ListedIssue>();
 
-export function useIssueColumns(
-  estimation: ReturnType<typeof useEstimation>,
-  statusName: (status: ListedIssue["status"]) => string,
-) {
+export function useIssueColumns(estimation: ReturnType<typeof useEstimation>) {
   const { t } = useTranslation("issue");
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
@@ -39,8 +37,8 @@ export function useIssueColumns(
       }),
       helper.column("status", {
         header: t("common:field.status"),
-        size: 86,
-        getValue: (issue) => statusName(issue.status),
+        size: 108,
+        render: renderIssueStatus,
       }),
       helper.column("labelColumn", {
         field: null,

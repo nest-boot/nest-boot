@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { issueAction, issueRow } from "./utils/issue-table.js";
-import { addListFilter, sortList } from "./utils/data-filter.js";
+import {
+  addListFilter,
+  clearListFilters,
+  sortList,
+} from "./utils/data-filter.js";
 
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
@@ -84,7 +88,9 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   await engineeringIssue
     .getByRole("link", { name: "Engineering issue", exact: true })
     .click();
-  await expect(page.getByText("Estimate", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Estimate", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("5 pts", { exact: true })).toBeVisible();
   await expect(page.getByText("Started", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();
@@ -118,9 +124,9 @@ test("numbers issues within the selected workspace", async ({ page }) => {
   await engineeringIssue
     .getByRole("link", { name: "Engineering issue", exact: true })
     .click();
-  await expect(
-    page.getByRole("definition").filter({ hasText: "No estimate" }),
-  ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Estimate" })).toHaveText(
+    "Estimate",
+  );
 });
 
 test("restores issues from the archive and trash", async ({ page }) => {
@@ -244,9 +250,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
     page.getByRole("link", { name: "Alpha API task", exact: true }),
   ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Clear filters", exact: true })
-    .click();
+  await clearListFilters(page);
   await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
 
   await page.getByLabel("Search issues", { exact: true }).fill("#2");
@@ -256,16 +260,14 @@ test("searches, filters across dimensions, and sorts issues", async ({
     page.getByRole("link", { name: "Beta urgent fix", exact: true }),
   ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Clear filters", exact: true })
-    .click();
+  await clearListFilters(page);
   await addListFilter(page, "Priority", "Urgent");
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Priority contains Urgent/ }).click();
   await page.getByRole("option", { name: "Low", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await clearListFilters(page);
   await addListFilter(page, "Status", "In progress");
   await addListFilter(page, "Priority", "Urgent");
   await addListFilter(page, "Assignee", null);
@@ -275,18 +277,14 @@ test("searches, filters across dimensions, and sorts issues", async ({
     page.getByRole("link", { name: "Beta urgent fix", exact: true }),
   ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Clear filters", exact: true })
-    .click();
+  await clearListFilters(page);
   await addListFilter(page, "Label", "Backend");
   await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Alpha API task", exact: true }),
   ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Clear filters", exact: true })
-    .click();
+  await clearListFilters(page);
   await sortList(page, "Priority");
   const rows = page.getByRole("row").filter({
     has: page.getByRole("link", { name: /^(Alpha API task|Beta urgent fix)$/ }),
@@ -365,30 +363,63 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   );
 
   await page.goto(`/workspaces/${workspace.slug}/issues/${parentIssue.id}`);
-  await page
-    .getByRole("button", { name: "Add sub-issue", exact: true })
-    .click();
-  await page.getByLabel("Sub-issue title", { exact: true }).fill("Child task");
-  await page.getByLabel("Ticket code").fill("SUB-1");
+  const subIssues = page.locator('[data-slot="card"]').filter({
+    has: page.getByRole("heading", { name: "Sub-issues", exact: true }),
+  });
+  const createSubIssue = subIssues.getByRole("button", {
+    name: "Create sub-issue",
+    exact: true,
+  });
+  await expect(createSubIssue).toBeVisible();
+  await expect(subIssues.locator('[data-slot="card-content"]')).toBeHidden();
+  await createSubIssue.click();
+  const creator = page.getByRole("dialog", { name: "Create sub-issue" });
+  await expect(creator).toBeVisible();
+  await expect(creator.getByText("Parent #1")).toBeVisible();
+  await expect(creator.getByLabel("Parent issue")).toHaveCount(0);
+  await creator
+    .getByRole("textbox", { name: "Description", exact: true })
+    .pressSequentially("Child **details**");
+  const chip = creator.getByRole("button", { name: "Due date", exact: true });
+  await chip.click();
+  await page.locator("input[type=date]").fill("2027-02-01");
+  await page.keyboard.press("Escape");
+  await expect(chip.locator("time")).toHaveAttribute("datetime", "2027-02-01");
+  await creator
+    .getByLabel("Sub-issue title", { exact: true })
+    .fill("Child task");
+  await creator.getByLabel("Ticket code").fill("SUB-1");
+  const createRequest = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/graphql") &&
+      request.postDataJSON()?.operationName === "IssueCreate",
+  );
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.getByText("0/1 sub-issues", { exact: true })).toBeVisible();
+  await expect(creator).toBeHidden();
+  expect((await createRequest).postDataJSON().variables.input).toMatchObject({
+    parentId: parentIssue.id,
+    description: "Child **details**",
+    dueDate: "2027-02-01",
+  });
   await expect(page.getByRole("link", { name: "Child task" })).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Add sub-issue", exact: true })
-    .click();
+  await createSubIssue.click();
   await page
     .getByLabel("Sub-issue title", { exact: true })
     .fill("Second child task");
+  await expect(creator.locator("input[name=description]")).toHaveValue("");
+  await expect(chip).toHaveText("Due date");
   await page.getByLabel("Ticket code").fill("SUB-2");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.getByText("0/2 sub-issues", { exact: true })).toBeVisible();
 
-  const subIssueRows = page.getByRole("listitem").filter({
+  const subIssueRows = subIssues.getByRole("row").filter({
     has: page.getByRole("link", { name: /^(Child task|Second child task)$/ }),
   });
   await expect(subIssueRows).toHaveText([/Child task/, /Second child task/]);
-  await page.getByRole("button", { name: "Move #4 up", exact: true }).click();
+  await expect(subIssues.locator('[data-slot="card-description"]')).toHaveCount(
+    0,
+  );
+  await issueAction(page, 4, "Move #4 up");
   await expect(subIssueRows).toHaveText([/Second child task/, /Child task/]);
 
   await page.goto(`/workspaces/${workspace.slug}/issues`);
@@ -424,22 +455,26 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
 
   await page.goto(`/workspaces/${workspace.slug}/issues/${dupCandidate.id}`);
   await page.getByRole("button", { name: "Add relation", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Add relation" }),
+  ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Relation type", exact: true })
     .click();
   await page.getByRole("option", { name: "Blocked by", exact: true }).click();
+  await page.getByRole("checkbox", { name: "#1 · Parent epic" }).click();
   await page
-    .getByRole("combobox", { name: "Target issue", exact: true })
+    .getByRole("dialog")
+    .getByRole("button", { name: "Done", exact: true })
     .click();
-  await page
-    .getByRole("option", { name: "#1 · Parent epic", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText(/Blocked by ·/)).toBeVisible();
 
   await page
     .getByRole("button", { name: "Edit relation", exact: true })
     .click();
+  await expect(
+    page.getByRole("dialog", { name: "Edit relation" }),
+  ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Relation type", exact: true })
     .click();
@@ -456,7 +491,8 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   await expect(page).toHaveURL(
     new RegExp(`/workspaces/${workspace.slug}/issues/${parentIssue.id}$`),
   );
-  await expect(page.getByText("1/2 sub-issues", { exact: true })).toBeVisible();
+  await expect(subIssueRows).toHaveCount(2);
+  await expect(subIssues.getByText("Done", { exact: true })).toBeVisible();
   await expect(page.getByText(/Duplicated by · Duplicate/)).toBeVisible();
   await expect(
     page.getByRole("link", { name: "#2 · Duplicate candidate" }),
@@ -465,9 +501,11 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   await page
     .getByRole("button", { name: "Remove relation", exact: true })
     .click();
-  await expect(
-    page.getByText("No relations yet.", { exact: true }),
-  ).toBeVisible();
+  const relations = page.locator('[data-slot="card"]').filter({
+    has: page.getByRole("button", { name: "Add relation", exact: true }),
+  });
+  await expect(relations).toBeVisible();
+  await expect(relations.locator('[data-slot="card-content"]')).toBeHidden();
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await issueAction(page, 2, "Edit");
   await expect(
@@ -476,4 +514,44 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   await expect(
     page.getByRole("combobox", { name: "Cycle", exact: true }),
   ).toContainText("Cycle 1");
+});
+
+test("quick edit keeps an assignee avatar outside the first member page", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Assignee avatar");
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Review avatars");
+  const assignee = page.getByRole("combobox", {
+    name: "Assignee",
+    exact: true,
+  });
+  await assignee.click();
+  const name = "E2E Administrator";
+  await page.getByRole("option", { name, exact: true }).click();
+  await expect(assignee.locator('[data-slot="avatar"]')).toBeVisible();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(issueRow(page, 1)).toContainText(name);
+  await page.route("**/api/graphql", async (route) => {
+    const { operationName } = route.request().postDataJSON();
+    if (
+      !["ActiveWorkspaceMembers", "WorkspaceMemberAvatar"].includes(
+        operationName,
+      )
+    )
+      return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    if (operationName === "ActiveWorkspaceMembers") {
+      json.data.selectedWorkspace.members.edges = [];
+    } else {
+      json.data.workspaceMember.user.image = "/logo.svg";
+    }
+    await route.fulfill({ response, json });
+  });
+  await issueAction(page, 1, "Edit");
+  await expect(assignee.locator("img")).toHaveAttribute("src", "/logo.svg");
+  await expect(assignee).toHaveText(name);
 });

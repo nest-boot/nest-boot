@@ -1,9 +1,12 @@
-import { useState } from "react";
 import { useApolloClient, useQuery } from "@apollo/client/react";
+import { useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import {
+  PropertyBar,
+  PropertyList,
+} from "@/components/thread-ui/property-list/index.js";
 import { Card, CardContent } from "@/components/thread-ui/card/index.js";
-import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { QueryReadError } from "@/components/query-feedback.js";
 import { issueSearchSchema } from "@/schemas/issue-search-schema.js";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
@@ -13,31 +16,29 @@ import { Link } from "@/components/link";
 import { Page } from "@/components/thread-ui/page";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { useIssueStatusOptions } from "../components/use-issue-status-options.js";
-import { IssueEditor } from "../components/issue-editor.js";
+import { isAccessDenied } from "@/lib/auth-errors.js";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
+import { SaveBar } from "@/components/form/save-bar.js";
+import { AttachmentList } from "../../components/attachment-list.js";
+import { DescriptionFields } from "../../components/description-fields.js";
 import { DetailLayout } from "../../components/detail-layout.js";
-import {
-  DetailProperties,
-  PriorityProperty,
-} from "../../components/detail-properties.js";
 import { Markdown } from "../../components/markdown";
-import { WorkspaceDate } from "../../components/workspace-date";
 import { workspaceRequest } from "../../components/workspace-form";
 import { useEstimation } from "../components/use-estimation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
-import { useWorkspaceToday } from "../../hooks/use-workspace-today";
 import { TriageActions } from "../../triage/triage-actions";
-import { useIssueStatusName } from "../components/use-issue-status-name";
 import { Comments } from "../../components/comments";
+import { EmbeddedIssueList } from "../components/embedded-issue-list.js";
+import { useIssueStatusOptions } from "../components/use-issue-status-options.js";
+import { useIssueForm } from "./components/use-issue-form.js";
+import { IssueProperties } from "./components/issue-properties.js";
 
-import { IssueDescriptionFiles } from "./components/issue-description-files";
 import { IssueLabels } from "./components/issue-labels";
 import { IssueRelations } from "./components/issue-relations";
 import {
   IssueSuggestions,
   issueSuggestionsQuery,
 } from "./components/issue-suggestions";
-import { IssueSubIssues } from "./components/issue-sub-issues";
 
 const duplicateRelationFilter = { type: { $eq: "DUPLICATE" } };
 
@@ -45,6 +46,9 @@ const issueQuery = graphql(`
   query IssueDetails(
     $id: ID!
     $withCycles: Boolean!
+    $withLabels: Boolean!
+    $withFiles: Boolean!
+    $withImages: Boolean!
     $duplicateFilter: IssueRelationFilter
   ) {
     issue(id: $id) {
@@ -52,6 +56,18 @@ const issueQuery = graphql(`
       title
       number
       description
+      attachments(first: 100) @include(if: $withFiles) {
+        edges {
+          node {
+            id
+            file {
+              id
+              filename
+              url
+            }
+          }
+        }
+      }
       archivedAt
       trashedAt
       dueDate
@@ -67,6 +83,23 @@ const issueQuery = graphql(`
       cycle @include(if: $withCycles) {
         id
         number
+      }
+      labels(first: 100) @include(if: $withLabels) {
+        edges {
+          node {
+            id
+            name
+            color
+            isGroup
+            retiredAt
+            groupType
+            parent {
+              id
+              name
+              groupType
+            }
+          }
+        }
       }
       triageSnoozedUntil
       parent {
@@ -89,8 +122,13 @@ const issueQuery = graphql(`
       assignee {
         id
         name
+        user @include(if: $withImages) {
+          id
+          image
+        }
       }
       status {
+        color
         id
         name
         type
@@ -114,8 +152,6 @@ function IssuePage() {
 function IssueDetails({ issueId }: { issueId: string }) {
   const { t, i18n } = useTranslation("issue");
   const estimation = useEstimation();
-  const today = useWorkspaceToday();
-  const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const { search: backSearch } = useStoredResourceSearch({
     key: [useAuthUserContext().id, workspace.id, "issues"],
@@ -124,23 +160,37 @@ function IssueDetails({ issueId }: { issueId: string }) {
   const client = useApolloClient();
   const ability = useAbility();
   const canRead = ability.can("read", "Issue");
-  const { data, loading, error, refetch } = useQuery(issueQuery, {
+  const { data, previousData, loading, error, refetch } = useQuery(issueQuery, {
     variables: {
       id: issueId,
       withCycles: ability.can("read", "Cycle"),
+      withFiles: ability.can("read", "WorkspaceFile"),
+      withImages:
+        ability.can("read", "User") && ability.can("read", "WorkspaceMember"),
+      withLabels: ability.can("read", "IssueLabel"),
       duplicateFilter: duplicateRelationFilter,
     },
     context: workspaceRequest(workspace.slug),
     fetchPolicy: "no-cache",
     skip: !canRead,
   });
-  const issue = data?.issue;
-  const duplicateOf = issue?.duplicateRelations.edges[0]?.node.relatedIssue;
+  const issue = canRead
+    ? (data ?? (error && !isAccessDenied(error) ? previousData : undefined))
+        ?.issue
+    : undefined;
   const writable = !!issue && !issue.archivedAt && !issue.trashedAt;
-  const [editing, setEditing] = useState(false);
   const canEdit = writable && ability.can("update", "Issue");
-  const { workspaceIssueStatuses, statusOptions, defaultStatusId } =
-    useIssueStatusOptions(workspace.slug, !editing || !canEdit);
+  const dropZone = useRef<HTMLFormElement>(null);
+  const [linking, setLinking] = useState(false);
+  const canCreate = writable && ability.can("create", "Issue");
+  const statuses = useIssueStatusOptions(
+    workspace.slug,
+    !canEdit && !canCreate,
+  );
+  const editor = useIssueForm(issue, canEdit, refreshReview, statuses);
+  const { form, values, change, uploading } = editor;
+  const busy = form.pending || uploading;
+  const editing = form.dirty || busy;
   const snoozed =
     !!issue?.triageSnoozedUntil &&
     Date.parse(issue.triageSnoozedUntil) > Date.now();
@@ -159,6 +209,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
   });
   return (
     <Page
+      variant="full"
       breadcrumbActions={[
         {
           label: t("title"),
@@ -171,187 +222,37 @@ function IssueDetails({ issueId }: { issueId: string }) {
           ),
         },
       ]}
-      primaryAction={
-        canEdit && !editing
-          ? {
-              label: t("common:action.edit"),
-              "aria-label": t("edit"),
-              onAction: () => setEditing(true),
-            }
+      secondaryActions={
+        canEdit
+          ? [
+              {
+                label: t("sub_issue.link"),
+                disabled: busy,
+                onAction: () => setLinking(true),
+              },
+            ]
           : undefined
       }
       title={issue ? `#${issue.number} · ${issue.title}` : t("details")}
     >
       <DetailLayout
-        editor={
-          editing &&
-          canEdit &&
-          issue &&
-          (workspaceIssueStatuses.error ? (
-            <QueryReadError retry={workspaceIssueStatuses.refetch} />
-          ) : workspaceIssueStatuses.loading ? (
-            <p role="status">{t("common:query.loading")}</p>
-          ) : (
-            <IssueEditor
-              issue={issue}
-              estimation={estimation}
-              workspaceSelector={workspace.slug}
-              statusOptions={statusOptions}
-              defaultStatusId={defaultStatusId}
-              onClose={() => setEditing(false)}
-              onSaved={async () => {
-                setEditing(false);
-                await refreshAfterMutation(refreshIssue, { retryInPage: true });
-              }}
-            />
-          ))
-        }
-        properties={
-          issue && (
-            <DetailProperties>
-              <div>
-                <dt>{t("common:field.status")}</dt>
-                <dd>{statusName(issue.status)}</dd>
-              </div>
-              <div>
-                <dt>{t("assignee")}</dt>
-                <dd>{issue.assignee?.name ?? t("unassigned")}</dd>
-              </div>
-              <PriorityProperty value={issue.priority} />
-              {issue.project && ability.can("read", "Project") && (
-                <div>
-                  <dt>{t("project:field")}</dt>
-                  <dd>
-                    <Link
-                      className="underline"
-                      to="/workspaces/$workspaceSlug/projects/$projectId"
-                      params={{
-                        workspaceSlug: workspace.slug,
-                        projectId: issue.project.id,
-                      }}
-                    >
-                      {issue.project.name}
-                    </Link>
-                  </dd>
-                </div>
-              )}
-              {issue.cycle && (
-                <div>
-                  <dt>{t("cycle:field")}</dt>
-                  <dd>{t("cycle:number", { number: issue.cycle.number })}</dd>
-                </div>
-              )}
-              {issue.parent && (
-                <div>
-                  <dt>{t("parent.label")}</dt>
-                  <dd>
-                    <Link
-                      className="underline"
-                      to="/workspaces/$workspaceSlug/issues/$issueId"
-                      params={{
-                        workspaceSlug: workspace.slug,
-                        issueId: issue.parent.id,
-                      }}
-                    >
-                      #{issue.parent.number} · {issue.parent.title}
-                    </Link>
-                  </dd>
-                </div>
-              )}
-              {duplicateOf && (
-                <div>
-                  <dt>{t("relation.duplicate_of")}</dt>
-                  <dd>
-                    <Link
-                      className="underline"
-                      to="/workspaces/$workspaceSlug/issues/$issueId"
-                      params={{
-                        workspaceSlug: workspace.slug,
-                        issueId: duplicateOf.id,
-                      }}
-                    >
-                      #{duplicateOf.number} · {duplicateOf.title}
-                    </Link>
-                  </dd>
-                </div>
-              )}
-              {estimation.enabled && (
-                <div>
-                  <dt>{t("common:field.estimate")}</dt>
-                  <dd>{estimation.label(issue.estimate)}</dd>
-                </div>
-              )}
-              {issue.dueDate && (
-                <div>
-                  <dt>{t("common:field.due_date")}</dt>
-                  <dd>
-                    <WorkspaceDate
-                      value={issue.dueDate}
-                      overdue={
-                        writable &&
-                        issue.dueDate < today &&
-                        !["CANCELED", "COMPLETED", "DUPLICATE"].includes(
-                          issue.status.type,
-                        )
-                      }
-                    />
-                  </dd>
-                </div>
-              )}
-              {issue.startedAt && (
-                <div>
-                  <dt>{t("started_at")}</dt>
-                  <dd>
-                    <time dateTime={issue.startedAt}>
-                      {dateTimeFormat.format(new Date(issue.startedAt))}
-                    </time>
-                  </dd>
-                </div>
-              )}
-              {issue.completedAt && (
-                <div>
-                  <dt>{t("completed_at")}</dt>
-                  <dd>
-                    <time dateTime={issue.completedAt}>
-                      {dateTimeFormat.format(new Date(issue.completedAt))}
-                    </time>
-                  </dd>
-                </div>
-              )}
-              {issue.canceledAt && (
-                <div>
-                  <dt>{t("canceled_at")}</dt>
-                  <dd>
-                    <time dateTime={issue.canceledAt}>
-                      {dateTimeFormat.format(new Date(issue.canceledAt))}
-                    </time>
-                  </dd>
-                </div>
-              )}
-            </DetailProperties>
-          )
-        }
         related={
           issue && (
             <>
+              {issue.labels && (
+                <IssueLabels
+                  labels={editor.labels}
+                  editable={canEdit}
+                  disabled={form.pending}
+                  onChange={editor.changeLabels}
+                />
+              )}
               <IssueRelations
+                issueNumber={issue.number}
                 issueId={issueId}
-                editable={writable && ability.can("update", "Issue")}
+                editable={canEdit}
                 onChanged={refreshReview}
               />
-              {ability.can("read", "IssueLabel") && (
-                <IssueLabels
-                  onChanged={refreshReview}
-                  issueId={issueId}
-                  editable={writable && ability.can("update", "Issue")}
-                />
-              )}
-              {ability.can("read", "WorkspaceFile") && (
-                <IssueDescriptionFiles
-                  key={issue.description}
-                  issueId={issueId}
-                />
-              )}
             </>
           )
         }
@@ -362,7 +263,6 @@ function IssueDetails({ issueId }: { issueId: string }) {
             <Comments
               subject="IssueComment"
               ownerId={issueId}
-              key={issueId}
               writable={writable}
               onCreated={snoozed ? refreshIssue : undefined}
             />
@@ -374,63 +274,143 @@ function IssueDetails({ issueId }: { issueId: string }) {
         {error && (
           <QueryReadError title={t("detail_load_failed")} retry={refetch} />
         )}
-        {issue?.description && (
-          <Card>
-            <CardContent>
-              <Markdown>{issue.description}</Markdown>
-            </CardContent>
-          </Card>
+        {canEdit ? (
+          <form
+            ref={dropZone}
+            id={form.formId}
+            onSubmit={form.onSubmit}
+            className="data-[file-drop]:bg-primary/5 data-[file-drop]:ring-primary/40 min-w-0 rounded-3xl data-[file-drop]:ring-1"
+          >
+            <SaveBar form={form} busy={busy} />
+            <FieldSet className="min-w-0" disabled={form.pending}>
+              <Card>
+                <CardContent>
+                  <DescriptionFields
+                    title={{
+                      label: t("field.title"),
+                      name: "title",
+                      maxLength: 240,
+                      value: values.title,
+                      onChange: (event) =>
+                        change({ title: event.target.value }),
+                    }}
+                    dropZoneRef={dropZone}
+                    placeholder={t("description_placeholder")}
+                    value={values.description ?? ""}
+                    onValueChange={(description) =>
+                      change({ description: description || null })
+                    }
+                    disabled={form.pending}
+                    resource="Issue"
+                    files={editor.files}
+                    onFilesChange={editor.changeFiles}
+                    onUploading={editor.setUploading}
+                  >
+                    {issue && (
+                      <PropertyBar label={t("common:detail.properties")}>
+                        <IssueProperties
+                          issue={issue}
+                          editor={editor}
+                          estimation={estimation}
+                          dateTimeFormat={dateTimeFormat}
+                        />
+                      </PropertyBar>
+                    )}
+                  </DescriptionFields>
+                </CardContent>
+              </Card>
+              {form.failed && (
+                <p role="alert" className="text-destructive">
+                  {t("save_failed")}
+                </p>
+              )}
+            </FieldSet>
+          </form>
+        ) : (
+          issue && (
+            <Card>
+              <CardContent>
+                <div className="grid min-w-0 gap-4">
+                  {issue.description && (
+                    <Markdown>{issue.description}</Markdown>
+                  )}
+                  <PropertyList aria-label={t("common:detail.properties")}>
+                    <IssueProperties
+                      issue={issue}
+                      editor={null}
+                      estimation={estimation}
+                      dateTimeFormat={dateTimeFormat}
+                    />
+                  </PropertyList>
+                  <AttachmentList files={editor.files} />
+                </div>
+              </CardContent>
+            </Card>
+          )
         )}
         {writable && !editing && issue.status.type !== "DUPLICATE" && (
           <IssueSuggestions
-            key={issueId}
             issueId={issueId}
             number={issue.number}
             editable={canEdit}
             onApplied={refreshIssue}
           />
         )}
-        {writable && issue.status.type === "TRIAGE" && (
-          <Card>
-            <CardContent>
-              <section aria-label={t("status.triage")} className="space-y-2">
-                <Link
-                  className="text-sm underline"
-                  to="/workspaces/$workspaceSlug/triage"
-                  params={{ workspaceSlug: workspace.slug }}
-                >
-                  {t("status.triage")}
-                </Link>
-                {snoozed && issue.triageSnoozedUntil && (
-                  <div className="text-muted-foreground text-sm">
-                    {t("triage.snoozed")} ·{" "}
-                    <time dateTime={issue.triageSnoozedUntil}>
-                      {dateTimeFormat.format(
-                        new Date(issue.triageSnoozedUntil),
-                      )}
-                    </time>
-                  </div>
-                )}
-                {ability.can("update", "Issue") && (
-                  <TriageActions
-                    needsPriority={
-                      workspace.workflowSettings?.triageRequirePriority === true &&
-                      issue.priority == null
-                    }
-                    issueId={issueId}
-                    snoozed={snoozed}
-                    refresh={refreshIssue}
-                  />
-                )}
-              </section>
-            </CardContent>
-          </Card>
-        )}
+        {writable &&
+          workspace.workflowSettings?.triageEnabled &&
+          issue.status.type === "TRIAGE" && (
+            <Card>
+              <CardContent>
+                <section aria-label={t("status.triage")} className="space-y-2">
+                  <Link
+                    className="text-sm underline"
+                    to="/workspaces/$workspaceSlug/triage"
+                    params={{ workspaceSlug: workspace.slug }}
+                  >
+                    {t("status.triage")}
+                  </Link>
+                  {snoozed && issue.triageSnoozedUntil && (
+                    <div className="text-muted-foreground text-sm">
+                      {t("triage.snoozed")} ·{" "}
+                      <time dateTime={issue.triageSnoozedUntil}>
+                        {dateTimeFormat.format(
+                          new Date(issue.triageSnoozedUntil),
+                        )}
+                      </time>
+                    </div>
+                  )}
+                  {canEdit && !editing && (
+                    <TriageActions
+                      issueNumber={issue.number}
+                      needsPriority={
+                        workspace.workflowSettings.triageRequirePriority &&
+                        issue.priority == null
+                      }
+                      issueId={issueId}
+                      snoozed={snoozed}
+                      refresh={refreshIssue}
+                    />
+                  )}
+                </section>
+              </CardContent>
+            </Card>
+          )}
         {issue && (
-          <IssueSubIssues
-            issueId={issueId}
-            editable={writable && ability.can("update", "Issue")}
-            canCreate={writable && ability.can("create", "Issue")}
+          <EmbeddedIssueList
+            parentId={issueId}
+            parentNumber={issue.number}
+            linking={linking}
+            onCloseLink={() => setLinking(false)}
+            editable={canEdit}
+            createOptions={
+              canCreate
+                ? {
+                    estimation,
+                    statusOptions: statuses.statusOptions,
+                    defaultStatusId: statuses.defaultStatusId,
+                  }
+                : undefined
+            }
             onChanged={refreshIssue}
           />
         )}

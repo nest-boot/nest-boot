@@ -1,10 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { graphqlRequest } from "./utils/graphql.js";
 import { sortList } from "./utils/data-filter.js";
 
-import { signInAsE2eAdministrator } from "./utils/auth";
-import { createWorkspaceByApi } from "./utils/workspace";
+import { registerUserByApi, signInAsE2eAdministrator } from "./utils/auth.js";
+import { uniqueSeed } from "./utils/unique.js";
+import {
+  addWorkspaceMemberByApi,
+  createWorkspaceByApi,
+} from "./utils/workspace.js";
 
-test("manages issue labels, comments, and skills in the selected workspace", async ({
+test("manages issue labels and comments in the selected workspace", async ({
   page,
 }) => {
   await signInAsE2eAdministrator(page);
@@ -13,7 +18,7 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
 
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
-  await page.getByRole("link", { name: "Issue labels", exact: true }).click();
+  await page.getByRole("link", { name: "Labels", exact: true }).click();
   await expect(page).toHaveURL(
     `/workspaces/${workspace.slug}/settings/issue-labels`,
   );
@@ -27,21 +32,23 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
   await page.getByLabel("Title", { exact: true }).fill("Prepare the launch");
   await page
     .getByLabel("Description", { exact: true })
-    .fill("**Launch checklist**");
+    .pressSequentially("**Launch checklist**");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("link", { name: "Prepare the launch" }).click();
   await expect(
     page.locator("strong", { hasText: "Launch checklist" }),
   ).toBeVisible();
   const issuePath = new URL(page.url()).pathname;
-  const editLabels = page.getByRole("button", {
-    name: "Edit labels",
+  const addLabels = page.getByRole("button", {
+    name: "Add labels",
     exact: true,
   });
-  await expect(editLabels).toHaveText("Edit");
-  await editLabels.click();
+  await expect(addLabels).toHaveText("");
+  await addLabels.click();
   await page.getByRole("checkbox", { name: "Release" }).check();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator('[data-slot="save-bar"]')).toHaveCount(0);
   await expect(page.getByText("Release", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Release" })).toHaveCount(0);
 
@@ -71,12 +78,31 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete", exact: true })
     .click();
-  await expect(page.getByText("No comments yet.")).toBeVisible();
+  await expect(revised).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Post comment" }),
+  ).toBeVisible();
+  await expect(page.getByText("No comments yet.")).toHaveCount(0);
 
-  await page.goto(`/workspaces/${workspace.slug}/agent-skills`);
+  await page.goto(issuePath.replace(workspace.slug, other.slug));
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not load this issue.",
+  );
+  await expect(page.getByText("Launch checklist", { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test("manages scoped skills from the settings table and compact list", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Skill settings");
+  const other = await createWorkspaceByApi(page, "Other skill settings");
+  await page.goto(`/workspaces/${workspace.slug}/settings/agent-skills`);
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await page.getByLabel("Skill title").fill("Release checklist");
-  await page.getByLabel("Skill name").fill("release-checklist");
+  await page.getByLabel("Title", { exact: true }).fill("Release checklist");
+  await page.getByLabel("Slug", { exact: true }).fill("release-checklist");
   await page
     .getByLabel("Description", { exact: true })
     .fill("Guidance for a release.");
@@ -87,23 +113,202 @@ test("manages issue labels, comments, and skills in the selected workspace", asy
     .getByRole("checkbox", { name: "Share with the workspace" })
     .check();
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await page
-    .getByText("Release checklist", { exact: false })
-    .filter({ hasText: "Workspace" })
-    .click();
-  await expect(
-    page.getByText("Start by checking open incidents."),
-  ).toBeVisible();
-
-  await page.goto(`/workspaces/${other.slug}/agent-skills`);
-  await expect(page.getByText("No skills yet.")).toBeVisible();
-  await page.goto(issuePath.replace(workspace.slug, other.slug));
-  await expect(page.getByRole("alert")).toContainText(
-    "Could not load this issue.",
-  );
-  await expect(page.getByText("Launch checklist", { exact: true })).toHaveCount(
+  const title = page.getByRole("link", {
+    name: "Release checklist",
+    exact: true,
+  });
+  const row = page.getByRole("row").filter({ has: title });
+  await expect(row).toContainText("Workspace");
+  await expect(row).toContainText("release-checklist");
+  await expect(row).toContainText("Guidance for a release.");
+  const header = page.getByRole("columnheader", { name: "Title", exact: true });
+  const textLeft = (element: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().left;
+  };
+  expect(await title.evaluate(textLeft)).toBeCloseTo(
+    await header.evaluate(textLeft),
     0,
   );
+  await title.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/settings\/agent-skills\/[^/?]+$/);
+  const instructions = page.getByRole("textbox", { name: "Instructions" });
+  const back = page.getByRole("link", { name: "Agent skills", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(instructions).toHaveValue("Start by checking open incidents.");
+  await expect(
+    page.getByRole("dialog", { name: "Release checklist" }),
+  ).toHaveCount(0);
+  await instructions.fill("Check the incident queue.");
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(instructions).toHaveValue("Start by checking open incidents.");
+  await instructions.fill("Check the incident queue.");
+  await save.click();
+  await expect(save).toBeHidden();
+  await instructions.fill("Another draft");
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(instructions).toHaveValue("Check the incident queue.");
+  await page.reload();
+  await expect(instructions).toHaveValue("Check the incident queue.");
+  await back.click();
+  await sortList(page, "Title", "Descending");
+  await expect(page).toHaveURL(/TITLE/);
+  const search = page.getByRole("combobox", { name: "Search skills" });
+  await search.fill("unrelated");
+  await search.press("Enter");
+  await expect(page.getByText("No matching results")).toBeVisible();
+  await search.fill("release");
+  await search.press("Enter");
+  await expect(row).toBeVisible();
+  const listUrl = page.url();
+  await row.getByText("release-checklist", { exact: true }).click();
+  await expect(instructions).toHaveValue("Check the incident queue.");
+  await back.click();
+  await expect(page).toHaveURL(listUrl);
+  await page.goto(`/workspaces/${other.slug}/settings/agent-skills`);
+  await expect(page.getByText("No skills yet.")).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.goto(`/workspaces/${workspace.slug}/settings/agent-skills`);
+  const item = page.getByRole("listitem").filter({ has: title });
+  await expect(item.locator('[data-list-slot="title"]')).toContainText(
+    "Release checklist",
+  );
+  await expect(item).toContainText("Workspace");
+  await expect(item).toContainText("Slug");
+  expect(await title.evaluate(textLeft)).toBeCloseTo(
+    await item.getByText("Slug", { exact: true }).evaluate(textLeft),
+    0,
+  );
+  await item.getByRole("button", { name: "Open row actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: "Share with the workspace" })
+    .uncheck();
+  await save.click();
+  await expect(save).toBeHidden();
+  await back.click();
+  await expect(item).toContainText("Personal");
+  await item.getByRole("button", { name: "Open row actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("No skills yet.")).toBeVisible();
+});
+
+test("shared skills use the same editor for readers without write access", async ({
+  page,
+  browser,
+}) => {
+  const owner = await browser.newPage();
+  try {
+    await signInAsE2eAdministrator(owner);
+    const workspace = await createWorkspaceByApi(owner, "Shared skill");
+    const email = uniqueSeed("skill-reader") + "@example.com";
+    await registerUserByApi(page.request, { email, name: "Reader" });
+    const id = await addWorkspaceMemberByApi(owner, workspace.id, email);
+    await graphqlRequest(
+      owner.request,
+      "mutation ($id: ID!) {workspaceMemberPermissionsSet(id:$id,input:{permissions:[AGENT_SKILL__READ]}) {id}}",
+      { id },
+      { "x-workspace": workspace.id },
+    );
+    await graphqlRequest(
+      owner.request,
+      'mutation {agentSkillCreate(input:{name:"release",title:"Release",description:"Notes",instructions:"Write notes.",shared:true}){id}}',
+      {},
+      { "x-workspace": workspace.slug },
+    );
+    await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh"));
+    await page.goto(`/workspaces/${workspace.slug}/settings/agent-skills`);
+    await expect(
+      page.getByRole("heading", { name: "智能体技能", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: "标题", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "打开行操作" })).toHaveCount(
+      0,
+    );
+    await page.getByRole("link", { name: "Release", exact: true }).click();
+    await expect(page.getByLabel("标题", { exact: true })).toHaveJSProperty(
+      "readOnly",
+      true,
+    );
+    await expect(page.getByLabel("标识", { exact: true })).toHaveValue(
+      "release",
+    );
+    await expect(page.getByLabel("指令", { exact: true })).toHaveJSProperty(
+      "readOnly",
+      true,
+    );
+    await expect(
+      page.getByRole("button", { name: "保存", exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    await owner.close();
+  }
+});
+
+test("searching skills resets the cursor and preserves workspace scope", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const { slug } = await createWorkspaceByApi(page, "Skill pagination");
+  await graphqlRequest(
+    page.request,
+    `mutation {
+    a: agentSkillCreate(input: {name:"alpha", title:"Release notes", description:"Notes", instructions:"Write notes."}) { id }
+    b: agentSkillCreate(input: {name:"bravo", title:"Bug report", description:"Bugs", instructions:"Report bugs."}) { id }
+  }`,
+    {},
+    { "x-workspace": slug },
+  );
+  await page.goto(`/workspaces/${slug}/settings/agent-skills?first=1`);
+  const first = page.getByRole("row").filter({ hasText: "Release notes" });
+  const second = page.getByRole("row").filter({ hasText: "Bug report" });
+  await expect(first).toBeVisible();
+  await expect(second).toBeHidden();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(second).toBeVisible();
+  await expect(first).toBeHidden();
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(first).toBeVisible();
+  await expect(page).toHaveURL(/before=/);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(second).toBeVisible();
+  await expect(page).toHaveURL(/after=/);
+  await page.getByRole("button", { name: "Display options" }).click();
+  await page.getByRole("tab", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Description" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/columns=/);
+  await expect(second).toBeVisible();
+  const secondPage = page.url();
+  await second.getByRole("link", { name: "Bug report" }).click();
+  await page.getByRole("link", { name: "Agent skills", exact: true }).click();
+  await expect(page).toHaveURL(secondPage);
+  await expect(second).toBeVisible();
+  const search = page.getByRole("combobox", { name: "Search skills" });
+  await search.fill("Release no");
+  const read = page.waitForRequest(
+    (req) =>
+      req.url().endsWith("/api/graphql") &&
+      req.postDataJSON()?.operationName === "WorkspaceAgentSkillsList" &&
+      req.postDataJSON().variables.query,
+  );
+  await search.press("Enter");
+  const request = await read;
+  expect(request.headers()["x-workspace"]).toBe(slug);
+  const { variables } = request.postDataJSON();
+  expect(variables.query).toBe('"Release no*"');
+  expect(variables.after).toBeUndefined();
+  await expect(first).toBeVisible();
+  await expect(second).toBeHidden();
 });
 
 test("deletes used and unused workspace files", async ({ page }) => {
@@ -118,11 +323,13 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Image checklist");
+  await page.getByRole("textbox", { name: "Description", exact: true }).click();
+  await page.keyboard.type("/");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Insert image" }).click();
+  await page.getByRole("option", { name: "Insert image" }).click();
   await (await chooser).setFiles(png);
-  await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
-    /!\[checklist\.png\]\(<\/files\/.+\?token=.+>\)/,
+  await expect(page.locator('input[name="description"]')).toHaveValue(
+    /!\[checklist\.png\]\(\/files\/.+\?token=.+\)/,
   );
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("link", { name: "Image checklist" }).click();
@@ -132,8 +339,8 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .poll(() => embedded.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1);
   await expect(
-    page.getByRole("heading", { name: "Files in description" }),
-  ).toBeVisible();
+    page.getByRole("link", { name: png.name, exact: true }),
+  ).toHaveCount(0);
 
   const issueUrl = page.url();
   await page.goto(`/workspaces/${workspace.slug}/files`);
@@ -162,8 +369,38 @@ test("deletes used and unused workspace files", async ({ page }) => {
     "Upload file",
   );
   await sortList(page, "Filename", "Ascending");
-  await page.getByRole("button", { name: "Add Filter" }).click();
-  await page.getByRole("menuitem", { name: "File usage" }).click();
+  const bar = page.locator('[data-slot="data-filter-views"]');
+  await expect(
+    bar.getByRole("combobox", { name: "Search files" }),
+  ).toHaveAttribute("placeholder", "Search files");
+  await expect(
+    bar.getByRole("button", { name: "Display options" }),
+  ).toBeVisible();
+  const picker = bar.getByRole("button", { name: /^View:/ });
+  await expect(picker).toHaveAccessibleName("View: All");
+  await picker.click();
+  await expect(page.getByRole("menuitemradio")).toHaveText([
+    "All",
+    "In use",
+    "Unused",
+  ]);
+  await page.getByRole("menuitemradio", { name: "In use" }).click();
+  await expect(used).toBeVisible();
+  await expect(unused).toHaveCount(0);
+  await picker.click();
+  await page.getByRole("menuitemradio", { name: "Unused" }).click();
+  await expect(unused).toBeVisible();
+  await expect(used).toHaveCount(0);
+  await page.reload();
+  await expect(picker).toHaveAccessibleName("View: Unused");
+  await expect(unused).toBeVisible();
+  await expect(used).toHaveCount(0);
+  await picker.click();
+  await page.getByRole("menuitemradio", { name: "All" }).click();
+  await expect(used).toBeVisible();
+  await expect(unused).toBeVisible();
+  await page.getByRole("button", { name: "Search and filter" }).click();
+  await page.getByRole("option", { name: "File usage" }).click();
   await page.getByRole("button", { name: "Unused", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(used).toHaveCount(0);

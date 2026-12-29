@@ -123,7 +123,13 @@ test("reviews ranked suggestions and confirms the duplicate direction before app
   await page.goto(`/workspaces/${workspace.slug}/issues/${report.id}`);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  await button("Generate suggestions").click();
+  const card = page.locator('[data-slot="card"]').filter({
+    has: page.getByRole("heading", { name: "Triage suggestions", exact: true }),
+  });
+  const content = card.locator('[data-slot="card-content"]');
+  await expect(button("Generate")).toBeEnabled();
+  await expect(content).toBeHidden();
+  await button("Generate").click();
   await expect(page.getByText("Score 91/100")).toBeVisible();
   await expect(page.getByText(/Same error after signing in/)).toBeVisible();
   const label = page
@@ -149,12 +155,14 @@ test("reviews ranked suggestions and confirms the duplicate direction before app
     page.getByRole("definition").filter({ hasText: "Duplicate" }),
   ).toBeVisible();
   expect(accepted).toBe(similarId);
-  await expect(button("Generate suggestions")).toHaveCount(0);
+  await expect(button("Generate")).toHaveCount(0);
   await button("Remove relation").click();
   await expect(
     page.getByRole("definition").filter({ hasText: "Backlog" }),
   ).toBeVisible();
-  await expect(button("Generate suggestions")).toBeVisible();
+  await button("Generate").click();
+  await expect(button("Generate")).toBeEnabled();
+  await expect(content).toBeHidden();
 });
 
 test("saves independent triage modes on mobile, previews automatic changes and refreshes the applied labels", async ({
@@ -165,7 +173,7 @@ test("saves independent triage modes on mobile, previews automatic changes and r
   const headers = { "x-workspace": workspace.slug };
   const url = `/workspaces/${workspace.slug}`;
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(url + "/settings/triage-intelligence");
+  await page.goto(url + "/settings/triage");
   const select = (name: string) =>
     page.getByRole("combobox", { name, exact: true });
   const option = (name: string) =>
@@ -208,7 +216,7 @@ test("saves independent triage modes on mobile, previews automatic changes and r
   const request = page.waitForRequest(
     (req) =>
       req.url().endsWith("/api/graphql") &&
-      req.postDataJSON()?.operationName === "WorkspaceTriageIntelligenceUpdate",
+      req.postDataJSON()?.operationName === "WorkspaceTriageUpdate",
   );
   await save.click();
   expect((await request).postDataJSON().variables.input).toEqual({
@@ -280,7 +288,7 @@ test("saves independent triage modes on mobile, previews automatic changes and r
   await expect(page.getByText("This review found no suggestions.")).toHaveCount(
     0,
   );
-  await page.goto(url + "/settings/triage-intelligence");
+  await page.goto(url + "/settings/triage");
   for (const name of [
     "Project",
     "Labels",
@@ -306,7 +314,7 @@ test("auto-applies a duplicate after workspace opt-in and lets the reviewer undo
   const workspace = await createWorkspaceByApi(page, "Duplicate detection");
   const headers = { "x-workspace": workspace.slug };
   const url = `/workspaces/${workspace.slug}`;
-  await page.goto(url + "/settings/triage-intelligence");
+  await page.goto(url + "/settings/triage");
   const mode = page.getByRole("combobox", {
     name: "Duplicate issues",
     exact: true,

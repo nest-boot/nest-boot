@@ -181,26 +181,35 @@ test("uses a Chinese file picker and consistent task terminology on narrow scree
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "更多操作", exact: true }).click();
   await page.getByRole("menuitem", { name: "创建", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "新建任务" });
+  await dialog.getByRole("button", { name: "截止日期", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "将截止日期设为今天" }),
   ).toBeVisible();
-  const estimate = page.getByRole("combobox", { name: "故事点", exact: true });
-  await expect(estimate).toHaveText(/未估算/);
+  await page.keyboard.press("Escape");
+  const estimate = dialog.getByRole("combobox", {
+    name: "故事点",
+    exact: true,
+  });
+  await expect(estimate).toHaveText("故事点");
   await estimate.click();
+  await expect(
+    page.getByRole("option", { name: "未估算", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByRole("option", { name: "3 点", exact: true }),
   ).toBeVisible();
   await page.getByRole("option", { name: "0 点", exact: true }).click();
   await expect(estimate).toHaveText(/0 点/);
-  const field = page.locator('input[type="file"]');
-  await expect(field).toBeHidden();
-  await expect(page.getByRole("button", { name: "插入图片" })).toBeVisible();
+  await expect(dialog.locator('input[type="file"]:visible')).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "添加附件" })).toBeVisible();
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
   await page.getByRole("button", { name: "切换导航" }).click();
-  await expect(page.getByRole("link", { name: "任务标签" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "标签", exact: true }),
+  ).toHaveCount(0);
   await page.getByRole("link", { name: "设置", exact: true }).click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "放弃更改" })
-    .click();
-  await expect(page.getByRole("link", { name: "任务标签" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "标签", exact: true }),
+  ).toBeVisible();
 });

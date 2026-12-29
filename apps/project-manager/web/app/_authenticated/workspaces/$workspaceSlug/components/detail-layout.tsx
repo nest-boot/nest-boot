@@ -13,7 +13,7 @@ export function DetailLayout({
   children,
 }: {
   editor?: ReactNode;
-  properties: ReactNode;
+  properties?: ReactNode;
   related: ReactNode;
   discussion: ReactNode;
   children: ReactNode;
@@ -26,7 +26,7 @@ export function DetailLayout({
         </PageLayoutSection>
       )}
       <PageLayoutSection
-        span={properties ? "2/3" : "full"}
+        span={properties || related ? "2/3" : "full"}
         className="@max-3xl/page-layout:contents"
       >
         <div className="col-span-full space-y-4">{children}</div>
@@ -36,11 +36,13 @@ export function DetailLayout({
           </div>
         )}
       </PageLayoutSection>
-      {properties && (
+      {(properties || related) && (
         <PageLayoutSection span="1/3" className="@max-3xl/page-layout:contents">
-          <div className="col-span-full @max-3xl/page-layout:-order-1">
-            {properties}
-          </div>
+          {properties && (
+            <div className="col-span-full @max-3xl/page-layout:-order-1">
+              {properties}
+            </div>
+          )}
           <div className="col-span-full space-y-4 empty:hidden @max-3xl/page-layout:order-1">
             {related}
           </div>

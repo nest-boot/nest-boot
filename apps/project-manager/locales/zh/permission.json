@@ -93,15 +93,15 @@
     "description": "管理自己的项目评论并删除其他成员的项目评论"
   },
   "agent_skill__read": {
-    "name": "查看 Agent 技能",
-    "description": "查看个人和共享的 Agent 技能"
+    "name": "查看智能体技能",
+    "description": "查看个人和共享的智能体技能"
   },
   "agent_skill__write": {
-    "name": "编辑 Agent 技能",
-    "description": "查看个人和共享的 Agent 技能，创建、编辑和删除个人 Agent 技能"
+    "name": "编辑智能体技能",
+    "description": "查看个人和共享的智能体技能，创建、编辑和删除个人智能体技能"
   },
   "agent_skill__manage": {
-    "name": "管理 Agent 技能",
+    "name": "管理智能体技能",
     "description": "管理本人的个人技能和工作区共享技能，并调整共享范围"
   },
   "workspace_file__read": {

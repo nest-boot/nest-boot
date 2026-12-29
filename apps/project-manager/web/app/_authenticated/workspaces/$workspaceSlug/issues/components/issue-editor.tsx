@@ -1,39 +1,41 @@
-import { useMutation, useQuery } from "@apollo/client/react";
+import { Gauge } from "lucide-react";
+import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InlineEditor } from "@/components/form/inline-editor.js";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-} from "@/components/thread-ui/card/index.js";
-import { Button } from "@/components/thread-ui/button/index.js";
+import { FormDialog } from "@/components/form/form-dialog.js";
 import {
   FormLayout,
   FormLayoutItem,
 } from "@/components/thread-ui/form-layout/index.js";
-import { Input } from "@/components/thread-ui/input/index.js";
-import { Select } from "@/components/thread-ui/select/index.js";
-import { FieldLegend, FieldSet } from "@/components/thread-ui/field/index.js";
+import {
+  PropertyBar,
+  PropertySelect,
+} from "@/components/thread-ui/property-list/index.js";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
-import { WorkspaceDateField } from "../../components/workspace-date-field.js";
+import { issueStatusOption } from "../../components/status-icon.js";
+import { PrioritySelect } from "../../components/priority-property.js";
+import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
+import { WorkspaceDateChip } from "../../components/workspace-date-field.js";
 import { CustomFieldInputs } from "../../components/custom-field-inputs.js";
 import { useCustomFieldForm } from "../../hooks/use-custom-field-form.js";
 import {
   priorityFromSelection,
   unsetPriority,
-  usePriorityOptions,
 } from "../../hooks/use-priority-options.js";
-import { MarkdownField } from "../../components/markdown-field.js";
+import { markdownMaxLength } from "../../components/markdown-image-upload.js";
+import { DescriptionFields } from "../../components/description-fields.js";
 import {
   formValue,
   useFormRequest,
   workspaceRequest,
 } from "../../components/workspace-form.js";
 import { CycleSelect } from "../../cycles/cycle-select.js";
-import { IssueAssigneeSelect } from "./issue-assignee-select.js";
+import { WorkspaceMemberSelect } from "../../components/workspace-member-select.js";
+import { IssueProjectSelect } from "./issue-project-select.js";
 import { IssueParentSelect } from "./issue-parent-select.js";
+import type { AttachmentFile } from "../../components/attachment-list.js";
 import type { useEstimation } from "./use-estimation.js";
 import type { IssueStatusType } from "@/gql/graphql.js";
 import type { ListedIssue } from "./use-issue-list.js";
@@ -45,62 +47,63 @@ const issueCreateMutation = graphql(`
     }
   }
 `);
-const issueUpdateMutation = graphql(`
+export const issueUpdateMutation = graphql(`
   mutation IssueUpdate($id: ID!, $input: IssueUpdateInput!) {
     issueUpdate(id: $id, input: $input) {
       id
     }
   }
 `);
-const projectChoicesQuery = graphql(`
-  query IssueProjectChoices($after: String) {
-    projects(first: 30, after: $after) {
-      edges {
-        node {
-          id
-          name
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-`);
+export type IssueEditorOptions = {
+  estimation: ReturnType<typeof useEstimation>;
+  statusOptions: Array<{
+    value: string;
+    label: string;
+    type: IssueStatusType;
+    color: string;
+  }>;
+  defaultStatusId: string | undefined;
+};
 
 export function IssueEditor({
   estimation,
   issue,
-  workspaceSelector,
+  fixedParent,
   statusOptions,
   defaultStatusId,
   onClose,
   onSaved,
-}: {
-  estimation: ReturnType<typeof useEstimation>;
+}: IssueEditorOptions & {
   issue: ListedIssue | null;
-  workspaceSelector: string;
-  statusOptions: Array<{ value: string; label: string; type: IssueStatusType }>;
-  defaultStatusId: string | undefined;
+  fixedParent?: { id: string; number: number };
   onClose: () => void;
   onSaved: (createdId?: string) => Promise<void>;
 }) {
-  const { t } = useTranslation(["issue", "project"]);
+  const { t } = useTranslation("issue");
   const { pending, failed, submit } = useFormRequest();
   const ability = useAbility();
+  const [description, setDescription] = useState(issue?.description ?? "");
+  const [files, setFiles] = useState<Array<AttachmentFile>>([]);
   const [uploading, setUploading] = useState(false);
+  const { workflowSettings, slug: workspaceSelector } =
+    useSelectedWorkspaceContext();
   const request = workspaceRequest(workspaceSelector);
   const fields = useCustomFieldForm(workspaceSelector, "ISSUE", !!issue);
   const [issueCreate] = useMutation(issueCreateMutation, { context: request });
   const [issueUpdate] = useMutation(issueUpdateMutation, { context: request });
-  const [statusId, setStatusId] = useState(
-    issue?.status.id ?? defaultStatusId ?? statusOptions[0]?.value,
+  const availableStatuses = statusOptions.filter(
+    (option) =>
+      (option.type !== "DUPLICATE" &&
+        (option.type !== "TRIAGE" || workflowSettings?.triageEnabled)) ||
+      option.value === issue?.status.id,
   );
-  const unstartedId = statusOptions.find(
-    (option) => option.type === "UNSTARTED",
-  )?.value;
-  const [statusSelected, setStatusSelected] = useState(false);
+  const [statusId, setStatusId] = useState(issue?.status.id ?? defaultStatusId);
+  const unstartedId =
+    statusOptions.find(
+      (option) =>
+        option.value === defaultStatusId && option.type === "UNSTARTED",
+    )?.value ??
+    statusOptions.find((option) => option.type === "UNSTARTED")?.value;
   const [estimate, setEstimate] = useState(issue?.estimate ?? null);
   const choices = estimation.settings?.issueEstimationScale ?? [];
   const outsideScale = estimate != null && !choices.includes(estimate);
@@ -109,54 +112,50 @@ export function IssueEditor({
   const statusType = statusOptions.find(
     (option) => option.value === statusId,
   )?.type;
+  const canReadProject = ability.can("read", "Project");
   const [projectId, setProjectId] = useState(issue?.project?.id ?? "");
   const [parentId, setParentId] = useState<string | null>();
   const [assigneeId, setAssigneeId] = useState<string | null>();
-  const [projectLoadFailed, setProjectLoadFailed] = useState(false);
-  const projects = useQuery(projectChoicesQuery, {
-    context: request,
-    fetchPolicy: "no-cache",
-  });
-  const projectPage = projects.data?.projects;
-  const projectOptions = [
-    { value: "none", label: t("project:no_project") },
-    ...(projectPage?.edges.map(({ node }) => ({
-      value: node.id,
-      label: node.name,
-    })) ?? []),
-  ];
-  if (
-    issue?.project &&
-    !projectOptions.some(({ value }) => value === issue.project?.id)
-  ) {
-    projectOptions.push({ value: issue.project.id, label: issue.project.name });
-  }
+  const [priorityValue, setPriorityValue] = useState(
+    String(issue?.priority ?? unsetPriority),
+  );
+  const missingPriority =
+    workflowSettings?.triageEnabled &&
+    workflowSettings.triageRequirePriority &&
+    issue?.status.type === "TRIAGE" &&
+    statusType !== "TRIAGE" &&
+    statusType !== "CANCELED" &&
+    priorityValue === unsetPriority;
 
-  async function loadMoreProjects(after: string) {
-    setProjectLoadFailed(false);
-    try {
-      await projects.fetchMore({
-        variables: { after },
-        updateQuery: (previous, { fetchMoreResult }) => ({
-          projects: {
-            ...fetchMoreResult.projects,
-            edges: [
-              ...previous.projects.edges,
-              ...fetchMoreResult.projects.edges,
-            ],
-          },
-        }),
-      });
-    } catch {
-      setProjectLoadFailed(true);
-    }
-  }
-  const priority = usePriorityOptions();
-
+  const blocked =
+    (!statusId && ability.can("read", "Cycle")) ||
+    uploading ||
+    !fields.ready ||
+    missingPriority ||
+    description.length > markdownMaxLength;
   return (
-    <InlineEditor
+    <FormDialog
+      size="xl"
+      title={
+        issue
+          ? `#${issue.number}`
+          : fixedParent
+            ? t("sub_issue.create")
+            : t("new")
+      }
+      summary={
+        fixedParent && (
+          <span className="text-muted-foreground me-auto">
+            {t("parent.badge", { identifier: `#${fixedParent.number}` })}
+          </span>
+        )
+      }
+      submitLabel={t(issue ? "common:action.save" : "common:action.create")}
+      disabled={blocked}
+      onCancel={onClose}
       pending={pending}
       dirty={
+        files.length > 0 ||
         uploading ||
         estimate !== (issue?.estimate ?? null) ||
         projectId !== (issue?.project?.id ?? "") ||
@@ -165,23 +164,20 @@ export function IssueEditor({
         (assigneeId !== undefined &&
           assigneeId !== (issue?.assignee?.id ?? null))
       }
-      className="max-w-2xl"
       onSubmit={(event) => {
-        if (uploading || !fields.ready) {
-          event.preventDefault();
-          return;
-        }
         void submit(event, async (values) => {
           const input = {
+            ...(files.length && {
+              attachmentFileIdsToAdd: files.map((f) => f.id),
+            }),
             title: formValue(values, "title"),
             description: formValue(values, "description") || null,
-            ...(issue && issue.status.id === statusId
-              ? {}
-              : { statusId: formValue(values, "statusId") }),
-            projectId: projectId || null,
+            ...(statusId && issue?.status.id !== statusId && { statusId }),
+            projectId: canReadProject ? projectId || null : undefined,
             // Entering Backlog clears the assignment on the server. Keep the draft if the user changes back.
             cycleId: statusType === "BACKLOG" && cycleId ? undefined : cycleId,
-            parentId: issue ? parentId : (parentId ?? null),
+            parentId:
+              fixedParent?.id ?? (issue ? parentId : (parentId ?? null)),
             assigneeId,
             estimate:
               issue && estimate === issue.estimate ? undefined : estimate,
@@ -201,69 +197,63 @@ export function IssueEditor({
         });
       }}
     >
-      <Card>
-        <CardContent>
-          <FieldSet disabled={pending}>
-            <FieldLegend>{issue ? `#${issue.number}` : t("new")}</FieldLegend>
-            <FormLayout>
-              <FormLayoutItem>
-                <Input
-                  label={t("field.title")}
-                  name="title"
-                  required
-                  maxLength={240}
-                  defaultValue={issue?.title}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem>
-                <MarkdownField
-                  label={t("common:field.description")}
-                  name="description"
-                  initialValue={issue?.description ?? ""}
-                  canUpload={ability.can("create", "WorkspaceFile")}
-                  onUploading={setUploading}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem span="1/2">
-                <Select<string>
+      <FieldSet disabled={pending}>
+        <FormLayout>
+          <FormLayoutItem>
+            <DescriptionFields
+              compact
+              title={{
+                label: t(fixedParent ? "sub_issue.field_title" : "field.title"),
+                name: "title",
+                maxLength: 240,
+                defaultValue: issue?.title,
+              }}
+              placeholder={t("description_placeholder")}
+              value={description}
+              onValueChange={setDescription}
+              disabled={pending}
+              resource="Issue"
+              files={files}
+              onFilesChange={setFiles}
+              onUploading={setUploading}
+            >
+              <PropertyBar label={t("common:detail.properties")}>
+                <PropertySelect
+                  variant="chip"
                   label={t("common:field.status")}
                   name="statusId"
                   disabled={pending}
-                  value={statusId}
+                  value={statusId ?? ""}
                   onValueChange={(id) => {
-                    if (id) {
-                      setStatusSelected(true);
-                      setStatusId(id);
-                    }
+                    if (id) setStatusId(id);
                   }}
-                  items={statusOptions.filter(
-                    (option) =>
-                      option.type !== "DUPLICATE" ||
-                      option.value === issue?.status.id,
-                  )}
+                  items={availableStatuses.map(issueStatusOption)}
                 />
-              </FormLayoutItem>
-              <FormLayoutItem span="1/2">
-                <Select<string>
-                  label={priority.label}
+
+                <PrioritySelect
                   name="priority"
                   disabled={pending}
-                  defaultValue={String(issue?.priority ?? unsetPriority)}
-                  items={priority.options}
+                  value={priorityValue}
+                  onValueChange={setPriorityValue}
                 />
-              </FormLayoutItem>
-              {ability.can("read", "WorkspaceMember") && (
-                <FormLayoutItem span="1/2">
-                  <IssueAssigneeSelect
-                    assignee={issue?.assignee}
+
+                {ability.can("read", "WorkspaceMember") && (
+                  <WorkspaceMemberSelect
+                    label={t("assignee")}
+                    emptyLabel={t("unassigned")}
+                    initialMember={issue?.assignee}
+                    value={assigneeId}
+                    disabled={pending}
                     onChange={setAssigneeId}
                   />
-                </FormLayoutItem>
-              )}
-              {estimation.enabled && (
-                <FormLayoutItem span="1/2">
-                  <Select<string>
+                )}
+                {estimation.enabled && (
+                  <PropertySelect
+                    variant="chip"
                     label={t("common:field.estimate")}
+                    icon={<Gauge aria-hidden />}
+                    emptyValue="none"
+                    disabled={pending}
                     items={[
                       { value: "none", label: estimation.label(null) },
                       ...levels.map((value) => ({
@@ -277,106 +267,77 @@ export function IssueEditor({
                         setEstimate(value === "none" ? null : Number(value));
                     }}
                   />
-                  {outsideScale && (
-                    <p className="text-muted-foreground text-xs">
-                      {t("estimate.rescale")}
-                    </p>
-                  )}
-                </FormLayoutItem>
-              )}
-              <FormLayoutItem span="1/2">
-                <WorkspaceDateField
+                )}
+
+                <WorkspaceDateChip
+                  disabled={pending}
                   label={t("common:field.due_date")}
                   name="dueDate"
                   initialValue={issue?.dueDate}
                 />
-              </FormLayoutItem>
-              <FormLayoutItem>
-                <Select<string>
-                  label={t("project:field")}
-                  value={projectId || "none"}
-                  onValueChange={(value) =>
-                    setProjectId(value === "none" ? "" : (value ?? ""))
-                  }
-                  disabled={pending || projects.loading}
-                  items={projectOptions}
-                />
-                {(projects.error || projectLoadFailed) && (
-                  <p role="alert">{t("project:load_failed")}</p>
-                )}
-                {projectPage?.pageInfo.hasNextPage &&
-                  projectPage.pageInfo.endCursor && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={pending || projects.loading}
-                      onClick={() => {
-                        const after = projectPage.pageInfo.endCursor;
-                        if (after) void loadMoreProjects(after);
-                      }}
-                    >
-                      {t("project:load_more")}
-                    </Button>
-                  )}
-              </FormLayoutItem>
-              {ability.can("read", "Cycle") && (
-                <FormLayoutItem>
-                  <CycleSelect
-                    status={statusType}
-                    previousStatus={issue?.status.type}
-                    current={issue?.cycle}
-                    value={cycleId}
-                    onChange={(id) => {
-                      if (
-                        id &&
-                        unstartedId &&
-                        (statusType === "BACKLOG" ||
-                          (!issue &&
-                            !statusSelected &&
-                            statusType === "TRIAGE"))
-                      ) {
-                        setStatusId(unstartedId);
-                      }
-                      setCycleId(id);
-                    }}
+
+                {canReadProject && (
+                  <IssueProjectSelect
+                    variant="chip"
+                    project={issue?.project}
+                    value={projectId || null}
+                    onChange={(id) => setProjectId(id ?? "")}
                     disabled={pending}
                   />
-                </FormLayoutItem>
+                )}
+                {ability.can("read", "Cycle") &&
+                  (workflowSettings?.cyclesEnabled || issue?.cycle) && (
+                    <CycleSelect
+                      variant="chip"
+                      status={statusType}
+                      previousStatus={issue?.status.type}
+                      current={issue?.cycle}
+                      value={cycleId}
+                      onChange={(id) => {
+                        if (id && unstartedId && statusType === "BACKLOG") {
+                          setStatusId(unstartedId);
+                        }
+                        setCycleId(id);
+                      }}
+                      disabled={pending}
+                    />
+                  )}
+                {!fixedParent && (
+                  <IssueParentSelect
+                    variant="chip"
+                    currentIssueId={issue?.id}
+                    parent={issue?.parent}
+                    value={parentId}
+                    disabled={pending}
+                    onChange={setParentId}
+                  />
+                )}
+              </PropertyBar>
+              {missingPriority && (
+                <p role="alert" className="text-destructive text-sm">
+                  {t("triage.priority_required")}
+                </p>
               )}
-              <FormLayoutItem>
-                <IssueParentSelect
-                  currentIssueId={issue?.id}
-                  parent={issue?.parent}
-                  disabled={pending}
-                  onChange={setParentId}
-                />
-              </FormLayoutItem>
-              {!issue && <CustomFieldInputs fields={fields} />}
-            </FormLayout>
-            {estimation.error && <p role="alert">{t("estimate.error")}</p>}
-            {failed && <p role="alert">{t("save_failed")}</p>}
-          </FieldSet>
-        </CardContent>
-        <CardFooter>
-          <div className="flex gap-2">
-            <Button
-              type="submit"
-              loading={pending}
-              disabled={uploading || !fields.ready}
-            >
-              {t(issue ? "common:action.save" : "common:action.create")}
-            </Button>
-            <Button
-              type="button"
-              disabled={pending}
-              variant="outline"
-              onClick={onClose}
-            >
-              {t("common:action.cancel")}
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
-    </InlineEditor>
+              {estimation.enabled && outsideScale && (
+                <p className="text-muted-foreground text-xs">
+                  {t("estimate.rescale")}
+                </p>
+              )}
+            </DescriptionFields>
+          </FormLayoutItem>
+          {!issue && <CustomFieldInputs fields={fields} />}
+          {estimation.error && (
+            <FormLayoutItem>
+              <p role="alert">{t("estimate.error")}</p>
+            </FormLayoutItem>
+          )}
+          {failed && (
+            <FormLayoutItem>
+              <p role="alert">{t("save_failed")}</p>
+            </FormLayoutItem>
+          )}
+        </FormLayout>
+      </FieldSet>
+    </FormDialog>
   );
 }

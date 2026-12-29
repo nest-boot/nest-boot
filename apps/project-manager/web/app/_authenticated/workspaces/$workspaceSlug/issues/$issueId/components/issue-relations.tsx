@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@apollo/client/react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -17,9 +18,9 @@ import { ConnectionNavigation } from "../../../components/connection-navigation"
 import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
 import { useIssueStatusName } from "../../components/use-issue-status-name";
-import { IssueRelationForm } from "./issue-relation-form";
+import { IssueRelationForm } from "./issue-relation-form.js";
 import { toRelationPerspective } from "./issue-relation-perspective";
-import type { EditableRelationItem } from "./issue-relation-form";
+import type { EditableRelationItem } from "./issue-relation-form.js";
 import type { RelationPerspective } from "./issue-relation-perspective";
 
 export const issueRelationsQuery = graphql(`
@@ -81,11 +82,13 @@ const issueRelationDeleteMutation = graphql(`
 `);
 
 export function IssueRelations({
+  issueNumber,
   issueId,
   editable,
   onChanged,
 }: {
   issueId: string;
+  issueNumber: number;
   editable: boolean;
   onChanged: () => Promise<void>;
 }) {
@@ -171,46 +174,41 @@ export function IssueRelations({
         <CardTitle>
           <h2>{t("relation.title")}</h2>
         </CardTitle>
-        {editable && editing === undefined && (
+        {editable && (
           <CardAction>
             <Button
-              size="sm"
-              variant="outline"
+              type="button"
+              size="icon-sm"
+              aria-label={t("relation.add")}
               onClick={() => setEditing(null)}
             >
-              {t("relation.add")}
+              <Plus aria-hidden />
             </Button>
           </CardAction>
         )}
       </CardHeader>
-      <CardContent>
+      {editable && editing !== undefined && (
+        <IssueRelationForm
+          issueNumber={issueNumber}
+          key={editing?.id ?? "new"}
+          issueId={issueId}
+          relation={editing}
+          onCancel={() => setEditing(undefined)}
+          onSaved={async () => {
+            await refreshAfterMutation(() =>
+              Promise.all([refetch(), onChanged()]),
+            );
+          }}
+        />
+      )}
+      <CardContent className="has-[>div:empty]:hidden">
         <div className="space-y-3">
           {loading && <p role="status">{t("common:query.loading")}</p>}
           {error && <p role="alert">{t("relation.load_failed")}</p>}
           {actionFailed && <p role="alert">{t("relation.save_failed")}</p>}
-          {editing !== undefined && (
-            <IssueRelationForm
-              key={editing?.id ?? "new"}
-              issueId={issueId}
-              relation={editing}
-              onCancel={() => setEditing(undefined)}
-              onSaved={async () => {
-                setEditing(undefined);
-                await refreshAfterMutation(() =>
-                  Promise.all([refetch(), onChanged()]),
-                );
-              }}
-            />
-          )}
           {outgoing && incoming && (
             <>
-              {items.length === 0 &&
-              cursors.length === 1 &&
-              inverseCursors.length === 1 ? (
-                <p className="text-muted-foreground text-sm">
-                  {t("relation.empty")}
-                </p>
-              ) : (
+              {items.length > 0 && (
                 <ul className="divide-y">
                   {items.map((item) => (
                     <li

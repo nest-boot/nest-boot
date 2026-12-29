@@ -1,24 +1,12 @@
 import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
-import { Card, CardContent } from "@/components/thread-ui/card/index.js";
+import { ResourcePage } from "@/components/resource-page.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
-import {
-  ListEmpty,
-  ListReadError,
-  QueryLoading,
-} from "@/components/query-feedback.js";
 import { toast } from "@/components/thread-ui/toast/index.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
-import {
-  PageLayout,
-  PageLayoutSection,
-} from "@/components/thread-ui/page-layout/index.js";
-import { Page } from "@/components/thread-ui/page/index.js";
 import { alertDialog } from "@/components/thread-ui/alert-dialog/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
-import { DataTable } from "@/components/thread-ui/data-table/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { useWorkspaceDataView } from "../../hooks/use-workspace-data-view.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
@@ -60,7 +48,6 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
     issueArchive,
     issueUnarchive,
     issueDelete,
-    statusName,
     issuesQuery,
     issuesCountQuery,
     workspaceIssueStatuses,
@@ -78,7 +65,7 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
     filters: fields.filters,
     search: fields.search,
     sort,
-    getColumns: useIssueColumns(estimation, statusName),
+    getColumns: useIssueColumns(estimation),
     normalizeOrder: (order) =>
       order.field === "ESTIMATE" && !estimation.enabled
         ? ({ field: "NUMBER", direction: "DESC" } as const)
@@ -102,7 +89,7 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
       return data.issuesCount;
     },
   });
-  const { scope, filtered, loading, error, pagination } = list;
+  const { scope, filtered, pagination } = list;
 
   const canUpdate = ability.can("update", "Issue");
   const canDelete = ability.can("delete", "Issue");
@@ -171,8 +158,8 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
   }
 
   return (
-    <Page
-      variant="full"
+    <ResourcePage
+      view={list}
       title={t("title")}
       primaryAction={
         scope === "active" &&
@@ -185,88 +172,64 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
             }
           : undefined
       }
-    >
-      <PageLayout>
-        <PageLayoutSection>
-          {editing !== undefined && (
-            <IssueEditor
-              key={editing?.id ?? "new"}
-              estimation={estimation}
-              issue={editing}
-              workspaceSelector={workspace.slug}
-              statusOptions={statusOptions}
-              defaultStatusId={defaultStatusId}
-              onClose={() => setEditing(undefined)}
-              onSaved={async (createdId) => {
-                setEditing(undefined);
-                if (createdId && (filtered || pagination?.hasPreviousPage)) {
-                  const notice = toast.add({
-                    type: "success",
-                    title: t("created"),
-                    actionProps: {
-                      children: t("view_issue"),
-                      onClick: () => {
-                        toast.close(notice);
-                        void navigate({
-                          to: "/workspaces/$workspaceSlug/issues/$issueId",
-                          params: {
-                            workspaceSlug: workspace.slug,
-                            issueId: createdId,
-                          },
-                        });
-                      },
-                    },
-                  });
+      empty={t("empty")}
+      rowActions={
+        canUpdate || (scope !== "trash" && canDelete) ? actions : undefined
+      }
+      feedback={
+        <>
+          {fields.feedback}
+          {list.labelError && <p role="alert">{list.labelError}</p>}
+          {workspaceIssueStatuses.error && (
+            <div role="alert" className="space-y-2">
+              <p>{t("load_failed")}</p>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void workspaceIssueStatuses.refetch().catch(() => undefined)
                 }
-                await refreshAfterMutation(list.refresh);
-              }}
-            />
+              >
+                {t("common:action.retry")}
+              </Button>
+            </div>
           )}
-          <Card>
-            <CardContent>
-              <section aria-label={t("title")} className="space-y-3">
-                <div className="space-y-2">
-                  <DataFilter {...list.filterProps} />
-                  {list.feedback}
-                  {fields.feedback}
-                </div>
-                {list.labelError && <p role="alert">{list.labelError}</p>}
-                {workspaceIssueStatuses.error && (
-                  <div role="alert" className="space-y-2">
-                    <p>{t("load_failed")}</p>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        void workspaceIssueStatuses
-                          .refetch()
-                          .catch(() => undefined)
-                      }
-                    >
-                      {t("common:action.retry")}
-                    </Button>
-                  </div>
-                )}
-                {actionFailed && <p role="alert">{t("action_failed")}</p>}
-                {loading ? (
-                  <QueryLoading />
-                ) : error ? (
-                  <ListReadError error={error} retry={list.retry} />
-                ) : (
-                  <DataTable
-                    {...list.tableProps}
-                    empty={<ListEmpty filtered={filtered} title={t("empty")} />}
-                    rowActions={
-                      canUpdate || (scope !== "trash" && canDelete)
-                        ? actions
-                        : undefined
-                    }
-                  />
-                )}
-              </section>
-            </CardContent>
-          </Card>
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
+          {actionFailed && <p role="alert">{t("action_failed")}</p>}
+        </>
+      }
+    >
+      {editing !== undefined && (
+        <IssueEditor
+          key={editing?.id ?? "new"}
+          estimation={estimation}
+          issue={editing}
+          statusOptions={statusOptions}
+          defaultStatusId={defaultStatusId}
+          onClose={() => setEditing(undefined)}
+          onSaved={async (createdId) => {
+            setEditing(undefined);
+            if (createdId && (filtered || pagination?.hasPreviousPage)) {
+              const notice = toast.add({
+                type: "success",
+                title: t("created"),
+                actionProps: {
+                  children: t("view_issue"),
+                  onClick: () => {
+                    toast.close(notice);
+                    void navigate({
+                      to: "/workspaces/$workspaceSlug/issues/$issueId",
+                      params: {
+                        workspaceSlug: workspace.slug,
+                        issueId: createdId,
+                      },
+                    });
+                  },
+                },
+              });
+            }
+            await refreshAfterMutation(list.refresh);
+          }}
+        />
+      )}
+    </ResourcePage>
   );
 }

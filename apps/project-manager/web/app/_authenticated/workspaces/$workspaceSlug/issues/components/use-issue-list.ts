@@ -4,7 +4,6 @@ import { graphql } from "@/gql/index.js";
 
 import { workspaceRequest } from "../../components/workspace-form.js";
 import { useIssueStatusOptions } from "./use-issue-status-options.js";
-import { useIssueStatusName } from "./use-issue-status-name.js";
 
 import type { WorkspaceIssueListQuery } from "@/gql/graphql.js";
 
@@ -66,6 +65,7 @@ const issuesQuery = graphql(`
           }
           status {
             id
+            color
             type
             name
           }
@@ -114,7 +114,6 @@ const issuesCountQuery = graphql(`
 export type ListedIssue =
   WorkspaceIssueListQuery["issues"]["edges"][number]["node"];
 export function useIssueList(workspaceSelector: string) {
-  const statusName = useIssueStatusName();
   const request = workspaceRequest(workspaceSelector);
   const [issueArchive] = useMutation(issueArchiveMutation, {
     context: request,
@@ -131,7 +130,6 @@ export function useIssueList(workspaceSelector: string) {
     issueArchive,
     issueUnarchive,
     issueDelete,
-    statusName,
     workspaceIssueStatuses,
     statusOptions,
     defaultStatusId,

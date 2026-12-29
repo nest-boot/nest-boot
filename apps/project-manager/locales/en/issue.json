@@ -4,6 +4,7 @@
   "assignees_load_failed": "Could not load assignees.",
   "canceled_at": "Canceled",
   "completed_at": "Completed",
+  "description_placeholder": "Add a description or type / for commands…",
   "detail_load_failed": "Could not load this issue.",
   "details": "Issue details",
   "drag_issue_to_reorder": "Drag to reorder",
@@ -41,7 +42,7 @@
   },
   "label_settings": {
     "delete_description": "The label will also be removed from issues that use it.",
-    "title": "Issue labels",
+    "title": "Labels",
     "hint": "Group and filter issues with shared labels."
   },
   "list": {
@@ -62,6 +63,11 @@
     "none": "No parent"
   },
   "read_denied": "You do not have access to issues in this workspace.",
+  "picker": {
+    "done": "Done",
+    "selected_one": "{{count}} issue selected",
+    "selected_other": "{{count}} issues selected"
+  },
   "relation": {
     "add": "Add relation",
     "blocked_by": "Blocked by",
@@ -76,11 +82,7 @@
     "save_failed": "Could not change the relation. Check the selected issue and try again.",
     "title": "Relations",
     "type": "Relation type",
-    "undo_duplicate": "Removing the duplicate link returns the duplicate to the backlog and restores transferred attachments.",
-    "empty": "No relations yet.",
-    "search": "Filter target issues",
-    "select": "Select an issue",
-    "target": "Target issue"
+    "undo_duplicate": "Removing the duplicate link returns the duplicate to the backlog and restores transferred attachments."
   },
   "save_failed": "Could not save the issue. Check the fields and try again.",
   "started_at": "Started",
@@ -104,13 +106,13 @@
     "completed": "Completed"
   },
   "sub_issue": {
+    "create": "Create sub-issue",
     "field_title": "Sub-issue title",
+    "link": "Link issues",
+    "link_title": "Link as sub-issues",
     "remove": "Remove sub-issue",
     "save_failed": "Could not change the sub-issue. Refresh the page and try again.",
-    "title": "Sub-issues",
-    "add": "Add sub-issue",
-    "empty": "No sub-issues yet.",
-    "progress": "{{completed}}/{{total}} sub-issues"
+    "title": "Sub-issues"
   },
   "suggestion": {
     "applied": "Applied automatically in this review",
@@ -124,7 +126,7 @@
     "duplicate_hint": "If this issue is marked as a duplicate, attachments will move to the original issue and other suggestions will be skipped.",
     "failed": "Could not complete the action. Check the latest suggestions and try again.",
     "feedback": "Reason for dismissal (optional)",
-    "generate": "Generate suggestions",
+    "generate": "Generate",
     "generate_apply": "Generate and apply",
     "label": "Add label {{name}}",
     "project": "Add to project {{name}}",
@@ -133,9 +135,7 @@
     "review": "Compare issues",
     "score": "Score {{score}}/100",
     "similar": "Possible duplicate of",
-    "title": "Triage suggestions",
-    "empty": "This review found no suggestions.",
-    "hint": "Analyze this issue on demand and review each suggestion."
+    "title": "Triage suggestions"
   },
   "title": "Issues",
   "trash": {
@@ -192,6 +192,5 @@
       "related": "Link related issues without removing existing links.",
       "duplicates": "Use the top match as the original issue."
     }
-  },
-  "edit": "Edit issue"
+  }
 }

@@ -92,55 +92,27 @@ const issueLabelsQuery = graphql(`
   }
 `);
 
-export function useIssueListFilters(
-  statusOptions: Array<DataFilterSelectOption>,
+export function useIssueCoreFilters(
+  statusOptions?: Array<DataFilterSelectOption>,
 ) {
-  const { t } = useTranslation(["issue", "project", "cycle", "label"]);
-  const cycles = useCycleOptions();
+  const { t } = useTranslation("issue");
   const options = useFilterOptions();
-  const priority = usePriorityOptions();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const request = workspaceRequest(workspace.slug);
-
+  const priority = usePriorityOptions();
   const canReadMembers = ability.can("read", "WorkspaceMember");
-  const canReadProjects = ability.can("read", "Project");
-  const canReadLabels = ability.can("read", "IssueLabel");
-
   const [membersLoadFailed, setMembersLoadFailed] = useState(false);
-  const [projectsLoadFailed, setProjectsLoadFailed] = useState(false);
-  const [labelsLoadFailed, setLabelsLoadFailed] = useState(false);
-
   const membersQueryResult = useQuery(membersQuery, {
     variables: { filter: { type: { $eq: "USER" }, status: { $eq: "ACTIVE" } } },
     context: request,
     fetchPolicy: "no-cache",
     skip: !canReadMembers,
   });
-  const projectsQueryResult = useQuery(projectsQuery, {
-    context: request,
-    fetchPolicy: "no-cache",
-    skip: !canReadProjects,
-  });
-  const issueLabelsQueryResult = useQuery(issueLabelsQuery, {
-    context: request,
-    fetchPolicy: "no-cache",
-    skip: !canReadLabels,
-  });
-
   const membersPage = membersQueryResult.data?.selectedWorkspace?.members;
   const nextMembersCursor = membersPage?.pageInfo.hasNextPage
     ? membersPage.pageInfo.endCursor
     : null;
-  const projectsPage = projectsQueryResult.data?.projects;
-  const nextProjectsCursor = projectsPage?.pageInfo.hasNextPage
-    ? projectsPage.pageInfo.endCursor
-    : null;
-  const labelsPage = issueLabelsQueryResult.data?.issueLabels;
-  const nextLabelsCursor = labelsPage?.pageInfo.hasNextPage
-    ? labelsPage.pageInfo.endCursor
-    : null;
-
   async function loadMoreMembers(after: string) {
     setMembersLoadFailed(false);
     try {
@@ -167,6 +139,91 @@ export function useIssueListFilters(
       setMembersLoadFailed(true);
     }
   }
+
+  const fields = [
+    ...(statusOptions
+      ? [
+          select("status_id", t("common:field.status"), {
+            options: statusOptions,
+          }),
+        ]
+      : []),
+    select("priority", priority.label, {
+      options: priority.options.filter(
+        (option) => option.value !== unsetPriority,
+      ),
+    }),
+  ];
+  if (canReadMembers)
+    fields.push(
+      select(
+        "assignee_id",
+        t("assignee"),
+        options(
+          membersPage?.edges.map(({ node }) => node),
+          memberOption,
+          namedOption,
+        ),
+      ),
+    );
+  return {
+    filters: fields,
+    search: { placeholder: t("list.search"), maxLength: 240 },
+    feedback: (
+      <>
+        {nextMembersCursor && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={membersQueryResult.loading}
+            onClick={() => void loadMoreMembers(nextMembersCursor)}
+          >
+            {t("load_more_assignees")}
+          </Button>
+        )}
+        {(membersLoadFailed || membersQueryResult.error) && (
+          <p role="alert">{t("assignees_load_failed")}</p>
+        )}
+      </>
+    ),
+  };
+}
+
+export function useIssueListFilters(
+  statusOptions: Array<DataFilterSelectOption>,
+) {
+  const { t } = useTranslation(["issue", "project", "cycle", "label"]);
+  const cycles = useCycleOptions();
+  const options = useFilterOptions();
+  const workspace = useSelectedWorkspaceContext();
+  const ability = useAbility();
+  const request = workspaceRequest(workspace.slug);
+
+  const canReadProjects = ability.can("read", "Project");
+  const canReadLabels = ability.can("read", "IssueLabel");
+
+  const [projectsLoadFailed, setProjectsLoadFailed] = useState(false);
+  const [labelsLoadFailed, setLabelsLoadFailed] = useState(false);
+
+  const projectsQueryResult = useQuery(projectsQuery, {
+    context: request,
+    fetchPolicy: "no-cache",
+    skip: !canReadProjects,
+  });
+  const issueLabelsQueryResult = useQuery(issueLabelsQuery, {
+    context: request,
+    fetchPolicy: "no-cache",
+    skip: !canReadLabels,
+  });
+
+  const projectsPage = projectsQueryResult.data?.projects;
+  const nextProjectsCursor = projectsPage?.pageInfo.hasNextPage
+    ? projectsPage.pageInfo.endCursor
+    : null;
+  const labelsPage = issueLabelsQueryResult.data?.issueLabels;
+  const nextLabelsCursor = labelsPage?.pageInfo.hasNextPage
+    ? labelsPage.pageInfo.endCursor
+    : null;
 
   async function loadMoreProjects(after: string) {
     setProjectsLoadFailed(false);
@@ -208,26 +265,8 @@ export function useIssueListFilters(
     }
   }
 
-  const fields = [
-    select("status_id", t("common:field.status"), { options: statusOptions }),
-    select("priority", priority.label, {
-      options: priority.options.filter(
-        (option) => option.value !== unsetPriority,
-      ),
-    }),
-  ];
-  if (canReadMembers)
-    fields.push(
-      select(
-        "assignee_id",
-        t("assignee"),
-        options(
-          membersPage?.edges.map(({ node }) => node),
-          memberOption,
-          namedOption,
-        ),
-      ),
-    );
+  const core = useIssueCoreFilters(statusOptions);
+  const fields = [...core.filters];
   if (cycles.periods.length)
     fields.push(
       select(
@@ -275,21 +314,12 @@ export function useIssueListFilters(
     );
   return {
     filters: fields,
-    search: { "aria-label": t("list.search"), maxLength: 240 },
+    search: core.search,
     feedback: (
       <>
         {" "}
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {nextMembersCursor && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={membersQueryResult.loading}
-              onClick={() => void loadMoreMembers(nextMembersCursor)}
-            >
-              {t("load_more_assignees")}
-            </Button>
-          )}
+          {core.feedback}
           {nextProjectsCursor && (
             <Button
               size="sm"
@@ -312,9 +342,6 @@ export function useIssueListFilters(
           )}
           {cycles.controls}
         </div>
-        {(membersLoadFailed || membersQueryResult.error) && (
-          <p role="alert">{t("assignees_load_failed")}</p>
-        )}
         {(projectsLoadFailed || projectsQueryResult.error) && (
           <p role="alert">{t("project:load_failed")}</p>
         )}

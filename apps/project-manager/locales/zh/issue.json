@@ -4,6 +4,7 @@
   "assignees_load_failed": "无法加载负责人列表。",
   "canceled_at": "取消时间",
   "completed_at": "完成时间",
+  "description_placeholder": "添加任务描述，输入 / 查看命令…",
   "detail_load_failed": "无法加载此任务。",
   "details": "任务详情",
   "drag_issue_to_reorder": "拖动排序",
@@ -40,7 +41,7 @@
   },
   "label_settings": {
     "delete_description": "使用此标签的任务也会移除该标签。",
-    "title": "任务标签",
+    "title": "标签",
     "hint": "用标签给任务分类，方便筛选和查找。"
   },
   "list": {
@@ -60,6 +61,10 @@
     "none": "无父任务"
   },
   "read_denied": "你没有访问此任务管理页面的权限。",
+  "picker": {
+    "done": "完成",
+    "selected_other": "已选择 {{count}} 个任务"
+  },
   "relation": {
     "add": "添加关联",
     "blocked_by": "被阻塞",
@@ -74,11 +79,7 @@
     "save_failed": "无法修改关联关系，请检查后重试。",
     "title": "关联关系",
     "type": "关联类型",
-    "undo_duplicate": "解除重复会将重复任务移回待规划，并还原转移的附件。",
-    "empty": "暂无关联关系。",
-    "search": "筛选目标任务",
-    "select": "请选择任务",
-    "target": "目标任务"
+    "undo_duplicate": "解除重复会将重复任务移回待规划，并还原转移的附件。"
   },
   "save_failed": "保存任务失败。请检查填写的信息后重试。",
   "started_at": "开始时间",
@@ -102,13 +103,13 @@
     "completed": "已完成"
   },
   "sub_issue": {
+    "create": "创建子任务",
     "field_title": "子任务标题",
+    "link": "关联任务",
+    "link_title": "关联为子任务",
     "remove": "移除子任务",
     "save_failed": "无法修改子任务，请刷新后重试。",
-    "title": "子任务",
-    "add": "添加子任务",
-    "empty": "暂无子任务。",
-    "progress": "子任务 {{completed}}/{{total}}"
+    "title": "子任务"
   },
   "suggestion": {
     "applied": "本次已自动应用",
@@ -122,7 +123,7 @@
     "duplicate_hint": "如果自动标记为重复任务，附件会移到原任务，本轮其他建议将跳过。",
     "failed": "操作失败，请查看最新建议后重试。",
     "feedback": "忽略原因（选填）",
-    "generate": "生成建议",
+    "generate": "生成",
     "generate_apply": "生成并应用",
     "label": "添加标签 {{name}}",
     "project": "加入项目 {{name}}",
@@ -131,9 +132,7 @@
     "review": "对比任务",
     "score": "推荐评分 {{score}}/100",
     "similar": "可能重复",
-    "title": "分诊建议",
-    "empty": "本次分析没有发现可用的建议。",
-    "hint": "按需分析任务，逐条确认建议。"
+    "title": "分诊建议"
   },
   "title": "任务",
   "trash": {
@@ -190,6 +189,5 @@
       "related": "关联相关任务，保留已有关系。",
       "duplicates": "以最匹配的任务为原任务。"
     }
-  },
-  "edit": "编辑任务"
+  }
 }
