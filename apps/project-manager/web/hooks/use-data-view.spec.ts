@@ -121,3 +121,43 @@ it("retries the failed count independently and refreshes page one exactly once",
   ]);
   expect(requestCount).toHaveBeenCalledTimes(3);
 });
+
+it("retains rows and their count only while refreshing the same scope", async () => {
+  type Page = DataViewPage<{ name: string }>;
+  let finish!: (data: Page) => void;
+  const delayed = new Promise<Page>((resolve) => {
+    finish = resolve;
+  });
+  const request = ({ query }: DataViewRequest) =>
+    query ? delayed : Promise.resolve(page("original"));
+  const { result, rerender } = renderHook(
+    (scopeKey: string) =>
+      useDataView({
+        columns,
+        scopeKey,
+        request,
+        requestCount: ({ query }) =>
+          Promise.resolve({ ...count, count: query ? 1 : 2 }),
+      }),
+    { initialProps: "one" },
+  );
+  expect(result.current.initialLoading).toBe(true);
+  await waitFor(() => expect(result.current.count?.count).toBe(2));
+  act(() => result.current.setValue({ filter: {}, query: "next" }));
+  await waitFor(() => expect(result.current.countLoading).toBe(false));
+  expect(result.current.filterProps.loading).toBe(true);
+  expect(result.current.initialLoading).toBe(false);
+  expect(result.current.count?.count).toBe(2);
+  expect(result.current.tableProps.data).toEqual([{ name: "original" }]);
+  expect(result.current.pagination?.hasNextPage).toBe(false);
+  rerender("two");
+  expect(result.current.initialLoading).toBe(true);
+  expect(result.current.tableProps.data).toEqual([]);
+  expect(result.current.count).toBeUndefined();
+  await act(async () => {
+    finish(page("updated"));
+    await delayed;
+  });
+  expect(result.current.data).toEqual([{ name: "updated" }]);
+  expect(result.current.count?.count).toBe(1);
+});

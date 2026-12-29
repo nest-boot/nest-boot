@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { hasListFilters } from "@/lib/graphql-connection.js";
 import { dataViewColumns } from "./data-view-columns.js";
 import { useDataRequest } from "./use-data-request.js";
 import { useStableSearchValue } from "./use-stable-search-value.js";
+import type { Observable } from "rxjs";
 import type { ColumnChoice } from "./data-view-columns.js";
 import type {
   DataFilterProps,
@@ -10,9 +12,15 @@ import type {
 import type { DataTableProps } from "@/components/thread-ui/data-table/index.js";
 
 export type DataViewCount = { count: number; precision: "EXACT" | "AT_LEAST" };
-export type DataViewPage<Row> = {
+export type DataViewPage<Row, Meta = unknown> = {
+  meta?: Meta;
   data: Array<Row>;
-  pageInfo: { hasNextPage: boolean; endCursor?: string | null };
+  pageInfo: {
+    hasNextPage: boolean;
+    hasPreviousPage?: boolean;
+    startCursor?: string | null;
+    endCursor?: string | null;
+  };
   count?: DataViewCount;
 };
 
@@ -25,7 +33,10 @@ export type DataViewRequest = Conditions &
     after: string | null;
   };
 
-export interface DataViewOptions<Row extends object> extends Pick<
+export interface DataViewOptions<
+  Row extends object,
+  Meta = unknown,
+> extends Pick<
   DataFilterProps,
   "sort" | "views" | "search" | "value" | "onChange" | "defaultValue"
 > {
@@ -37,11 +48,17 @@ export interface DataViewOptions<Row extends object> extends Pick<
   scopeKey?: unknown;
   /** Extra page dependencies, e.g. conditional fields in the response. */
   requestKey?: unknown;
-  request: (input: DataViewRequest) => Promise<DataViewPage<Row>>;
+  /** Page identity for lists whose cursors live in the route. */
+  pageKey?: unknown;
+  request: (
+    input: DataViewRequest,
+  ) => Promise<DataViewPage<Row, Meta>> | Observable<DataViewPage<Row, Meta>>;
   requestCount?: (input: Conditions) => Promise<DataViewCount>;
 }
 
-export function useDataView<Row extends object>(options: DataViewOptions<Row>) {
+export function useDataView<Row extends object, Meta = unknown>(
+  options: DataViewOptions<Row, Meta>,
+) {
   const {
     columns,
     columnChoice,
@@ -84,6 +101,7 @@ export function useDataView<Row extends object>(options: DataViewOptions<Row>) {
     orderBy,
     first,
     viewId: views?.selectedId,
+    pageKey: options.pageKey,
   });
   const [cursor, setCursor] = useState<{
     key: typeof listKey;
@@ -101,18 +119,40 @@ export function useDataView<Row extends object>(options: DataViewOptions<Row>) {
     requestCount && ((_, signal) => requestCount({ ...conditions, signal })),
   );
 
-  const info = page.data?.pageInfo;
+  // Keep one completed page on screen while refreshing this resource. A change
+  // of user, workspace or requested fields must never reuse the old rows.
+  const scope = useStableSearchValue({ scopeKey, requestKey });
+  const [previous, setPrevious] = useState<{
+    scope: typeof scope;
+    page: DataViewPage<Row, Meta>;
+    count?: DataViewCount;
+    after: string | null;
+  }>();
+  const count = total.data ?? page.data?.count;
+  if (page.data && (page.data !== previous?.page || count !== previous.count)) {
+    setPrevious({ scope, page: page.data, count, after });
+  } else if (previous && (previous.scope !== scope || page.error)) {
+    setPrevious(undefined);
+  }
+  const retained =
+    page.loading && previous?.scope === scope ? previous : undefined;
+  const displayed = page.data ?? retained?.page;
+  const hasPreviousPage = !!(retained ? retained.after : after);
+  const info = displayed?.pageInfo;
   const next = info?.hasNextPage && info.endCursor;
   const pagination =
-    !next && !after
+    !next && !hasPreviousPage
       ? undefined
       : {
-          hasPreviousPage: !!after,
-          hasNextPage: !!next,
-          onPreviousPage: () =>
-            setCursor({ key: listKey, stack: stack.slice(0, -1) }),
+          hasPreviousPage: hasPreviousPage && !page.loading,
+          hasNextPage: !!next && !page.loading,
+          onPreviousPage: () => {
+            if (!page.loading)
+              setCursor({ key: listKey, stack: stack.slice(0, -1) });
+          },
           onNextPage: () => {
-            if (next) setCursor({ key: listKey, stack: [...stack, next] });
+            if (next && !page.loading)
+              setCursor({ key: listKey, stack: [...stack, next] });
           },
         };
 
@@ -123,7 +163,7 @@ export function useDataView<Row extends object>(options: DataViewOptions<Row>) {
       total.reload(),
     ]);
   }
-  const data = page.data?.data ?? [];
+  const data = displayed?.data ?? [];
   const filterProps: DataFilterProps = {
     filters,
     sort,
@@ -141,6 +181,7 @@ export function useDataView<Row extends object>(options: DataViewOptions<Row>) {
   };
   return {
     value,
+    filtered: hasListFilters(value),
     setValue,
     reset,
     refresh,
@@ -148,11 +189,14 @@ export function useDataView<Row extends object>(options: DataViewOptions<Row>) {
     pagination,
     filterProps,
     tableProps,
+    meta: displayed?.meta,
+    pageInfo: info,
     visibleColumns: layout.visibleColumns,
-    count: total.data ?? page.data?.count,
+    count: retained ? retained.count : count,
     countError: total.error,
     countLoading: total.loading,
     retryCount: total.reload,
+    initialLoading: page.loading && !displayed,
     loading: page.loading,
     error: page.error,
     retry: page.reload,

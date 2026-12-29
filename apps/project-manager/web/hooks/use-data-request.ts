@@ -1,3 +1,4 @@
+import { defer } from "rxjs";
 import { isEqual } from "lodash-es";
 import {
   useCallback,
@@ -7,12 +8,16 @@ import {
   useState,
 } from "react";
 import { useStableSearchValue } from "./use-stable-search-value.js";
+import type { Observable } from "rxjs";
 
 // Inline request callbacks can change every render. Reload only when their
 // inputs change, and let manual retries read the latest committed callback.
 export function useDataRequest<Input, Result>(
   inputs: Input,
-  request?: (inputs: Input, signal: AbortSignal) => Promise<Result>,
+  request?: (
+    inputs: Input,
+    signal: AbortSignal,
+  ) => Promise<Result> | Observable<Result>,
 ) {
   const key = useStableSearchValue({ inputs, enabled: !!request });
   const [result, setResult] = useState<{
@@ -39,15 +44,33 @@ export function useDataRequest<Input, Result>(
     const controller = new AbortController();
     active.current = { key: next, controller };
     setResult(undefined);
-    try {
-      const data = await load(next.inputs, controller.signal);
-      if (!controller.signal.aborted) setResult({ key: next, data });
-    } catch (cause) {
-      if (controller.signal.aborted) return;
-      const error = cause instanceof Error ? cause : new Error(String(cause));
-      setResult({ key: next, error });
-      throw error;
-    }
+    const { signal } = controller;
+    // A refresh completes on the first result. Live queries keep publishing
+    // until a new key, an explicit reload or unmount aborts this request.
+    await new Promise<void>((resolve, reject) => {
+      const subscription = defer(() => load(next.inputs, signal)).subscribe({
+        next(data) {
+          if (!signal.aborted) setResult({ key: next, data });
+          resolve();
+        },
+        error(cause: unknown) {
+          if (signal.aborted) return resolve();
+          const error =
+            cause instanceof Error ? cause : new Error(String(cause));
+          setResult({ key: next, error });
+          reject(error);
+        },
+        complete: resolve,
+      });
+      signal.addEventListener(
+        "abort",
+        () => {
+          subscription.unsubscribe();
+          resolve();
+        },
+        { once: true },
+      );
+    });
   }, []);
 
   useEffect(
