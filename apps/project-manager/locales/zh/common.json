@@ -23,17 +23,14 @@
     "saving": "保存中...",
     "discard": "放弃更改"
   },
-  "app": {
-    "name": "Nest Boot"
-  },
+  "app": { "name": "Nest Boot" },
   "dates": {
+    "just_now": "刚刚",
     "overdue": "已逾期",
     "set_today": "将{{field}}设为今天",
     "today": "今天"
   },
-  "detail": {
-    "properties": "属性"
-  },
+  "detail": { "properties": "属性" },
   "field": {
     "created_at": "创建时间",
     "description": "描述",
@@ -56,18 +53,13 @@
     "status": "状态",
     "updated_at": "更新时间"
   },
-  "mutation": {
-    "refresh_failed": "已保存成功，但未能加载最新数据。"
-  },
+  "mutation": { "refresh_failed": "已保存成功，但未能加载最新数据。" },
   "overview": {
     "failed": "无法加载概览。",
     "title": "概览",
     "view_api_keys": "查看 API 密钥"
   },
-  "pagination": {
-    "next": "下一页",
-    "previous": "上一页"
-  },
+  "pagination": { "next": "下一页", "previous": "上一页" },
   "preferences": {
     "title": "语言和时区",
     "language": "语言",
@@ -87,10 +79,7 @@
     "no_matches": "没有匹配的结果",
     "adjust": "请修改搜索内容或清除筛选条件。"
   },
-  "trash": {
-    "move": "移入回收站",
-    "title": "回收站"
-  },
+  "trash": { "move": "移入回收站", "title": "回收站" },
   "validation": {
     "max_length": "最多输入 {{max}} 个字符。",
     "name_required": "名称不能为空",

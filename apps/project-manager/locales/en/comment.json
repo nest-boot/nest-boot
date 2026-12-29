@@ -2,14 +2,16 @@
   "author_unknown": "Workspace member",
   "body": "Comment",
   "delete_title": "Delete this comment?",
-  "empty": "No comments yet.",
-  "hide_replies": "Hide replies",
   "load_failed": "Could not load comments.",
+  "load_more_replies": "Load more replies",
+  "placeholder": "Write a comment…",
   "post": "Post comment",
   "post_reply": "Post reply",
+  "remove_image": "Remove image {{filename}}",
   "reply": "Reply",
   "reply_body": "Reply text",
+  "reply_placeholder": "Write a reply…",
   "save_failed": "Could not change the comment. Check your changes and try again.",
-  "show_replies": "Show replies",
-  "title": "Comments"
+  "title": "Comments",
+  "too_long": "Comments including image links cannot exceed 20,000 characters."
 }

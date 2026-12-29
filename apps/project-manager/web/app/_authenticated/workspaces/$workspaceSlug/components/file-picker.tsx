@@ -1,4 +1,4 @@
-import { Paperclip } from "lucide-react";
+import { Paperclip, Plus } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { Input } from "@/components/thread-ui/input/index.js";
@@ -9,13 +9,20 @@ export function FilePicker({
   accept,
   disabled,
   onFile,
+  onFiles,
+  variant = "default",
 }: {
   label: string;
   filename?: string;
   accept?: string;
   disabled?: boolean;
-  onFile: (file: File) => void;
-}) {
+  variant?: "default" | "add" | "attachment";
+} & (
+  | { onFile: (file: File) => void; onFiles?: never }
+  | { onFiles: (files: Array<File>) => void; onFile?: never }
+)) {
+  const iconOnly = variant !== "default";
+  const attachment = variant === "attachment";
   const input = useRef<HTMLInputElement>(null);
 
   return (
@@ -25,25 +32,42 @@ export function FilePicker({
         type="file"
         className="hidden"
         accept={accept}
+        multiple={!!onFiles}
         disabled={disabled}
         onChange={({ currentTarget }) => {
-          const file = currentTarget.files?.[0];
+          const files = Array.from(currentTarget.files ?? []);
           currentTarget.value = "";
-          if (file) onFile(file);
+          if (!files.length) return;
+          if (onFiles) onFiles(files);
+          else onFile(files[0]);
         }}
       />
       <Button
         type="button"
-        variant="outline"
+        variant={attachment ? "ghost" : "outline"}
+        className={attachment ? "-ms-1.5" : undefined}
+        size={attachment ? "icon-sm" : iconOnly ? "icon" : "default"}
+        aria-label={iconOnly ? label : undefined}
+        title={iconOnly ? label : undefined}
         disabled={disabled}
         onClick={() => input.current?.click()}
       >
-        <Paperclip aria-hidden />
-        {label}
+        {attachment ? (
+          <Paperclip aria-hidden className="text-muted-foreground size-3.5" />
+        ) : iconOnly ? (
+          <Plus aria-hidden className="size-3.5" />
+        ) : (
+          <>
+            <Paperclip aria-hidden />
+            {label}
+          </>
+        )}
       </Button>
-      <span className="truncate text-sm" aria-live="polite">
-        {filename}
-      </span>
+      {!iconOnly && (
+        <span className="truncate text-sm" aria-live="polite">
+          {filename}
+        </span>
+      )}
     </div>
   );
 }

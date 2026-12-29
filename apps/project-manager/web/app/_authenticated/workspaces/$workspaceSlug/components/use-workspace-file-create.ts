@@ -54,7 +54,7 @@ export function useWorkspaceFileCreate() {
     };
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      let importFile = pendingFile;
+      let importFile = source ? null : pendingFile;
       if (!importFile) {
         if (!source) throw new Error("No file selected");
         const originalSource = await upload(source);
@@ -90,7 +90,11 @@ export function useWorkspaceFileCreate() {
         }
         if (file.status === "READY" && file.url) {
           setAccepted(null);
-          return { url: file.url, filename: importFile.filename };
+          return {
+            id: importFile.id,
+            url: file.url,
+            filename: importFile.filename,
+          };
         }
         await new Promise((resolve) =>
           setTimeout(resolve, Math.min(delay, deadline - Date.now())),

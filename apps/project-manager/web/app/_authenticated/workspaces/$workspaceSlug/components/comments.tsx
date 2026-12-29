@@ -1,6 +1,8 @@
-import { useMutation, useQuery } from "@apollo/client/react";
+import { skipToken, useMutation, useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Pencil, Reply, Trash2 } from "lucide-react";
+import { RelativeTime } from "@/components/relative-time.js";
 import {
   Card,
   CardContent,
@@ -11,7 +13,7 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
 import { alertDialog } from "@/components/thread-ui/alert-dialog";
 import { Button } from "@/components/thread-ui/button";
-import { FieldSet } from "@/components/thread-ui/field/index.js";
+import { Avatar, AvatarFallback } from "@/components/thread-ui/avatar/index.js";
 import { useAbility } from "@/contexts/ability-context";
 import { useAuthWorkspaceMemberContext } from "../contexts/auth-workspace-member-context";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
@@ -22,13 +24,10 @@ import {
 import { ConnectionNavigation } from "./connection-navigation";
 import { FileLinks } from "./file-links";
 import { Markdown } from "./markdown";
-import { MarkdownField } from "./markdown-field";
-import { formValue, useFormRequest, workspaceRequest } from "./workspace-form";
-import type {
-  IssueThreadItemFragment,
-  ProjectThreadItemFragment,
-} from "@/gql/graphql";
-import type { TypedDocumentNode } from "@apollo/client";
+import { CommentComposer } from "./comment-composer.js";
+import { workspaceRequest } from "./workspace-form";
+import type { ReactNode } from "react";
+import type { IssueThreadItemFragment } from "@/gql/graphql.js";
 
 type Discussion = {
   subject: "IssueComment" | "ProjectComment";
@@ -36,18 +35,22 @@ type Discussion = {
   writable: boolean;
   onCreated?: () => Promise<void>;
 };
-type ThreadItem = IssueThreadItemFragment | ProjectThreadItemFragment;
-type PageQuery = TypedDocumentNode<
-  {
-    source?: {
-      page: {
-        edges: Array<{ node: ThreadItem }>;
-        pageInfo: { hasNextPage: boolean; endCursor?: string | null };
-      };
-    } | null;
-  },
-  { id: string; after?: string | null; showFiles: boolean }
->;
+type ThreadItem = Pick<
+  IssueThreadItemFragment,
+  "id" | "createdAt" | "createdBy" | "body"
+> & {
+  children?: ReplyPage;
+};
+type ReplyPage = {
+  edges: Array<{ node: ThreadItem }>;
+  pageInfo: { hasPreviousPage: boolean; startCursor: string | null };
+};
+type ThreadProps = {
+  discussion: Discussion;
+  level: number;
+  refresh: () => Promise<unknown>;
+  refreshLatest?: () => Promise<unknown>;
+};
 
 const commentDocuments = {
   IssueComment: IssueCommentDocuments,
@@ -63,53 +66,158 @@ export function Comments(props: Discussion) {
           <h2>{t("title")}</h2>
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        <DiscussionPage {...props} level={1} />
+      <CardContent className="empty:hidden">
+        <DiscussionPage key={props.ownerId} {...props} />
       </CardContent>
     </Card>
   );
 }
 
-function DiscussionPage({
-  level,
-  parentId,
-  onEmpty,
-  ...discussion
-}: Discussion & { level: number; parentId?: string; onEmpty?: () => void }) {
+function DiscussionPage(discussion: Discussion) {
   const { subject, ownerId, writable, onCreated } = discussion;
-  const { t, i18n } = useTranslation(["comment", "common"]);
+  const { t } = useTranslation(["comment", "common"]);
+  const workspace = useSelectedWorkspaceContext();
+  const ability = useAbility();
+  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const [revision, setRevision] = useState(0);
+  const { data, loading, error, refetch } = useQuery(
+    commentDocuments[subject].roots,
+    {
+      variables: { id: ownerId, after: cursors.at(-1) },
+      context: workspaceRequest(workspace.slug),
+      fetchPolicy: "no-cache",
+    },
+  );
+  const page = data?.source?.page;
+  const canPost = writable && ability.can("create", subject);
+  async function refresh() {
+    const result = await refetch();
+    if (!result.data?.source?.page.edges.length && cursors.length > 1)
+      setCursors(cursors.slice(0, -1));
+  }
+
+  if (
+    !canPost &&
+    !page?.edges.length &&
+    cursors.length === 1 &&
+    !loading &&
+    !error
+  )
+    return null;
+  return (
+    <div className="space-y-4">
+      {loading && !page && <p role="status">{t("common:query.loading")}</p>}
+      {error && <p role="alert">{t("load_failed")}</p>}
+      {page && (
+        <CommentList
+          discussion={discussion}
+          level={1}
+          refresh={refresh}
+          edges={page.edges}
+          pagination={
+            <ConnectionNavigation
+              cursors={cursors}
+              setCursors={setCursors}
+              pageInfo={page.pageInfo}
+            />
+          }
+        />
+      )}
+      {canPost && (
+        <CommentEditor
+          key={revision}
+          subject={subject}
+          ownerId={ownerId}
+          onSaved={async () => {
+            setRevision((previous) => previous + 1);
+            await refreshAfterMutation(async () => {
+              await refresh();
+              await onCreated?.();
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReplyList({
+  page,
+  parentId,
+  ...props
+}: ThreadProps & { page: ReplyPage; parentId: string }) {
+  const { t } = useTranslation("comment");
+  const workspace = useSelectedWorkspaceContext();
+  const [loadEarlier, setLoadEarlier] = useState(false);
+  const before = page.pageInfo.hasPreviousPage && page.pageInfo.startCursor;
+  const { data, loading, error, refetch } = useQuery(
+    commentDocuments[props.discussion.subject].replies,
+    loadEarlier && before
+      ? {
+          variables: { id: parentId, before },
+          fetchPolicy: "no-cache",
+          context: workspaceRequest(workspace.slug),
+        }
+      : skipToken,
+  );
+  const earlier = data?.source?.page;
+  return (
+    <>
+      {before &&
+        (earlier ? (
+          <ReplyList
+            {...props}
+            page={earlier}
+            parentId={parentId}
+            refresh={refetch}
+            refreshLatest={props.refreshLatest ?? props.refresh}
+          />
+        ) : (
+          <div>
+            {error && <p role="alert">{t("load_failed")}</p>}
+            <Button
+              size="xs"
+              variant="ghost"
+              className="-ms-[calc(--spacing(2.5)+1px)]"
+              loading={loading}
+              onClick={() => {
+                if (loadEarlier) void refetch().catch(() => undefined);
+                else setLoadEarlier(true);
+              }}
+            >
+              {t("load_more_replies")}
+            </Button>
+          </div>
+        ))}
+      <CommentList {...props} edges={page.edges} />
+    </>
+  );
+}
+
+function CommentList({
+  discussion,
+  level,
+  refresh,
+  refreshLatest,
+  edges,
+  pagination,
+}: ThreadProps & { edges: ReplyPage["edges"]; pagination?: ReactNode }) {
+  const { subject, ownerId, writable, onCreated } = discussion;
+  const { t } = useTranslation(["comment", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const member = useAuthWorkspaceMemberContext();
   const ability = useAbility();
   const canPost = writable && ability.can("create", subject);
-  const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [editing, setEditing] = useState<string>();
   const [replying, setReplying] = useState<string>();
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [revision, setRevision] = useState(0);
   const [removeFailed, setRemoveFailed] = useState(false);
-  const context = workspaceRequest(workspace.slug);
-  const docs = commentDocuments[subject];
-  const query: PageQuery = parentId ? docs.replies : docs.roots;
-  const { client, data, loading, error, refetch } = useQuery(query, {
-    variables: {
-      id: parentId ?? ownerId,
-      after: cursors.at(-1),
-      showFiles: ability.can("read", "WorkspaceFile"),
+  const [commentDelete, { loading: removing }] = useMutation(
+    commentDocuments[subject].remove,
+    {
+      context: workspaceRequest(workspace.slug),
     },
-    context,
-    fetchPolicy: "no-cache",
-  });
-  const [commentDelete, { loading: removing }] = useMutation(docs.remove, {
-    context,
-  });
-  const page = data?.source?.page;
+  );
   const busy = removing || editing !== undefined || replying !== undefined;
-  const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-
   async function removeComment(id: string) {
     const confirmed = await alertDialog({
       title: t("delete_title"),
@@ -121,183 +229,157 @@ function DiscussionPage({
     setRemoveFailed(false);
     try {
       await commentDelete({ variables: { id } });
-      await refreshAfterMutation(async () => {
-        const result = await refetch();
-        if (!result.data?.source?.page.edges.length) {
-          if (cursors.length > 1) setCursors(cursors.slice(0, -1));
-          else onEmpty?.();
-        }
-      });
+      await refreshAfterMutation(refresh);
     } catch {
       setRemoveFailed(true);
     }
   }
 
   return (
-    <div className="space-y-3">
-      {loading && <p role="status">{t("common:query.loading")}</p>}
-      {error && <p role="alert">{t("load_failed")}</p>}
+    <>
       {removeFailed && <p role="alert">{t("save_failed")}</p>}
-      {page && (
-        <>
-          {!parentId && page.edges.length === 0 && cursors.length === 1 && (
-            <p>{t("empty")}</p>
-          )}
-          <ul className="space-y-3">
-            {page.edges.map(({ node }) => {
-              const own = node.createdBy?.id === member.id;
-              const open = expanded[node.id];
-              return (
-                <li
-                  key={node.id}
-                  className={
-                    parentId
-                      ? "min-w-0 space-y-2 border-l-2 pl-3"
-                      : "min-w-0 space-y-2 border-b pb-3 last:border-0 last:pb-0"
-                  }
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span>
-                      {node.createdBy?.name ?? t("author_unknown")}
-                      {" · "}
-                      <time dateTime={node.createdAt}>
-                        {dateFormat.format(new Date(node.createdAt))}
-                      </time>
-                    </span>
-                    <div className="flex gap-1">
-                      {canPost && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => setReplying(node.id)}
-                        >
-                          {t("reply")}
-                        </Button>
-                      )}
-                      {writable && own && ability.can("update", subject) && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => setEditing(node.id)}
-                        >
-                          {t("common:action.edit")}
-                        </Button>
-                      )}
-                      {writable &&
-                        (own || ability.can("manage", subject)) &&
-                        ability.can("delete", subject) && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() => void removeComment(node.id)}
-                          >
-                            {t("common:action.delete")}
-                          </Button>
-                        )}
-                    </div>
-                  </div>
-                  {editing === node.id ? (
-                    <CommentEditor
-                      subject={subject}
-                      ownerId={ownerId}
-                      comment={node}
-                      onCancel={() => setEditing(undefined)}
-                      onSaved={async () => {
-                        setEditing(undefined);
-                        await refreshAfterMutation(refetch);
-                      }}
+      {edges.length > 0 && (
+        <ul className={level > 1 ? "space-y-3" : "space-y-5"}>
+          {edges.map(({ node }) => {
+            const author = node.createdBy?.name || t("author_unknown");
+            const own = node.createdBy?.id === member.id;
+            return (
+              <li key={node.id} className="min-w-0 space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Avatar size="sm" aria-hidden>
+                    <AvatarFallback>{Array.from(author)[0]}</AvatarFallback>
+                  </Avatar>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                    <span className="truncate font-medium">{author}</span>
+                    <RelativeTime
+                      className="text-muted-foreground text-xs"
+                      value={node.createdAt}
+                      timeZone={workspace.timezone}
                     />
-                  ) : (
-                    <Markdown>{node.body}</Markdown>
-                  )}
-                  {node.bodyFiles && node.bodyFiles.edges.length > 0 && (
-                    <FileLinks
-                      files={node.bodyFiles.edges.map(({ node: file }) => file)}
-                    />
-                  )}
-                  {replying === node.id && (
-                    <CommentEditor
-                      subject={subject}
-                      ownerId={ownerId}
-                      parentId={node.id}
-                      onCancel={() => setReplying(undefined)}
-                      onSaved={async () => {
-                        setReplying(undefined);
-                        if (level < 3 && !open)
-                          setExpanded((prev) => ({ ...prev, [node.id]: true }));
-                        await refreshAfterMutation(async () => {
-                          if (level === 3) {
-                            await refetch();
-                          } else if (open && node.hasChildren) {
-                            await client.refetchQueries({
-                              include: [docs.replies],
-                              onQueryUpdated: (query) =>
-                                query.variables.id === node.id
-                                  ? query.refetch()
-                                  : false,
-                            });
-                          } else {
-                            if (!node.hasChildren) await refetch();
-                          }
-                          await onCreated?.();
-                        });
-                      }}
-                    />
-                  )}
-                  {level < 3 && node.hasChildren && (
-                    <>
+                  </span>
+                  <div className="text-muted-foreground flex shrink-0">
+                    {canPost && (
                       <Button
-                        size="sm"
+                        size="icon-xs"
+                        aria-label={t("reply")}
+                        title={t("reply")}
                         variant="ghost"
-                        aria-expanded={!!open}
-                        onClick={() =>
-                          setExpanded((prev) => ({ ...prev, [node.id]: !open }))
-                        }
+                        disabled={busy}
+                        onClick={() => setReplying(node.id)}
                       >
-                        {open ? t("hide_replies") : t("show_replies")}
+                        <Reply aria-hidden />
                       </Button>
-                      {open && (
-                        <DiscussionPage
-                          {...discussion}
-                          parentId={node.id}
-                          level={level + 1}
-                          onEmpty={() => void refetch()}
-                        />
+                    )}
+                    {writable && own && ability.can("update", subject) && (
+                      <Button
+                        size="icon-xs"
+                        aria-label={t("common:action.edit")}
+                        title={t("common:action.edit")}
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => setEditing(node.id)}
+                      >
+                        <Pencil aria-hidden />
+                      </Button>
+                    )}
+                    {writable &&
+                      (own || ability.can("manage", subject)) &&
+                      ability.can("delete", subject) && (
+                        <Button
+                          size="icon-xs"
+                          aria-label={t("common:action.delete")}
+                          title={t("common:action.delete")}
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => void removeComment(node.id)}
+                        >
+                          <Trash2 aria-hidden />
+                        </Button>
                       )}
-                    </>
+                  </div>
+                </div>
+                {editing === node.id ? (
+                  <CommentEditor
+                    subject={subject}
+                    ownerId={ownerId}
+                    comment={node}
+                    onCancel={() => setEditing(undefined)}
+                    onSaved={async () => {
+                      setEditing(undefined);
+                      await refreshAfterMutation(refresh);
+                    }}
+                  />
+                ) : (
+                  <Markdown>{node.body}</Markdown>
+                )}
+                {ability.can("read", "WorkspaceFile") &&
+                  node.body.includes("![") && (
+                    <CommentFiles
+                      key={node.body}
+                      id={node.id}
+                      subject={subject}
+                    />
                   )}
-                </li>
-              );
-            })}
-          </ul>
-          {!busy && (
-            <ConnectionNavigation
-              cursors={cursors}
-              setCursors={setCursors}
-              pageInfo={page.pageInfo}
-            />
-          )}
-        </>
+                {replying === node.id && (
+                  <CommentEditor
+                    subject={subject}
+                    ownerId={ownerId}
+                    parentId={node.id}
+                    onCancel={() => setReplying(undefined)}
+                    onSaved={async () => {
+                      setReplying(undefined);
+                      await refreshAfterMutation(async () => {
+                        // Replies to third-level comments join the newest page of siblings.
+                        await (level === 3 && refreshLatest
+                          ? refreshLatest()
+                          : refresh());
+                        await onCreated?.();
+                      });
+                    }}
+                  />
+                )}
+                {level < 3 &&
+                  node.children &&
+                  node.children.edges.length > 0 && (
+                    <div className="space-y-2 ps-4 sm:ps-8">
+                      <ReplyList
+                        discussion={discussion}
+                        level={level + 1}
+                        page={node.children}
+                        parentId={node.id}
+                        refresh={refresh}
+                      />
+                    </div>
+                  )}
+              </li>
+            );
+          })}
+        </ul>
       )}
-      {!parentId && canPost && (
-        <CommentEditor
-          key={revision}
-          subject={subject}
-          ownerId={ownerId}
-          onSaved={async () => {
-            setRevision((previous) => previous + 1);
-            await refreshAfterMutation(async () => {
-              await refetch();
-              await onCreated?.();
-            });
-          }}
-        />
-      )}
-    </div>
+      {!busy && pagination}
+    </>
   );
+}
+
+function CommentFiles({
+  subject,
+  id,
+}: {
+  subject: Discussion["subject"];
+  id: string;
+}) {
+  const workspace = useSelectedWorkspaceContext();
+  const { t } = useTranslation("comment");
+  const { data, error } = useQuery(commentDocuments[subject].files, {
+    variables: { id },
+    context: workspaceRequest(workspace.slug),
+    fetchPolicy: "no-cache",
+  });
+  if (error) return <p role="alert">{t("load_failed")}</p>;
+  const files = data?.source?.bodyFiles.edges;
+  return files?.length ? (
+    <FileLinks files={files.map(({ node }) => node)} />
+  ) : null;
 }
 
 function CommentEditor({
@@ -315,59 +397,25 @@ function CommentEditor({
   onSaved: () => Promise<void>;
   onCancel?: () => void;
 }) {
-  const { t } = useTranslation(["comment", "common"]);
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const context = workspaceRequest(workspace.slug);
-  const { pending, failed, submit } = useFormRequest();
-  const [uploading, setUploading] = useState(false);
   const documents = commentDocuments[subject];
   const [commentCreate] = useMutation(documents.create, { context });
   const [commentUpdate] = useMutation(documents.update, { context });
   return (
-    <form
-      onSubmit={(event) => {
-        if (uploading) {
-          event.preventDefault();
-          return;
-        }
-        void submit(event, async (data) => {
-          const body = formValue(data, "body");
-          if (comment)
-            await commentUpdate({
-              variables: { id: comment.id, body },
-            });
-          else
-            await commentCreate({ variables: { id: ownerId, parentId, body } });
-          await onSaved();
-        });
+    <CommentComposer
+      initialValue={comment?.body}
+      reply={!!parentId}
+      canUpload={ability.can("create", "WorkspaceFile")}
+      onCancel={onCancel}
+      onSave={async (body) => {
+        if (comment)
+          await commentUpdate({ variables: { id: comment.id, body } });
+        else
+          await commentCreate({ variables: { id: ownerId, parentId, body } });
+        await onSaved();
       }}
-    >
-      <FieldSet disabled={pending}>
-        <MarkdownField
-          name="body"
-          label={parentId ? t("reply_body") : t("body")}
-          initialValue={comment?.body}
-          required
-          canUpload={ability.can("create", "WorkspaceFile")}
-          onUploading={setUploading}
-        />
-        {failed && <p role="alert">{t("save_failed")}</p>}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={uploading}>
-            {comment
-              ? t("common:action.save")
-              : parentId
-                ? t("post_reply")
-                : t("post")}
-          </Button>
-          {onCancel && (
-            <Button type="button" variant="outline" onClick={onCancel}>
-              {t("common:action.cancel")}
-            </Button>
-          )}
-        </div>
-      </FieldSet>
-    </form>
+    />
   );
 }

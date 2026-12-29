@@ -2,14 +2,16 @@
   "author_unknown": "工作区成员",
   "body": "评论内容",
   "delete_title": "删除此评论？",
-  "empty": "暂无评论。",
-  "hide_replies": "收起回复",
   "load_failed": "无法加载评论。",
+  "load_more_replies": "加载更多回复",
+  "placeholder": "写下评论…",
   "post": "发表评论",
   "post_reply": "发送回复",
+  "remove_image": "移除图片 {{filename}}",
   "reply": "回复",
   "reply_body": "回复内容",
+  "reply_placeholder": "写下回复…",
   "save_failed": "无法修改评论，请检查后重试。",
-  "show_replies": "展开回复",
-  "title": "评论"
+  "title": "评论",
+  "too_long": "评论和图片链接合计不能超过 20,000 个字符。"
 }

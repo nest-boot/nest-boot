@@ -2,13 +2,24 @@ import { graphql } from "@/gql";
 
 export const IssueCommentDocuments = {
   roots: graphql(`
-    query IssueComments($id: ID!, $after: String, $showFiles: Boolean!) {
+    query IssueComments($id: ID!, $after: String) {
       source: issue(id: $id) {
         id
-        page: comments(first: 15, after: $after) {
+        page: comments(first: 10, after: $after) {
           edges {
             node {
               ...IssueThreadItem @unmask
+              children(last: 5) {
+                edges {
+                  node {
+                    ...IssueReply @unmask
+                  }
+                }
+                pageInfo {
+                  hasPreviousPage
+                  startCursor
+                }
+              }
             }
           }
           pageInfo {
@@ -20,18 +31,34 @@ export const IssueCommentDocuments = {
     }
   `),
   replies: graphql(`
-    query IssueCommentReplies($id: ID!, $after: String, $showFiles: Boolean!) {
+    query IssueCommentReplies($id: ID!, $before: String!) {
       source: issueComment(id: $id) {
         id
-        page: children(first: 15, after: $after) {
+        page: children(last: 15, before: $before) {
           edges {
             node {
-              ...IssueThreadItem @unmask
+              ...IssueReply @unmask
             }
           }
           pageInfo {
-            hasNextPage
-            endCursor
+            hasPreviousPage
+            startCursor
+          }
+        }
+      }
+    }
+  `),
+  files: graphql(`
+    query IssueCommentFiles($id: ID!) {
+      source: issueComment(id: $id) {
+        id
+        bodyFiles(first: 20) {
+          edges {
+            node {
+              id
+              filename
+              url
+            }
           }
         }
       }
@@ -61,6 +88,23 @@ export const IssueCommentDocuments = {
 };
 
 graphql(`
+  fragment IssueReply on IssueComment {
+    ...IssueThreadItem @unmask
+    children(last: 5) {
+      edges {
+        node {
+          ...IssueThreadItem @unmask
+        }
+      }
+      pageInfo {
+        hasPreviousPage
+        startCursor
+      }
+    }
+  }
+`);
+
+graphql(`
   fragment IssueThreadItem on IssueComment {
     id
     body
@@ -69,28 +113,29 @@ graphql(`
       id
       name
     }
-    hasChildren
-    bodyFiles(first: 20) @include(if: $showFiles) {
-      edges {
-        node {
-          id
-          filename
-          url
-        }
-      }
-    }
   }
 `);
 
 export const ProjectCommentDocuments = {
   roots: graphql(`
-    query ProjectComments($id: ID!, $after: String, $showFiles: Boolean!) {
+    query ProjectComments($id: ID!, $after: String) {
       source: project(id: $id) {
         id
-        page: comments(first: 15, after: $after) {
+        page: comments(first: 10, after: $after) {
           edges {
             node {
               ...ProjectThreadItem @unmask
+              children(last: 5) {
+                edges {
+                  node {
+                    ...ProjectReply @unmask
+                  }
+                }
+                pageInfo {
+                  hasPreviousPage
+                  startCursor
+                }
+              }
             }
           }
           pageInfo {
@@ -102,22 +147,34 @@ export const ProjectCommentDocuments = {
     }
   `),
   replies: graphql(`
-    query ProjectCommentReplies(
-      $id: ID!
-      $after: String
-      $showFiles: Boolean!
-    ) {
+    query ProjectCommentReplies($id: ID!, $before: String!) {
       source: projectComment(id: $id) {
         id
-        page: children(first: 15, after: $after) {
+        page: children(last: 15, before: $before) {
           edges {
             node {
-              ...ProjectThreadItem @unmask
+              ...ProjectReply @unmask
             }
           }
           pageInfo {
-            hasNextPage
-            endCursor
+            hasPreviousPage
+            startCursor
+          }
+        }
+      }
+    }
+  `),
+  files: graphql(`
+    query ProjectCommentFiles($id: ID!) {
+      source: projectComment(id: $id) {
+        id
+        bodyFiles(first: 20) {
+          edges {
+            node {
+              id
+              filename
+              url
+            }
           }
         }
       }
@@ -147,6 +204,23 @@ export const ProjectCommentDocuments = {
 };
 
 graphql(`
+  fragment ProjectReply on ProjectComment {
+    ...ProjectThreadItem @unmask
+    children(last: 5) {
+      edges {
+        node {
+          ...ProjectThreadItem @unmask
+        }
+      }
+      pageInfo {
+        hasPreviousPage
+        startCursor
+      }
+    }
+  }
+`);
+
+graphql(`
   fragment ProjectThreadItem on ProjectComment {
     id
     body
@@ -154,16 +228,6 @@ graphql(`
     createdBy {
       id
       name
-    }
-    hasChildren
-    bodyFiles(first: 20) @include(if: $showFiles) {
-      edges {
-        node {
-          id
-          filename
-          url
-        }
-      }
     }
   }
 `);

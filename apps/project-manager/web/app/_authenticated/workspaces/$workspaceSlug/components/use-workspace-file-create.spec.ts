@@ -71,6 +71,7 @@ it.each(["network", "timeout"])(
     });
     await act(async () => {
       await expect(result.current.workspaceFileCreate()).resolves.toEqual({
+        id: "accepted-id",
         filename: source.name,
         url: "/files/ready",
       });

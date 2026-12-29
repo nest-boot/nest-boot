@@ -23,17 +23,14 @@
     "saving": "Saving...",
     "discard": "Discard"
   },
-  "app": {
-    "name": "Nest Boot"
-  },
+  "app": { "name": "Nest Boot" },
   "dates": {
+    "just_now": "Just now",
     "overdue": "Overdue",
     "set_today": "Set {{field}} to today",
     "today": "Today"
   },
-  "detail": {
-    "properties": "Properties"
-  },
+  "detail": { "properties": "Properties" },
   "field": {
     "created_at": "Created at",
     "description": "Description",
@@ -64,10 +61,7 @@
     "title": "Overview",
     "view_api_keys": "View API keys"
   },
-  "pagination": {
-    "next": "Next",
-    "previous": "Previous"
-  },
+  "pagination": { "next": "Next", "previous": "Previous" },
   "preferences": {
     "title": "Language and time zone",
     "language": "Language",
@@ -87,10 +81,7 @@
     "no_matches": "No matching results",
     "adjust": "Try a different search or clear your filters."
   },
-  "trash": {
-    "move": "Move to trash",
-    "title": "Trash"
-  },
+  "trash": { "move": "Move to trash", "title": "Trash" },
   "validation": {
     "max_length": "Use at most {{max}} characters.",
     "name_required": "Name is required",
