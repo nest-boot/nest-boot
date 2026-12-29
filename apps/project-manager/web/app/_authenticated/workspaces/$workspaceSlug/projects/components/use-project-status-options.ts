@@ -1,11 +1,11 @@
 import { useQuery } from "@apollo/client/react";
 
-import { useAbility } from "@/contexts/ability-context";
-import { graphql } from "@/gql";
+import { useAbility } from "@/contexts/ability-context.js";
+import { graphql } from "@/gql/index.js";
 
-import { workspaceRequest } from "../../components/workspace-form";
-import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
-import { useProjectStatusNames } from "./project-status-label";
+import { workspaceRequest } from "../../components/workspace-form.js";
+import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
+import { useProjectStatusNames } from "./project-status-label.js";
 
 const projectStatusesQuery = graphql(`
   query WorkspaceProjectStatusOptions($includeArchived: Boolean!) {
@@ -17,6 +17,7 @@ const projectStatusesQuery = graphql(`
             id
             name
             type
+            color
           }
         }
       }
@@ -35,12 +36,17 @@ export function useProjectStatusOptions(includeArchived = false) {
     skip: !canRead,
   });
   const statuses = data?.selectedWorkspace?.projectStatuses.edges ?? [];
+  const options = statuses.map(({ node }) => ({
+    value: node.id,
+    label: statusName(node),
+    type: node.type,
+    color: node.color,
+  }));
   return {
     error,
     loading,
-    options: statuses.map(({ node }) => ({
-      value: node.id,
-      label: statusName(node),
-    })),
+    options,
+    defaultStatus:
+      options[statuses.findIndex(({ node }) => node.type === "BACKLOG")],
   };
 }

@@ -1,8 +1,9 @@
 {
   "action_failed": "无法更改项目。请刷新列表后重试。",
   "archived": "此项目已归档。",
-  "create_failed": "创建项目失败。请检查项目名称后重试。",
+  "create_failed": "创建项目失败。请检查名称后重试。",
   "date_order": "开始日期不能晚于目标日期。",
+  "description_placeholder": "添加项目描述，输入 / 查看命令…",
   "edit": "编辑项目",
   "empty": "暂无项目。",
   "field": "项目",
@@ -11,7 +12,10 @@
     "title": "项目标签",
     "hint": "用标签给项目分类，方便筛选和查找。"
   },
-  "leader": "项目负责人",
+  "leader": {
+    "label": "负责人",
+    "empty": "未指定"
+  },
   "list": {
     "empty_archived": "暂无已归档项目。",
     "result_count_at_least": "至少 {{formatted}} 个项目",
@@ -52,12 +56,5 @@
     "empty": "回收站中暂无项目。",
     "notice": "此项目在回收站中。"
   },
-  "update_failed": "无法保存项目，请检查修改后重试。",
-  "default_status": "默认待规划状态",
-  "leader_help": "负责人自动加入项目。更换负责人后，原负责人仍是项目成员。",
-  "members": "项目成员",
-  "more_workspace_members": "加载更多工作区成员",
-  "name": "项目名称",
-  "no_issues": "此项目暂无任务。",
-  "no_leader": "未指定"
+  "update_failed": "无法保存项目，请检查修改后重试。"
 }

@@ -12,14 +12,14 @@ export type ListedProject =
 const helper = createDataTableColumnHelper<ListedProject>();
 
 export function useProjectColumns() {
-  const { t } = useTranslation("project");
+  const { t } = useTranslation("common");
   const { slug: workspaceSlug } = useSelectedWorkspaceContext();
 
   return ({ column }: { column?: DisplayGroup }) =>
     helper.columns([
       helper.column("name", {
         listSlot: "title",
-        header: t("name"),
+        header: t("field.name"),
         size: 220,
         render: (props, { row: { original: project } }) => (
           <span {...props}>
@@ -34,7 +34,7 @@ export function useProjectColumns() {
         ),
       }),
       helper.column("status", {
-        header: t("common:field.status"),
+        header: t("field.status"),
         size: 130,
         render: (props, { row }) => (
           <span {...props} className="wrap-anywhere">
@@ -43,7 +43,7 @@ export function useProjectColumns() {
         ),
       }),
       helper.column("description", {
-        header: t("common:field.description"),
+        header: t("field.description"),
         size: 300,
         render: (props) => <span {...props} className="wrap-anywhere" />,
       }),

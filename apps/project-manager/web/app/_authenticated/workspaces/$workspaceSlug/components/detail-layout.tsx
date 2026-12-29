@@ -6,13 +6,11 @@ import type { ReactNode } from "react";
 
 // Flatten the two columns only when stacked. Keep one mounted copy of each form and draft.
 export function DetailLayout({
-  editor,
   properties,
   related,
   discussion,
   children,
 }: {
-  editor?: ReactNode;
   properties?: ReactNode;
   related: ReactNode;
   discussion: ReactNode;
@@ -20,11 +18,6 @@ export function DetailLayout({
 }) {
   return (
     <PageLayout>
-      {editor && (
-        <PageLayoutSection className="@max-3xl/page-layout:-order-2">
-          {editor}
-        </PageLayoutSection>
-      )}
       <PageLayoutSection
         span={properties || related ? "2/3" : "full"}
         className="@max-3xl/page-layout:contents"

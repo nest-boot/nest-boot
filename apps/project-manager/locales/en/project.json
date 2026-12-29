@@ -3,6 +3,7 @@
   "archived": "This project is archived.",
   "create_failed": "Could not create the project. Check the name and try again.",
   "date_order": "The start date must be on or before the target date.",
+  "description_placeholder": "Add a project description or type / for commands…",
   "edit": "Edit project",
   "empty": "No projects yet.",
   "field": "Project",
@@ -11,7 +12,10 @@
     "title": "Project labels",
     "hint": "Group and filter projects with shared labels."
   },
-  "leader": "Project leader",
+  "leader": {
+    "label": "Leader",
+    "empty": "No leader"
+  },
   "list": {
     "empty_archived": "No archived projects.",
     "result_count_at_least": "At least {{formatted}} projects",
@@ -53,12 +57,5 @@
     "empty": "No projects in the trash.",
     "notice": "This project is in the trash."
   },
-  "update_failed": "Could not save the project. Check your changes and try again.",
-  "default_status": "Default backlog status",
-  "leader_help": "The leader is always a member. Changing the leader keeps the previous one as a member.",
-  "members": "Project members",
-  "more_workspace_members": "Load more workspace members",
-  "name": "Project name",
-  "no_issues": "No issues in this project yet.",
-  "no_leader": "No leader"
+  "update_failed": "Could not save the project. Check your changes and try again."
 }

@@ -23,8 +23,7 @@
     "retry": "重试",
     "save": "保存",
     "saving": "保存中...",
-    "discard": "放弃更改",
-    "close": "关闭"
+    "discard": "放弃更改"
   },
   "app": {
     "name": "Nest Boot"

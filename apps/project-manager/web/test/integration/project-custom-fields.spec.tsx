@@ -135,7 +135,7 @@ it("retries field discovery, validates paginated writable fields and submits the
   await page.getByRole("button", { name: "Retry" }).click();
   await expect.element(page.getByLabelText("Settings")).toBeVisible();
   await expect.element(page.getByText("Private")).not.toBeInTheDocument();
-  await page.getByLabelText("Project name").fill("Release");
+  await page.getByLabelText("Name", { exact: true }).fill("Release");
   await page.getByLabelText("Notes").fill("Ship");
   await page.getByLabelText("Settings").fill("{");
   await submit.click();

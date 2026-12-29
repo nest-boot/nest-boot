@@ -1,38 +1,40 @@
 import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InlineEditor } from "@/components/form/inline-editor.js";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-} from "@/components/thread-ui/card/index.js";
+import { FormDialog } from "@/components/form/form-dialog.js";
 
-import { Button } from "@/components/thread-ui/button";
-import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
-import { Input } from "@/components/thread-ui/input";
-import { Select } from "@/components/thread-ui/select";
-import { Textarea } from "@/components/thread-ui/textarea";
-import { FieldLegend, FieldSet } from "@/components/thread-ui/field/index.js";
-import { useAbility } from "@/contexts/ability-context";
-import { graphql } from "@/gql";
-import { WorkspaceDateField } from "../../components/workspace-date-field";
-import { CustomFieldInputs } from "../../components/custom-field-inputs";
-import { useCustomFieldForm } from "../../hooks/use-custom-field-form";
+import {
+  FormLayout,
+  FormLayoutItem,
+} from "@/components/thread-ui/form-layout/index.js";
+import {
+  PropertyBar,
+  PropertySelect,
+} from "@/components/thread-ui/property-list/index.js";
+import { FieldSet } from "@/components/thread-ui/field/index.js";
+import { useAbility } from "@/contexts/ability-context.js";
+import { graphql } from "@/gql/index.js";
+import { StatusIcon } from "../../components/status-icon.js";
+import { PrioritySelect } from "../../components/priority-property.js";
+import { descriptionLimits } from "../../components/markdown-image-upload.js";
+import { DescriptionFields } from "../../components/description-fields.js";
+import { WorkspaceDateChip } from "../../components/workspace-date-field.js";
+import { CustomFieldInputs } from "../../components/custom-field-inputs.js";
+import { useCustomFieldForm } from "../../hooks/use-custom-field-form.js";
 import {
   priorityFromSelection,
   unsetPriority,
-  usePriorityOptions,
-} from "../../hooks/use-priority-options";
+} from "../../hooks/use-priority-options.js";
 import {
   formValue,
   useFormRequest,
   workspaceRequest,
-} from "../../components/workspace-form";
-import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
-import { ProjectPeopleFields } from "./project-people-fields";
-import { useProjectStatusOptions } from "./use-project-status-options";
-import type { PeopleChanges, Person } from "./project-people-fields";
+} from "../../components/workspace-form.js";
+import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
+import { WorkspaceMemberSelect } from "../../components/workspace-member-select.js";
+import { useProjectPeople } from "./use-project-people.js";
+import { useProjectStatusOptions } from "./use-project-status-options.js";
+import type { MemberOption } from "../../components/workspace-member-select.js";
 
 const projectCreateMutation = graphql(`
   mutation ProjectCreate($input: ProjectCreateInput!) {
@@ -63,9 +65,9 @@ export function ProjectForm({
     targetDate?: string | null;
     priority?: number | null;
     status: { id: string };
-    leader?: Person | null;
+    leader?: MemberOption | null;
     members?: {
-      edges: Array<{ node: Person }>;
+      edges: Array<{ node: MemberOption }>;
       pageInfo: { hasNextPage: boolean };
     };
   };
@@ -74,9 +76,28 @@ export function ProjectForm({
 }) {
   const { t } = useTranslation(["project", "common"]);
   const ability = useAbility();
-  const [people, setPeople] = useState<PeopleChanges>({});
-  const priority = usePriorityOptions();
+  const [description, setDescription] = useState(project?.description ?? "");
+  const [uploading, setUploading] = useState(false);
+  const canReadMembers = ability.can("read", "WorkspaceMember");
+  const hasMoreMembers = project?.members?.pageInfo.hasNextPage;
+  const people = useProjectPeople(
+    project?.leader,
+    project?.members?.edges.map(({ node }) => node) ?? [],
+  );
   const statuses = useProjectStatusOptions();
+  const statusItems = statuses.options.map((option) => ({
+    ...option,
+    icon: <StatusIcon project status={option} />,
+  }));
+  const defaultStatus = statusItems.find(
+    (item) => item.value === statuses.defaultStatus?.value,
+  );
+  const [selectedStatus, setSelectedStatus] = useState(
+    project?.status.id ?? "default",
+  );
+  const [selectedPriority, setSelectedPriority] = useState(
+    String(project?.priority ?? unsetPriority),
+  );
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const fields = useCustomFieldForm(workspace.slug, "PROJECT", !!project);
@@ -84,14 +105,25 @@ export function ProjectForm({
   const [projectUpdate] = useMutation(projectUpdateMutation, { context });
   const [invalidDates, setInvalidDates] = useState(false);
   const { pending, failed, submit } = useFormRequest();
+  const blocked =
+    !fields.ready ||
+    uploading ||
+    description.length > descriptionLimits.Project;
 
   return (
-    <InlineEditor
+    <FormDialog
+      size="xl"
+      title={project ? t("edit") : t("new")}
+      submitLabel={t(project ? "common:action.save" : "common:action.create")}
+      disabled={blocked}
+      onCancel={onCancel}
       pending={pending}
       deferredDefaults={{ statusId: project?.status.id ?? "default" }}
-      dirty={Object.values(people).some((value) => value !== undefined)}
-      className="max-w-xl"
-      onSubmit={(event) =>
+      dirty={
+        uploading ||
+        Object.values(people.changes).some((value) => value !== undefined)
+      }
+      onSubmit={(event) => {
         void submit(event, async (data) => {
           const statusId = formValue(data, "statusId");
           const startDate = formValue(data, "startDate") || null;
@@ -106,7 +138,7 @@ export function ProjectForm({
           setInvalidDates(invalid);
           if (invalid) return;
           const input = {
-            ...people,
+            ...people.changes,
             name: formValue(data, "name"),
             description: formValue(data, "description") || null,
             startDate:
@@ -138,119 +170,125 @@ export function ProjectForm({
             });
             if (created) await onSaved(created.projectCreate.id);
           }
-        })
-      }
+        });
+      }}
     >
-      <Card>
-        <CardContent>
-          <FieldSet disabled={pending}>
-            <FieldLegend>{project ? t("edit") : t("new")}</FieldLegend>
-            <FormLayout>
-              <FormLayoutItem>
-                <Input
-                  label={t("name")}
-                  name="name"
-                  required
-                  maxLength={120}
-                  defaultValue={project?.name}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem>
-                <Textarea
-                  label={t("common:field.description")}
-                  name="description"
-                  maxLength={5000}
-                  defaultValue={project?.description ?? ""}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem span="1/2">
-                <WorkspaceDateField
-                  name="startDate"
-                  label={t("common:field.start_date")}
-                  initialValue={project?.startDate}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem span="1/2">
-                <WorkspaceDateField
-                  name="targetDate"
-                  label={t("target_date")}
-                  initialValue={project?.targetDate}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem>
-                <Select<string>
+      <FieldSet disabled={pending}>
+        <FormLayout>
+          <FormLayoutItem>
+            <DescriptionFields
+              resource="Project"
+              compact
+              title={{
+                label: t("common:field.name"),
+                name: "name",
+                maxLength: 120,
+                defaultValue: project?.name,
+              }}
+              placeholder={t("description_placeholder")}
+              value={description}
+              onValueChange={setDescription}
+              disabled={pending}
+              onUploading={setUploading}
+            >
+              <PropertyBar label={t("common:detail.properties")}>
+                <PropertySelect
+                  variant="chip"
                   label={t("common:field.status")}
                   name="statusId"
-                  defaultValue={project?.status.id ?? "default"}
-                  disabled={statuses.loading || Boolean(statuses.error)}
-                  error={
-                    statuses.error
-                      ? t("status_settings.load_failed")
-                      : undefined
+                  value={selectedStatus}
+                  onValueChange={(value) => {
+                    if (value) setSelectedStatus(value);
+                  }}
+                  disabled={
+                    pending || statuses.loading || Boolean(statuses.error)
                   }
                   items={
                     project
-                      ? statuses.options
+                      ? statusItems
                       : [
-                          { value: "default", label: t("default_status") },
-                          ...statuses.options,
+                          {
+                            value: "default",
+                            icon: defaultStatus?.icon,
+                            label: defaultStatus?.label ?? t("status.backlog"),
+                          },
+                          ...statusItems.filter(
+                            (option) =>
+                              option.value !== statuses.defaultStatus?.value,
+                          ),
                         ]
                   }
                 />
-              </FormLayoutItem>
-              <FormLayoutItem>
-                <Select<string>
-                  label={priority.label}
+                <PrioritySelect
                   name="priority"
-                  defaultValue={String(project?.priority ?? unsetPriority)}
-                  items={priority.options}
+                  disabled={pending}
+                  value={selectedPriority}
+                  onValueChange={setSelectedPriority}
                 />
-              </FormLayoutItem>
-              {ability.can("read", "WorkspaceMember") && (
-                <FormLayoutItem>
-                  {project?.members?.pageInfo.hasNextPage ? (
-                    <p>{t("load_before_edit")}</p>
-                  ) : (
-                    <ProjectPeopleFields
-                      leader={project?.leader}
-                      initial={
-                        project?.members?.edges.map(({ node }) => node) ?? []
-                      }
-                      onChange={setPeople}
+                {canReadMembers && !hasMoreMembers && (
+                  <>
+                    <WorkspaceMemberSelect
+                      label={t("leader.label")}
+                      emptyLabel={t("leader.empty")}
+                      initialMember={project?.leader}
+                      value={people.leaderId}
+                      disabled={pending}
+                      onChange={people.changeLeader}
                     />
-                  )}
-                </FormLayoutItem>
+                    <WorkspaceMemberSelect
+                      multiple
+                      {...people.memberProps}
+                      disabled={pending}
+                      locked={
+                        people.leaderId
+                          ? new Map([[people.leaderId, t("leader.label")]])
+                          : undefined
+                      }
+                    />
+                  </>
+                )}
+                <WorkspaceDateChip
+                  name="startDate"
+                  showLabel
+                  disabled={pending}
+                  label={t("common:field.start_date")}
+                  initialValue={project?.startDate}
+                />
+                <WorkspaceDateChip
+                  name="targetDate"
+                  showLabel
+                  disabled={pending}
+                  label={t("target_date")}
+                  initialValue={project?.targetDate}
+                />
+              </PropertyBar>
+              {statuses.error && (
+                <p role="alert" className="text-destructive">
+                  {t("status_settings.load_failed")}
+                </p>
               )}
-              {!project && <CustomFieldInputs fields={fields} />}
-            </FormLayout>
-            {invalidDates && (
-              <p role="alert" className="text-destructive">
-                {t("date_order")}
-              </p>
-            )}
-            {failed && (
+              {invalidDates && (
+                <p role="alert" className="text-destructive">
+                  {t("date_order")}
+                </p>
+              )}
+            </DescriptionFields>
+          </FormLayoutItem>
+          {canReadMembers && hasMoreMembers && (
+            <FormLayoutItem>
+              <p>{t("load_before_edit")}</p>
+            </FormLayoutItem>
+          )}
+          {!project && <CustomFieldInputs fields={fields} />}
+          {failed && (
+            <FormLayoutItem>
               <p role="alert">
                 {project ? t("update_failed") : t("create_failed")}
               </p>
-            )}
-          </FieldSet>
-        </CardContent>
-        <CardFooter>
-          <div className="flex gap-2">
-            <Button type="submit" loading={pending} disabled={!fields.ready}>
-              {t(project ? "common:action.save" : "common:action.create")}
-            </Button>
-            <Button
-              type="button"
-              disabled={pending}
-              variant="outline"
-              onClick={onCancel}
-            >
-              {t("common:action.cancel")}
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
-    </InlineEditor>
+            </FormLayoutItem>
+          )}
+        </FormLayout>
+      </FieldSet>
+    </FormDialog>
   );
 }

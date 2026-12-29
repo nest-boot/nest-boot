@@ -108,7 +108,7 @@ test("creates issues and projects with required workspace field values", async (
   await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
   await page.goto(`/workspaces/${workspace.slug}/projects`);
   await page.getByRole("button", { name: "创建", exact: true }).click();
-  await page.getByLabel("项目名称", { exact: true }).fill("Project with false");
+  await page.getByLabel("名称", { exact: true }).fill("Project with false");
   await page.getByRole("combobox", { name: "Required field" }).click();
   await page.getByRole("option", { name: "否", exact: true }).click();
   await page.getByRole("button", { name: "创建", exact: true }).click();

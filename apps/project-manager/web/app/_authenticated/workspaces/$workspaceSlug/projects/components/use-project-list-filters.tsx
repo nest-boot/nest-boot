@@ -90,7 +90,7 @@ export function useProjectListFilters(includeArchived: boolean) {
     });
   return {
     filters: fields,
-    search: { "aria-label": t("list.search"), maxLength: 240 },
+    search: { placeholder: t("list.search"), maxLength: 240 },
     sort,
     feedback: (
       <>

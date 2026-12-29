@@ -23,8 +23,7 @@
     "retry": "Retry",
     "save": "Save",
     "saving": "Saving...",
-    "discard": "Discard",
-    "close": "Close"
+    "discard": "Discard"
   },
   "app": {
     "name": "Nest Boot"

@@ -2,16 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/thread-ui/card/index.js";
-import {
-  DataTable,
-  createDataTableColumnHelper,
-} from "@/components/thread-ui/data-table/index.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
@@ -22,26 +13,28 @@ import { Link } from "@/components/link";
 import { Page } from "@/components/thread-ui/page";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import { DetailLayout } from "../../components/detail-layout.js";
 import {
-  DetailProperties,
-  PriorityProperty,
-} from "../../components/detail-properties.js";
-import { IssueTitle } from "../../issues/components/issue-title.js";
+  PropertyList,
+  PropertyRow,
+} from "@/components/thread-ui/property-list/index.js";
+import { WorkspaceMemberName } from "../../components/workspace-member-select.js";
+import { Markdown } from "../../components/markdown.js";
+import { DetailLayout } from "../../components/detail-layout.js";
+import { PriorityRow } from "../../components/priority-property.js";
+import { EmbeddedIssueList } from "../../issues/components/embedded-issue-list.js";
 import { Comments } from "../../components/comments";
 import { ProjectForm } from "../components/project-form";
 import { ProjectLabels } from "../components/project-labels";
 import { ProjectStatusLabel } from "../components/project-status-label";
 import { WorkspaceDate } from "../../components/workspace-date";
 import { useWorkspaceToday } from "../../hooks/use-workspace-today";
-import { connectionPagination } from "../../components/connection-navigation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
 
 const projectQuery = graphql(`
   query WorkspaceProject(
     $projectId: ID!
-    $after: String
     $withMembers: Boolean!
+    $withImages: Boolean!
     $memberAfter: String
   ) {
     project(id: $projectId) {
@@ -54,12 +47,20 @@ const projectQuery = graphql(`
       leader @include(if: $withMembers) {
         id
         name
+        user @include(if: $withImages) {
+          id
+          image
+        }
       }
       members(first: 30, after: $memberAfter) @include(if: $withMembers) {
         edges {
           node {
             id
             name
+            user @include(if: $withImages) {
+              id
+              image
+            }
           }
         }
         pageInfo {
@@ -75,19 +76,6 @@ const projectQuery = graphql(`
       }
       archivedAt
       trashedAt
-      issues(first: 30, after: $after) {
-        edges {
-          node {
-            id
-            number
-            title
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
     }
   }
 `);
@@ -135,13 +123,12 @@ function ProjectDetails({
   });
   const ability = useAbility();
   const [editing, setEditing] = useState(false);
-  const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [membersFailed, setMembersFailed] = useState(false);
   const { data, loading, error, refetch, fetchMore } = useQuery(projectQuery, {
     variables: {
       projectId,
       withMembers: ability.can("read", "WorkspaceMember"),
-      after: cursors.at(-1),
+      withImages: ability.can("read", "User"),
     },
     context: { headers: { "x-workspace": workspaceSelector } },
     fetchPolicy: "no-cache",
@@ -171,8 +158,6 @@ function ProjectDetails({
       setMembersFailed(true);
     }
   }
-  const issues = project?.issues.edges.map(({ node }) => node) ?? [];
-  const issueColumns = createDataTableColumnHelper<(typeof issues)[number]>();
   return (
     <Page
       breadcrumbActions={[
@@ -202,86 +187,84 @@ function ProjectDetails({
           : undefined
       }
     >
+      {project &&
+        !project.archivedAt &&
+        !project.trashedAt &&
+        ability.can("update", "Project") &&
+        editing && (
+          <ProjectForm
+            project={project}
+            onCancel={() => setEditing(false)}
+            onSaved={async () => {
+              setEditing(false);
+              await refreshAfterMutation(refetch);
+            }}
+          />
+        )}
       <DetailLayout
-        editor={
-          project &&
-          !project.archivedAt &&
-          !project.trashedAt &&
-          ability.can("update", "Project") &&
-          editing && (
-            <ProjectForm
-              project={project}
-              onCancel={() => setEditing(false)}
-              onSaved={async () => {
-                setEditing(false);
-                await refreshAfterMutation(refetch);
-              }}
-            />
-          )
-        }
         properties={
           project && (
-            <DetailProperties>
-              <div>
-                <dt>{t("common:field.status")}</dt>
-                <dd>
-                  <ProjectStatusLabel status={project.status} />
-                </dd>
-              </div>
-              <PriorityProperty value={project.priority} />
-              {project.startDate && (
-                <div>
-                  <dt>{t("common:field.start_date")}</dt>
-                  <dd>
-                    <WorkspaceDate value={project.startDate} />
-                  </dd>
-                </div>
-              )}
-              {project.targetDate && (
-                <div>
-                  <dt>{t("target_date")}</dt>
-                  <dd>
-                    <WorkspaceDate
-                      value={project.targetDate}
-                      overdue={
-                        project.targetDate < today &&
-                        !project.archivedAt &&
-                        !project.trashedAt &&
-                        !["COMPLETED", "CANCELED"].includes(project.status.type)
-                      }
-                    />
-                  </dd>
-                </div>
-              )}
-              {members && (
-                <>
-                  <div>
-                    <dt>{t("leader")}</dt>
-                    <dd>{project.leader?.name ?? t("no_leader")}</dd>
-                  </div>
-                  <div>
-                    <dt>{t("members")}</dt>
-                    <dd>
-                      {members.edges.map(({ node }) => node.name).join(", ") ||
-                        t("no_members")}
-                      {members.pageInfo.hasNextPage && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={loading}
-                          onClick={() => void loadMembers()}
-                        >
-                          {t("more_project_members")}
-                        </Button>
-                      )}
-                      {membersFailed && (
-                        <span role="alert">{t("members_failed")}</span>
-                      )}
-                    </dd>
-                  </div>
-                </>
-              )}
-            </DetailProperties>
+            <Card>
+              <CardContent>
+                <PropertyList aria-label={t("common:detail.properties")}>
+                  <PropertyRow label={t("common:field.status")}>
+                    <ProjectStatusLabel status={project.status} />
+                  </PropertyRow>
+                  <PriorityRow value={project.priority} />
+                  {project.startDate && (
+                    <PropertyRow label={t("common:field.start_date")}>
+                      <WorkspaceDate value={project.startDate} />
+                    </PropertyRow>
+                  )}
+                  {project.targetDate && (
+                    <PropertyRow label={t("target_date")}>
+                      <WorkspaceDate
+                        value={project.targetDate}
+                        overdue={
+                          project.targetDate < today &&
+                          !project.archivedAt &&
+                          !project.trashedAt &&
+                          !["COMPLETED", "CANCELED"].includes(
+                            project.status.type,
+                          )
+                        }
+                      />
+                    </PropertyRow>
+                  )}
+                  {members && (
+                    <>
+                      <PropertyRow label={t("leader.label")}>
+                        {project.leader ? (
+                          <WorkspaceMemberName member={project.leader} />
+                        ) : (
+                          t("leader.empty")
+                        )}
+                      </PropertyRow>
+                      <PropertyRow label={t("common:field.members")}>
+                        <span>
+                          {members.edges
+                            .map(({ node }) => node.name)
+                            .join(", ") || t("no_members")}
+                        </span>
+                        {members.pageInfo.hasNextPage && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={loading}
+                            onClick={() => void loadMembers()}
+                          >
+                            {t("more_project_members")}
+                          </Button>
+                        )}
+                        {membersFailed && (
+                          <span role="alert">{t("members_failed")}</span>
+                        )}
+                      </PropertyRow>
+                    </>
+                  )}
+                </PropertyList>
+              </CardContent>
+            </Card>
           )
         }
         related={
@@ -324,41 +307,13 @@ function ProjectDetails({
             {project.description && (
               <Card>
                 <CardContent>
-                  <p className="wrap-anywhere whitespace-pre-wrap">
-                    {project.description}
-                  </p>
+                  <Markdown>{project.description}</Markdown>
                 </CardContent>
               </Card>
             )}
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  <h2>{t("issue:title")}</h2>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <DataTable
-                  data={issues}
-                  columns={issueColumns.columns([
-                    issueColumns.column("title", {
-                      listSlot: "title",
-                      header: t("issue:field.title"),
-                      render: (props, { row }) => (
-                        <div {...props}>
-                          <IssueTitle issue={row.original} />
-                        </div>
-                      ),
-                    }),
-                  ])}
-                  empty={<p>{t("no_issues")}</p>}
-                  pagination={connectionPagination({
-                    cursors,
-                    setCursors,
-                    pageInfo: project.issues.pageInfo,
-                  })}
-                />
-              </CardContent>
-            </Card>{" "}
+            {ability.can("read", "Issue") && (
+              <EmbeddedIssueList projectId={project.id} />
+            )}
           </>
         )}
       </DetailLayout>

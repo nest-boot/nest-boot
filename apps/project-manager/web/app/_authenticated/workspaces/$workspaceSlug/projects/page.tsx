@@ -5,23 +5,12 @@ import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { viewScope } from "@/schemas/list-view-search.js";
-import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
-import { Card, CardContent } from "@/components/thread-ui/card/index.js";
+import { ResourcePage } from "@/components/resource-page.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
-import {
-  ListEmpty,
-  ListReadError,
-  QueryLoading,
-} from "@/components/query-feedback.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 
-import { DataTable } from "@/components/thread-ui/data-table/index.js";
 import { alertDialog } from "@/components/thread-ui/alert-dialog/index.js";
 import { Page } from "@/components/thread-ui/page/index.js";
-import {
-  PageLayout,
-  PageLayoutSection,
-} from "@/components/thread-ui/page-layout/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { useWorkspaceDataView } from "../hooks/use-workspace-data-view.js";
@@ -176,7 +165,7 @@ function WorkspaceProjects() {
       return data.projectsCount;
     },
   });
-  const { scope, filtered, error, loading } = list;
+  const { scope } = list;
   const trashOpen = scope === "trash";
   const archiveOpen = scope === "archive";
 
@@ -248,8 +237,8 @@ function WorkspaceProjects() {
   }
 
   return (
-    <Page
-      variant="full"
+    <ResourcePage
+      view={list}
       title={t("title")}
       primaryAction={
         scope === "active" && ability.can("create", "Project") && !creating
@@ -260,60 +249,34 @@ function WorkspaceProjects() {
             }
           : undefined
       }
+      empty={
+        trashOpen
+          ? t("trash.empty")
+          : archiveOpen
+            ? t("list.empty_archived")
+            : t("empty")
+      }
+      rowActions={canChangeArchive || canMoveToTrash ? actions : undefined}
+      feedback={
+        <>
+          {fields.feedback}
+          {list.labelError && <p role="alert">{list.labelError}</p>}
+          {actionFailed && <p role="alert">{actionFailed}</p>}
+        </>
+      }
     >
-      <PageLayout>
-        <PageLayoutSection>
-          {creating && (
-            <ProjectForm
-              onCancel={() => setCreating(false)}
-              onSaved={(projectId) =>
-                navigate({
-                  ignoreBlocker: true,
-                  to: "/workspaces/$workspaceSlug/projects/$projectId",
-                  params: { workspaceSlug: workspace.slug, projectId },
-                })
-              }
-            />
-          )}
-          <Card>
-            <CardContent>
-              <section aria-label={t("title")} className="space-y-3">
-                <div className="space-y-2">
-                  <DataFilter {...list.filterProps} />
-                  {list.feedback}
-                  {fields.feedback}
-                </div>
-                {list.labelError && <p role="alert">{list.labelError}</p>}
-                {actionFailed && <p role="alert">{actionFailed}</p>}
-                {loading ? (
-                  <QueryLoading />
-                ) : error ? (
-                  <ListReadError error={error} retry={list.retry} />
-                ) : (
-                  <DataTable
-                    {...list.tableProps}
-                    empty={
-                      <ListEmpty
-                        filtered={filtered}
-                        title={
-                          trashOpen
-                            ? t("trash.empty")
-                            : archiveOpen
-                              ? t("list.empty_archived")
-                              : t("empty")
-                        }
-                      />
-                    }
-                    rowActions={
-                      canChangeArchive || canMoveToTrash ? actions : undefined
-                    }
-                  />
-                )}
-              </section>
-            </CardContent>
-          </Card>
-        </PageLayoutSection>
-      </PageLayout>
-    </Page>
+      {creating && (
+        <ProjectForm
+          onCancel={() => setCreating(false)}
+          onSaved={(projectId) =>
+            navigate({
+              ignoreBlocker: true,
+              to: "/workspaces/$workspaceSlug/projects/$projectId",
+              params: { workspaceSlug: workspace.slug, projectId },
+            })
+          }
+        />
+      )}
+    </ResourcePage>
   );
 }
