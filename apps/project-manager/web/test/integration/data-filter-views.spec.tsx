@@ -112,7 +112,7 @@ it("applies a selected view and resets uncontrolled edits, preserving keyboard n
       <Example />
     </AppProvider>,
   );
-  const search = page.getByRole("textbox", { name: "Search" });
+  const search = page.getByRole("combobox", { name: "Search" });
   await expect.element(search).toHaveValue("initial");
   await button("View: 预设").click();
   await expect
@@ -183,7 +183,10 @@ it("returns focus after editing a filter without reopening field suggestions", a
       />
     </AppProvider>,
   );
-  const search = page.getByRole("combobox", { name: "Search", exact: true });
+  const search = page.getByRole("combobox", {
+    name: "Search and filter",
+    exact: true,
+  });
   await search.click();
   await expect
     .element(page.getByRole("option", { name: "Priority" }))

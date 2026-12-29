@@ -2,6 +2,7 @@ import { Eye, EyeOff, GripVertical } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { tv } from "tailwind-variants";
+import { dropdownItemVariants } from "@/components/thread-ui/common/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { Select } from "@/components/thread-ui/select/index.js";
 import type { DataFilterColumnsProps } from "./data-filter-display.js";
@@ -12,11 +13,14 @@ const styles = tv({
     label: "truncate",
     icon: "size-4 shrink-0",
     root: "grid gap-0.5 p-2",
-    row: "relative flex min-h-8 items-center rounded-lg px-1 hover:bg-muted data-dragging:bg-muted data-dragging:opacity-60 data-before:before:top-0 data-after:before:bottom-0 before:absolute before:inset-x-1 data-before:before:h-0.5 data-after:before:h-0.5 before:bg-primary",
+    row: [
+      dropdownItemVariants(),
+      "relative flex items-center rounded-lg px-1 hover:bg-muted data-dragging:bg-muted data-dragging:opacity-60 data-before:before:top-0 data-after:before:bottom-0 before:absolute before:inset-x-1 data-before:before:h-0.5 data-after:before:h-0.5 before:bg-primary",
+    ],
     handle:
       "shrink-0 touch-none cursor-grab text-foreground/60 active:cursor-grabbing disabled:opacity-0",
     toggle:
-      "flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[checked=false]:text-muted-foreground",
+      "flex min-w-0 flex-1 self-stretch cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[checked=false]:text-muted-foreground",
     select: "min-w-0 flex-1 px-2 py-1",
   },
 })();

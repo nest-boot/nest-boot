@@ -366,7 +366,6 @@ function WorkspaceTriage() {
                   }}
                   search={{
                     placeholder: t("list.search"),
-                    "aria-label": t("list.search"),
                     maxLength: 240,
                   }}
                   onChange={(value) => {

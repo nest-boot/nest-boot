@@ -2,7 +2,11 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { tv } from "tailwind-variants";
-import { RadioGroup } from "@/components/thread-ui/radio-group/index.js";
+import { dropdownItemVariants } from "@/components/thread-ui/common/index.js";
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@/components/thread-ui/radio-group/primitives.js";
 import { Separator } from "@/components/thread-ui/separator/index.js";
 import {
   getDataFilterSortFieldChoices,
@@ -16,10 +20,16 @@ import type {
 
 const sortStyles = tv({
   slots: {
-    fields: "p-3 pb-2",
+    fields: "gap-0 p-1",
+    field: [
+      dropdownItemVariants(),
+      "flex items-center gap-2 rounded-sm px-2 text-sm hover:bg-accent has-[:disabled]:opacity-50",
+    ],
     directions: "p-1",
-    direction:
+    direction: [
+      dropdownItemVariants(),
       "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-[pressed=false]:text-muted-foreground aria-[pressed=false]:hover:bg-accent/50",
+    ],
     icon: "size-3.5",
   },
 })();
@@ -67,18 +77,19 @@ export function DataFilterSort({ options }: DataFilterSortProps) {
 
   return (
     <div>
-      <div className={sortStyles.fields()}>
-        <RadioGroup
-          aria-label={t("dataFilter.sortField", "Sort field")}
-          value={selectedValue}
-          items={fieldChoices.map(({ key, option }) => ({
-            label: option.fieldLabel,
-            value: key,
-            disabled: option.disabled,
-          }))}
-          onValueChange={(val) => handleFieldChange(val)}
-        />
-      </div>
+      <RadioGroup
+        className={sortStyles.fields()}
+        aria-label={t("dataFilter.sortField", "Sort field")}
+        value={selectedValue}
+        onValueChange={handleFieldChange}
+      >
+        {fieldChoices.map(({ key, option }) => (
+          <label key={key} className={sortStyles.field()}>
+            <RadioGroupItem value={key} disabled={option.disabled} />
+            {option.fieldLabel}
+          </label>
+        ))}
+      </RadioGroup>
 
       {directionChoices.length > 1 && (
         <>

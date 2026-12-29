@@ -1,5 +1,6 @@
 import { CheckIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { dropdownItemVariants } from "@/components/thread-ui/common/index.js";
 import type { FC } from "react";
 
 interface DataFilterDefaultCheckboxFieldProps {
@@ -25,7 +26,10 @@ export const DataFilterDefaultCheckboxField: FC<
         return (
           <button
             key={String(option.value)}
-            className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className={dropdownItemVariants({
+              className:
+                "hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+            })}
             type="button"
             onClick={() => {
               onChange(option.value);

@@ -1,5 +1,9 @@
+"use client";
+
+import { isEqual } from "lodash-es";
+import { useState } from "react";
 import { tv } from "tailwind-variants";
-import { DataFilterViewSearch } from "./components/data-filter-view-search.js";
+import { normalizeDataFilterValue } from "./utils/index.js";
 import { DataFilterViewBar } from "./components/data-filter-view-bar.js";
 import {
   DataFilterDisplay,
@@ -21,6 +25,7 @@ import type {
 
 export interface DataFilterProps extends DataFilterDisplayProps {
   className?: string;
+  size?: "default" | "sm";
   views?: DataFilterViews;
   loading?: boolean;
   filters: Array<DataFilterField>;
@@ -30,78 +35,90 @@ export interface DataFilterProps extends DataFilterDisplayProps {
   onChange?: (value: DataFilterValue) => void;
 }
 
-const filterStyles = tv({
-  base: "*:data-[slot=data-filter-tag-list]:col-span-full",
-  variants: {
-    withViews: {
-      true: "grid min-w-0 gap-2",
-      false: [
-        "grid grid-cols-1 items-center gap-2 has-[>[data-slot=data-filter-display]]:grid-cols-[minmax(0,1fr)_auto]",
-        "*:data-[slot=data-filter-search]:min-w-0",
-        "*:data-[slot=data-filter-display]:justify-self-end",
-      ],
-    },
-  },
-});
+const filterStyles = tv({ base: "group/filter min-w-0" });
 
 type DataFilterContentProps = Pick<
   DataFilterProps,
-  "className" | "filters" | "loading" | "search" | keyof DataFilterDisplayProps
+  | "className"
+  | "size"
+  | "filters"
+  | "loading"
+  | "search"
+  | keyof DataFilterDisplayProps
 > & { views?: ResolvedDataFilterViews };
 
 const DataFilterContent: FC<DataFilterContentProps> = ({
   className,
+  size = "default",
   loading,
   filters,
   search,
   views,
   ...displayOptions
 }) => {
-  const { value, setQuery } = useDataFilterContext();
-
-  const combined = views && search !== false && filters.length > 0;
-  const display = <DataFilterDisplay {...displayOptions} compact={!!views} />;
-  const searchControl = (
-    <>
-      {combined ? (
-        <DataFilterViewSearch {...search} loading={loading} />
-      ) : (
-        search !== false && (
-          <DataFilterSearch
-            {...search}
-            loading={loading}
-            value={value.query}
-            onChange={setQuery}
-          />
-        )
-      )}
-    </>
+  const { value, visibleFilters } = useDataFilterContext();
+  const [expanded, setExpanded] = useState(false);
+  const saved = normalizeDataFilterValue(views?.selected?.value).filter;
+  // Only collapse fields that still match the saved view. Keep temporary edits
+  // visible and leave the complete filter in the provider and request.
+  const matching = visibleFilters.filter(
+    ({ field }) =>
+      Object.hasOwn(saved, field) && isEqual(saved[field], value.filter[field]),
   );
+  const fixedFilters = views?.fixedFilters;
+  const collapsed = expanded ? [] : matching;
+  const tags = visibleFilters.filter((item) => !collapsed.includes(item));
+  const tagProps = { tags, fixedFilters: expanded ? fixedFilters : undefined };
+  const clear = views?.onClear;
+  const onClear =
+    clear &&
+    (() =>
+      clear(
+        Object.fromEntries(
+          collapsed.map(({ field }) => [field, value.filter[field]]),
+        ),
+      ));
+
+  if (
+    search === false &&
+    !filters.length &&
+    !views &&
+    !(displayOptions.sort && displayOptions.sort.options.length) &&
+    !(displayOptions.columns && displayOptions.columns.items.length)
+  )
+    return null;
   return (
     <div
-      className={filterStyles({ withViews: !!views, className })}
+      className={filterStyles({ className })}
+      data-size={size}
       data-slot="data-filter"
     >
-      {views ? (
-        <DataFilterViewBar
-          display={display}
-          value={value}
-          views={views}
-          defaultColumns={
-            displayOptions.columns
-              ? displayOptions.columns.defaultValue
-              : undefined
-          }
-        >
-          {searchControl}
-        </DataFilterViewBar>
-      ) : (
-        <>
-          {searchControl}
-          {display}
-        </>
-      )}
-      {!combined && filters.length > 0 && <DataFilterTagList />}
+      <DataFilterViewBar
+        display={<DataFilterDisplay {...displayOptions} />}
+        loading={loading}
+        expanded={expanded}
+        onToggleFilters={
+          matching.length || fixedFilters?.length
+            ? () => setExpanded(!expanded)
+            : undefined
+        }
+        onClear={search === false && tags.length ? onClear : undefined}
+        value={value}
+        views={views}
+        defaultColumns={
+          displayOptions.columns
+            ? displayOptions.columns.defaultValue
+            : undefined
+        }
+      >
+        {search === false ? (
+          filters.length > 0 || tagProps.fixedFilters?.length ? (
+            <DataFilterTagList {...tagProps} />
+          ) : null
+        ) : (
+          <DataFilterSearch {...search} {...tagProps} onClear={onClear} />
+        )}
+      </DataFilterViewBar>
     </div>
   );
 };

@@ -14,7 +14,11 @@ test("lets the user correct invalid list searches", async ({ page }) => {
     "/user/api-keys",
   ]) {
     await page.goto(path);
-    const search = page.getByRole("textbox", { name: "Search", exact: true });
+    const search = page.getByRole("combobox", {
+      name:
+        path === "/user/api-keys" ? "Search API keys" : "Search name or email",
+      exact: true,
+    });
     await search.fill("(");
     await search.press("Enter");
     const alert = page

@@ -27,12 +27,12 @@ import type { ResolvedDataFilterViews } from "../use-data-filter-views.js";
 const styles = tv({
   slots: {
     trigger:
-      "h-7 max-w-[36%] gap-1 rounded-full px-2 text-[13px] hover:bg-foreground/10 aria-expanded:bg-foreground/13 @3xl:max-w-48",
+      "h-7 group-data-[size=sm]/filter:h-6 group-data-[size=sm]/filter:px-1.5 max-w-[36%] gap-1 rounded-full px-2 text-sm hover:bg-foreground/10 aria-expanded:bg-foreground/13 @3xl:max-w-48",
     label: "truncate",
     menu: "max-h-[min(308px,var(--available-height))] overscroll-contain w-48 max-w-[calc(100vw-2rem)] rounded-2xl shadow-[0_1px_3px_#0002,0_8px_20px_#0001] ring-foreground/10",
     row: "group/view relative flex items-center rounded-xl has-[:focus-visible]:bg-muted hover:bg-muted",
     choice:
-      "min-h-7 min-w-0 flex-1 gap-1 py-1 pr-8 pl-8 text-[13px] data-checked:font-semibold [&>[data-slot=dropdown-menu-radio-item-indicator]]:right-auto [&>[data-slot=dropdown-menu-radio-item-indicator]]:left-1.5",
+      "min-w-0 flex-1 gap-1 py-1 pr-8 pl-8 text-sm data-checked:font-semibold [&>[data-slot=dropdown-menu-radio-item-indicator]]:right-auto [&>[data-slot=dropdown-menu-radio-item-indicator]]:left-1.5",
     more: "absolute right-0 flex size-7 cursor-pointer items-center justify-center rounded-lg outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10 data-popup-open:bg-foreground/10 [@media(hover:hover)]:opacity-0 group-hover/view:opacity-100 group-focus-within/view:opacity-100 data-popup-open:opacity-100 data-current:opacity-100",
     icon: "size-4",
     actions: "min-w-36 ring-foreground/10",

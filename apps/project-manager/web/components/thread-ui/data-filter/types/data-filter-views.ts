@@ -20,9 +20,12 @@ export interface DataFilterViews {
   /** Saved views, including read-only views shared by other users. */
   items: ReadonlyArray<DataFilterView>;
   selectedId: string;
+  /** Read-only equality tags for the current scope, outside editable filter fields. */
+  fixedFilters?: ReadonlyArray<{ label: string; value: string }>;
   disabled?: boolean;
   maxNameLength?: number;
-  onClear?: () => void;
+  /** Clear the search and visible filters, retaining collapsed view conditions. */
+  onClear?: (retained: DataFilterValue["filter"]) => void;
   /** Apply both the id and the complete value together, including on reset. */
   onSelect: (view: DataFilterView) => void;
   /** Persist the new view and select it. Reject writes to keep the dialog open. */

@@ -1,18 +1,18 @@
 import { ArrowUpDown, Columns3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { tv } from "tailwind-variants";
-import { Button } from "@/components/thread-ui/button/index.js";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/thread-ui/popover/index.js";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@/components/thread-ui/tabs/index.js";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/thread-ui/popover/index.js";
+import { Button } from "@/components/thread-ui/button/index.js";
 import { DataFilterColumns } from "./data-filter-columns.js";
 import { DataFilterSort } from "./data-filter-sort.js";
 import type { DataFilterSortProps } from "./data-filter-sort.js";
@@ -45,9 +45,8 @@ export interface DataFilterDisplayProps {
 const styles = tv({
   slots: {
     root: "flex",
-    icon: "size-4",
-    button: "text-foreground/70",
-    standalone: "shrink-0",
+    icon: "size-4 group-data-[size=sm]/filter:size-3.5",
+    button: "text-foreground/70 group-data-[size=sm]/filter:size-6",
     sortPopup: "w-64 p-0",
     popup:
       "w-64 max-w-[calc(100vw-2rem)] max-h-[min(var(--available-height),28rem)] gap-0 overflow-y-auto overscroll-contain rounded-2xl p-0 ring-foreground/10",
@@ -56,11 +55,7 @@ const styles = tv({
   },
 })();
 
-export function DataFilterDisplay({
-  sort,
-  columns,
-  compact,
-}: DataFilterDisplayProps & { compact: boolean }) {
+export function DataFilterDisplay({ sort, columns }: DataFilterDisplayProps) {
   const { t } = useTranslation("thread-ui");
   const sorting = sort && sort.options.length > 0 && (
     <DataFilterSort {...sort} />
@@ -85,9 +80,9 @@ export function DataFilterDisplay({
           render={
             <Button
               aria-label={label}
-              className={compact ? styles.button() : styles.standalone()}
-              size={compact ? "icon-sm" : "icon"}
-              variant={compact ? "ghost" : "outline"}
+              className={styles.button()}
+              size="icon-sm"
+              variant="ghost"
             >
               <Icon className={styles.icon()} />
             </Button>

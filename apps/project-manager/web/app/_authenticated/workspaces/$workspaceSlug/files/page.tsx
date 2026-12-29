@@ -225,7 +225,6 @@ function WorkspaceFiles() {
                   sort={sort}
                   loading={loading}
                   search={{
-                    "aria-label": t("search_files"),
                     placeholder: t("search_files"),
                   }}
                   value={{

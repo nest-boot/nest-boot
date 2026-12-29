@@ -155,8 +155,8 @@ describe("ApiKeysPage browser integration", () => {
       "/user/api-keys",
     );
 
-    const searchInput = page.getByRole("textbox", {
-      name: "Search",
+    const searchInput = page.getByRole("combobox", {
+      name: "Search API keys",
       exact: true,
     });
     await searchInput.fill("deploy");
@@ -165,10 +165,10 @@ describe("ApiKeysPage browser integration", () => {
       .poll(() => router.state.location.search)
       .toMatchObject({ query: "deploy" });
 
-    await page.getByRole("button", { name: "Add Filter", exact: true }).click();
     await page
-      .getByRole("menuitem", { name: "Key Prefix", exact: true })
+      .getByRole("button", { name: "Search and filter", exact: true })
       .click();
+    await page.getByRole("option", { name: "Key Prefix", exact: true }).click();
     await page
       .getByRole("textbox", { name: "Key Prefix", exact: true })
       .fill("user_");

@@ -26,7 +26,10 @@ test("filters administrator users and preserves filters across pagination and re
   }
 
   await page.goto("/admin/users");
-  const search = page.getByRole("textbox", { name: "Search", exact: true });
+  const search = page.getByRole("combobox", {
+    name: "Search name or email",
+    exact: true,
+  });
   const rows = page.getByRole("row").filter({ hasText: name });
   await search.fill(`${seed}*`);
   await search.press("Enter");
@@ -44,8 +47,10 @@ test("filters administrator users and preserves filters across pagination and re
   await expect(rows).toHaveCount(3);
   expect(new URL(page.url()).searchParams.has("after")).toBe(false);
   await expect(rows.first()).toContainText(seed + "-0@example.com");
-  await page.getByRole("button", { name: "Add Filter", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Name", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search and filter", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Name", exact: true }).click();
   const nameFilter = page.getByRole("textbox", { name: "Name", exact: true });
   await nameFilter.fill(name);
   await nameFilter.press("Enter");
@@ -71,8 +76,10 @@ test("filters administrator users and preserves filters across pagination and re
   await expect(search).toHaveValue(`${seed}*`);
   expect(new URL(page.url()).searchParams.get("filter")).toBe(filterParam);
 
-  await page.getByRole("button", { name: "Add Filter", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Email", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search and filter", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Email", exact: true }).click();
   const email = `${seed}-0@example.com`;
   const emailFilter = page.getByRole("textbox", { name: "Email", exact: true });
   await emailFilter.fill(email);

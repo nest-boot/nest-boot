@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 
 import { tv } from "tailwind-variants";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,7 @@ import {
   isEmpty,
   isEmptyDataFilterValue,
 } from "../utils/index.js";
+import { isFilterBackspace } from "../utils/is-filter-backspace.js";
 import { useDataFilterContext } from "./data-filter-context.js";
 import { DataFilterDefaultField } from "./data-filter-default-field.js";
 import { DataFilterOperatorSelect } from "./data-filter-operator-select.js";
@@ -35,23 +36,58 @@ import type {
   DataFilterField,
   DataFilterItemBaseProps,
   DataFilterOperator,
+  DataFilterViews,
 } from "../types/index.js";
-import type { FC, ReactNode } from "react";
+import type { FC, ReactNode, Ref, RefObject } from "react";
 
 const tagStyles = tv({
   slots: {
     standalone: "max-w-72 min-w-0",
     trigger:
-      "h-6 max-w-80 gap-0 rounded-md border-0 bg-muted p-0 text-[13px] font-normal focus-visible:ring-inset",
-    field: "max-w-36 truncate px-1.5",
+      "h-6 max-w-80 gap-0 rounded-md border-0 bg-muted p-0 text-sm font-normal focus-visible:ring-inset",
+    field: "max-w-36 truncate px-1.5 group-data-[size=sm]/filter:px-1",
     value:
-      "flex h-full min-w-0 items-center gap-1 rounded-md bg-primary/10 px-1.5 text-foreground dark:bg-primary/25",
+      "flex h-full min-w-0 items-center gap-1 rounded-md bg-primary/10 px-1.5 group-data-[size=sm]/filter:px-1 text-foreground dark:bg-primary/25",
     text: "truncate",
     more: "shrink-0",
   },
 })();
+
+export interface DataFilterTagsProps {
+  tags: Array<DataFilterField>;
+  fixedFilters?: DataFilterViews["fixedFilters"];
+}
+
+export function DataFilterFixedTags({
+  fixedFilters,
+}: Pick<DataFilterTagsProps, "fixedFilters">) {
+  const { t } = useTranslation("thread-ui");
+  return fixedFilters?.map(({ label, value }) => (
+    <span
+      key={label}
+      data-slot="data-filter-fixed-tag"
+      className={tagStyles.trigger({
+        className: "inline-flex shrink-0 items-center whitespace-nowrap",
+      })}
+    >
+      <span className={tagStyles.field()}>
+        {label}
+        <span className="@max-sm:sr-only">
+          {" "}
+          {getDataFilterOperatorLabel("$eq", t)}
+        </span>
+      </span>{" "}
+      <span className={tagStyles.value()}>
+        <span className={tagStyles.text()}>{value}</span>
+      </span>
+    </span>
+  ));
+}
+
 interface DataFilterTagItemProps {
   inline?: boolean;
+  activateRef?: Ref<() => void>;
+  searchRef?: RefObject<HTMLInputElement | null>;
   item: DataFilterField;
   defaultOpen?: boolean;
   showRemoveAction?: boolean;
@@ -61,6 +97,8 @@ interface DataFilterTagItemProps {
 export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
   item,
   inline,
+  activateRef,
+  searchRef,
   defaultOpen,
   showRemoveAction = true,
   onRemove,
@@ -78,6 +116,8 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
   const [open, setOpen] = useState(
     defaultOpen ?? isEmptyDataFilterValue(fieldValue),
   );
+  const removed = useRef(false);
+  useImperativeHandle(activateRef, () => () => setOpen(true), []);
   const trigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (inline && open)
@@ -143,6 +183,7 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
   };
 
   const remove = () => {
+    removed.current = true;
     setOpen(false);
     if (onRemove) {
       onRemove();
@@ -201,7 +242,7 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
                       <>
                         <span className={tagStyles.field()}>
                           {label} {operatorLabel}
-                        </span>
+                        </span>{" "}
                         {value != null && value !== false && (
                           <span className={tagStyles.value()}>
                             <span className={tagStyles.text()}>
@@ -234,7 +275,35 @@ export const DataFilterTagItem: FC<DataFilterTagItemProps> = ({
         </Tooltip>
       </TooltipProvider>
 
-      <DataFilterPopoverContent aria-label={label}>
+      <DataFilterPopoverContent
+        aria-label={label}
+        finalFocus={() =>
+          removed.current && searchRef ? searchRef.current : true
+        }
+        onKeyDown={(event) => {
+          if (
+            !inline ||
+            !open ||
+            !showRemoveAction ||
+            !isFilterBackspace(event)
+          )
+            return;
+          const target = event.target;
+          // Nested editors and portalled menus own their own keystrokes.
+          if (
+            !(target instanceof HTMLElement) ||
+            !event.currentTarget.contains(target) ||
+            target.isContentEditable ||
+            target.closest(
+              "input, textarea, select, [role=textbox], [role=combobox]",
+            )
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          remove();
+        }}
+      >
         <DataFilterPopoverHeader>
           <DataFilterOperatorSelect
             item={item}

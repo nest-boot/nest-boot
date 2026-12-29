@@ -3,6 +3,11 @@
     "cancel": "Cancel",
     "confirm": "Confirm"
   },
+  "propertyList": {
+    "search": "Search {{field}}",
+    "loading": "Loading…",
+    "noMatches": "No matching results"
+  },
   "markdownEditor": {
     "label": "Markdown editor",
     "task": "Task completed",
@@ -30,6 +35,8 @@
     "views": {
       "choose": "Choose view",
       "current": "View: {{name}}",
+      "showFilters": "Show view filters",
+      "hideFilters": "Hide view filters",
       "reset": "Reset view",
       "save": "Save",
       "cancel": "Cancel",
