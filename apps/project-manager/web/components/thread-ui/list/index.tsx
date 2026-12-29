@@ -5,24 +5,16 @@ import { Select } from "@base-ui/react/select";
 import { useRender } from "@base-ui/react/use-render";
 import { ChevronRight, ChevronsUpDown } from "lucide-react";
 import { useId, useState } from "react";
-import { Card } from "@/components/thread-ui/card/index.js";
 import {
   SelectContent,
   SelectItem,
   SelectRoot,
   SelectValue,
 } from "@/components/thread-ui/select/index.js";
-import type { VariantProps } from "tailwind-variants";
 import type { ComponentProps, Key, PointerEvent, ReactNode } from "react";
 
 const listVariants = tv({
-  base: "flex w-full flex-col",
-  variants: {
-    variant: {
-      card: "gap-0 py-0 [--list-inset:--spacing(4)]",
-      plain: "[--list-inset:--spacing(2)] md:[--list-inset:--spacing(3)]",
-    },
-  },
+  base: "flex w-full flex-col [--list-inset:--spacing(4)]",
 });
 const rowVariants = tv({
   base: "group/row relative after:pointer-events-none after:absolute after:inset-x-(--list-inset) after:bottom-0 after:border-border not-last-of-type:after:border-b",
@@ -69,26 +61,18 @@ export type ListItemData = Omit<ListItemProps, "children"> & {
 };
 
 export type ListProps = Omit<ComponentProps<"div">, "children"> &
-  VariantProps<typeof listVariants> &
   (
     | { items: ReadonlyArray<ListItemData>; children?: never }
     | { items?: never; children: ReactNode }
   );
 
-export function List({
-  items,
-  children,
-  className,
-  variant = "card",
-  ...props
-}: ListProps) {
-  const Root = variant === "plain" ? "div" : Card;
+export function List({ items, children, className, ...props }: ListProps) {
   return (
-    <Root
-      data-slot={variant === "plain" ? "item-group" : "card"}
+    <div
+      data-slot="list"
       role="list"
       {...props}
-      className={listVariants({ variant, className })}
+      className={listVariants({ className })}
     >
       {items
         ? items.map(({ id, title, ...item }) => (
@@ -97,7 +81,7 @@ export function List({
             </ListItem>
           ))
         : children}
-    </Root>
+    </div>
   );
 }
 
@@ -194,7 +178,6 @@ const triggerVariants = tv({
   base: "hover:bg-muted/50 active:bg-foreground/10 active:transition-none cursor-pointer text-start select-none data-disabled:cursor-not-allowed data-disabled:opacity-50",
 });
 const popupVariants = tv({ base: "w-max max-w-(--anchor-width)" });
-const optionVariants = tv({ base: "min-h-10" });
 
 export type ListSelectProps<Value extends string> = Pick<
   Select.Root.Props<Value>,
@@ -238,7 +221,7 @@ export function ListSelect<Value extends string>({
       </ListItem>
       <SelectContent align="end" className={popupVariants()}>
         {items.map(({ value, label }) => (
-          <SelectItem key={value} className={optionVariants()} value={value}>
+          <SelectItem key={value} value={value}>
             {label}
           </SelectItem>
         ))}

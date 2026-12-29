@@ -1,7 +1,10 @@
 {
   "saved_views": {
+    "all": "All",
     "active": "Active",
     "archived": "Archived",
+    "archive_status": "Archive status",
+    "triage_queue": "Triage queue",
     "load_failed": "Could not load saved views.",
     "unavailable": "This view is no longer available.",
     "unsupported": "Some saved views use unavailable fields or filters."

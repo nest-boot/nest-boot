@@ -1,11 +1,11 @@
-import { z } from "zod";
-import { useMutation, useQuery } from "@apollo/client/react";
+import { useMutation } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Inbox, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getListSearch, hasListFilters } from "@/lib/graphql-connection.js";
-import { InlineEditor } from "@/components/form/inline-editor.js";
+import { filter, map } from "rxjs";
+import { triageSearchSchema } from "@/schemas/triage-search-schema.js";
+import { FormDialog } from "@/components/form/form-dialog.js";
 import {
   Card,
   CardContent,
@@ -25,45 +25,46 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
 
-import { Link } from "@/components/link";
-import { Button } from "@/components/thread-ui/button";
-import { Input } from "@/components/thread-ui/input";
-import { Page } from "@/components/thread-ui/page";
+import { Link } from "@/components/link.js";
+import { Input } from "@/components/thread-ui/input/index.js";
+import { Page } from "@/components/thread-ui/page/index.js";
 import {
   PageLayout,
   PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
-import { useAbility } from "@/contexts/ability-context";
-import { graphql } from "@/gql";
+} from "@/components/thread-ui/page-layout/index.js";
+import { useAbility } from "@/contexts/ability-context.js";
+import { graphql } from "@/gql/index.js";
+import {
+  unsetPriority,
+  usePriorityOptions,
+} from "../hooks/use-priority-options.js";
+import { issueFilter } from "../components/saved-view-value.js";
+import { useWorkspaceDataView } from "../hooks/use-workspace-data-view.js";
 import { IssueTitle } from "../issues/components/issue-title.js";
-import { connectionPagination } from "../components/connection-navigation";
 import {
   formValue,
   useFormRequest,
   workspaceRequest,
-} from "../components/workspace-form";
-import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { useIssueStatusName } from "../issues/components/use-issue-status-name";
-import { TriageActions } from "./triage-actions";
-import type { IssueTriageView } from "@/gql/graphql";
+} from "../components/workspace-form.js";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
+import { useIssueStatusName } from "../issues/components/use-issue-status-name.js";
+import { useIssueStatusOptions } from "../issues/components/use-issue-status-options.js";
+import { TriageActions } from "./triage-actions.js";
+import type { WorkspaceTriageQuery } from "@/gql/graphql.js";
 
 const inboxQuery = graphql(`
   query WorkspaceTriage(
     $view: IssueTriageView!
     $after: String
+    $filter: IssueFilter
     $query: String
     $orderBy: IssueOrder!
   ) {
     selectedWorkspace {
       id
-      issueStatuses(first: 50) {
-        edges {
-          node {
-            id
-            type
-            archivedAt
-          }
-        }
+      workflowSettings {
+        triageEnabled
+        triageRequirePriority
       }
     }
     issues(
@@ -71,6 +72,7 @@ const inboxQuery = graphql(`
       first: 20
       after: $after
       orderBy: $orderBy
+      filter: $filter
       query: $query
     ) {
       edges {
@@ -78,6 +80,7 @@ const inboxQuery = graphql(`
           id
           number
           title
+          priority
           triageSnoozedUntil
           status {
             id
@@ -91,42 +94,29 @@ const inboxQuery = graphql(`
         endCursor
       }
     }
-    ready: issuesCount(triage: READY, query: $query) {
+    ready: issuesCount(triage: READY, query: $query, filter: $filter) {
       count
       precision
     }
-    snoozed: issuesCount(triage: SNOOZED, query: $query) {
+    snoozed: issuesCount(triage: SNOOZED, query: $query, filter: $filter) {
       count
       precision
-    }
-  }
-`);
-
-const workspaceTriageEnableMutation = graphql(`
-  mutation WorkspaceTriageEnable {
-    issueStatusCreate(input: { type: TRIAGE, name: "Triage" }) {
-      id
     }
   }
 `);
 
 const issueSubmitToTriageMutation = graphql(`
-  mutation IssueSubmitToTriage($title: String!) {
-    issueCreate(input: { title: $title }) {
+  mutation IssueSubmitToTriage($title: String!, $statusId: ID!) {
+    issueCreate(input: { title: $title, statusId: $statusId }) {
       id
     }
   }
 `);
 
-const triageSearchSchema = z.object({
-  query: z.string().trim().max(240).optional(),
-  orderBy: z
-    .object({
-      field: z.enum(["NUMBER", "PRIORITY", "CREATED_AT"]),
-      direction: z.enum(["ASC", "DESC"]),
-    })
-    .default({ field: "NUMBER", direction: "ASC" }),
-});
+type TriageIssue = WorkspaceTriageQuery["issues"]["edges"][number]["node"];
+type TriageMeta = Omit<WorkspaceTriageQuery, "issues"> & { pollError?: Error };
+const helper = createDataTableColumnHelper<TriageIssue>();
+
 export const Route = createFileRoute(
   "/_authenticated/workspaces/$workspaceSlug/triage/",
 )({ validateSearch: triageSearchSchema, component: TriagePage });
@@ -154,54 +144,157 @@ function WorkspaceTriage() {
   const { t, i18n } = useTranslation("issue");
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
   const sort = useListSort(["NUMBER", "PRIORITY", "CREATED_AT"]);
   const statusName = useIssueStatusName();
   const context = workspaceRequest(workspace.slug);
-  const [view, setView] = useState<IssueTriageView>("READY");
-  const [cursors, setCursors] = useState<Array<string | null>>([null]);
+  const priority = usePriorityOptions();
   const [creating, setCreating] = useState(false);
-  const { pending, failed, submit } = useFormRequest();
-  const [workspaceTriageEnable, enabling] = useMutation(
-    workspaceTriageEnableMutation,
-    {
-      context,
-    },
+  const { statusOptions, workspaceIssueStatuses } = useIssueStatusOptions(
+    workspace.slug,
+    !creating,
   );
+  const triageId = statusOptions.find(({ type }) => type === "TRIAGE")?.value;
+  const { pending, failed, submit } = useFormRequest();
   const [issueSubmitToTriage] = useMutation(issueSubmitToTriageMutation, {
     context,
-  });
-  const { data, previousData, error, refetch } = useQuery(inboxQuery, {
-    context,
-    variables: { ...search, view, after: cursors.at(-1) },
-    fetchPolicy: "no-cache",
-    pollInterval: 30_000,
   });
   const format = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: workspace.timezone,
   });
-  async function refresh() {
-    await refetch();
+  function queueName(label: string, result?: WorkspaceTriageQuery["ready"]) {
+    return result
+      ? `${label} (${result.count}${result.precision === "AT_LEAST" ? "+" : ""})`
+      : label;
   }
-  function selectView(next: IssueTriageView) {
-    setView(next);
-    setCursors([null]);
-  }
-
-  const inbox = data ?? previousData;
-  const enabled = inbox?.selectedWorkspace?.issueStatuses.edges.some(
-    ({ node }) => node.type === "TRIAGE" && !node.archivedAt,
-  );
-  if (error && !enabled)
+  const list = useWorkspaceDataView<
+    ReturnType<typeof triageSearchSchema.parse>,
+    TriageIssue,
+    TriageMeta
+  >({
+    resource: "TRIAGE",
+    route: Route,
+    search: { placeholder: t("list.search"), maxLength: 240 },
+    sort,
+    viewsDisabled: creating,
+    filters: [
+      {
+        type: "select",
+        field: "priority",
+        label: priority.label,
+        options: priority.options.filter(
+          ({ value }) => value !== unsetPriority,
+        ),
+        operators: ["$in"],
+      },
+    ],
+    presets: (value) => [
+      { id: "ready", name: t("triage.ready"), value },
+      {
+        id: "snoozed",
+        name: t("triage.snoozed"),
+        value: { ...value, filter: { snoozed: true } },
+      },
+    ],
+    request(
+      client,
+      { context, fetchPolicy, variables: { query, orderBy, after } },
+      search,
+    ) {
+      const priorityFilter = search.filter?.priority;
+      let latest: WorkspaceTriageQuery | undefined;
+      return client
+        .watchQuery({
+          query: inboxQuery,
+          context,
+          fetchPolicy,
+          variables: {
+            query,
+            orderBy,
+            after,
+            view: search.filter?.snoozed ? "SNOOZED" : "READY",
+            filter: priorityFilter
+              ? issueFilter({ priority: priorityFilter })
+              : undefined,
+          },
+          pollInterval: 30_000,
+        })
+        .pipe(
+          filter((result) => !result.loading),
+          map(({ data, error, dataState }) => {
+            // A failed poll must leave the draft mounted and the next poll scheduled.
+            if (!error && dataState === "complete") latest = data;
+            if (!latest) throw error ?? new Error("Missing triage response");
+            const { issues, ...meta } = latest;
+            return { ...issues, meta: { ...meta, pollError: error } };
+          }),
+        );
+    },
+    getColumns: () =>
+      helper.columns([
+        helper.column("title", {
+          listSlot: "title",
+          header: t("field.title"),
+          size: 300,
+          render: (props, { row }) => (
+            <div {...props}>
+              <IssueTitle issue={row.original} />
+            </div>
+          ),
+        }),
+        helper.column("status", {
+          header: t("common:field.status"),
+          size: 140,
+          render: (props, { row: { original: issue } }) => (
+            <div {...props}>
+              {statusName(issue.status)}
+              {view === "SNOOZED" && issue.triageSnoozedUntil && (
+                <time
+                  className="text-muted-foreground block text-xs"
+                  dateTime={issue.triageSnoozedUntil}
+                >
+                  {t("triage.returns", {
+                    time: format.format(new Date(issue.triageSnoozedUntil)),
+                    zone: workspace.timezone,
+                  })}
+                </time>
+              )}
+            </div>
+          ),
+        }),
+        helper.column("review", {
+          field: null,
+          header: t("status.triage"),
+          size: mobile ? 300 : 426,
+          hidden: !ability.can("update", "Issue"),
+          render: (props, { row }) => (
+            <div {...props}>
+              <TriageActions
+                issueId={row.original.id}
+                needsPriority={
+                  !!inbox?.selectedWorkspace?.workflowSettings
+                    ?.triageRequirePriority && row.original.priority == null
+                }
+                snoozed={view === "SNOOZED"}
+                refresh={refresh}
+              />
+            </div>
+          ),
+        }),
+      ]),
+  });
+  const { meta: inbox, loading, refresh } = list;
+  const error = list.error ?? inbox?.pollError;
+  const view = list.routeSearch.filter?.snoozed ? "SNOOZED" : "READY";
+  const enabled = inbox?.selectedWorkspace?.workflowSettings?.triageEnabled;
+  if (error && !enabled && !creating)
     return (
       <Page variant="full" title={t("status.triage")}>
         <QueryReadError retry={refresh} />
       </Page>
     );
-  if (!inbox)
+  if (!inbox && !creating)
     return (
       <Page
         variant="full"
@@ -211,7 +304,7 @@ function WorkspaceTriage() {
         <p role="status">{t("common:query.loading")}</p>
       </Page>
     );
-  if (!enabled) {
+  if (inbox && !enabled) {
     return (
       <Page
         variant="full"
@@ -225,38 +318,17 @@ function WorkspaceTriage() {
                 <CardContent>
                   <p>{t("triage.setup")}</p>
                 </CardContent>
-                <CardFooter>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {ability.can("write", "IssueStatus") && (
-                      <Button
-                        loading={enabling.loading}
-                        onClick={() =>
-                          void workspaceTriageEnable()
-                            .then(() =>
-                              refreshAfterMutation(refresh, {
-                                retryInPage: true,
-                              }),
-                            )
-                            .catch(() => undefined)
-                        }
-                      >
-                        {t("triage.enable")}
-                      </Button>
-                    )}
-                    {enabling.error && (
-                      <p role="alert">{t("status_settings.save_failed")}</p>
-                    )}
-                    <div>
-                      <Link
-                        className="text-sm underline"
-                        to="/workspaces/$workspaceSlug/settings/issue-statuses"
-                        params={{ workspaceSlug: workspace.slug }}
-                      >
-                        {t("status_settings.title")}
-                      </Link>
-                    </div>
-                  </div>
-                </CardFooter>
+                {ability.can("read", "Cycle") && (
+                  <CardFooter>
+                    <Link
+                      className="text-sm underline"
+                      to="/workspaces/$workspaceSlug/settings/triage"
+                      params={{ workspaceSlug: workspace.slug }}
+                    >
+                      {t("triage_settings.title")}
+                    </Link>
+                  </CardFooter>
+                )}
               </Card>
             </div>
           </PageLayoutSection>
@@ -265,9 +337,7 @@ function WorkspaceTriage() {
     );
   }
 
-  const { edges, pageInfo } = inbox.issues;
-  const rows = edges.map(({ node }) => node);
-  const helper = createDataTableColumnHelper<(typeof rows)[number]>();
+  const { views } = list.filterProps;
   return (
     <Page
       variant="full"
@@ -286,103 +356,70 @@ function WorkspaceTriage() {
       <PageLayout>
         <PageLayoutSection>
           {creating && (
-            <InlineEditor
+            <FormDialog
+              title={t("triage.submit")}
+              submitLabel={t("triage.submit")}
+              disabled={!triageId}
+              onCancel={() => setCreating(false)}
               pending={pending}
-              className="max-w-2xl"
               onSubmit={(event) =>
+                triageId &&
                 void submit(event, async (values) => {
                   await issueSubmitToTriage({
-                    variables: { title: formValue(values, "title") },
+                    variables: {
+                      title: formValue(values, "title"),
+                      statusId: triageId,
+                    },
                   });
                   setCreating(false);
-                  if (view === "READY" && cursors.length === 1)
-                    await refreshAfterMutation(refresh, {
-                      retryInPage: true,
-                    });
-                  else selectView("READY");
+                  if (view !== "READY") await list.visit({});
+                  else
+                    await refreshAfterMutation(
+                      () => list.refresh({ firstPage: true }),
+                      { retryInPage: true },
+                    );
                 })
               }
             >
-              <Card>
-                <CardContent>
-                  <div className="space-y-3">
-                    <Input
-                      name="title"
-                      label={t("field.title")}
-                      maxLength={240}
-                      required
-                      disabled={pending}
-                    />
-                    {failed && <p role="alert">{t("save_failed")}</p>}
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <div className="flex gap-2">
-                    <Button type="submit" loading={pending}>
-                      {t("triage.submit")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() => setCreating(false)}
-                    >
-                      {t("common:action.cancel")}
-                    </Button>
-                  </div>
-                </CardFooter>
-              </Card>
-            </InlineEditor>
+              <div className="space-y-3">
+                <Input
+                  name="title"
+                  label={t("field.title")}
+                  maxLength={240}
+                  required
+                  disabled={pending}
+                />
+                {workspaceIssueStatuses.error && (
+                  <QueryReadError retry={workspaceIssueStatuses.refetch} />
+                )}
+                {failed && <p role="alert">{t("save_failed")}</p>}
+              </div>
+            </FormDialog>
           )}
           <Card>
             <CardContent>
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant={view === "READY" ? "secondary" : "ghost"}
-                    aria-pressed={view === "READY"}
-                    onClick={() => selectView("READY")}
-                  >
-                    {t("triage.ready")} ({inbox.ready.count}
-                    {inbox.ready.precision === "AT_LEAST" && "+"})
-                  </Button>
-                  <Button
-                    variant={view === "SNOOZED" ? "secondary" : "ghost"}
-                    aria-pressed={view === "SNOOZED"}
-                    onClick={() => selectView("SNOOZED")}
-                  >
-                    {t("triage.snoozed")} ({inbox.snoozed.count}
-                    {inbox.snoozed.precision === "AT_LEAST" && "+"})
-                  </Button>
-                </div>
                 <DataFilter
-                  loading={!data && !error}
-                  filters={[]}
-                  sort={sort}
-                  value={{
-                    query: search.query ?? "",
-                    orderBy: search.orderBy,
-                    filter: {},
-                  }}
-                  search={{
-                    placeholder: t("list.search"),
-                    maxLength: 240,
-                  }}
-                  onChange={(value) => {
-                    setCursors([null]);
-                    void navigate({
-                      replace: true,
-                      search: getListSearch(triageSearchSchema, value),
-                    });
-                  }}
+                  {...list.filterProps}
+                  views={
+                    views && {
+                      ...views,
+                      presets: views.presets?.map((preset) => ({
+                        ...preset,
+                        name: queueName(
+                          preset.name,
+                          preset.id === "ready" ? inbox?.ready : inbox?.snoozed,
+                        ),
+                      })),
+                    }
+                  }
                 />
+                {list.feedback}
                 {error ? (
                   <ListReadError error={error} retry={refresh} />
-                ) : !data ? (
-                  <p role="status">{t("common:query.loading")}</p>
-                ) : edges.length === 0 ? (
+                ) : list.data.length === 0 ? (
                   <ListEmpty
-                    filtered={hasListFilters(search)}
+                    filtered={list.filtered}
                     icon={<Inbox />}
                     title={
                       view === "READY"
@@ -391,63 +428,9 @@ function WorkspaceTriage() {
                     }
                   />
                 ) : (
-                  <DataTable
-                    data={rows}
-                    columns={helper.columns([
-                      helper.column("title", {
-                        listSlot: "title",
-                        header: t("field.title"),
-                        size: 300,
-                        render: (props, { row }) => (
-                          <div {...props}>
-                            <IssueTitle issue={row.original} />
-                          </div>
-                        ),
-                      }),
-                      helper.column("status", {
-                        header: t("common:field.status"),
-                        size: 140,
-                        render: (props, { row: { original: issue } }) => (
-                          <div {...props}>
-                            {statusName(issue.status)}
-                            {view === "SNOOZED" && issue.triageSnoozedUntil && (
-                              <time
-                                className="text-muted-foreground block text-xs"
-                                dateTime={issue.triageSnoozedUntil}
-                              >
-                                {t("triage.returns", {
-                                  time: format.format(
-                                    new Date(issue.triageSnoozedUntil),
-                                  ),
-                                  zone: workspace.timezone,
-                                })}
-                              </time>
-                            )}
-                          </div>
-                        ),
-                      }),
-                      helper.column("review", {
-                        field: null,
-                        header: t("status.triage"),
-                        size: mobile ? 300 : 426,
-                        hidden: !ability.can("update", "Issue"),
-                        render: (props, { row }) => (
-                          <div {...props}>
-                            <TriageActions
-                              issueId={row.original.id}
-                              snoozed={view === "SNOOZED"}
-                              refresh={refresh}
-                            />
-                          </div>
-                        ),
-                      }),
-                    ])}
-                    pagination={connectionPagination({
-                      cursors,
-                      setCursors,
-                      pageInfo,
-                    })}
-                  />
+                  <div aria-busy={loading} inert={loading}>
+                    <DataTable {...list.tableProps} />
+                  </div>
                 )}
               </div>
             </CardContent>

@@ -1,18 +1,32 @@
-import {
-  SaveBar as SaveBarView,
-  useSaveBar,
-} from "@/components/thread-ui/save-bar/index.js";
+import { SaveBar as SaveBarView } from "@/components/thread-ui/save-bar/index.js";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes.js";
 import type { FormSaveBarProps } from "@/components/thread-ui/save-bar/index.js";
 
-type PageForm = FormSaveBarProps["form"] & {
-  dirty?: boolean;
+type PageForm = {
+  formId: string;
+  dirty: boolean;
+  pending: boolean;
+  reset: () => void;
   saveAction?: Pick<FormSaveBarProps, "destructive" | "saveLabel">;
 };
 
-/** Use the same change detection for page navigation and save actions. */
-export function SaveBar({ form }: { form: PageForm }) {
-  const state = useSaveBar(form, form.dirty);
-  useUnsavedChanges(state.dirty, state.pending);
-  return <SaveBarView {...form.saveAction} {...state} />;
+/** usePageForm already subscribes to changes and submission state. */
+export function SaveBar({
+  form,
+  busy = false,
+}: {
+  form: PageForm;
+  busy?: boolean;
+}) {
+  const pending = busy || form.pending;
+  useUnsavedChanges(form.dirty, pending);
+  return (
+    <SaveBarView
+      {...form.saveAction}
+      form={form.formId}
+      dirty={form.dirty}
+      pending={pending}
+      onDiscard={() => form.reset()}
+    />
+  );
 }

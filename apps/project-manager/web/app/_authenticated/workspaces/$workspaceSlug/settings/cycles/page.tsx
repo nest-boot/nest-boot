@@ -8,13 +8,16 @@ import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { workspaceRequest } from "../../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
-import { CycleSettingsForm } from "../../cycles/cycle-settings.js";
 import { SettingsPage } from "../settings-page.js";
+import { CycleSettingsForm } from "./cycle-settings.js";
 
 const query = graphql(`
   query WorkspaceCycleSettings {
     currentWorkspace {
       id
+      nextCycle {
+        startDate
+      }
       settings {
         cyclesEnabled
         cycleDuration
@@ -55,7 +58,7 @@ function CycleSettingsPage() {
   return (
     <SettingsPage
       title={t("settings.title")}
-      description={t("settings.hint", { timezone: workspace.timezone })}
+      description={t("settings.schedule_hint")}
     >
       {error ? (
         <PageLayoutSection>
@@ -67,6 +70,7 @@ function CycleSettingsPage() {
             workspace.id + String(data.currentWorkspace.settings.cyclesEnabled)
           }
           settings={data.currentWorkspace.settings}
+          nextStart={data.currentWorkspace.nextCycle?.startDate}
           writable={writable}
           onSaved={async () => {
             await refetch();

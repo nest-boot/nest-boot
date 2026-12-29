@@ -1,8 +1,7 @@
 {
+  "edit": "Edit file",
   "title": "Files",
-  "description_files": "Files in description",
   "read_denied": "You do not have access to files in this workspace.",
-  "load_failed": "Could not load files.",
   "empty": "No files match this view.",
   "mime_type": "Media type",
   "size": "Size",
@@ -22,5 +21,7 @@
   "upload_failed": "Could not insert the image. Check the file and the length of the text.",
   "import_accepted": "The import was accepted. You can check its status again.",
   "check_status": "Check status",
-  "search_files": "Search files"
+  "search_files": "Search files",
+  "description_files": "Files in description",
+  "load_failed": "Could not load files."
 }

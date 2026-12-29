@@ -106,6 +106,7 @@ it("retries field discovery, validates paginated writable fields and submits the
             name: "Current",
             language: "en",
             timezone: "UTC",
+            workflowSettings: null,
             createdAt: "2026-11-01",
             updatedAt: "2026-11-01",
           }}

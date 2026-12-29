@@ -1,7 +1,10 @@
 {
   "saved_views": {
+    "all": "全部",
     "active": "未归档",
     "archived": "已归档",
+    "archive_status": "归档状态",
+    "triage_queue": "分诊队列",
     "load_failed": "无法加载已保存的视图。",
     "unavailable": "该视图已不可用。",
     "unsupported": "部分视图使用了当前不可用的字段或筛选条件。"

@@ -10,7 +10,7 @@ export function SettingsToggle({
   onChange,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   checked: boolean;
   disabled: boolean;
   onChange: (value: boolean) => void;
@@ -23,17 +23,19 @@ export function SettingsToggle({
     >
       <div className="space-y-1">
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <p
-          id={id + "-hint"}
-          className="text-muted-foreground text-xs leading-relaxed"
-        >
-          {hint}
-        </p>
+        {hint && (
+          <p
+            id={id + "-hint"}
+            className="text-muted-foreground text-xs leading-relaxed"
+          >
+            {hint}
+          </p>
+        )}
       </div>
       <Switch
         id={id}
         aria-label={label}
-        aria-describedby={id + "-hint"}
+        aria-describedby={hint ? id + "-hint" : undefined}
         disabled={disabled}
         checked={checked}
         onCheckedChange={onChange}

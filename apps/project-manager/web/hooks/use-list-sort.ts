@@ -9,6 +9,7 @@ function sortFields(t: TFunction) {
   return {
     CREATED_AT: [t("field.created_at"), descending],
     ID: [t("field.id"), descending],
+    TITLE: [t("field.title"), ascending],
     NAME: [t("field.name"), ascending],
     FILENAME: [t("field.filename"), ascending],
     LAST_USED_AT: [t("field.last_used_at"), descending],
@@ -18,6 +19,7 @@ function sortFields(t: TFunction) {
     ESTIMATE: [t("field.estimate"), descending],
     DUE_DATE: [t("field.due_date"), ascending],
     POSITION: [t("field.position"), ["ASC"]],
+    SUB_ISSUE_POSITION: [t("field.position"), ["ASC"]],
     NUMBER: [t("field.issue_number"), descending],
   } as const;
 }

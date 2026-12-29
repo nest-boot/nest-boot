@@ -351,3 +351,148 @@ test("saves column visibility and order with the current view and resets unsaved
     projectCard.getByRole("button", { name: "Open row actions" }),
   ).toBeVisible();
 });
+
+test("restores skills and snoozed triage views independently of issue views", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Inbox and skills views");
+  const base = "/workspaces/" + workspace.slug;
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  const choose = async (name: string | RegExp) => {
+    await button(/^View: /).click();
+    await page.getByRole("menuitemradio", { name }).click();
+  };
+  const save = async (name: string) => {
+    await button("Save").click();
+    await page.getByRole("menuitem", { name: "Save as new view" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "View name" }).fill(name);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(button("View: " + name)).toBeEnabled();
+    await expect(button("Reset view")).toBeHidden();
+  };
+
+  await page.goto(base + "/settings/agent-skills");
+  await expect(button("View: All")).toBeEnabled();
+  const search = page.getByRole("combobox", { name: "Search skills" });
+  await search.fill("Review: weekly");
+  await search.press("Enter");
+  await button("Display options").click();
+  await page.getByRole("tab", { name: "Columns" }).click();
+  await page.getByRole("checkbox", { name: "Description" }).click();
+  await page.keyboard.press("Escape");
+  await save("Reviews");
+  await page.reload();
+  await expect(button("View: Reviews")).toBeEnabled();
+  await choose("All");
+  await expect(search).toHaveValue("");
+  await choose("Reviews");
+  await expect(search).toHaveValue("Review: weekly");
+  await button("Display options").click();
+  await page.getByRole("tab", { name: "Columns" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "Description" }),
+  ).not.toBeChecked();
+  await page.keyboard.press("Escape");
+
+  await page.goto(base + "/settings/triage");
+  await page.getByRole("switch", { name: "Enable triage" }).click();
+  await button("Save").click();
+  await page.getByRole("link", { name: "Triage", exact: true }).click();
+  await choose(/^Snoozed/);
+  await addListFilter(page, "Priority", "Urgent");
+  await save("Later");
+  await page.goto(base + "/triage");
+  await choose("Later");
+  await button("Show view filters").click();
+  await expect(button(/Priority contains Urgent/)).toBeVisible();
+  expect(
+    JSON.parse(new URL(page.url()).searchParams.get("filter")!),
+  ).toMatchObject({ snoozed: true });
+  await button(/^View: Later$/).click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Reviews" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.goto(base + "/issues");
+  await button("View: Active").click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(3);
+});
+
+test("saves a file view with unused files, search, sort and ordered visible columns", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const { slug } = await createWorkspaceByApi(page, "File views");
+  const path = "/workspaces/" + slug + "/files";
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const search = page.getByRole("combobox", { name: "Search files" });
+  const dialog = page.getByRole("dialog");
+  await page.goto(path + "?viewId=unused");
+  await expect(button("View: Unused")).toBeEnabled();
+  const chip = button("File usage is Unused");
+  await expect(chip).toBeHidden();
+  await button("Show view filters").click();
+  await expect(chip).toBeVisible();
+  await search.fill("draft");
+  await search.press("Enter");
+  await button("Clear filters").click();
+  await expect(search).toHaveValue("");
+  await expect(button("File usage is Unused")).toBeVisible();
+  await expect(button("Reset view")).toBeHidden();
+  await search.fill("checklist");
+  await search.press("Enter");
+  await sortList(page, "Filename", "Ascending");
+  await button("Display options").click();
+  await page.getByRole("tab", { name: "Columns" }).click();
+  await button("Move File usage").press("ArrowUp");
+  await page.getByRole("checkbox", { name: "Media type" }).click();
+  await page.keyboard.press("Escape");
+  await button("Save").click();
+  await page.getByRole("menuitem", { name: "Save as new view" }).click();
+  await dialog
+    .getByRole("textbox", { name: "View name" })
+    .fill("Unlinked checklists");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(button("View: Unlinked checklists")).toBeEnabled();
+  await page.goto(path);
+  await button("View: All").click();
+  await page
+    .getByRole("menuitemradio", { name: "Unlinked checklists" })
+    .click();
+  await expect(search).toHaveValue("checklist");
+  const original = page.url();
+  await expect(chip).toBeHidden();
+  await expect(button("Clear filters")).toBeHidden();
+  await button("Show view filters").click();
+  await expect(chip).toBeVisible();
+  await button("Hide view filters").click();
+  await expect(chip).toBeHidden();
+  expect(page.url()).toBe(original);
+  await search.focus();
+  await button("Clear filters").click();
+  await expect(search).toHaveValue("");
+  await button("Reset view").click();
+  await expect(search).toHaveValue("checklist");
+  await expect(button("Reset view")).toBeHidden();
+  const params = new URL(page.url()).searchParams;
+  expect(JSON.parse(params.get("columns")!)).toEqual(["used", "size"]);
+  expect(JSON.parse(params.get("orderBy")!)).toEqual({
+    field: "FILENAME",
+    direction: "ASC",
+  });
+  expect(JSON.parse(params.get("filter")!)).toEqual({ used: { $eq: false } });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
+  await page.goto(path);
+  await button("当前视图：全部").click();
+  await expect(page.getByRole("menuitemradio")).toHaveText([
+    "全部",
+    "使用中",
+    "未使用",
+    "Unlinked checklists",
+  ]);
+});

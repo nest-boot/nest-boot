@@ -22,6 +22,11 @@ const GET_CURRENT_WORKSPACE_FROM_WORKSPACE_LAYOUT = graphql(`
       timezone
       createdAt
       updatedAt
+      workflowSettings {
+        cyclesEnabled
+        triageEnabled
+        triageRequirePriority
+      }
     }
     currentWorkspaceMember {
       workspaceId
@@ -122,7 +127,7 @@ function WorkspaceLayout() {
                 </Button>
               }
             >
-              <Outlet />
+              <Outlet key={selectedWorkspace.id} />
             </LayoutContent>
           </Layout>
         </AbilityProvider>

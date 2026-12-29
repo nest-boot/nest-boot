@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { useForm } from "@tanstack/react-form";
 import { usePageForm } from "@/hooks/use-page-form.js";
 import { defaultFormOptions } from "@/lib/form.js";
@@ -16,7 +17,6 @@ export function useSettingsForm<Values extends object>({
   refresh,
   saved,
   failed,
-  onSaved,
 }: {
   defaultValues: Values;
   writable: boolean;
@@ -26,8 +26,8 @@ export function useSettingsForm<Values extends object>({
   refresh: () => Promise<unknown>;
   saved: string;
   failed: string;
-  onSaved?: () => void;
 }) {
+  const router = useRouter();
   const form = useForm({
     ...defaultFormOptions,
     defaultValues,
@@ -42,8 +42,17 @@ export function useSettingsForm<Values extends object>({
       }
       toast.add({ type: "success", title: saved });
       await refreshAfterMutation(refresh, { retryInPage: true });
+      // Release the form's navigation guard before exposing newly enabled links.
       formApi.reset();
-      onSaved?.();
+      if (
+        input.cyclesEnabled !== undefined ||
+        input.triageEnabled !== undefined ||
+        input.triageRequirePriority !== undefined
+      ) {
+        await refreshAfterMutation(() => router.invalidate(), {
+          retryInPage: true,
+        });
+      }
     },
   });
   return usePageForm(form, { changes, writable, saveAction });

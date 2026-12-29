@@ -147,10 +147,11 @@
     "duplicate": "标记为重复",
     "empty": "暂无待分诊的任务。",
     "enable": "启用分诊",
+    "priority_required": "请先选择优先级，再接受任务。",
     "none_snoozed": "暂无稍后处理的任务。",
     "ready": "待分诊",
     "returns": "将于 {{time}}（{{zone}}）重新出现",
-    "setup": "有任务状态编辑权限的成员可以在此启用分诊，或添加分诊类型的任务状态。",
+    "setup": "此工作区已关闭分诊。",
     "snooze": "稍后处理",
     "snoozed": "稍后处理",
     "submit": "提交分诊",
@@ -161,6 +162,17 @@
   "unassigned": "未分配",
   "created": "已创建任务",
   "view_issue": "查看任务",
+  "triage_settings": {
+    "title": "分诊设置",
+    "description": "管理新任务的审核流程和智能分诊建议。",
+    "hint": "在任务进入待规划前集中审核，决定接受、拒绝、标记重复或稍后处理。",
+    "enable_hint": "集成通过服务账号提交的任务，若未指定状态和迭代，会先进入分诊。",
+    "priority": "接受任务时必须设置优先级",
+    "priority_hint": "接受未设置优先级的任务时，需先选择优先级。",
+    "disable_hint": "关闭后将隐藏分诊入口，保留已有分诊任务和设置。",
+    "saved": "分诊设置已保存",
+    "failed": "无法保存分诊设置，请重试。"
+  },
   "triage_intelligence": {
     "auto_apply": "自动应用",
     "disabled": "关闭",
@@ -177,11 +189,7 @@
       "labels": "添加匹配的标签，保留已有标签。",
       "related": "关联相关任务，保留已有关系。",
       "duplicates": "以最匹配的任务为原任务。"
-    },
-    "failed": "无法保存智能分诊设置，请重试。",
-    "saved": "智能分诊设置已保存",
-    "active_zero": "已关闭",
-    "active_other": "已启用 {{count}} 项"
+    }
   },
   "edit": "编辑任务"
 }

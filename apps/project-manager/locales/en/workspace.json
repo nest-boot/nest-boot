@@ -24,6 +24,7 @@
     "title": "Accept Workspace Invitation"
   },
   "settings": {
+    "overview_description": "Manage your workspace and members, and configure issues, projects, and workflows.",
     "general": "General",
     "saved": "Workspace updated",
     "save_failed": "Unable to save the workspace. Please try again.",

@@ -1,52 +1,26 @@
 import { Settings2Icon } from "lucide-react";
-import { useMutation } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-} from "@/components/thread-ui/card/index.js";
+import { Card, CardContent } from "@/components/thread-ui/card/index.js";
+import { Empty } from "@/components/thread-ui/empty/index.js";
 import { formatCalendarDate } from "@/lib/workspace-date.js";
 import { Select } from "@/components/thread-ui/select/index.js";
-import {
-  FormLayout,
-  FormLayoutItem,
-} from "@/components/thread-ui/form-layout/index.js";
-import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { QueryReadError } from "@/components/query-feedback.js";
-
-import { Link } from "@/components/link";
-import { Button } from "@/components/thread-ui/button";
-import { Input } from "@/components/thread-ui/input";
-import { Page } from "@/components/thread-ui/page";
+import { Link } from "@/components/link.js";
+import { Button } from "@/components/thread-ui/button/index.js";
+import { Page } from "@/components/thread-ui/page/index.js";
 import {
   PageLayout,
   PageLayoutSection,
-} from "@/components/thread-ui/page-layout";
-import { useAbility } from "@/contexts/ability-context";
-import { graphql } from "@/gql";
-import { ConnectionNavigation } from "../components/connection-navigation";
-import { WorkspaceDate } from "../components/workspace-date";
-import {
-  formValue,
-  useFormRequest,
-  workspaceRequest,
-} from "../components/workspace-form";
-import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { CycleActions } from "./cycle-actions";
+} from "@/components/thread-ui/page-layout/index.js";
+import { useAbility } from "@/contexts/ability-context.js";
+import { ConnectionNavigation } from "../components/connection-navigation.js";
+import { WorkspaceDate } from "../components/workspace-date.js";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
+import { CycleActions } from "./cycle-actions.js";
 import { CycleWork } from "./cycle-work.js";
-import { CycleSettings } from "./cycle-settings";
-import { useCycles } from "./use-cycles";
-
-const cyclesEnableMutation = graphql(`
-  mutation CyclesEnable($input: CyclesEnableInput!) {
-    cyclesEnable(input: $input) {
-      id
-    }
-  }
-`);
+import { useCycles } from "./use-cycles.js";
 
 export const Route = createFileRoute(
   "/_authenticated/workspaces/$workspaceSlug/cycles/",
@@ -72,14 +46,8 @@ function CycleSchedule() {
   const ability = useAbility();
   const workspace = useSelectedWorkspaceContext();
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
   const { data, today, error, refetch } = useCycles(cursors.at(-1));
-  const [cyclesEnable] = useMutation(cyclesEnableMutation, {
-    context: workspaceRequest(workspace.slug),
-  });
-  const { submit, pending, failed } = useFormRequest();
-
   const schedule = data?.currentWorkspace;
   if (error || !schedule || schedule.id !== workspace.id)
     return (
@@ -94,7 +62,12 @@ function CycleSchedule() {
   const { settings, activeCycle } = schedule;
   const cycles = schedule.cycles.edges.map(({ node }) => node).reverse();
   const initial = !cycles.length && !settings.cyclesEnabled;
-  const writable = ability.can("write", "Cycle");
+  const settingsLink = (
+    <Link
+      to="/workspaces/$workspaceSlug/settings/cycles"
+      params={{ workspaceSlug: workspace.slug }}
+    />
+  );
   const selected =
     cycles.find((cycle) => cycle.id === selectedId) ??
     cycles.find((cycle) => cycle.id === activeCycle?.id) ??
@@ -105,107 +78,35 @@ function CycleSchedule() {
       variant="full"
       title={t("title")}
       primaryAction={
-        !initial || writable
-          ? {
-              label: initial ? t("settings.customize") : t("settings.title"),
+        initial
+          ? undefined
+          : {
+              label: t("settings.title"),
               icon: <Settings2Icon />,
-              onAction: () => setSettingsOpen(true),
+              render: settingsLink,
             }
-          : undefined
       }
     >
-      <CycleSettings
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        settings={settings}
-        initial={initial}
-        writable={writable}
-        onSaved={async () => {
-          setSelectedId(undefined);
-          if (cursors.length > 1) setCursors([null]);
-          else await refetch();
-        }}
-      />
       <PageLayout className="grid-cols-[min(32%,20rem)_minmax(0,1fr)]">
-        {(initial || !selected || !settings.cyclesEnabled || !activeCycle) && (
+        {(!selected || !settings.cyclesEnabled || !activeCycle) && (
           <PageLayoutSection>
             {initial ? (
-              !writable ? (
-                <p>{t("settings.disabled")}</p>
-              ) : (
-                <div className="max-w-lg">
-                  <Card>
-                    <CardContent>
-                      <form
-                        id="cycle-setup"
-                        className="space-y-4"
-                        onSubmit={(event) => {
-                          void submit(event, async (values) => {
-                            await cyclesEnable({
-                              variables: {
-                                input: {
-                                  startDate: formValue(values, "startDate"),
-                                  durationWeeks: Number(
-                                    formValue(values, "durationWeeks"),
-                                  ),
-                                },
-                              },
-                            });
-                            await refreshAfterMutation(refetch, {
-                              retryInPage: true,
-                            });
-                          });
-                        }}
-                      >
-                        <p className="text-sm">
-                          {t("settings.setup", {
-                            timezone: workspace.timezone,
-                            ahead: settings.upcomingCycleCount,
-                          })}
-                        </p>
-                        <FormLayout>
-                          <FormLayoutItem span="1/2">
-                            <Input
-                              required
-                              type="date"
-                              name="startDate"
-                              disabled={pending}
-                              label={t("settings.first_day")}
-                              min={today}
-                              defaultValue={today}
-                            />
-                          </FormLayoutItem>
-                          <FormLayoutItem span="1/2">
-                            <Input
-                              required
-                              type="number"
-                              name="durationWeeks"
-                              disabled={pending}
-                              label={t("settings.weeks")}
-                              min={1}
-                              max={8}
-                              step={1}
-                              defaultValue={settings.cycleDuration}
-                            />
-                          </FormLayoutItem>
-                        </FormLayout>
-                        {failed && (
-                          <p role="alert">{t("settings.enable_failed")}</p>
-                        )}
-                      </form>
-                    </CardContent>
-                    <CardFooter>
-                      <Button
-                        form="cycle-setup"
-                        type="submit"
-                        loading={pending}
-                      >
-                        {t("settings.enable")}
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                </div>
-              )
+              <Card>
+                <CardContent>
+                  <Empty
+                    title={t("settings.off")}
+                    description={
+                      ability.can("write", "Cycle")
+                        ? t("settings.description")
+                        : t("settings.disabled")
+                    }
+                    primaryAction={{
+                      label: t("settings.title"),
+                      render: settingsLink,
+                    }}
+                  />
+                </CardContent>
+              </Card>
             ) : !selected ? (
               <p>{t("empty_schedule")}</p>
             ) : (

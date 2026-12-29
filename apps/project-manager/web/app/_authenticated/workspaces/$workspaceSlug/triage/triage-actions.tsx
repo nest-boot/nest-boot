@@ -4,13 +4,18 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
-import { Button } from "@/components/thread-ui/button";
-import { Input } from "@/components/thread-ui/input";
-import { graphql } from "@/gql";
-import { workspaceRequest } from "../components/workspace-form";
-import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
-import { IssueRelationForm } from "../issues/$issueId/components/issue-relation-form";
-import type { IssueTriageInput } from "@/gql/graphql";
+import { Select } from "@/components/thread-ui/select/index.js";
+import { Button } from "@/components/thread-ui/button/index.js";
+import { Input } from "@/components/thread-ui/input/index.js";
+import { graphql } from "@/gql/index.js";
+import {
+  unsetPriority,
+  usePriorityOptions,
+} from "../hooks/use-priority-options.js";
+import { workspaceRequest } from "../components/workspace-form.js";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
+import { IssueRelationForm } from "../issues/$issueId/components/issue-relation-form.js";
+import type { IssueTriageInput } from "@/gql/graphql.js";
 
 const issueTriageMutation = graphql(`
   mutation IssueTriage($id: ID!, $input: IssueTriageInput!) {
@@ -22,16 +27,22 @@ const issueTriageMutation = graphql(`
 
 export function TriageActions({
   issueId,
+  needsPriority,
   snoozed,
   refresh,
 }: {
   issueId: string;
+  needsPriority: boolean;
   snoozed: boolean;
   refresh: () => Promise<void>;
 }) {
   const { t } = useTranslation("issue");
   const workspace = useSelectedWorkspaceContext();
-  const [mode, setMode] = useState<"duplicate" | "snooze" | null>(null);
+  const [mode, setMode] = useState<"duplicate" | "snooze" | "accept" | null>(
+    null,
+  );
+  const priority = usePriorityOptions();
+  const [chosen, setChosen] = useState<string | null>(null);
   const [until, setUntil] = useState("");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -67,10 +78,7 @@ export function TriageActions({
               },
             });
           }}
-          onSaved={() => {
-            setMode(null);
-            return refreshAfterMutation(refresh, { retryInPage: true });
-          }}
+          onSaved={() => refreshAfterMutation(refresh, { retryInPage: true })}
           onCancel={() => setMode(null)}
         />
       </div>
@@ -79,7 +87,40 @@ export function TriageActions({
 
   return (
     <div className="space-y-2">
-      {mode === "snooze" ? (
+      {mode === "accept" ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <Select<string>
+            label={priority.label}
+            items={priority.options.filter(
+              ({ value }) => value !== unsetPriority,
+            )}
+            value={chosen}
+            onValueChange={setChosen}
+            disabled={pending}
+          />
+          <Button
+            size="sm"
+            disabled={pending || chosen == null}
+            onClick={() =>
+              void apply({ action: "ACCEPT", priority: Number(chosen) })
+            }
+          >
+            {t("triage.accept")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              setMode(null);
+              setChosen(null);
+              setFailed(false);
+            }}
+          >
+            {t("common:action.cancel")}
+          </Button>
+        </div>
+      ) : mode === "snooze" ? (
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
@@ -119,7 +160,11 @@ export function TriageActions({
           <Button
             size="sm"
             disabled={pending}
-            onClick={() => void apply({ action: "ACCEPT" })}
+            onClick={() =>
+              needsPriority
+                ? setMode("accept")
+                : void apply({ action: "ACCEPT" })
+            }
           >
             <Check />
             {t("triage.accept")}

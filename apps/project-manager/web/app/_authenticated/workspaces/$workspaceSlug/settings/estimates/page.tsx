@@ -125,28 +125,30 @@ function EstimationForm({
     <>
       <PageLayoutSection>
         <form id={form.formId} onSubmit={form.onSubmit}>
-          <List aria-label={t("estimate.settings")}>
-            <ListSelect<IssueEstimationType>
-              icon={<CircleGauge />}
-              label={t("estimate.scale")}
-              description={
-                enabled
-                  ? t("estimate.examples", { values: examples[type] })
-                  : examples[type]
-              }
-              value={type}
-              disabled={disabled}
-              onValueChange={(value) => {
-                if (!value) return;
-                if (value === IssueEstimationType.NOT_USED) form.reset();
-                form.setFieldValue("issueEstimationType", value);
-              }}
-              items={Object.entries(scales).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-          </List>
+          <Card flush>
+            <List aria-label={t("estimate.settings")}>
+              <ListSelect<IssueEstimationType>
+                icon={<CircleGauge />}
+                label={t("estimate.scale")}
+                description={
+                  enabled
+                    ? t("estimate.examples", { values: examples[type] })
+                    : examples[type]
+                }
+                value={type}
+                disabled={disabled}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  if (value === IssueEstimationType.NOT_USED) form.reset();
+                  form.setFieldValue("issueEstimationType", value);
+                }}
+                items={Object.entries(scales).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+              />
+            </List>
+          </Card>
         </form>
         {enabled && type !== settings.issueEstimationType && (
           <p role="note" className="px-4 text-sm">

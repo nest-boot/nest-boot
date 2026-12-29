@@ -413,6 +413,10 @@ function IssueDetails({ issueId }: { issueId: string }) {
                 )}
                 {ability.can("update", "Issue") && (
                   <TriageActions
+                    needsPriority={
+                      workspace.workflowSettings?.triageRequirePriority === true &&
+                      issue.priority == null
+                    }
                     issueId={issueId}
                     snoozed={snoozed}
                     refresh={refreshIssue}

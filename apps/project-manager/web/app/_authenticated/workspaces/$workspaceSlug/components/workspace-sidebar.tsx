@@ -7,7 +7,6 @@ import {
   ListTodo,
   MessageSquare,
   Settings,
-  Sparkles,
 } from "lucide-react";
 
 import { linkOptions, useParams } from "@tanstack/react-router";
@@ -24,6 +23,7 @@ import {
   useSidebar,
 } from "@/components/thread-ui/sidebar/index.js";
 import { Link } from "@/components/link";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import { AppSidebar } from "../../../components/app-sidebar";
 
 import type { LinkProps } from "@tanstack/react-router";
@@ -45,6 +45,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
   });
   const { setOpenMobile } = useSidebar();
   const ability = useAbility();
+  const { workflowSettings } = useSelectedWorkspaceContext();
   const sidebarGroups: Array<{
     title: string;
     items: Array<SidebarItem>;
@@ -61,18 +62,6 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
             activeOptions: { exact: true },
           }),
         },
-        ...(ability.can("read", "Project")
-          ? [
-              {
-                title: t("project:title"),
-                icon: FolderKanban,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/projects",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
         ...(ability.can("read", "Issue")
           ? [
               {
@@ -85,7 +74,19 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
               },
             ]
           : []),
-        ...(ability.can("read", "Cycle")
+        ...(ability.can("read", "Project")
+          ? [
+              {
+                title: t("project:title"),
+                icon: FolderKanban,
+                link: linkOptions({
+                  to: "/workspaces/$workspaceSlug/projects",
+                  params: { workspaceSlug },
+                }),
+              },
+            ]
+          : []),
+        ...(workflowSettings?.cyclesEnabled && ability.can("read", "Cycle")
           ? [
               {
                 title: t("cycle:title"),
@@ -97,7 +98,9 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
               },
             ]
           : []),
-        ...(ability.can("read", "Issue") && ability.can("read", "IssueStatus")
+        ...(workflowSettings?.triageEnabled &&
+        ability.can("read", "Issue") &&
+        ability.can("read", "IssueStatus")
           ? [
               {
                 title: t("issue:status.triage"),
@@ -116,18 +119,6 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
                 icon: FileText,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/files",
-                  params: { workspaceSlug },
-                }),
-              },
-            ]
-          : []),
-        ...(ability.can("read", "AgentSkill")
-          ? [
-              {
-                title: t("agent:skills.title"),
-                icon: Sparkles,
-                link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/agent-skills",
                   params: { workspaceSlug },
                 }),
               },

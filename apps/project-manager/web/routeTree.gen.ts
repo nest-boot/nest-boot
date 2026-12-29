@@ -47,7 +47,6 @@ import { Route as AuthenticatedAdminUsersCreatePageRouteImport } from './app/_au
 import { Route as AuthenticatedUserApiKeysApiKeyIdPageRouteImport } from './app/_authenticated/user/api-keys/$apiKeyId/page'
 import { Route as AuthenticatedUserApiKeysCreatePageRouteImport } from './app/_authenticated/user/api-keys/create/page'
 import { Route as AuthenticatedUserWorkspacesCreatePageRouteImport } from './app/_authenticated/user/workspaces/create/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/agent-skills/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugAgentPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/agent/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugCyclesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/cycles/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugFilesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/files/page'
@@ -60,6 +59,7 @@ import { Route as AuthenticatedWorkspacesWorkspaceSlugTriagePageRouteImport } fr
 import { Route as AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/workflow/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/issues/$issueId/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/projects/$projectId/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/api-keys/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/cycles/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/estimates/page'
@@ -69,7 +69,8 @@ import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageR
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/members/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/project-labels/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/page'
-import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/triage/page'
+import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/$skillId/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/page'
 import { Route as AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRouteImport } from './app/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/page'
@@ -292,12 +293,6 @@ const AuthenticatedUserWorkspacesCreatePageRoute =
     path: '/workspaces/create/',
     getParentRoute: () => AuthenticatedUserLayoutRoute,
   } as any)
-const AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRouteImport.update({
-    id: '/agent-skills/',
-    path: '/agent-skills/',
-    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
-  } as any)
 const AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugAgentPageRouteImport.update({
     id: '/agent/',
@@ -370,6 +365,14 @@ const AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute =
     path: '/projects/$projectId/',
     getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
   } as any)
+const AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRouteImport.update(
+    {
+      id: '/settings/agent-skills/',
+      path: '/settings/agent-skills/',
+      getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+    } as any,
+  )
 const AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute =
   AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRouteImport.update({
     id: '/',
@@ -434,11 +437,17 @@ const AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute =
       getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
     } as any,
   )
-const AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute =
-  AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRouteImport.update(
+const AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRouteImport.update({
+    id: '/settings/triage/',
+    path: '/settings/triage/',
+    getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
+  } as any)
+const AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute =
+  AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRouteImport.update(
     {
-      id: '/settings/triage-intelligence/',
-      path: '/settings/triage-intelligence/',
+      id: '/settings/agent-skills/$skillId/',
+      path: '/settings/agent-skills/$skillId/',
       getParentRoute: () => AuthenticatedWorkspacesWorkspaceSlugLayoutRoute,
     } as any,
   )
@@ -528,7 +537,6 @@ export interface FileRoutesByFullPath {
   '/user/api-keys/$apiKeyId/': typeof AuthenticatedUserApiKeysApiKeyIdPageRoute
   '/user/api-keys/create/': typeof AuthenticatedUserApiKeysCreatePageRoute
   '/user/workspaces/create/': typeof AuthenticatedUserWorkspacesCreatePageRoute
-  '/workspaces/$workspaceSlug/agent-skills/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   '/workspaces/$workspaceSlug/agent/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
   '/workspaces/$workspaceSlug/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   '/workspaces/$workspaceSlug/files/': typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
@@ -539,6 +547,7 @@ export interface FileRoutesByFullPath {
   '/workspaces/$workspaceSlug/workflow/': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   '/workspaces/$workspaceSlug/issues/$issueId/': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
   '/workspaces/$workspaceSlug/projects/$projectId/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
+  '/workspaces/$workspaceSlug/settings/agent-skills/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute
   '/workspaces/$workspaceSlug/settings/api-keys/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute
   '/workspaces/$workspaceSlug/settings/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   '/workspaces/$workspaceSlug/settings/estimates/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
@@ -548,7 +557,8 @@ export interface FileRoutesByFullPath {
   '/workspaces/$workspaceSlug/settings/members/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute
   '/workspaces/$workspaceSlug/settings/project-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
   '/workspaces/$workspaceSlug/settings/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
-  '/workspaces/$workspaceSlug/settings/triage-intelligence/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
+  '/workspaces/$workspaceSlug/settings/triage/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute
+  '/workspaces/$workspaceSlug/settings/agent-skills/$skillId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute
   '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute
   '/workspaces/$workspaceSlug/settings/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute
   '/workspaces/$workspaceSlug/settings/members/$memberId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute
@@ -585,7 +595,6 @@ export interface FileRoutesByTo {
   '/user/api-keys/$apiKeyId': typeof AuthenticatedUserApiKeysApiKeyIdPageRoute
   '/user/api-keys/create': typeof AuthenticatedUserApiKeysCreatePageRoute
   '/user/workspaces/create': typeof AuthenticatedUserWorkspacesCreatePageRoute
-  '/workspaces/$workspaceSlug/agent-skills': typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   '/workspaces/$workspaceSlug/agent': typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
   '/workspaces/$workspaceSlug/cycles': typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   '/workspaces/$workspaceSlug/files': typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
@@ -596,6 +605,7 @@ export interface FileRoutesByTo {
   '/workspaces/$workspaceSlug/workflow': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   '/workspaces/$workspaceSlug/issues/$issueId': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
   '/workspaces/$workspaceSlug/projects/$projectId': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
+  '/workspaces/$workspaceSlug/settings/agent-skills': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute
   '/workspaces/$workspaceSlug/settings/api-keys': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute
   '/workspaces/$workspaceSlug/settings/cycles': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   '/workspaces/$workspaceSlug/settings/estimates': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
@@ -605,7 +615,8 @@ export interface FileRoutesByTo {
   '/workspaces/$workspaceSlug/settings/members': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute
   '/workspaces/$workspaceSlug/settings/project-labels': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
   '/workspaces/$workspaceSlug/settings/project-statuses': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
-  '/workspaces/$workspaceSlug/settings/triage-intelligence': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
+  '/workspaces/$workspaceSlug/settings/triage': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute
+  '/workspaces/$workspaceSlug/settings/agent-skills/$skillId': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute
   '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute
   '/workspaces/$workspaceSlug/settings/api-keys/create': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute
   '/workspaces/$workspaceSlug/settings/members/$memberId': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute
@@ -654,7 +665,6 @@ export interface FileRoutesById {
   '/_authenticated/user/api-keys/$apiKeyId/': typeof AuthenticatedUserApiKeysApiKeyIdPageRoute
   '/_authenticated/user/api-keys/create/': typeof AuthenticatedUserApiKeysCreatePageRoute
   '/_authenticated/user/workspaces/create/': typeof AuthenticatedUserWorkspacesCreatePageRoute
-  '/_authenticated/workspaces/$workspaceSlug/agent-skills/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   '/_authenticated/workspaces/$workspaceSlug/agent/': typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
   '/_authenticated/workspaces/$workspaceSlug/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/files/': typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
@@ -665,6 +675,7 @@ export interface FileRoutesById {
   '/_authenticated/workspaces/$workspaceSlug/workflow/': typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   '/_authenticated/workspaces/$workspaceSlug/issues/$issueId/': typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
   '/_authenticated/workspaces/$workspaceSlug/projects/$projectId/': typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/cycles/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/estimates/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
@@ -674,7 +685,8 @@ export interface FileRoutesById {
   '/_authenticated/workspaces/$workspaceSlug/settings/members/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/project-labels/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
-  '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/triage/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute
+  '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/$skillId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysApiKeyIdPageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysCreatePageRoute
   '/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/': typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersMemberIdPageRoute
@@ -723,7 +735,6 @@ export interface FileRouteTypes {
     | '/user/api-keys/$apiKeyId/'
     | '/user/api-keys/create/'
     | '/user/workspaces/create/'
-    | '/workspaces/$workspaceSlug/agent-skills/'
     | '/workspaces/$workspaceSlug/agent/'
     | '/workspaces/$workspaceSlug/cycles/'
     | '/workspaces/$workspaceSlug/files/'
@@ -734,6 +745,7 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceSlug/workflow/'
     | '/workspaces/$workspaceSlug/issues/$issueId/'
     | '/workspaces/$workspaceSlug/projects/$projectId/'
+    | '/workspaces/$workspaceSlug/settings/agent-skills/'
     | '/workspaces/$workspaceSlug/settings/api-keys/'
     | '/workspaces/$workspaceSlug/settings/cycles/'
     | '/workspaces/$workspaceSlug/settings/estimates/'
@@ -743,7 +755,8 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceSlug/settings/members/'
     | '/workspaces/$workspaceSlug/settings/project-labels/'
     | '/workspaces/$workspaceSlug/settings/project-statuses/'
-    | '/workspaces/$workspaceSlug/settings/triage-intelligence/'
+    | '/workspaces/$workspaceSlug/settings/triage/'
+    | '/workspaces/$workspaceSlug/settings/agent-skills/$skillId/'
     | '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/'
     | '/workspaces/$workspaceSlug/settings/api-keys/create/'
     | '/workspaces/$workspaceSlug/settings/members/$memberId/'
@@ -780,7 +793,6 @@ export interface FileRouteTypes {
     | '/user/api-keys/$apiKeyId'
     | '/user/api-keys/create'
     | '/user/workspaces/create'
-    | '/workspaces/$workspaceSlug/agent-skills'
     | '/workspaces/$workspaceSlug/agent'
     | '/workspaces/$workspaceSlug/cycles'
     | '/workspaces/$workspaceSlug/files'
@@ -791,6 +803,7 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceSlug/workflow'
     | '/workspaces/$workspaceSlug/issues/$issueId'
     | '/workspaces/$workspaceSlug/projects/$projectId'
+    | '/workspaces/$workspaceSlug/settings/agent-skills'
     | '/workspaces/$workspaceSlug/settings/api-keys'
     | '/workspaces/$workspaceSlug/settings/cycles'
     | '/workspaces/$workspaceSlug/settings/estimates'
@@ -800,7 +813,8 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceSlug/settings/members'
     | '/workspaces/$workspaceSlug/settings/project-labels'
     | '/workspaces/$workspaceSlug/settings/project-statuses'
-    | '/workspaces/$workspaceSlug/settings/triage-intelligence'
+    | '/workspaces/$workspaceSlug/settings/triage'
+    | '/workspaces/$workspaceSlug/settings/agent-skills/$skillId'
     | '/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId'
     | '/workspaces/$workspaceSlug/settings/api-keys/create'
     | '/workspaces/$workspaceSlug/settings/members/$memberId'
@@ -848,7 +862,6 @@ export interface FileRouteTypes {
     | '/_authenticated/user/api-keys/$apiKeyId/'
     | '/_authenticated/user/api-keys/create/'
     | '/_authenticated/user/workspaces/create/'
-    | '/_authenticated/workspaces/$workspaceSlug/agent-skills/'
     | '/_authenticated/workspaces/$workspaceSlug/agent/'
     | '/_authenticated/workspaces/$workspaceSlug/cycles/'
     | '/_authenticated/workspaces/$workspaceSlug/files/'
@@ -859,6 +872,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workspaces/$workspaceSlug/workflow/'
     | '/_authenticated/workspaces/$workspaceSlug/issues/$issueId/'
     | '/_authenticated/workspaces/$workspaceSlug/projects/$projectId/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/cycles/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/estimates/'
@@ -868,7 +882,8 @@ export interface FileRouteTypes {
     | '/_authenticated/workspaces/$workspaceSlug/settings/members/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/project-labels/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/project-statuses/'
-    | '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/triage/'
+    | '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/$skillId/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/create/'
     | '/_authenticated/workspaces/$workspaceSlug/settings/members/$memberId/'
@@ -1150,13 +1165,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedUserWorkspacesCreatePageRouteImport
       parentRoute: typeof AuthenticatedUserLayoutRoute
     }
-    '/_authenticated/workspaces/$workspaceSlug/agent-skills/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/agent-skills/'
-      path: '/agent-skills'
-      fullPath: '/workspaces/$workspaceSlug/agent-skills/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRouteImport
-      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
-    }
     '/_authenticated/workspaces/$workspaceSlug/agent/': {
       id: '/_authenticated/workspaces/$workspaceSlug/agent/'
       path: '/agent'
@@ -1241,6 +1249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
+    '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/'
+      path: '/settings/agent-skills'
+      fullPath: '/workspaces/$workspaceSlug/settings/agent-skills/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
     '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/': {
       id: '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/'
       path: '/'
@@ -1304,11 +1319,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
-    '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/': {
-      id: '/_authenticated/workspaces/$workspaceSlug/settings/triage-intelligence/'
-      path: '/settings/triage-intelligence'
-      fullPath: '/workspaces/$workspaceSlug/settings/triage-intelligence/'
-      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRouteImport
+    '/_authenticated/workspaces/$workspaceSlug/settings/triage/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/triage/'
+      path: '/settings/triage'
+      fullPath: '/workspaces/$workspaceSlug/settings/triage/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRouteImport
+      parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
+    }
+    '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/$skillId/': {
+      id: '/_authenticated/workspaces/$workspaceSlug/settings/agent-skills/$skillId/'
+      path: '/settings/agent-skills/$skillId'
+      fullPath: '/workspaces/$workspaceSlug/settings/agent-skills/$skillId/'
+      preLoaderRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRouteImport
       parentRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRoute
     }
     '/_authenticated/workspaces/$workspaceSlug/settings/api-keys/$apiKeyId/': {
@@ -1543,7 +1565,6 @@ interface AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren {
   AuthenticatedWorkspacesWorkspaceSlugPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteWithChildren
   AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteWithChildren
-  AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute
   AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute
   AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugFilesPageRoute
@@ -1554,6 +1575,7 @@ interface AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren {
   AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugWorkflowPageRoute
   AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute
   AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsGeneralPageRoute
@@ -1561,7 +1583,8 @@ interface AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren {
   AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsIssueStatusesPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute
   AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute
-  AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute
+  AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute: typeof AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute
 }
 
 const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren =
@@ -1572,8 +1595,6 @@ const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWork
       AuthenticatedWorkspacesWorkspaceSlugSettingsApiKeysLayoutRouteWithChildren,
     AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRoute:
       AuthenticatedWorkspacesWorkspaceSlugSettingsMembersLayoutRouteWithChildren,
-    AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugAgentSkillsPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugAgentPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugCyclesPageRoute:
@@ -1594,6 +1615,8 @@ const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWork
       AuthenticatedWorkspacesWorkspaceSlugIssuesIssueIdPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugProjectsProjectIdPageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugSettingsCyclesPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugSettingsEstimatesPageRoute:
@@ -1608,8 +1631,10 @@ const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteChildren: AuthenticatedWork
       AuthenticatedWorkspacesWorkspaceSlugSettingsProjectLabelsPageRoute,
     AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute:
       AuthenticatedWorkspacesWorkspaceSlugSettingsProjectStatusesPageRoute,
-    AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute:
-      AuthenticatedWorkspacesWorkspaceSlugSettingsTriageIntelligencePageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsTriagePageRoute,
+    AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute:
+      AuthenticatedWorkspacesWorkspaceSlugSettingsAgentSkillsSkillIdPageRoute,
   }
 
 const AuthenticatedWorkspacesWorkspaceSlugLayoutRouteWithChildren =

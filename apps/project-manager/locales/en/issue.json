@@ -149,10 +149,11 @@
     "duplicate": "Mark as duplicate",
     "empty": "No issues waiting for review.",
     "enable": "Enable triage",
+    "priority_required": "Choose a priority before accepting this issue.",
     "none_snoozed": "No snoozed issues.",
     "ready": "Ready",
     "returns": "Returns {{time}} ({{zone}})",
-    "setup": "Anyone with permission to edit issue statuses can enable triage here or add a Triage status in Issue statuses.",
+    "setup": "Triage is off for this workspace.",
     "snooze": "Snooze",
     "snoozed": "Snoozed",
     "submit": "Send to triage",
@@ -163,6 +164,17 @@
   "unassigned": "Unassigned",
   "created": "Issue created",
   "view_issue": "View issue",
+  "triage_settings": {
+    "title": "Triage settings",
+    "description": "Manage intake and suggestions for incoming issues.",
+    "hint": "Review incoming issues before they reach the backlog. Accept, decline, snooze, or mark them as duplicates.",
+    "enable_hint": "Reports from service accounts go to triage when no status or cycle is set.",
+    "priority": "Require a priority to accept issues",
+    "priority_hint": "Reviewers must choose a priority if the issue has none.",
+    "disable_hint": "Turning off triage hides the inbox. Existing reports and settings are preserved.",
+    "saved": "Triage settings saved",
+    "failed": "Could not save triage settings. Try again."
+  },
   "triage_intelligence": {
     "auto_apply": "Auto-apply",
     "disabled": "Disabled",
@@ -179,12 +191,7 @@
       "labels": "Add matching labels and keep existing ones.",
       "related": "Link related issues without removing existing links.",
       "duplicates": "Use the top match as the original issue."
-    },
-    "failed": "Could not save triage settings. Try again.",
-    "saved": "Triage settings saved",
-    "active_zero": "Off",
-    "active_other": "{{count}} enabled",
-    "active_one": "{{count}} enabled"
+    }
   },
   "edit": "Edit issue"
 }

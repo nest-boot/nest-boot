@@ -16,10 +16,6 @@ const cyclesQuery = graphql(`
       }
       settings {
         cyclesEnabled
-        cycleDuration
-        cycleStartDay
-        cycleCooldownTime
-        upcomingCycleCount
         cycleIssueAutoAssignStarted
         cycleIssueAutoAssignCompleted
         cycleLockToActive

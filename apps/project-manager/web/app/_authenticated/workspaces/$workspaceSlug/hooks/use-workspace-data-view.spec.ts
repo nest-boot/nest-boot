@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { Subject } from "rxjs";
 import { afterEach, expect, it, vi } from "vitest";
+import { fileSearchSchema } from "@/schemas/file-search-schema.js";
+import { triageSearchSchema } from "@/schemas/triage-search-schema.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 import { useWorkspaceDataView } from "./use-workspace-data-view.js";
 
@@ -133,4 +136,76 @@ it("keeps an independent count across pages and refreshes it on demand", async (
   expect(requestCount).toHaveBeenCalledTimes(1);
   await act(() => result.current.refresh());
   expect(requestCount).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a cleared file filter empty even with the used preset selected", async () => {
+  const navigate = vi.fn();
+  const { result } = renderHook(() =>
+    useWorkspaceDataView({
+      ...options,
+      resource: "WORKSPACE_FILE",
+      route: {
+        options: { validateSearch: fileSearchSchema },
+        useSearch: () => fileSearchSchema.parse({ viewId: "used" }),
+        useNavigate: () => navigate,
+      },
+      request: () => Promise.resolve(page),
+    }),
+  );
+  expect(result.current.value.filter).toEqual({ used: { $eq: true } });
+  act(() => result.current.setValue({ ...result.current.value, filter: {} }));
+  expect(result.current.value.filter).toEqual({});
+  expect(navigate).toHaveBeenCalledWith({
+    replace: true,
+    search: expect.objectContaining({ viewId: "used", filter: {} }),
+  });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+});
+
+it("replaces the active triage query on a queue change, refresh and unmount", async () => {
+  const streams: Array<Subject<typeof page & { meta: number }>> = [];
+  const request = vi.fn(() => {
+    const stream = new Subject<typeof page & { meta: number }>();
+    streams.push(stream);
+    return stream;
+  });
+  const { result, unmount } = renderHook(() =>
+    useWorkspaceDataView({
+      ...options,
+      resource: "TRIAGE",
+      request,
+      route: {
+        options: { validateSearch: triageSearchSchema },
+        useSearch: () => triageSearchSchema.parse({}),
+        useNavigate: () => vi.fn(),
+      },
+    }),
+  );
+  act(() => streams[0].next({ ...page, meta: 1 }));
+  act(() =>
+    streams[0].next({ ...page, meta: 2, edges: [{ node: { id: "updated" } }] }),
+  );
+  expect(result.current.meta).toBe(2);
+  expect(result.current.tableProps.data).toEqual([{ id: "updated" }]);
+  expect(request).toHaveBeenCalledTimes(1);
+  act(() =>
+    result.current.setValue({
+      ...result.current.value,
+      filter: { snoozed: true },
+    }),
+  );
+  expect(streams[0].observed).toBe(false);
+  expect(streams[1].observed).toBe(true);
+  expect(result.current.loading).toBe(true);
+  act(() => streams[1].next({ ...page, meta: 3 }));
+  await act(async () => {
+    const refresh = result.current.refresh();
+    streams[2].next({ ...page, meta: 4 });
+    await refresh;
+  });
+  expect(streams[1].observed).toBe(false);
+  expect(result.current.meta).toBe(4);
+  expect(streams[2].observed).toBe(true);
+  unmount();
+  expect(streams[2].observed).toBe(false);
 });

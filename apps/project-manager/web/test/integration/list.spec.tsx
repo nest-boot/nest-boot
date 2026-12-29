@@ -45,7 +45,8 @@ it.each(["items", "children"])(
       ),
     );
     const list = page.getByRole("list", { name: "Members" });
-    await expect.element(list).toHaveAttribute("data-slot", "card");
+    await expect.element(list).toHaveAttribute("data-slot", "list");
+    expect(list.element().closest('[data-slot="card"]')).toBeNull();
     const items = list.getByRole("listitem");
     expect(items.all()).toHaveLength(2);
     await expect.element(items.first().getByText("Owner")).toBeVisible();
@@ -95,11 +96,11 @@ it.each([
   },
 );
 
-it("shares an existing card in plain mode without adding another surface", async () => {
+it("shares an existing card without adding another surface", async () => {
   await render(
     <Card>
       <CardContent>
-        <List variant="plain" aria-label="Regional preferences">
+        <List aria-label="Regional preferences">
           <ListItem>Language</ListItem>
         </List>
       </CardContent>
@@ -116,18 +117,20 @@ it("shares an existing card in plain mode without adding another surface", async
   );
 });
 
-it("fills its built-in card and aligns the divider with the icon and chevron", async () => {
+it("fills a flush card and aligns the divider with the icon and chevron", async () => {
   await render(
-    <List className="w-80">
-      <ListItem
-        render={<a href="#members" />}
-        icon={<UserRound />}
-        actions={<ListItemValue />}
-      >
-        Members
-      </ListItem>
-      <ListItem render={<a href="#roles" />}>Roles</ListItem>
-    </List>,
+    <Card flush className="w-80">
+      <List>
+        <ListItem
+          render={<a href="#members" />}
+          icon={<UserRound />}
+          actions={<ListItemValue />}
+        >
+          Members
+        </ListItem>
+        <ListItem render={<a href="#roles" />}>Roles</ListItem>
+      </List>
+    </Card>,
   );
   const link = page.getByRole("link", { name: "Members" }).element();
   const card = link.closest('[data-slot="card"]')!.getBoundingClientRect();

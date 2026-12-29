@@ -22,6 +22,14 @@ export async function addListFilter(
   ).toBeHidden();
 }
 
+export async function clearListFilters(page: Page) {
+  const bar = page.locator('[data-slot="data-filter"]');
+  await bar
+    .getByRole("combobox", { name: /^Search (issues|projects)$/ })
+    .focus();
+  await bar.getByRole("button", { name: "Clear filters", exact: true }).click();
+}
+
 export async function sortList(page: Page, field: string, direction?: string) {
   await page.getByRole("button", { name: /^(Sort|Display options)$/ }).click();
   await page.getByRole("radio", { name: field, exact: true }).click();

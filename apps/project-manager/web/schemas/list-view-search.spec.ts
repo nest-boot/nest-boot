@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fileSearchSchema } from "./file-search-schema.js";
 import { issueSearchSchema } from "./issue-search-schema.js";
 import { projectSearchSchema } from "./project-search-schema.js";
 import {
@@ -54,3 +55,27 @@ for (const [resource, schema] of [
     });
   });
 }
+
+it("resolves file presets without overwriting explicit filters or retaining foreign columns", () => {
+  expect(fileSearchSchema.parse({}).viewId).toBe("all");
+  for (const [viewId, used] of [
+    ["used", true],
+    ["unused", false],
+  ] as const) {
+    expect(fileSearchSchema.parse({ viewId }).filter).toEqual({
+      used: { $eq: used },
+    });
+    expect(fileSearchSchema.parse({ viewId, filter: {} }).filter).toEqual({});
+  }
+  expect(
+    fileSearchSchema.parse({
+      viewId: id.toUpperCase(),
+      filter: { used: false },
+      columns: ["used", "size", "status", "labelColumn", "size"],
+    }),
+  ).toMatchObject({
+    viewId: id,
+    filter: { used: false },
+    columns: ["used", "size"],
+  });
+});

@@ -86,6 +86,7 @@ it.each(["en", "zh"] as const)(
             slug: "example",
             language: "en",
             timezone: "UTC",
+            workflowSettings: null,
             createdAt: "",
             updatedAt: "",
           }}

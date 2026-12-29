@@ -1,20 +1,27 @@
 import { useApolloClient } from "@apollo/client/react";
 import { useTranslation } from "react-i18next";
-import { ListReadError } from "@/components/query-feedback.js";
+import { map } from "rxjs";
+import { isEqual } from "lodash-es";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context.js";
-import { useAbility } from "@/contexts/ability-context.js";
+import { ListReadError } from "@/components/query-feedback.js";
+import { getNextSearch, getPreviousSearch } from "@/lib/graphql-connection.js";
 import { columnDefaults } from "@/hooks/data-view-columns.js";
 import { useDataView } from "@/hooks/use-data-view.js";
 import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 import { hasListConditions, viewScope } from "@/schemas/list-view-search.js";
 import { useLabelView } from "../components/label-view.js";
 import { issueFilter } from "../components/saved-view-value.js";
-import { workspaceRequest } from "../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
+import {
+  connectionOptions,
+  connectionPage,
+} from "./use-workspace-connection.js";
 import { useWorkspaceViews } from "./use-workspace-views.js";
+import type { Connection, RequestOptions } from "./use-workspace-connection.js";
+import type { Observable } from "rxjs";
 import type { DefaultValidator } from "@tanstack/react-router";
 import type { z } from "zod";
-import type { DataViewCount, DataViewPage } from "@/hooks/use-data-view.js";
+import type { DataViewCount } from "@/hooks/use-data-view.js";
 import type {
   DataFilterProps,
   DataFilterSortValue,
@@ -25,6 +32,10 @@ import type { DisplayGroup } from "../components/label-view.js";
 import type { ListResource } from "../components/saved-view-value.js";
 
 type Search = {
+  first?: number;
+  last?: number;
+  after?: string;
+  before?: string;
   query?: string;
   filter?: Record<string, unknown>;
   orderBy: DataFilterSortValue;
@@ -35,7 +46,10 @@ type Search = {
 type ListRoute<S extends Search> = {
   options: { validateSearch?: z.ZodType<S> | DefaultValidator };
   useSearch: () => NoInfer<S>;
-  useNavigate: () => (options: { replace: true; search: NoInfer<S> }) => void;
+  useNavigate: () => (options: {
+    replace: boolean;
+    search: NoInfer<S>;
+  }) => void;
 };
 type Variables = {
   includeArchived: boolean;
@@ -43,20 +57,21 @@ type Variables = {
   filter: Record<string, unknown> | null;
   query: string | null;
 };
-type RequestOptions<V> = {
-  variables: V;
-  context: ReturnType<typeof workspaceRequest> & {
-    queryDeduplication: boolean;
-    fetchOptions: { signal: AbortSignal };
-  };
-  fetchPolicy: "no-cache";
-};
+const resourceKeys = {
+  ISSUE: "issues",
+  PROJECT: "projects",
+  TRIAGE: "triage",
+  WORKSPACE_FILE: "files",
+  AGENT_SKILL: "agent-skills",
+} satisfies Record<ListResource, string>;
 
-type Options<S extends Search, Row extends object> = Pick<
+type Options<S extends Search, Row extends object, Meta> = Pick<
   DataFilterProps,
   "filters" | "sort" | "search"
 > & {
   resource: ListResource;
+  presets?: Parameters<typeof useWorkspaceViews>[0]["presets"];
+  urlPagination?: boolean;
   route: ListRoute<S>;
   onSearchChange?: () => void;
   viewsDisabled?: boolean;
@@ -74,11 +89,8 @@ type Options<S extends Search, Row extends object> = Pick<
         withLabels: boolean;
       }
     >,
-  ) => Promise<{
-    edges: Array<{ node: Row }>;
-    pageInfo: DataViewPage<Row>["pageInfo"];
-    count?: DataViewCount;
-  }>;
+    search: S,
+  ) => Promise<Connection<Row, Meta>> | Observable<Connection<Row, Meta>>;
   requestCount?: (
     client: ReturnType<typeof useApolloClient>,
     options: RequestOptions<Variables>,
@@ -87,9 +99,11 @@ type Options<S extends Search, Row extends object> = Pick<
   normalizeOrder?: (orderBy: S["orderBy"]) => S["orderBy"];
 };
 
-export function useWorkspaceDataView<S extends Search, Row extends object>(
-  options: Options<S, Row>,
-) {
+export function useWorkspaceDataView<
+  S extends Search,
+  Row extends object,
+  Meta = unknown,
+>(options: Options<S, Row, Meta>) {
   const { resource, route, filters, sort, viewsDisabled, requestCount } =
     options;
   const { validateSearch } = route.options;
@@ -101,11 +115,7 @@ export function useWorkspaceDataView<S extends Search, Row extends object>(
   const workspace = useSelectedWorkspaceContext();
   const client = useApolloClient();
   const issues = resource === "ISSUE";
-  const key = [
-    useAuthUserContext().id,
-    workspace.id,
-    issues ? "issues" : "projects",
-  ];
+  const key = [useAuthUserContext().id, workspace.id, resourceKeys[resource]];
   const { search: stored, setSearch } = useStoredResourceSearch({
     key,
     searchSchema: schema,
@@ -113,9 +123,13 @@ export function useWorkspaceDataView<S extends Search, Row extends object>(
   });
   const search = stored ?? routeSearch;
   const scope = viewScope(search.filter);
-  const subject = issues ? "IssueLabel" : "ProjectLabel";
-  const withLabels = useAbility().can("read", subject) && !!search.labelColumn;
+  const subject = issues
+    ? "IssueLabel"
+    : resource === "PROJECT"
+      ? "ProjectLabel"
+      : undefined;
   const labels = useLabelView(subject, search);
+  const { withLabels } = labels;
   const columns = options.getColumns({
     column: labels.column,
     active: scope === "active",
@@ -142,22 +156,42 @@ export function useWorkspaceDataView<S extends Search, Row extends object>(
     columns: visible,
   };
 
+  function visit(input: unknown, replace = true) {
+    const nextSearch = schema.parse(input);
+    // A detail link can open before a column or cursor change commits.
+    setSearch(nextSearch);
+    options.onSearchChange?.();
+    return navigate({ replace, search: nextSearch });
+  }
+  const { first, last, before, after } = search;
+  const urlPage = options.urlPagination
+    ? { first, last, before, after }
+    : undefined;
   function apply(next: DataFilterValue, viewId: string) {
     const label = next.columns?.find((id) => id.startsWith("label:"));
-    const nextSearch = schema.parse({
+    const sameList =
+      viewId === search.viewId &&
+      next.query === value.query &&
+      isEqual(next.filter, value.filter) &&
+      isEqual(next.orderBy, value.orderBy);
+    void visit({
+      ...(sameList && urlPage),
       viewId,
       query: next.query.trim() || undefined,
-      filter: Object.keys(next.filter).length ? next.filter : undefined,
+      // An explicit empty filter overrides the file or queue preset in the URL.
+      filter:
+        Object.keys(next.filter).length ||
+        resource === "WORKSPACE_FILE" ||
+        resource === "TRIAGE"
+          ? next.filter
+          : undefined,
       orderBy: next.orderBy,
       columns: next.columns?.map((id) => (id === label ? "labelColumn" : id)),
       labelColumn: label?.slice(6),
     });
-    // Make rapid edits and detail navigation see the new state before routing finishes.
-    setSearch(nextSearch);
-    options.onSearchChange?.();
-    void navigate({ replace: true, search: nextSearch });
   }
-  const { views, feedback } = useWorkspaceViews({
+  const { views, feedback, hasConditions } = useWorkspaceViews({
+    presets: options.presets,
     resource,
     value,
     defaults,
@@ -168,26 +202,21 @@ export function useWorkspaceDataView<S extends Search, Row extends object>(
     onChange: apply,
   });
   function requestOptions(signal: AbortSignal): RequestOptions<Variables> {
-    return {
-      variables: {
-        query: value.query || null,
-        filter: Object.keys(value.filter).length
-          ? issues
-            ? issueFilter(value.filter)
-            : value.filter
-          : null,
-        includeArchived: scope === "archive",
-        includeTrashed: scope === "trash",
-      },
-      context: {
-        ...workspaceRequest(workspace.slug),
-        queryDeduplication: false,
-        fetchOptions: { signal },
-      },
-      fetchPolicy: "no-cache",
-    };
+    return connectionOptions(workspace.slug, signal, {
+      query: value.query || null,
+      filter: Object.keys(value.filter).length
+        ? issues
+          ? issueFilter(value.filter)
+          : value.filter
+        : null,
+      includeArchived: scope === "archive",
+      includeTrashed: scope === "trash",
+    });
   }
-  const view = useDataView<Row>({
+  const toPage = connectionPage<Row, Meta>;
+  const view = useDataView<Row, Meta>({
+    pageKey: urlPage,
+    pageSize: first ?? last,
     filters,
     sort,
     search: options.search,
@@ -198,28 +227,69 @@ export function useWorkspaceDataView<S extends Search, Row extends object>(
     scopeKey: key,
     requestKey: [withLabels, options.requestKey],
     onChange: (next) => apply(next, search.viewId),
-    request: async ({ first, after, signal }) => {
+    request: ({ first, after, signal }) => {
       const params = requestOptions(signal);
-      const { edges, pageInfo, count } = await options.request(client, {
-        ...params,
-        variables: { ...params.variables, first, after, orderBy, withLabels },
-      });
-      return { data: edges.map(({ node }) => node), pageInfo, count };
+      const result = options.request(
+        client,
+        {
+          ...params,
+          variables: { ...params.variables, first, after, orderBy, withLabels },
+        },
+        search,
+      );
+      return "subscribe" in result
+        ? result.pipe(map(toPage))
+        : result.then(toPage);
     },
     requestCount:
       requestCount &&
       (({ signal }) => requestCount(client, requestOptions(signal))),
   });
+  const info = view.pageInfo;
+  let pagination = view.pagination;
+  if (urlPage && info) {
+    const page = { ...info, hasPreviousPage: !!info.hasPreviousPage };
+    pagination =
+      page.hasPreviousPage || page.hasNextPage
+        ? {
+            hasPreviousPage: page.hasPreviousPage && !view.loading,
+            hasNextPage: page.hasNextPage && !view.loading,
+            onPreviousPage: () =>
+              void visit(getPreviousSearch(search, page), false),
+            onNextPage: () => void visit(getNextSearch(search, page), false),
+          }
+        : undefined;
+  }
+  async function refresh({ firstPage = false } = {}) {
+    if (firstPage && urlPage && (after || last)) {
+      await visit({
+        ...search,
+        first: first ?? last,
+        after: undefined,
+        last: undefined,
+        before: undefined,
+      });
+      return;
+    }
+    await view.refresh({ firstPage });
+  }
   const summary = view.countError ? (
     <ListReadError error={view.countError} retry={view.retryCount} />
-  ) : view.count ? (
+  ) : view.count && (issues || resource === "PROJECT") ? (
     <WorkspaceListCount resource={resource} count={view.count} />
   ) : undefined;
   return {
     ...view,
-    tableProps: { ...view.tableProps, summary },
+    refresh,
+    visit,
+    routeSearch: search,
+    pagination,
+    tableProps: { ...view.tableProps, summary, pagination },
     scope,
-    filtered: hasListConditions(value),
+    filtered:
+      issues || resource === "PROJECT"
+        ? hasListConditions(value)
+        : hasConditions,
     feedback,
     labelError: labels.error,
   };
@@ -229,7 +299,7 @@ function WorkspaceListCount({
   resource,
   count,
 }: {
-  resource: ListResource;
+  resource: Extract<ListResource, "ISSUE" | "PROJECT">;
   count: DataViewCount;
 }) {
   const { t, i18n } = useTranslation(["issue", "project"]);

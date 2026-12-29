@@ -1,8 +1,7 @@
 {
+  "edit": "编辑文件",
   "title": "文件",
-  "description_files": "描述中的文件",
   "read_denied": "你没有权限查看此工作区的文件。",
-  "load_failed": "无法加载文件。",
   "empty": "此视图中没有文件。",
   "mime_type": "媒体类型",
   "size": "大小",
@@ -22,5 +21,7 @@
   "upload_failed": "无法插入图片，请检查文件和文本长度。",
   "import_accepted": "文件导入已受理，可再次检查状态。",
   "check_status": "检查状态",
-  "search_files": "搜索文件"
+  "search_files": "搜索文件",
+  "description_files": "描述中的文件",
+  "load_failed": "无法加载文件。"
 }

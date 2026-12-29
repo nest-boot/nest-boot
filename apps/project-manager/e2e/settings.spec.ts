@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseScheduleOption } from "./utils/cycle-settings.js";
 import { signInAsE2eAdministrator } from "./utils/auth.js";
 import { createWorkspaceByApi } from "./utils/workspace.js";
 
@@ -15,18 +16,22 @@ test("navigates workspace settings from grouped rows and returns from each detai
       requests.add(request.postDataJSON().operationName);
   });
   await page.goto(base + "/settings");
+  await expect(main.locator('[data-slot="page-description"]')).toHaveText(
+    "Manage your workspace and members, and configure issues, projects, and workflows.",
+  );
   const sidebar = page.locator('[data-slot="sidebar"]');
   await expect(
-    sidebar.getByRole("link", { name: /^(Members|API Keys)$/ }),
+    sidebar.getByRole("link", { name: /^(Members|API Keys|Agent skills)$/ }),
   ).toHaveCount(0);
-  await expect(main.getByRole("listitem")).toHaveCount(10);
+  await expect(main.getByRole("listitem")).toHaveCount(11);
   const workspaceLinks = main
     .getByRole("list", { name: "Workspace", exact: true })
     .getByRole("link");
-  await expect(workspaceLinks).toHaveCount(3);
+  await expect(workspaceLinks).toHaveCount(4);
   await expect(workspaceLinks.nth(1)).toHaveAccessibleName("Members");
   await expect(workspaceLinks.nth(2)).toHaveAccessibleName("API Keys");
 
+  await expect(workspaceLinks.nth(3)).toHaveAccessibleName("Agent skills");
   await expect(main.getByRole("list")).toHaveCount(4);
   await expect(main.getByRole("heading", { level: 2 })).toHaveText([
     "Workspace",
@@ -35,9 +40,9 @@ test("navigates workspace settings from grouped rows and returns from each detai
     "Workflows",
   ]);
   await expect(main.locator('[data-slot="card"] h2')).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Issue labels" })).toContainText(
-    "No labels",
-  );
+  await expect(
+    main.getByRole("link", { name: "Labels", exact: true }),
+  ).toContainText("No labels");
   await expect(
     main.getByRole("link", { name: "Issue statuses" }),
   ).toContainText(/\d+ statuses/);
@@ -45,24 +50,25 @@ test("navigates workspace settings from grouped rows and returns from each detai
     main.getByRole("link", { name: "Issue estimates" }),
   ).toContainText("Not in use");
   await expect(
-    main.getByRole("link", { name: "Triage intelligence" }),
-  ).toContainText("5 enabled");
+    main.getByRole("link", { name: "Triage settings" }),
+  ).toContainText("Off");
   await expect(
     main.getByRole("link", { name: "Cycle settings" }),
   ).toContainText("Off");
   expect(requests.has("WorkspaceCycleSettings")).toBe(false);
   await expect(main.getByRole("textbox")).toHaveCount(0);
-  expect(requests.has("TriageIntelligenceSettings")).toBe(false);
+  expect(requests.has("WorkspaceTriageSettings")).toBe(false);
   expect(requests.has("IssueEstimation")).toBe(false);
   const destinations = [
     ["Cycle settings", "settings/cycles"],
     ["General", "settings/general"],
     ["Members", "settings/members"],
     ["API Keys", "settings/api-keys"],
-    ["Issue labels", "settings/issue-labels"],
+    ["Agent skills", "settings/agent-skills"],
+    ["Labels", "settings/issue-labels"],
     ["Issue statuses", "settings/issue-statuses"],
     ["Issue estimates", "settings/estimates"],
-    ["Triage intelligence", "settings/triage-intelligence"],
+    ["Triage settings", "settings/triage"],
     ["Project labels", "settings/project-labels"],
     ["Project statuses", "settings/project-statuses"],
   ];
@@ -102,6 +108,7 @@ test("hides empty settings groups and prevents restricted deep links from loadin
         "Cycle",
         "WorkspaceMember",
         "WorkspaceApiKey",
+        "AgentSkill",
         "IssueLabel",
         "IssueStatus",
         "ProjectLabel",
@@ -115,7 +122,13 @@ test("hides empty settings groups and prevents restricted deep links from loadin
     return route.fulfill({ response, json });
   });
   const main = page.getByRole("main");
-  for (const path of ["/estimates", "/triage-intelligence", "/cycles"]) {
+  for (const path of [
+    "/estimates",
+    "/triage",
+    "/cycles",
+    "/agent-skills",
+    "/agent-skills/00000000-0000-4000-8000-000000000001",
+  ]) {
     await page.goto(settings + path);
     await expect(page).toHaveURL(settings);
     await expect(main.getByRole("link", { name: "General" })).toBeVisible();
@@ -123,8 +136,10 @@ test("hides empty settings groups and prevents restricted deep links from loadin
     await expect(main.getByRole("link")).toHaveCount(1);
   }
   expect(requests.has("IssueEstimation")).toBe(false);
-  expect(requests.has("TriageIntelligenceSettings")).toBe(false);
+  expect(requests.has("WorkspaceTriageSettings")).toBe(false);
   expect(requests.has("WorkspaceSettingsOverview")).toBe(false);
+  expect(requests.has("WorkspaceAgentSkillsList")).toBe(false);
+  expect(requests.has("WorkspaceAgentSkill")).toBe(false);
   expect(requests.has("WorkspaceCycleSettings")).toBe(false);
 });
 
@@ -191,24 +206,24 @@ test("disabling cycles only submits the switch and preserves the saved schedule"
   const workspace = await createWorkspaceByApi(page, "Scheduling");
   await page.goto("/workspaces/" + workspace.slug + "/settings/cycles");
   const main = page.getByRole("main");
-  const scheduling = main.getByRole("switch", { name: "Automatic scheduling" });
+  const scheduling = main.getByRole("switch", { name: "Enable cycles" });
   const completed = main.getByRole("switch", {
     name: "When work is completed",
   });
-  const weeks = main.getByLabel("Weeks per cycle");
+  const weeks = main.getByLabel("Cycle duration");
   await expect(completed).toBeDisabled();
   await expect(weeks).toBeHidden();
   await scheduling.click();
-  await expect(weeks).toHaveAccessibleDescription(/1 to 8 weeks/);
+  await expect(weeks).toContainText("2 weeks");
   await expect(
-    main.getByRole("combobox", { name: "Upcoming cycles" }),
-  ).toHaveAccessibleDescription(/excluding the current cycle/);
-  await weeks.fill("3");
+    main.getByRole("combobox", { name: "Cycle start" }),
+  ).toHaveAccessibleDescription(/Next cycle begins/);
+  await chooseScheduleOption(page, "Cycle duration", "3 weeks");
   await main.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Cycle settings saved")).toBeVisible();
   await page.reload();
-  await expect(weeks).toHaveValue("3");
-  await weeks.fill("4");
+  await expect(weeks).toContainText("3 weeks");
+  await chooseScheduleOption(page, "Cycle duration", "4 weeks");
   await completed.click();
   await page.setViewportSize({ width: 382, height: 580 });
   await scheduling.click();
@@ -228,10 +243,11 @@ test("disabling cycles only submits the switch and preserves the saved schedule"
   expect((await update).postDataJSON().variables.input).toEqual({
     cyclesEnabled: false,
   });
-  await expect(weeks).toHaveValue("3");
   await expect(completed).toBeChecked();
   await expect(completed).toBeDisabled();
   await expect(weeks).toBeHidden();
+  await scheduling.click();
+  await expect(weeks).toContainText("3 weeks");
 });
 
 test("only requests permitted summaries and marks a partial label page", async ({
@@ -287,14 +303,14 @@ test("only requests permitted summaries and marks a partial label page", async (
   });
   await page.goto("/workspaces/" + workspace.slug + "/settings");
   const main = page.getByRole("main");
-  await expect(main.getByRole("link")).toHaveCount(3);
+  await expect(main.getByRole("link")).toHaveCount(4);
   await expect(
     main.getByRole("link", { name: "API Keys", exact: true }),
   ).toBeVisible();
   await expect(
     main.getByRole("link", { name: "Members", exact: true }),
   ).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Issue labels" })).toContainText(
-    "20+",
-  );
+  await expect(
+    main.getByRole("link", { name: "Labels", exact: true }),
+  ).toContainText("20+");
 });

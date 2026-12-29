@@ -1,11 +1,14 @@
+import { Repeat2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Select } from "@/components/thread-ui/select";
+import { PropertySelect } from "@/components/thread-ui/property-list/index.js";
 import { assignedCycle } from "../../../../../../src/app/issue-status/utils/assigned-cycle.util.js";
 import { useCycleOptions } from "./use-cycle-options.js";
+import type { PropertySelectProps } from "@/components/thread-ui/property-list/index.js";
 import type { IssueStatusType } from "@/gql/graphql";
 
 export function CycleSelect({
+  variant,
   current,
   status,
   previousStatus,
@@ -15,6 +18,7 @@ export function CycleSelect({
 }: {
   status?: IssueStatusType;
   previousStatus?: IssueStatusType;
+  variant?: PropertySelectProps["variant"];
   current?: { id: string; number: number } | null;
   value?: string | null;
   onChange: (id: string | null) => void;
@@ -84,8 +88,10 @@ export function CycleSelect({
 
   return (
     <>
-      <Select<string>
-        className="w-auto min-w-40"
+      <PropertySelect
+        icon={<Repeat2 aria-hidden />}
+        variant={variant}
+        className={variant === "field" ? "w-auto min-w-40" : undefined}
         label={t("field")}
         disabled={loading || disabled}
         items={options}

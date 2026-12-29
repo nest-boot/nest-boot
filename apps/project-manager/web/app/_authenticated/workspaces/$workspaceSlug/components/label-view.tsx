@@ -65,11 +65,12 @@ type Child = { id: string; name: string; color: string };
 type Row = { labelIds?: Array<string> };
 
 export function useLabelView(
-  subject: "IssueLabel" | "ProjectLabel",
+  subject: "IssueLabel" | "ProjectLabel" | undefined,
   search: View,
 ) {
   const { t } = useTranslation("label");
-  const allowed = useAbility().can("read", subject);
+  const ability = useAbility();
+  const allowed = !!subject && ability.can("read", subject);
   const document = subject === "IssueLabel" ? issueGroups : projectGroups;
   const catalog = useLabelCatalog(document, !allowed, { is_group: true });
   const children = useLabelCatalog(document, !allowed || !search.labelColumn, {
@@ -102,6 +103,7 @@ export function useLabelView(
   return {
     column,
     choice,
+    withLabels: allowed && !!search.labelColumn,
     error: allowed && error ? t("load_failed") : undefined,
   };
 }

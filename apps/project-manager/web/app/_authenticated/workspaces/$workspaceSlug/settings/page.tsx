@@ -2,17 +2,19 @@ import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { t } from "i18next";
 import {
+  BookOpen,
   CircleDashed,
   CircleGauge,
   Flag,
+  Inbox,
   KeyRound,
   Settings,
-  Sparkles,
   Tags,
   Users,
   Workflow,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Card } from "@/components/thread-ui/card/index.js";
 import { Link } from "@/components/link.js";
 import {
   List,
@@ -26,11 +28,9 @@ import {
 } from "@/components/thread-ui/page-layout/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
-import { IssueSuggestionMode } from "@/gql/graphql.js";
 import { workspaceRequest } from "../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import { useEstimateScales } from "./estimate-scales.js";
-import { triageFields } from "./triage-fields.js";
 
 const overview = graphql(`
   query WorkspaceSettingsOverview(
@@ -59,11 +59,7 @@ const overview = graphql(`
       settings @include(if: $planning) {
         cyclesEnabled
         issueEstimationType
-        triageIntelligenceAssigneeMode
-        triageIntelligenceProjectMode
-        triageIntelligenceLabelMode
-        triageIntelligenceRelatedIssueMode
-        triageIntelligenceSimilarIssueMode
+        triageEnabled
       }
     }
     issueLabels(first: 20) @include(if: $issueLabels) {
@@ -117,11 +113,6 @@ function SettingsIndex() {
   const summary =
     data?.currentWorkspace?.id === workspace.id ? data : undefined;
   const settings = summary?.currentWorkspace?.settings;
-  const activeModes =
-    settings &&
-    triageFields.filter(
-      ([, key]) => settings[key] !== IssueSuggestionMode.DISABLED,
-    ).length;
   function labels(connection?: {
     edges: Array<unknown>;
     pageInfo: { hasNextPage: boolean };
@@ -163,6 +154,14 @@ function SettingsIndex() {
           icon: KeyRound,
           to: "/workspaces/$workspaceSlug/settings/api-keys",
           visible: ability.can("read", "WorkspaceApiKey"),
+          value: undefined,
+        },
+        {
+          title: t("agent:skills.title"),
+          description: t("agent:skills.description"),
+          icon: BookOpen,
+          to: "/workspaces/$workspaceSlug/settings/agent-skills",
+          visible: ability.can("read", "AgentSkill"),
           value: undefined,
         },
       ],
@@ -221,14 +220,16 @@ function SettingsIndex() {
       label: t("workspace:settings.workflows"),
       entries: [
         {
-          title: t("issue:triage_intelligence.title"),
-          description: t("issue:triage_intelligence.hint"),
-          icon: Sparkles,
-          to: "/workspaces/$workspaceSlug/settings/triage-intelligence",
+          title: t("issue:triage_settings.title"),
+          description: t("issue:triage_settings.description"),
+          icon: Inbox,
+          to: "/workspaces/$workspaceSlug/settings/triage",
           visible: access.planning,
           value:
-            activeModes !== undefined &&
-            t("issue:triage_intelligence.active", { count: activeModes }),
+            settings &&
+            (settings.triageEnabled
+              ? t("workspace:settings.on")
+              : t("workspace:settings.off")),
         },
         {
           title: t("cycle:settings.title"),
@@ -250,7 +251,7 @@ function SettingsIndex() {
     <Page
       variant="compact"
       title={t("workspace:settings.title")}
-      description={<span className="wrap-anywhere">{workspace.name}</span>}
+      description={t("workspace:settings.overview_description")}
     >
       <PageLayout>
         {groups.map(({ label, entries }) => {
@@ -258,28 +259,36 @@ function SettingsIndex() {
           if (!links.length) return null;
           return (
             <PageLayoutSection key={label} title={label}>
-              <List aria-label={label}>
-                {links.map(({ title, description, value, icon: Icon, to }) => (
-                  <ListItem
-                    key={to}
-                    render={
-                      <Link
-                        to={to}
-                        params={{ workspaceSlug: workspace.slug }}
-                        aria-label={title}
-                        aria-describedby={value ? to + " " + to + "-value" : to}
-                      />
-                    }
-                    icon={<Icon aria-hidden="true" />}
-                    description={<span id={to}>{description}</span>}
-                    actions={
-                      <ListItemValue id={to + "-value"}>{value}</ListItemValue>
-                    }
-                  >
-                    {title}
-                  </ListItem>
-                ))}
-              </List>
+              <Card flush>
+                <List aria-label={label}>
+                  {links.map(
+                    ({ title, description, value, icon: Icon, to }) => (
+                      <ListItem
+                        key={to}
+                        render={
+                          <Link
+                            to={to}
+                            params={{ workspaceSlug: workspace.slug }}
+                            aria-label={title}
+                            aria-describedby={
+                              value ? to + " " + to + "-value" : to
+                            }
+                          />
+                        }
+                        icon={<Icon aria-hidden="true" />}
+                        description={<span id={to}>{description}</span>}
+                        actions={
+                          <ListItemValue id={to + "-value"}>
+                            {value}
+                          </ListItemValue>
+                        }
+                      >
+                        {title}
+                      </ListItem>
+                    ),
+                  )}
+                </List>
+              </Card>
             </PageLayoutSection>
           );
         })}

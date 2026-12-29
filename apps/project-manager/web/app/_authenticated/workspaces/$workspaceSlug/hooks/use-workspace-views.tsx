@@ -1,11 +1,8 @@
+import { isEqual } from "lodash-es";
 import { useApolloClient } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  hasListConditions,
-  scopeFilters,
-  viewScope,
-} from "@/schemas/list-view-search.js";
+import { scopeFilters, viewScope } from "@/schemas/list-view-search.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 
 import { useAbility } from "@/contexts/ability-context.js";
@@ -35,6 +32,9 @@ type Props = Pick<DataFilterProps, "filters" | "sort"> & {
   resource: ListResource;
   viewId: string;
   viewsDisabled?: boolean;
+  presets?: (
+    baseline: DataFilterValue,
+  ) => [DataFilterViewPreset, ...Array<DataFilterViewPreset>];
   value: DataFilterValue;
   defaults: Array<string>;
   onChange: (value: DataFilterValue, viewId: string) => void;
@@ -44,6 +44,7 @@ export function useWorkspaceViews({
   resource,
   viewId,
   viewsDisabled,
+  presets: suppliedPresets,
   onChange,
   defaults,
   ...props
@@ -93,7 +94,7 @@ export function useWorkspaceViews({
   }, [attempt, client, resource, slug]);
 
   const baseline = viewValue(resource, undefined, defaults)!;
-  const presets: Array<DataFilterViewPreset> = [
+  const presets = suppliedPresets?.(baseline) ?? [
     { id: "active", name: t("saved_views.active"), value: baseline },
     {
       id: "archive",
@@ -107,8 +108,36 @@ export function useWorkspaceViews({
     },
   ];
   const current = props.value;
-  const scope = viewScope(current.filter);
-  const hasConditions = hasListConditions(current);
+  function presetFilter(
+    filter: DataFilterValue["filter"],
+  ): DataFilterValue["filter"] {
+    if (resource === "TRIAGE") return filter.snoozed ? { snoozed: true } : {};
+    return scopeFilters[viewScope(filter)];
+  }
+  // The request scope also applies when it is implicit in an empty filter.
+  function fixedFilters() {
+    if (resource === "TRIAGE") {
+      return [
+        {
+          label: t("saved_views.triage_queue"),
+          value: current.filter.snoozed
+            ? t("issue:triage.snoozed")
+            : t("issue:triage.ready"),
+        },
+      ];
+    }
+    if (resource === "ISSUE" || resource === "PROJECT") {
+      const scope = viewScope(current.filter);
+      const preset = presets.find(({ id }) => id === scope);
+      if (preset)
+        return [{ label: t("saved_views.archive_status"), value: preset.name }];
+    }
+  }
+  const retained =
+    presets.find((preset) => preset.id === viewId)?.value.filter ??
+    presetFilter(current.filter);
+  const hasConditions =
+    !!current.query.trim() || !isEqual(current.filter, retained);
   const items: Array<DataFilterView> = [];
   for (const record of records ?? []) {
     const { id, name, ownerId, shared } = record;
@@ -118,7 +147,7 @@ export function useWorkspaceViews({
       value &&
       Object.keys(value.filter).every(
         (key) =>
-          Object.hasOwn(scopeFilters[viewScope(value.filter)], key) ||
+          Object.hasOwn(presetFilter(value.filter), key) ||
           props.filters.some((item) => item.field === key),
       ) &&
       (!value.orderBy ||
@@ -154,11 +183,12 @@ export function useWorkspaceViews({
     presets,
     items,
     selectedId: viewId,
+    fixedFilters: fixedFilters(),
     disabled: viewsDisabled || (!records && !failed),
     onClear: hasConditions
-      ? () =>
+      ? (collapsed) =>
           onChange(
-            { ...current, query: "", filter: scopeFilters[scope] },
+            { ...current, query: "", filter: { ...retained, ...collapsed } },
             viewId,
           )
       : undefined,
@@ -198,7 +228,7 @@ export function useWorkspaceViews({
         throw new Error("Could not delete view");
       if (!active.current) return;
       setRecords((rows) => rows?.filter((row) => row.id !== id));
-      if (id === viewId) onChange(baseline, "active");
+      if (id === viewId) onChange(presets[0].value, presets[0].id);
     },
   };
   const feedback = (
@@ -220,7 +250,7 @@ export function useWorkspaceViews({
         </div>
       )}
       {records &&
-        !Object.hasOwn(scopeFilters, viewId) &&
+        !presets.some((item) => item.id === viewId) &&
         !items.some((item) => item.id === viewId) && (
           <p role="status">{t("saved_views.unavailable")}</p>
         )}
@@ -229,5 +259,5 @@ export function useWorkspaceViews({
       )}
     </>
   );
-  return { views, feedback };
+  return { views, feedback, hasConditions };
 }

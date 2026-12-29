@@ -24,6 +24,7 @@
     "title": "接受工作区邀请"
   },
   "settings": {
+    "overview_description": "管理工作区和成员，配置任务、项目和工作流。",
     "general": "通用",
     "saved": "保存成功",
     "save_failed": "保存失败，请稍后重试",
