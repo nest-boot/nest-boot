@@ -9,6 +9,7 @@ import { Textarea as TextareaComponent } from "./primitives.js";
 import type { ComponentProps, FC } from "react";
 
 export { TextareaComponent as TextareaControl };
+export { textareaSurfaceVariants } from "./primitives.js";
 
 const descriptionVariants = tv({
   base: "",

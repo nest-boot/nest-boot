@@ -65,7 +65,7 @@ const sidebarRailVariants = tv({
 const sidebarInsetVariants = tv({
   base: "relative flex w-full flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
 });
-const sidebarInputVariants = tv({ base: "h-8 w-full bg-input/50 shadow-none" });
+const sidebarInputVariants = tv({ base: "h-8 w-full" });
 const sidebarHeaderVariants = tv({
   base: "flex flex-col gap-2 p-2 [--radius:var(--radius-xl)]",
 });

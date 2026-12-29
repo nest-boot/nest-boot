@@ -63,7 +63,7 @@ export function BreadcrumbActions({
         {...props}
         data-slot="page-breadcrumb-actions"
         className={twMerge(
-          "col-start-1 row-start-1 me-1 flex shrink-0 items-center gap-1 justify-self-start max-md:me-3",
+          "col-start-1 row-start-1 me-2 flex shrink-0 items-center gap-1 justify-self-start max-md:me-3",
           className,
         )}
       >

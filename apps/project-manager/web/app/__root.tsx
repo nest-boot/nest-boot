@@ -65,7 +65,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
 
       <body className="bg-canvas min-h-screen">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
           <AppProvider i18n={i18next}>
             <TooltipProvider>{children}</TooltipProvider>
           </AppProvider>
