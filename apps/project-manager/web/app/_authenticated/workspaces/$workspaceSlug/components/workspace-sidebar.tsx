@@ -1,7 +1,6 @@
 import {
   CircleDashed,
   FileText,
-  FolderKanban,
   Inbox,
   LayoutDashboard,
   ListTodo,
@@ -25,6 +24,7 @@ import {
 import { Link } from "@/components/link";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import { AppSidebar } from "../../../components/app-sidebar";
+import { ProjectIcon } from "./workspace-icons.js";
 
 import type { LinkProps } from "@tanstack/react-router";
 import type { ComponentProps, ComponentType, FC } from "react";
@@ -78,7 +78,7 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
           ? [
               {
                 title: t("project:title"),
-                icon: FolderKanban,
+                icon: ProjectIcon,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/projects",
                   params: { workspaceSlug },

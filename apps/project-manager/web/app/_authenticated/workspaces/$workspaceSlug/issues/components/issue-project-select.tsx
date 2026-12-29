@@ -1,10 +1,10 @@
-import { Box } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@apollo/client/react";
 import { useTranslation } from "react-i18next";
 import { graphql } from "@/gql/index.js";
 import { PropertySelect } from "@/components/thread-ui/property-list/index.js";
 import { workspaceRequest } from "../../components/workspace-form.js";
+import { ProjectIcon } from "../../components/workspace-icons.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import type { PropertySelectProps } from "@/components/thread-ui/property-list/index.js";
 import type { ReactNode } from "react";
@@ -90,7 +90,7 @@ export function IssueProjectSelect({
     : null;
   return (
     <PropertySelect
-      icon={<Box aria-hidden />}
+      icon={<ProjectIcon aria-hidden />}
       emptyValue="none"
       variant={variant}
       action={action}

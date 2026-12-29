@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
-import { FolderKanban, ListTodo } from "lucide-react";
+import { ListTodo } from "lucide-react";
 import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { Link } from "@/components/link.js";
 import { OverviewCard, OverviewError } from "@/components/overview-card.js";
@@ -15,6 +15,7 @@ import {
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { WorkspaceDate } from "./components/workspace-date.js";
+import { ProjectIcon } from "./components/workspace-icons.js";
 import { ProgressBar } from "./cycles/progress-bar.js";
 import { workspaceRequest } from "./components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "./contexts/selected-workspace-context.js";
@@ -90,7 +91,7 @@ function WorkspaceOverview() {
     projects && {
       title: t("project:title"),
       description: t("workspace:overview.projects"),
-      icon: <FolderKanban />,
+      icon: <ProjectIcon />,
       to: "/workspaces/$workspaceSlug/projects",
       action: t("workspace:overview.view_projects"),
       count:

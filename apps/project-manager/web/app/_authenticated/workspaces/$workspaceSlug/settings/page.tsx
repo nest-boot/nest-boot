@@ -5,13 +5,11 @@ import {
   BookOpen,
   CircleDashed,
   CircleGauge,
-  Flag,
   Inbox,
   KeyRound,
   Settings,
   Tags,
   Users,
-  Workflow,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/thread-ui/card/index.js";
@@ -29,6 +27,7 @@ import {
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { workspaceRequest } from "../components/workspace-form.js";
+import { StatusSettingsIcon } from "../components/workspace-icons.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import { useEstimateScales } from "./estimate-scales.js";
 
@@ -180,7 +179,7 @@ function SettingsIndex() {
         {
           title: t("issue:status_settings.title"),
           description: t("issue:status_settings.hint"),
-          icon: Workflow,
+          icon: StatusSettingsIcon,
           to: "/workspaces/$workspaceSlug/settings/issue-statuses",
           visible: access.issueStatuses,
           value: statuses(summary?.currentWorkspace?.issueStatuses),
@@ -209,7 +208,7 @@ function SettingsIndex() {
         {
           title: t("project:status_settings.title"),
           description: t("project:status_settings.hint"),
-          icon: Flag,
+          icon: StatusSettingsIcon,
           to: "/workspaces/$workspaceSlug/settings/project-statuses",
           visible: access.projectStatuses,
           value: statuses(summary?.currentWorkspace?.projectStatuses),
