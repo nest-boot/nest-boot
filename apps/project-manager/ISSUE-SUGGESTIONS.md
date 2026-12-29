@@ -1,8 +1,9 @@
 # Issue suggestion design
 
 An issue suggestion offers one change to one issue. By default a reviewer
-can accept or dismiss each suggestion independently. Use **Generate suggestions** on an issue to request
-a shared review. An ordinary chat review returns text without publishing it.
+can accept or dismiss each suggestion independently. Use **Generate** in the
+**Triage suggestions** card to request a shared review. An ordinary chat review
+returns text without publishing it.
 
 For example, recommending two labels and one assignee produces three suggestions.
 Two reasons for the same assignee belong to that one suggestion. Accepting one
@@ -48,7 +49,7 @@ the user selected a different status. Markdown files remain with their text.
 
 ## Workspace modes
 
-Choose a mode for each type in **Workspace settings → Triage intelligence**.
+Choose a mode for each type in **Workspace settings → Triage settings → Triage intelligence**.
 The existing workspace settings permissions apply (`cycle:read` and `cycle:write`).
 Generation uses issue permissions and the caller's access to each target.
 Every type starts in `SUGGEST`.

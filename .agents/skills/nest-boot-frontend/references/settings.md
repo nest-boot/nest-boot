@@ -15,8 +15,9 @@ paths start in `app/_authenticated/workspaces/$workspaceSlug/`.
 - Use the compact page and group fields by decision. In `settings/estimates`,
   the estimation system and scoring rules have separate sections and cards.
   Hide rules when estimates are off. Keep the scale-change consequence visible
-  outside the clamped description. In `settings/triage-intelligence`, keep
-  the matching criterion in the row across all three modes. Switching to
+  outside the clamped description. In `settings/triage`, group intake and priority
+  switches together. Disable the priority switch while intake is off and
+  keep suggestion modes available in their own section. Keep the matching criterion in the row across all three modes. Switching to
   auto-apply keeps the same description and card height. Verify at phone
   width in both languages. In cycle settings, place the warning about closing
   the current cycle and removing future cycles beside the scheduling switch.

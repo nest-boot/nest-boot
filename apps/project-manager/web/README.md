@@ -27,6 +27,36 @@ See [nest-boot-frontend](../../../.agents/skills/nest-boot-frontend/SKILL.md) fo
 are checked into `web/components/thread-ui`. Thread UI
 translations are in `locales/{en,zh}/thread-ui.json` under the [application root](../).
 
+The Thread UI [MarkdownEditor](components/thread-ui/markdown-editor/index.tsx)
+loads Plate on demand. It accepts Markdown through `value` and emits Markdown
+through `onValueChange`. Supply a `label` for screen readers and a `name` for
+native form submission. Type Markdown directly or paste formatted text.
+The editor has no field wrapper. Use `contentClassName` to style both the
+loading placeholder and the editable surface.
+The editor forwards pasted and dropped files through `onFiles`. Plate's
+`DndPlugin` and slash command plugins are enabled by default. Set `dnd={false}`
+or `slashCommand={false}` to turn off either interaction independently.
+When a draft already contains text, the focused empty paragraph shows a
+localized slash command hint. The hint stays out of the Markdown value.
+The Thread UI [MarkdownInput](components/thread-ui/markdown-input/index.tsx)
+combines Field with MarkdownEditor and shares the Textarea surface. It adds a
+visible label and displays an error in place of the optional description.
+
+The workspace [DescriptionFields](app/_authenticated/workspaces/$workspaceSlug/components/description-fields.tsx)
+combines the title, MarkdownInput, properties and attachment controls. It manages
+uploads and disables block dragging with `dnd={false}`. Pasting or
+dropping files still works. Dialogs render the fields directly, with a minimum
+description height of 96px. On the issue detail page, the title, description,
+properties and attachments share one Card. The description grows from 150px.
+Providing `onSuggest` enables a selection menu backed by Plate AI for polish, rewrite
+and continuation. The callback receives the action, selected plain text and
+an abort signal, and returns a `Promise<Response>` with an AI SDK UI message stream.
+For new and existing descriptions, `DescriptionFields` uses its `resource` to check
+update permission, enforce the character limit and post only `{ action, text }`
+to `/issues/writing` or `/projects/writing`. The editor uses `useChat` to preview
+incoming text. Only a completed suggestion can be applied, in one undoable edit
+after confirmation. GraphQL continues to save the Markdown string.
+
 Business pages use `Page` for the header, one `PageLayout` for the content grid
 and a `PageLayoutSection` per region. Even a single card goes in a full-width
 section. The three API key lists share [one layout](components/api-keys-page.tsx).
@@ -39,10 +69,9 @@ rows with optional icons, descriptions and actions. Install it from the registry
 with `@thread-ui/list`. Use `items` for data-driven rows or compose `ListItem`
 children for custom JSX. Both forms share the same layout.
 
-By default, `List` renders a Card as its list element. Use it directly in a
-section or form. Set `variant="plain"` when the list shares an existing card
-with other fields. Rows own the padding so highlights fill the card and
-dividers align with the icon and trailing action.
+Install `@thread-ui/card` separately and wrap standalone lists in `<Card flush>`.
+Use `List` directly in an existing container. Rows own the padding so
+highlights fill the card and dividers align with the icon and trailing action.
 
 For settings, use `ListItemValue` in a link’s actions for the current summary
 and a right chevron for navigation. Use `ListSelect` with up/down chevrons
@@ -54,19 +83,21 @@ A long value wraps onto the next line when it cannot fit beside the text.
 The parent form owns the draft, permissions and save action.
 
 ```tsx
-<List aria-label={groupTitle}>
-  <ListSelect
-    label={label}
-    description={hint}
-    icon={<Languages />}
-    items={languages}
-    value={language}
-    disabled={!writable || pending}
-    onValueChange={(value) => {
-      if (value !== null) setLanguage(value);
-    }}
-  />
-</List>
+<Card flush>
+  <List aria-label={groupTitle}>
+    <ListSelect
+      label={label}
+      description={hint}
+      icon={<Languages />}
+      items={languages}
+      value={language}
+      disabled={!writable || pending}
+      onValueChange={(value) => {
+        if (value !== null) setLanguage(value);
+      }}
+    />
+  </List>
+</Card>
 ```
 
 The profile and general workspace settings pages share
@@ -150,8 +181,9 @@ and actions for an independently submitted card in `CardFooter`. When a submit
 button is outside its form, connect it to the form's `id` with the native `form`
 attribute so validation, Enter-key submission, and loading states keep working.
 
-Use [InlineEditor](components/form/inline-editor.tsx) for native forms opened
+Use [FormDialog](components/form/form-dialog.tsx) for native forms opened
 from list actions. Include changes outside FormData in the draft check.
+Use the same issue dialog with a fixed parent when creating a sub-issue.
 Keep a keyboard-accessible detail link in the primary cell. Distinguish
 filtered results with no matches from an empty collection.
 
@@ -167,7 +199,7 @@ what shared children render before adding a wrapper.
 | Area                 | Card composition                                                                                                                                        |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Lists                | Put the view selector, `DataFilter`, result count, rows or empty state and pagination in one Card. Keep mobile rows and comments separated by dividers. |
-| Editors              | Place a standalone editor beside the list. Keep small inline changes such as assigning labels inside their existing Card.                               |
+| Editors              | Open list editors in a dialog. Keep small inline changes such as assigning labels inside their existing Card.                                           |
 | Details              | Group description, discussion, properties and related records by purpose. Render optional Cards only when their content exists.                         |
 | Cycles and assistant | Give the chooser and the selected content their own Cards. Keep the cycle report and its tasks together.                                                |
 
@@ -184,12 +216,21 @@ destination a router link through `ListItem.render`. The whole row is clickable.
 Keep the accessible link name equal to the destination title. Associate the
 description and optional summary with the link via `aria-describedby`.
 
-The Workspace group contains General, Members and API Keys. Show each management
-link only to members with the corresponding read permission. The two lists
-live under `/workspaces/$workspaceSlug/settings/members` and
-`/workspaces/$workspaceSlug/settings/api-keys`. Keep their full-width layout
-and breadcrumb back to Settings. Personal and administrator API keys stay in
-their own navigation.
+The workspace layout reads `workflowSettings` with the workspace identity.
+Show Cycles and Triage in the sidebar only when enabled and readable.
+Keep their settings links available to users with settings access. Refresh
+the layout after saving either workflow so the sidebar updates immediately.
+
+The Workspace group contains General, Members, API Keys and Agent skills.
+Show each management link only to members with the corresponding read permission.
+The three lists live under `/workspaces/$workspaceSlug/settings/` at `members`,
+`api-keys` and `agent-skills`. Keep their full-width layout and breadcrumb back
+to Settings. Personal and administrator API keys stay in their own navigation.
+
+Skill titles and rows open the editor at `agent-skills/$skillId`. Fetch the
+instructions there. Readers use the same form with read-only fields. The
+breadcrumb restores the list search, order and page for the current user and
+workspace. Create skills in a dialog on the list.
 
 The index requests only permitted summaries in `WorkspaceSettingsOverview`.
 It skips the query when only the Workspace group is visible. Label counts stop at the
@@ -213,9 +254,9 @@ Keep dialog actions in the dialog.
 
 Pair `<form id={form.formId} onSubmit={form.onSubmit}>` with `<SaveBar form={form} />`. Pass a stable
 `formId` to `useForm` if the editor needs a specific HTML ID. The project wrapper
-shares [`useSaveBar`](components/thread-ui/save-bar/index.tsx) state with the
-navigation guard. Thread UI tracks reverted changes, submission and discard,
-and supplies localized labels. Configure [usePageForm](hooks/use-page-form.ts)
+shares the draft and submission state from [usePageForm](hooks/use-page-form.ts)
+with the navigation guard and the controlled Thread UI bar. Include pending
+uploads or label creation in `busy` to protect work in flight. Configure the form
 with the same `changes` function used for writes, the write permission and
 any custom `saveAction`. This keeps visibility, reset and navigation consistent
 without passing state to the bar. Keep validation and writes in the form owner. Update the saved baseline only after success. [LayoutTopOverlay](components/thread-ui/layout/index.tsx)
@@ -228,7 +269,7 @@ at 16px plus each side’s safe area. Keep the covered back button out of
 the tab order and give both buttons localized accessible names.
 Scroll padding in `LayoutContent` keeps focused fields below the bar.
 Place the consequences of disabling cycles directly below the scheduling
-switch so they are visible before saving, including in the dialog.
+switch so they are visible before saving.
 Refresh `@thread-ui/layout` with `@thread-ui/save-bar` and verify [save bar behavior](../e2e/save-bar.spec.ts).
 
 See the [settings guide](../../../.agents/skills/nest-boot-frontend/references/settings.md)
@@ -236,15 +277,19 @@ and [browser regressions](../e2e/save-bar.spec.ts).
 
 - `settings/general` owns workspace details, leaving and deletion. A slug change
   replaces the URL and keeps the general editor open.
-- `settings/estimates`, `settings/triage-intelligence` and `settings/cycles`
+- `settings/estimates`, `settings/triage` and `settings/cycles`
   check cycle read access before loading. Save actions require cycle write
   access. Estimates split the scale and scoring rules into two cards.
   Turning estimates off drops unsaved rule edits and preserves saved rules.
   Keep the scale-change note visible outside the single-line description.
-  Triage uses one short description per row across all three modes. The
-  [cycle form](app/_authenticated/workspaces/$workspaceSlug/cycles/cycle-settings.tsx)
-  is shared with the Cycles dialog. While scheduling is off, schedule fields
-  are hidden and assignment rules stay visible but disabled. Disabling
+  Triage settings use one form and save bar for the inbox switches and
+  suggestion modes. Toggling intake also requires issue status write access.
+  Priority stays visible but disabled when intake is off. Suggestions work
+  independently on issues outside triage. The
+  [cycle form](app/_authenticated/workspaces/$workspaceSlug/settings/cycles/cycle-settings.tsx)
+  has two layout sections and one save bar. The first section contains the
+  switch card and, when enabled, a separate schedule card. The second keeps
+  assignment rules visible but disabled while scheduling is off. Disabling
   scheduling sends only `cyclesEnabled: false` and preserves saved rules.
 - `settings/issue-labels`, `settings/issue-statuses`, `settings/project-labels` and
   `settings/project-statuses` each use their own permissions. Open them through Settings in the sidebar.
@@ -293,26 +338,69 @@ desktop and verify lists, row actions and pagination on a phone.
 The page grid responds to available space after the sidebar and padding.
 Use direct `PageLayoutSection` children and keep drafts mounted during resize.
 
-| Screen                   | Wide grid                                             | Below 48rem of grid width                        |
-| ------------------------ | ----------------------------------------------------- | ------------------------------------------------ |
-| Task and project details | `2/3` work and comments, `1/3` properties and links   | Properties, content, related work, then comments |
-| Cycles                   | Navigation capped at 20rem beside the chart and tasks | Cycle selector above the selected report         |
-| Workspace assistant      | `1/3` conversations and `2/3` chat                    | History sheet beside the new conversation button |
-| Workspace overview       | Active cycle above two equal count cards              | Stack the progress and count cards               |
+| Screen              | Wide grid                                             | Below 48rem of grid width                        |
+| ------------------- | ----------------------------------------------------- | ------------------------------------------------ |
+| Issue details       | `2/3` issue and comments, `1/3` labels and relations  | Issue, related work, then comments               |
+| Project details     | `2/3` work and comments, `1/3` properties and links   | Properties, content, related work, then comments |
+| Cycles              | Navigation capped at 20rem beside the chart and tasks | Cycle selector above the selected report         |
+| Workspace assistant | `1/3` conversations and `2/3` chat                    | History sheet beside the new conversation button |
+| Workspace overview  | Active cycle above two equal count cards              | Stack the progress and count cards               |
 
-Use `DetailLayout` on details and `Page.primaryAction` to open the existing editor.
-Hide editing when permissions or archival state prevent updates. Keep cycle setup
-full width. Personal and administrator overviews have three peer shortcuts.
+Use `DetailLayout` on details. Project and read-only issue details wrap a named
+[`PropertyList`](components/thread-ui/property-list/index.tsx) in `Card` and
+`CardContent`. Use `PropertyRow` for read-only values, `PropertySelect` for
+inline choices and `PropertyTrigger` for a custom popover such as a date picker.
+The application supplies the options, search callbacks and permissions.
+Issue, sub-issue and project dialogs and editable issue details use `PropertyBar` with
+`variant="chip"` selectors and a date picker. Place properties and attachments
+below the Markdown editor. Use one Card on the issue detail page and render
+the fields directly in dialogs.
+Use `WorkspaceMemberSelect` for assignees and leaders. In the project editor,
+place its `multiple` variant next to the leader. Pass the selected IDs through
+`value` and `onChange`, and supply `initialMembers` for names and avatars
+outside the first page. Keep the current leader selected and locked. Changing
+the leader leaves the previous leader in the member list until removed.
+Project details open their editor with `Page.primaryAction`.
+Issue details support editing in place. The title, description and compact property
+rows share one draft and SaveBar. Label assignments use the same draft. Creating a
+label adds it to the workspace immediately. Discarding the draft cancels the
+assignment and leaves the new label in the workspace. Send only changed fields. Keep comments and
+related records outside the form so their drafts survive saving or discarding the issue.
+Hide editing when permissions or archival state prevent updates. Link the Cycles page to the compact cycle settings page. Personal and administrator overviews have three peer shortcuts.
 [Layout tests](../e2e/page-sections.spec.ts) check the sidebar transition.
 [Compact workspace tests](../e2e/compact-workspace.spec.ts) cover a full schedule,
 20 conversations, long discussions, attachments, draft preservation and editing.
+
+### Field labels
+
+Read the label with its page, dialog or section heading. Omit the resource
+name when the heading already identifies it. Keep it when a user needs it to
+tell two fields apart, including on a narrow screen or in a standalone menu.
+
+| Context                              | 中文                 | English                      | Translation key                       |
+| ------------------------------------ | -------------------- | ---------------------------- | ------------------------------------- |
+| Project form and project list column | 名称                 | Name                         | `common:field.name`                   |
+| Project properties                   | 负责人               | Leader                       | `project:leader.label`                |
+| Project membership                   | 成员                 | Members                      | `common:field.members`                |
+| Issue properties                     | 负责人               | Assignee                     | `issue:assignee`                      |
+| Two names in one form                | 工作区名称、项目名称 | Workspace name, Project name | Use specific labels for each resource |
+
+Use the same term across forms, table headers, filters and sort menus.
+Reuse a [shared key](../README.md#translations) when the meaning matches in
+both languages. Project leaders and issue assignees have different roles even
+though both are called **负责人** in Chinese.
+
+Show the selected value in a property button. For example, show **待规划 / Backlog**
+once for the default project status and preserve workspace-defined names.
+Keep **状态 / Status** as the accessible field name. Put explanations in help
+text and check both languages with an empty field and a selected value.
 
 ### Button labels
 
 Use `common:action.create` for a new record, `common:action.edit` to open
 an editor and `common:action.save` for existing records and settings.
 Keep one primary action for the task in progress. Hide the list's Create
-entry while the inline editor owns the draft. Name a specific effect such
+entry while the dialog owns the draft. Name a specific effect such
 as **Mark as duplicate** or **Delete workspace** when a generic verb would
 hide its consequences. Where several controls say **Edit**, give each a
 clear context and include the visible verb in its accessible name.
@@ -424,20 +512,113 @@ directly. The request receives an abort signal, search conditions, order and
 cursor. Change `scopeKey` when the dataset changes, or `requestKey` when only
 the fields requested for each row change.
 
+A request can return a promise for one page or an observable for live updates.
+The first result resolves a refresh. Changing the request inputs, refreshing
+again or unmounting the list cancels the previous request and unsubscribes from
+live updates. Return `meta` alongside the page to expose additional query data
+such as the counts for individual queues.
+
+### Resource components
+
+[ResourcePage](components/resource-page.tsx) wraps Thread UI `Page` and renders
+a single [ResourceCard](components/resource-card.tsx) inside a page layout.
+It forwards page actions, breadcrumbs and descriptions and defaults to full
+width. Pass a dialog as a child to preserve its draft
+while reloading or retrying. Tasks, projects, files and agent skills use this
+composition. Triage keeps its own queue layout.
+
+```tsx
+<ResourcePage
+  title={t("title")}
+  view={list}
+  primaryAction={createAction}
+  rowActions={rowActions}
+  empty={t("empty")}
+>
+  {dialog}
+</ResourcePage>
+```
+
+For an embedded collection, pass a local `useDataView` result to
+`ResourceCard`. Use `actions` for header controls and `hideWhenEmpty` to
+leave only the heading and actions when there are no records. An active
+search keeps its filters and no-results message visible. The internal
+`ResourceTable` uses the same filter, rows, pagination and retry behavior
+in both layouts and in the picker. Pass a string to `empty` for the standard
+empty state or a React element for custom content.
+
+For a local resource picker, connect [ResourcePicker](components/resource-picker.tsx)
+to [useWorkspaceConnection](app/_authenticated/workspaces/$workspaceSlug/hooks/use-workspace-connection.ts).
+The hook scopes requests to the current user and workspace, passes the abort
+signal to Apollo and converts `edges` and `pageInfo` for `useDataView`.
+The picker manages its own filters and cursor. The caller owns selected IDs.
+The picker opens its own `xl` dialog while mounted. Pass extra
+field columns through `columns`. The picker keeps selection and the title in
+the first column. At viewport widths below 48rem the dialog opens as a bottom
+sheet and the same fields appear as labeled rows.
+
+```tsx
+// Use a generated query that accepts first, after and query, and returns
+// projects { edges { node { id name } } pageInfo { endCursor hasNextPage } }.
+const [value, setValue] = useState<string | null>(null);
+const source = useWorkspaceConnection<{ id: string; name: string }>({
+  scopeKey: "project-choices",
+  search: { placeholder: t("project:list.search") },
+  async request(client, options) {
+    const { data } = await client.query({
+      ...options,
+      query: projectChoicesQuery,
+    });
+    return data?.projects;
+  },
+});
+
+return (
+  <ResourcePicker
+    title={t("project:title")}
+    onCancel={close}
+    onConfirm={() => {
+      if (value !== null) selectProject(value);
+    }}
+    source={source}
+    mode="single"
+    value={value}
+    onChange={setValue}
+    label={t("common:field.name")}
+    empty={t("project:empty")}
+    getLabel={(project) => project.name}
+  />
+);
+```
+
+Use `mode="multiple"` with `useState<string[]>([])` for checkboxes. The
+optional second argument to an `onChange` handler identifies the row that
+changed. Include fixed constraints in `scopeKey` and reset the draft when
+the owner changes. For dialogs, confirm the draft before writing and discard
+it on cancel. [IssuePickerDialog](app/_authenticated/workspaces/$workspaceSlug/issues/$issueId/components/issue-picker-dialog.tsx)
+also shows how to keep completed writes out of a retry.
+
+Task, project, file, agent skill and triage lists use `useWorkspaceDataView` to
+synchronize URL parameters, saved views and workspace-scoped Apollo requests.
+Pass `route: Route` and declare the Zod schema once in `validateSearch`. The
+hook replaces the URL when filters, sorting or columns change. Each resource
+has its own saved views. The URL uses `viewId` for a preset ID or custom view UUID.
+
+- Tasks and projects derive the `active`, `archive` and `trash` presets from
+  `filter.archived_at` and `filter.trashed_at`. Clearing other filters
+  preserves these predicates.
+- Files use `all`, `used` and `unused` presets. The latter two supply a boolean
+  `used` filter.
+- Skills use `urlPagination` to preserve the cursor when changing columns or
+  returning from the editor. Paging adds a browser history entry.
+- Triage uses Apollo `watchQuery` with a 30-second polling interval. Clearing
+  filters retains the current `ready` or `snoozed` queue.
+
 Both hooks accept an optional `requestCount`. Pagination and sorting reuse the
 separate count. Without this callback, return `count` alongside `pageInfo` in
 each page response or omit it for a list without a total. A count has the
 shape `{ count: number, precision: "EXACT" | "AT_LEAST" }`.
 Call `refresh()` after editing or `refresh({ firstPage: true })` after archiving.
-
-Task and project lists use `useWorkspaceDataView` to synchronize URL parameters,
-saved views and workspace-scoped Apollo requests. Pass the TanStack file route
-as `route: Route` and declare the Zod schema once in its `validateSearch` option.
-The hook reads the current search and replaces the URL on list changes.
-The URL uses `viewId` for the selected preset (`active`, `archive`, `trash`) or
-custom view UUID. Both lists derive archive and trash behavior from
-`filter.archived_at` and `filter.trashed_at`. Clearing the other filters
-preserves these predicates.
 
 Views store only visible optional columns. The title stays
 first and row actions stay last. A selected label group uses `label:<uuid>`.

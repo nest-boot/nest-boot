@@ -16,7 +16,7 @@ For component selection, slots or shadcn installation, use the companion [thread
 
 In Project Manager, compose each business page with `Page`, one `PageLayout` and one or more `PageLayoutSection` children, including single-card lists. Check the rendered component tree before adding a layout. Shared forms and screens may already provide it.
 
-Share the same field label across editors, filters and sorting. In Project Manager, `common:field.estimate` labels the story point field and `issue:estimate.points` formats its numeric value. Use the destination title for navigation and keep application keys outside `thread-ui`. Verify the nearest layout loads the namespace before route metadata reads it.
+Follow the [field label guide](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/web/README.md#field-labels). Omit a resource name when the heading identifies it. Keep the qualifier when it distinguishes fields. Share the same term across editors, table headers, filters and sorting. In Project Manager, `common:field.estimate` labels the story point field and `issue:estimate.points` formats its numeric value. Use the destination title for navigation and keep application keys outside `thread-ui`. Verify the nearest layout loads the namespace before route metadata reads it.
 
 ## Check the integration
 

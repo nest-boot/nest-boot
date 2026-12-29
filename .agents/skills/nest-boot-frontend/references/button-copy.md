@@ -17,7 +17,7 @@ or a command may move into an overflow menu.
 | Move an item out of active work                  | 归档     | Archive | `common:action.archive` |
 | Bring an item back                               | 恢复     | Restore | `common:action.restore` |
 
-- In **智能分诊 / Triage intelligence**, the heading identifies the settings.
+- In **分诊设置 / Triage settings**, the heading identifies the settings.
   Use **保存 / Save** in the [SaveBar](settings.md). Keep the success message specific so it
   still makes sense after the editor closes.
 - In **工作区助手 / Workspace assistant**, use **创建会话 / Create conversation**.

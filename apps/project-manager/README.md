@@ -53,7 +53,8 @@ inside an existing domain.
 | Installed components        | `thread-ui`                                         | Preserve registry keys such as `thread-ui:dataFilter.ascending`. Keep application sort fields in `common:field`. |
 
 Use singular kebab-case filenames and lower snake_case segments separated by dots.
-Start with the meaning of the text. Navigation links can reuse the destination's
+Start with the meaning of the text. Follow the [field label guide](web/README.md#field-labels)
+when naming form controls, columns and filters. Navigation links can reuse the destination's
 title. An action shared across screens can use `common:trash.move`. Keep
 `issue:trash.description` and `project:trash.description` separate because the
 consequences differ. Translate complete sentences, including links via `Trans`.
@@ -119,6 +120,8 @@ docker build -f apps/project-manager/Dockerfile -t nest-boot-project-manager .
 | GraphQL            | `/api/graphql`           |
 | Workspace MCP      | `/mcp`                   |
 | Agent chat         | `/agent/chat`            |
+| Issue writing      | `/issues/writing`        |
+| Project writing    | `/projects/writing`      |
 | Health check       | `/api/health`            |
 | Prometheus metrics | `/metrics`               |
 | File links         | `/files/*`               |
@@ -165,7 +168,7 @@ For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-sl
 | `issue-status`, `project-status`, `cycle`                             | read        | read, write               |
 | `issue-history`, `project-history`                                    | read        | read                      |
 
-Each business `:write` grant includes `:read` for that resource. A key with only `issue-status:write` can list and edit issue statuses and enable triage. Editing projects, changing project statuses and enabling cycles require separate grants. Use `:manage` for additional operations on the same resource, including custom field definitions, permanent issue deletion, comment moderation and shared skills.
+Each business `:write` grant includes `:read` for that resource. A key with only `issue-status:write` can list and edit issue statuses. Toggling triage also requires `cycle:write` to update workspace settings. Editing projects, changing project statuses and enabling cycles require separate grants. Use `:manage` for additional operations on the same resource, including custom field definitions, permanent issue deletion, comment moderation and shared skills.
 
 API keys can request individual grants within the issuer’s ceiling. OAuth clients can request the member permissions. To query `Issue.project`, request both `issue:read` and `project:read`.
 
@@ -394,6 +397,13 @@ UUIDv7. Each user has one memory resource per workspace. Sessions and user API k
 for that user share conversation history and working memory.
 Workspace and system API keys cannot access chat or conversations.
 
+`POST /issues/writing` and `POST /projects/writing` accept a selected passage
+(`text`) and an `action` of `POLISH`, `REWRITE` or `CONTINUE`. The passage and
+suggestion limits are 20,000 characters for issues and 5,000 for projects.
+Each endpoint requires workspace assistant access and update permission for
+the corresponding resource. The AI SDK UI message stream previews the edit
+without opening a conversation or saving the description.
+
 ```bash
 curl -Ni http://localhost:3000/agent/chat \
   -H "Authorization: Bearer $USER_API_KEY" \
@@ -591,22 +601,19 @@ Cycle capacity uses `点` when estimation is enabled and `个任务` otherwise.
 
 See the [cycle decision tables](CYCLES.md) for Linear observations, scheduling rules and deliberate differences.
 
-Open **Cycles** as an owner or admin and choose the first day and duration
-(1–8 weeks). Each workspace can enable one repeating schedule with
-`cyclesEnable(input: { startDate, durationWeeks })`. Pick today or a day in
-the next 365 days, using the workspace time zone. The default schedule keeps
-two future periods. A first period starting after today counts toward that
-total. Its start date determines
-the weekday used for subsequent periods. Choose **Set up by weekday** to
-configure breaks, the number of upcoming cycles, and assignment rules
-before creating the first period. Open **Cycle settings** on the Cycles page
-to change these options or disable and re-enable cycles. Members with only
-`cycle:read` can inspect the settings. The issue editor previews automatic
-assignments as you change the status.
+Open **Settings → Workflows → Cycle settings** or follow the **Cycle settings**
+link on the Cycles page. Owners and admins can enable one repeating schedule
+per workspace. Members with only `cycle:read` can inspect the settings.
+The issue editor previews automatic assignments as you change the status.
 
-Use **Settings → Workflows → Cycle settings** or open the same editor on
-the Cycles page. Turning off scheduling keeps the existing assignment rules
-visible. Only the disable flag is submitted when you confirm the change.
+Turn on **Enable cycles**, then choose the duration (1–8 weeks), cooldown,
+start day and number of upcoming cycles. Choose **Specific date** under
+**Cycle start** to start today or within the next 365 days in the workspace
+time zone. The first date sets the weekday for subsequent cycles. The default
+schedule keeps two upcoming cycles, including the first if it starts in the future.
+Save the schedule and assignment rules together. Turning off scheduling
+keeps the existing rules visible and disabled. Only the disable flag is
+submitted when you confirm the change.
 
 Read `currentWorkspace { settings { cyclesEnabled cycleDuration cycleStartDay
 cycleCooldownTime upcomingCycleCount } }` with `cycle:read`. A workspace
@@ -635,8 +642,11 @@ mutation {
 }
 ```
 
-These are the defaults except that scheduling starts disabled. On first
-enablement through settings, the first cycle starts on the selected weekday
+These are the defaults except that scheduling starts disabled. When enabling
+cycles, pass either `cycleStartDay` or `firstCycleStartDate`. The latter accepts a
+calendar date and can be saved together with assignment rules. The
+`cyclesEnable(input: { startDate, durationWeeks })` mutation also accepts a date.
+With a weekday, the first cycle starts on the selected weekday
 (0 Sunday through 6 Saturday) strictly after today. Selecting today's weekday
 starts the first cycle in seven days. Use **Start cycle today** to begin earlier. New cycles start on that
 weekday after a break of 0–3 full weeks. Choose 1, 2, 3, 4, 6, 8, 10, 12 or 15
@@ -767,7 +777,7 @@ Enabling the active requirement turns off the Started rule. Omit
 `cycleIssueAutoAssignStarted` while the requirement is enabled. A cycle-only
 update can still clear an assignment. Editing the title or estimate preserves
 that choice. The issue editor sends the status only when it changes. Enabling the rule alone leaves existing
-work unchanged. The settings dialog offers three choices for unscheduled
+work unchanged. The rules card offers three choices for unscheduled
 active issues. Omit `moveUnscheduledToBacklog` to keep them unchanged, pass
 `false` to schedule them in the current or next cycle, or pass `true` to
 move them to Backlog. This choice applies once when enabling the rule. Changing existing issues requires permission to update them.
@@ -944,10 +954,12 @@ Issues also support a same-workspace `parent` / `children` hierarchy (enforcing 
 
 **Workspace triage**
 
-In the workspace sidebar, open **Triage** and choose **Enable triage** as an admin
-or owner. This adds a status of type `TRIAGE`. A custom status in that category
-also enables intake. From the inbox, choose **Create**, then **Send to triage** to submit a report.
-Integrations with `issue:write` can submit through GraphQL by omitting `statusId`.
+In **Workspace settings → Triage settings**, turn on **Enable triage**.
+Triage starts off. Enabling it reuses the first active status of type `TRIAGE`
+or creates one. Creating a status alone does not enable intake. Disabling hides
+the inbox, pauses review and keeps queued issues and rules for reactivation.
+From the inbox, choose **Create**, then **Send to triage** to submit a report.
+Integrations using a service account with `issue:write` can submit through GraphQL by omitting `statusId`.
 
 ```graphql
 mutation ReportSubmit {
@@ -958,11 +970,12 @@ mutation ReportSubmit {
 }
 ```
 
-The first active triage status in workspace order receives the report. If the
-workspace has no active triage status, the first active Backlog status is
-used. Supplying a cycle without a status selects Unstarted even with triage
-enabled. Explicit status choices take precedence. Selecting Backlog when
-creating an issue clears the cycle.
+With triage enabled, the first active triage status receives these reports.
+Members creating issues still use the workspace default, as do integrations
+when triage is disabled. Supplying a cycle without a status uses the configured
+Unstarted status if available, otherwise the first active Unstarted status.
+Explicit status choices take precedence. Selecting Backlog when creating an
+issue clears the cycle.
 
 Use `issues(first: 20, triage: READY)` and `issuesCount(triage: READY)` for
 pending reviews. Use `SNOOZED` for deferred reports. Both views exclude
@@ -972,11 +985,15 @@ active triage issue.
 
 | Action      | Effect                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------- |
-| `ACCEPT`    | Move to the first active Backlog status.                                                    |
+| `ACCEPT`    | Move to Backlog. Pass `priority` (0–3) to set it in the same request.                       |
 | `DECLINE`   | Move to the first active canceled status.                                                   |
 | `DUPLICATE` | Link the original with `relatedIssueId` and transfer independent attachments once per file. |
 | `SNOOZE`    | Set `until` to a future date and time to defer review for the whole workspace.              |
 | `UNSNOOZE`  | Return the report to the ready queue immediately.                                           |
+
+If **Require a priority to accept issues** is on, set a priority before or
+during acceptance. The same rule applies when editing an issue to move it
+from triage into the workflow. Declines and duplicates need no priority.
 
 The server checks `triageSnoozedUntil` at query time. The inbox refreshes every
 30 seconds. An issue update or a new comment by someone who can edit the issue
@@ -984,7 +1001,7 @@ clears the snooze early. Issue history records the deadline and status changes.
 
 **Issue suggestions**
 
-In **Workspace settings → Triage intelligence**, configure the behavior for each
+In **Workspace settings → Triage settings → Triage intelligence**, configure the behavior for each
 suggestion type. **Suggest only** is the default. **Disabled** skips a type.
 **Auto-apply** fills empty assignee and project fields and adds missing labels
 and related issues. If automatic duplicate detection finds a match, the issue
@@ -992,7 +1009,7 @@ is marked as a duplicate of the highest-scored original. Attachments move to
 the original and the review skips all other changes. Remove the duplicate
 relation to undo the transfer and return the reviewed issue to Backlog.
 
-Open an issue inside or outside triage and choose **Generate suggestions**.
+Open an issue inside or outside triage and choose **Generate** in **Triage suggestions**.
 With automatic changes enabled, the button reads **Generate and apply**.
 The page lists the affected categories before review and the actual changes
 afterward. Entering triage alone does not call the model.
@@ -1015,6 +1032,21 @@ Generating again supersedes prior active suggestions after a
 successful review. The [model and GraphQL operations](ISSUE-SUGGESTIONS.md)
 describe permissions, stale results and concurrent edits.
 
+In **Issue statuses**, choose **Make default** on an active Backlog or
+Unstarted status. Read the effective status through `Workspace.settings.defaultIssueStatus`.
+Set `defaultIssueStatusId` in `workspaceSettingsUpdate` with both `cycle:write`
+and `issue-status:write`. Passing `null` restores the first active Backlog status.
+Drag a status or focus its name and press Alt + Up or Down to reorder it
+within its group. An explicit selection survives reordering. Choose another default before
+archiving the current one.
+
+Members with `issue-status:write` can archive and restore issue statuses with
+`issueStatusArchive` and `issueStatusUnarchive`. Move active issues to another
+status first and keep at least one active status per category. Triage and
+Duplicate are reserved. Restoring an issue whose status was archived selects
+the first active status in the same category. Both status settings pages use
+`includeArchived: true` to show archived statuses separately for restoration.
+
 Each workspace starts with one project status in each of the five lifecycle categories.
 Members with `project-status:write` manage statuses from **Project statuses**. `Workspace.projectStatuses`
 lists the available choices. `Project.status` is required, and omitting `statusId` when
@@ -1029,15 +1061,20 @@ Project labels are defined at the workspace level. Use `projectLabels` to list
 them and `Project.labels` to read assignments. `label_id` filters both project lists and counts.
 Deleting a project label removes its assignments.
 
-Start with an empty PostgreSQL database. This example uses a fresh schema baseline. The CLI applies two migrations in order.
+Start with an empty PostgreSQL database. This example uses a fresh schema baseline. The CLI applies the baseline and subsequent migrations in order.
 
 1. `Migration00000000000000` provisions request roles and default privileges.
    It is generated by `nb database migration init`.
 2. The schema migration generated by `nb database migration create` builds
    the application tables, indexes, triggers and row-level security policies.
+3. The issue status migrations add a full-text index for status names and populate
+   it for existing workspaces without changing status timestamps.
+4. The workspace settings migration links the default issue status to the same workspace.
+5. A separate privileges migration keeps issue and project history append-only for request roles.
 
 `database migration create` generates subsequent schema changes from metadata and the
-committed snapshot. Only migration creation updates the snapshot. Applying or
+committed `.snapshot-postgres.json` regardless of the local database name.
+Only migration creation updates the snapshot. Applying or
 reverting migrations leaves the source tree unchanged. Keep handwritten SQL in
 dedicated migrations.
 Default privileges apply only to future objects created by the same migration role
@@ -1157,7 +1194,7 @@ For each behavior change, add GraphQL regression tests and cover affected user f
 
 ### P1 — Workflow defaults and edge cases
 
-- [x] **Issue creation** — Default scheduled work to Unstarted and other work to Triage or Backlog. Respect explicit selections.
+- [x] **Issue creation** — Default scheduled work to Unstarted. Respect the workspace default for members and route unassigned integration reports through triage when enabled.
 - [x] **Status timestamps** — Preserve recorded start times and leave unknown starts empty on completion.
 - [x] **Duplicate status and triage** — Reserve Duplicate for every workspace and transfer independent attachments without duplicating files.
 - [x] **Relation direction** — Reuse symmetric links and reverse blocking edges while rejecting longer cycles.
@@ -1185,7 +1222,7 @@ For each behavior change, add GraphQL regression tests and cover affected user f
 ### P2 — Planning, cycles, and workflow management
 
 - [x] **Cycle reporting** — Show progress, scope changes, and unfinished issues at close.
-- [ ] **Status management** — Support archiving issue statuses with a replacement for affected issues. Evaluate a paused project status category.
+- [ ] **Status management** — Evaluate bulk reassignment before archiving an issue status and a paused project status category.
 - [ ] **Issue relations** — Evaluate a SIMILAR relation alongside existing types.
 - [ ] **Label lifecycle** — Support retiring and restoring labels while preserving historical assignments.
 
@@ -1196,7 +1233,7 @@ For each behavior change, add GraphQL regression tests and cover affected user f
 ### P2 — Saved views, favorites and label groups
 
 - [x] **Saved view API** — `WorkspaceCustomView` persists search, filters, sort order and ordered visible column IDs for personal and shared views.
-- [x] **Personal views** — Issue and project lists support switching, resetting, saving, duplicating, renaming and deleting views. The URL keeps the selected ID and the current search, filters and sort order. Active, Archived and Trash are read-only presets available in every workspace. Personal copies retain the scope through the archived_at or trashed_at filter. Use Display options to reorder visible columns or hide them. Changes stay in the current URL until saved. Updating or copying a view includes its column layout, including the selected label column. Paging stays outside the saved definition.
+- [x] **Personal views** — Issue, project, file, agent skill and triage lists support switching, resetting, saving, duplicating, renaming and deleting views. The URL keeps the selected ID and the current search, filters and sort order. Issues and projects have Active, Archived and Trash presets. Files have All, In use and Unused. Skills start with All, and triage has Ready and Snoozed. Personal copies retain the scope through the archived_at or trashed_at filter. Use Display options to reorder visible columns or hide them. Changes stay in the current URL until saved. Updating or copying a view includes its column layout, including the selected label column. Paging stays outside the saved definition.
 - [ ] **Sharing and favorites** — The view menu checks `share` on `WorkspaceCustomView`. No application role currently grants it. Define a sharing policy, verify visibility across members and add sidebar favorites.
 - [ ] **Label groups** will support mutually exclusive parent groups for `IssueLabel`.
 
@@ -1210,8 +1247,8 @@ For each behavior change, add GraphQL regression tests and cover affected user f
 Track [Linear Triage](https://linear.app/docs/triage) separately from cycles. Keep routing within a workspace. See the [issue suggestion design](ISSUE-SUGGESTIONS.md) for the model and verified Linear behavior.
 
 - [x] **Manual review** — Accept, decline, link a duplicate, snooze and wake on expiry, edits or comments. Test shared visibility and attachment transfer.
-- [ ] **P0 · Intake** — Add an explicit workspace toggle. Distinguish ordinary member creation, inbox submissions and integrations. Test explicit status precedence and what happens to pending reports on disable.
-- [ ] **P0 · Priority** — Verify Linear’s UI behavior before implementing `requirePriorityToLeaveTriage`. The API probe allowed an unprioritized issue to leave despite this setting. In this example `null` means unset and `0` means urgent.
+- [x] **Intake** — Toggle triage for the workspace, respect explicit status and cycle choices, and preserve pending reports while disabled.
+- [x] **Priority** — Optionally require a priority when accepting work. `null` means unset and `0` means urgent.
 - [ ] **P1 · Review tools** — Offer a reason on decline and keyboard shortcuts. Verify snooze behavior for other activity and display who snoozed a report.
 - [ ] **P1 · Responsibility and rules** — Notify or rotate eligible reviewers. Apply ordered routing rules, show conflicts and record decisions in history.
 - [x] **On-demand review** — Ask the workspace assistant for a read-only review and give explicit triage decisions in chat.
