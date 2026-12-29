@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import type { CSSProperties } from "react";
+import { StatusIcon } from "../../components/status-icon.js";
 
-import type { ProjectStatusType } from "@/gql/graphql";
+import type { ProjectStatusType } from "@/gql/graphql.js";
 
 export function useProjectStatusNames() {
   const { t } = useTranslation("project");
@@ -34,11 +34,7 @@ export function ProjectStatusLabel({
   const { statusName } = useProjectStatusNames();
   return (
     <span className="inline-flex items-center gap-2 text-sm">
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 rounded-full bg-(--project-status-color)"
-        style={{ "--project-status-color": status.color } as CSSProperties}
-      />
+      <StatusIcon project status={status} />
       {statusName(status)}
     </span>
   );

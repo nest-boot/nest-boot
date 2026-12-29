@@ -3,7 +3,6 @@
   "archived": "This project is archived.",
   "create_failed": "Could not create the project. Check the name and try again.",
   "date_order": "The start date must be on or before the target date.",
-  "default_status": "Default backlog status",
   "edit": "Edit project",
   "empty": "No projects yet.",
   "field": "Project",
@@ -13,7 +12,6 @@
     "hint": "Group and filter projects with shared labels."
   },
   "leader": "Project leader",
-  "leader_help": "The leader is always a member. Changing the leader keeps the previous one as a member.",
   "list": {
     "empty_archived": "No archived projects.",
     "result_count_at_least": "At least {{formatted}} projects",
@@ -24,14 +22,9 @@
   "load_before_edit": "Load all project members above to edit membership.",
   "load_failed": "Could not load projects.",
   "load_more": "Load more projects",
-  "members": "Project members",
   "members_failed": "Could not load members.",
   "more_project_members": "Load more project members",
-  "more_workspace_members": "Load more workspace members",
-  "name": "Project name",
   "new": "New project",
-  "no_issues": "No issues in this project yet.",
-  "no_leader": "No leader",
   "no_members": "No members",
   "no_project": "No project",
   "not_found": "Project not found.",
@@ -46,16 +39,9 @@
   },
   "status_settings": {
     "archive_failed": "Could not archive this status. Move any active projects to another status and try again.",
-    "archived": "Archived statuses",
-    "category": "Category",
-    "color": "Color",
     "indefinite": "Projects can stay in this status indefinitely",
     "load_failed": "Could not load project statuses.",
-    "move_down": "Move down",
-    "move_up": "Move up",
-    "name": "Status name",
     "read_denied": "You do not have access to project statuses.",
-    "save_failed": "Could not save the project status. Check your changes and try again.",
     "title": "Project statuses",
     "hint": "Define the stages of a project from planning to delivery."
   },
@@ -67,5 +53,12 @@
     "empty": "No projects in the trash.",
     "notice": "This project is in the trash."
   },
-  "update_failed": "Could not save the project. Check your changes and try again."
+  "update_failed": "Could not save the project. Check your changes and try again.",
+  "default_status": "Default backlog status",
+  "leader_help": "The leader is always a member. Changing the leader keeps the previous one as a member.",
+  "members": "Project members",
+  "more_workspace_members": "Load more workspace members",
+  "name": "Project name",
+  "no_issues": "No issues in this project yet.",
+  "no_leader": "No leader"
 }

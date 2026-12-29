@@ -7,7 +7,6 @@
   "detail_load_failed": "无法加载此任务。",
   "details": "任务详情",
   "drag_issue_to_reorder": "拖动排序",
-  "edit": "编辑任务",
   "empty": "暂无任务。",
   "estimate": {
     "default": "未估算的任务按 1 点计算",
@@ -69,17 +68,17 @@
     "duplicate_of": "重复于",
     "duplicated_by": "被重复",
     "edit": "编辑关联",
-    "empty": "暂无关联关系。",
     "load_failed": "无法加载关联关系。",
     "related": "关联",
     "remove": "移除关联",
     "save_failed": "无法修改关联关系，请检查后重试。",
-    "search": "筛选目标任务",
-    "select": "请选择任务",
-    "target": "目标任务",
     "title": "关联关系",
     "type": "关联类型",
-    "undo_duplicate": "解除重复会将重复任务移回待规划，并还原转移的附件。"
+    "undo_duplicate": "解除重复会将重复任务移回待规划，并还原转移的附件。",
+    "empty": "暂无关联关系。",
+    "search": "筛选目标任务",
+    "select": "请选择任务",
+    "target": "目标任务"
   },
   "save_failed": "保存任务失败。请检查填写的信息后重试。",
   "started_at": "开始时间",
@@ -93,26 +92,23 @@
     "triage": "分诊"
   },
   "status_settings": {
-    "category": "类别",
-    "color": "颜色",
-    "description": "状态描述",
-    "drag_to_reorder": "拖动排序",
-    "move_down": "下移",
-    "move_up": "上移",
-    "name": "状态名称",
+    "make_default": "设为默认",
+    "archive_failed": "无法归档此状态。请先将仍在使用此状态的活跃任务移至其他状态。",
     "read_denied": "你没有权限查看任务状态。",
-    "save_failed": "无法保存任务状态，请检查名称或刷新后重试。",
     "title": "任务状态",
-    "hint": "设置任务从待规划到完成的各个状态。"
+    "hint": "设置任务从待规划到完成的各个状态。",
+    "unstarted": "未开始",
+    "started": "已开始",
+    "completed": "已完成"
   },
   "sub_issue": {
-    "add": "添加子任务",
-    "empty": "暂无子任务。",
     "field_title": "子任务标题",
-    "progress": "子任务 {{completed}}/{{total}}",
     "remove": "移除子任务",
     "save_failed": "无法修改子任务，请刷新后重试。",
-    "title": "子任务"
+    "title": "子任务",
+    "add": "添加子任务",
+    "empty": "暂无子任务。",
+    "progress": "子任务 {{completed}}/{{total}}"
   },
   "suggestion": {
     "applied": "本次已自动应用",
@@ -124,12 +120,10 @@
     "dismiss": "忽略",
     "duplicate_applied": "已自动将 #{{source}} 标记为 #{{target}} 的重复任务",
     "duplicate_hint": "如果自动标记为重复任务，附件会移到原任务，本轮其他建议将跳过。",
-    "empty": "本次分析没有发现可用的建议。",
     "failed": "操作失败，请查看最新建议后重试。",
     "feedback": "忽略原因（选填）",
     "generate": "生成建议",
     "generate_apply": "生成并应用",
-    "hint": "按需分析任务，逐条确认建议。",
     "label": "添加标签 {{name}}",
     "project": "加入项目 {{name}}",
     "regenerate": "重新分析",
@@ -137,7 +131,9 @@
     "review": "对比任务",
     "score": "推荐评分 {{score}}/100",
     "similar": "可能重复",
-    "title": "分诊建议"
+    "title": "分诊建议",
+    "empty": "本次分析没有发现可用的建议。",
+    "hint": "按需分析任务，逐条确认建议。"
   },
   "title": "任务",
   "trash": {
@@ -162,29 +158,30 @@
     "unsnooze": "恢复分诊",
     "until": "稍后处理至（本地时间）"
   },
+  "unassigned": "未分配",
+  "created": "已创建任务",
+  "view_issue": "查看任务",
   "triage_intelligence": {
     "auto_apply": "自动应用",
     "disabled": "关闭",
     "duplicates": "重复任务",
-    "failed": "无法保存智能分诊设置，请重试。",
     "labels": "标签",
     "project": "项目",
     "related": "关联任务",
-    "saved": "智能分诊设置已保存",
     "suggest": "仅建议",
     "title": "智能分诊",
     "hint": "设置建议的确认与自动应用方式。",
-    "active_zero": "已关闭",
-    "active_other": "已启用 {{count}} 项",
     "details": {
       "assignee": "只为尚未指派的任务选择负责人。",
       "project": "仅在任务尚未归属项目时填写。",
       "labels": "添加匹配的标签，保留已有标签。",
       "related": "关联相关任务，保留已有关系。",
       "duplicates": "以最匹配的任务为原任务。"
-    }
+    },
+    "failed": "无法保存智能分诊设置，请重试。",
+    "saved": "智能分诊设置已保存",
+    "active_zero": "已关闭",
+    "active_other": "已启用 {{count}} 项"
   },
-  "unassigned": "未分配",
-  "created": "已创建任务",
-  "view_issue": "查看任务"
+  "edit": "编辑任务"
 }

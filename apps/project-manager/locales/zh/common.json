@@ -9,7 +9,6 @@
   "action": {
     "archive": "归档",
     "cancel": "取消",
-    "close": "关闭",
     "confirm": "确认",
     "create": "创建",
     "delete": "删除",
@@ -21,16 +20,21 @@
     "retry": "重试",
     "save": "保存",
     "saving": "保存中...",
-    "discard": "放弃更改"
+    "discard": "放弃更改",
+    "close": "关闭"
   },
-  "app": { "name": "Nest Boot" },
+  "app": {
+    "name": "Nest Boot"
+  },
   "dates": {
     "just_now": "刚刚",
     "overdue": "已逾期",
     "set_today": "将{{field}}设为今天",
     "today": "今天"
   },
-  "detail": { "properties": "属性" },
+  "detail": {
+    "properties": "属性"
+  },
   "field": {
     "created_at": "创建时间",
     "description": "描述",
@@ -53,13 +57,18 @@
     "status": "状态",
     "updated_at": "更新时间"
   },
-  "mutation": { "refresh_failed": "已保存成功，但未能加载最新数据。" },
+  "mutation": {
+    "refresh_failed": "已保存成功，但未能加载最新数据。"
+  },
   "overview": {
     "failed": "无法加载概览。",
     "title": "概览",
     "view_api_keys": "查看 API 密钥"
   },
-  "pagination": { "next": "下一页", "previous": "上一页" },
+  "pagination": {
+    "next": "下一页",
+    "previous": "上一页"
+  },
   "preferences": {
     "title": "语言和时区",
     "language": "语言",
@@ -79,7 +88,10 @@
     "no_matches": "没有匹配的结果",
     "adjust": "请修改搜索内容或清除筛选条件。"
   },
-  "trash": { "move": "移入回收站", "title": "回收站" },
+  "trash": {
+    "move": "移入回收站",
+    "title": "回收站"
+  },
   "validation": {
     "max_length": "最多输入 {{max}} 个字符。",
     "name_required": "名称不能为空",
@@ -88,5 +100,20 @@
   "changes": {
     "leave": "放弃更改？",
     "warning": "离开此页后，未保存的更改将丢失。"
+  },
+  "workflow": {
+    "archived": "已归档状态",
+    "create_in": "在「{{category}}」中添加状态",
+    "edit": "编辑状态",
+    "default": "默认",
+    "color": "颜色",
+    "description": "状态描述",
+    "drag_to_reorder": "拖动排序",
+    "move_down": "下移",
+    "move_up": "上移",
+    "name": "状态名称",
+    "save_failed": "无法保存状态，请检查名称后重试。",
+    "actions": "「{{name}}」的操作",
+    "custom_color": "自定义颜色"
   }
 }

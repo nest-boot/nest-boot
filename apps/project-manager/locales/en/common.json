@@ -9,7 +9,6 @@
   "action": {
     "archive": "Archive",
     "cancel": "Cancel",
-    "close": "Close",
     "confirm": "Confirm",
     "create": "Create",
     "delete": "Delete",
@@ -21,16 +20,21 @@
     "retry": "Retry",
     "save": "Save",
     "saving": "Saving...",
-    "discard": "Discard"
+    "discard": "Discard",
+    "close": "Close"
   },
-  "app": { "name": "Nest Boot" },
+  "app": {
+    "name": "Nest Boot"
+  },
   "dates": {
     "just_now": "Just now",
     "overdue": "Overdue",
     "set_today": "Set {{field}} to today",
     "today": "Today"
   },
-  "detail": { "properties": "Properties" },
+  "detail": {
+    "properties": "Properties"
+  },
   "field": {
     "created_at": "Created at",
     "description": "Description",
@@ -61,7 +65,10 @@
     "title": "Overview",
     "view_api_keys": "View API keys"
   },
-  "pagination": { "next": "Next", "previous": "Previous" },
+  "pagination": {
+    "next": "Next",
+    "previous": "Previous"
+  },
   "preferences": {
     "title": "Language and time zone",
     "language": "Language",
@@ -81,7 +88,10 @@
     "no_matches": "No matching results",
     "adjust": "Try a different search or clear your filters."
   },
-  "trash": { "move": "Move to trash", "title": "Trash" },
+  "trash": {
+    "move": "Move to trash",
+    "title": "Trash"
+  },
   "validation": {
     "max_length": "Use at most {{max}} characters.",
     "name_required": "Name is required",
@@ -90,5 +100,20 @@
   "changes": {
     "leave": "Discard changes?",
     "warning": "Leaving this page will discard your unsaved changes."
+  },
+  "workflow": {
+    "archived": "Archived statuses",
+    "create_in": "Add status to {{category}}",
+    "edit": "Edit status",
+    "default": "Default",
+    "color": "Color",
+    "description": "Status description",
+    "drag_to_reorder": "Drag to reorder",
+    "move_down": "Move down",
+    "move_up": "Move up",
+    "name": "Status name",
+    "save_failed": "Could not save the status. Check the name and try again.",
+    "actions": "Actions for {{name}}",
+    "custom_color": "Custom color"
   }
 }
