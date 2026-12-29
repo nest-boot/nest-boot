@@ -1,24 +1,14 @@
 "use client";
 
 import { useTable } from "@tanstack/react-table";
-import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { twMerge } from "tailwind-variants";
 import { Empty } from "@/components/thread-ui/empty/index.js";
-import { Button } from "@/components/thread-ui/button/index.js";
-import { Checkbox } from "@/components/thread-ui/checkbox/index.js";
 import {
   ScrollArea,
   ScrollBar,
 } from "@/components/thread-ui/scroll-area/index.js";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/thread-ui/dropdown-menu/index.js";
 import {
   Table,
   TableBody,
@@ -27,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/thread-ui/table/index.js";
+import { SelectionBar } from "./selection-bar.js";
 import { DataTableFooter } from "./footer.js";
 import { DataListRow, useListLayout } from "./list.js";
 import { features, publicRow, useTableColumns } from "./use-table-columns.js";
@@ -89,8 +80,8 @@ function defaultGetRowId<TData extends object>(
 }
 
 interface SelectionState {
-  rows: RowSelectionState;
-  all: boolean;
+  rowSelection: RowSelectionState;
+  allRowsSelected: boolean;
 }
 
 export function DataTable<TData extends object, TValue = unknown>({
@@ -102,9 +93,13 @@ export function DataTable<TData extends object, TValue = unknown>({
   pagination,
   variant = "auto",
   bulkActions,
+  isRowSelectable,
   empty,
+  selectedRowIds,
+  getRowSelectionLabel,
   onRowSelectionChange,
   onAllRowsSelectedChange,
+  allRowsSelected: controlledAllRowsSelected,
   getRowId = defaultGetRowId,
   rowActions,
   onRowClick,
@@ -112,81 +107,147 @@ export function DataTable<TData extends object, TValue = unknown>({
   onRowDrop,
 }: DataTableProps<TData, TValue>) {
   const { t } = useTranslation("thread-ui");
-  const list = useListLayout(variant);
-  const hasRowSelection = !!onRowSelectionChange;
+  const isListLayout = useListLayout(variant);
+  const isSelectionControlled = selectedRowIds !== undefined;
+  const enableRowSelection =
+    isSelectionControlled ||
+    !!onRowSelectionChange ||
+    typeof bulkActions === "function";
   const tableColumns = useTableColumns({
     columns,
     locale,
     timeZone,
     rowActions,
-    hasRowSelection,
+    getRowSelectionLabel,
+    enableRowSelection,
   });
-  const currentRowIds = useMemo(
-    () => new Set(data.map(getRowId)),
-    [data, getRowId],
+  const selectableRowIds = useMemo(
+    () =>
+      new Set(
+        data.flatMap((row, index) =>
+          !isRowSelectable || isRowSelectable(row)
+            ? [getRowId(row, index)]
+            : [],
+        ),
+      ),
+    [data, getRowId, isRowSelectable],
   );
   const [selection, setSelection] = useState<SelectionState>({
-    rows: {},
-    all: false,
+    rowSelection: {},
+    allRowsSelected: false,
   });
-  const rowSelection = selection.rows;
-  const allRowsSelected = selection.all;
-  const selectedIds = Object.keys(rowSelection);
-  const hasMissingRows = selectedIds.some((id) => !currentRowIds.has(id));
-  const allCurrentRowsSelected =
-    currentRowIds.size > 0 &&
-    [...currentRowIds].every((id) => rowSelection[id]);
+  const allRowsSelected =
+    enableRowSelection &&
+    (controlledAllRowsSelected ?? selection.allRowsSelected);
+  const allPageRowsSelection = useMemo<RowSelectionState>(
+    () => Object.fromEntries([...selectableRowIds].map((id) => [id, true])),
+    [selectableRowIds],
+  );
+  // A disabled, already applied choice stays checked but is never a batch target.
+  const controlledRowSelection = useMemo(() => {
+    if (selectedRowIds === undefined) return;
+    const ids = new Set(selectedRowIds);
+    return Object.fromEntries(
+      data.flatMap((row, index) => {
+        const id = getRowId(row, index);
+        return ids.has(id) ? [[id, true] as const] : [];
+      }),
+    );
+  }, [selectedRowIds, data, getRowId]);
+  const rowSelection = allRowsSelected
+    ? allPageRowsSelection
+    : (controlledRowSelection ?? selection.rowSelection);
+  const selectedRowCount = Object.keys(rowSelection).filter((id) =>
+    selectableRowIds.has(id),
+  ).length;
+  const showSelectionBar =
+    enableRowSelection &&
+    (!isSelectionControlled || bulkActions != null) &&
+    (allRowsSelected || selectedRowCount > 0);
 
-  // Reconcile before rendering the table so the toolbar and callbacks always
-  // describe the supplied data. Returning to an old page must not revive IDs.
+  // Discard the old page selection only when the owner accepts all results.
+  // On exit, keep any remaining rows from the user's edit on the current page.
+  const localSelectedRowIds = Object.keys(selection.rowSelection);
+  const resetPage =
+    !enableRowSelection || (allRowsSelected && !selection.allRowsSelected);
   if (
-    hasMissingRows ||
-    (allRowsSelected && !allCurrentRowsSelected) ||
-    (!hasRowSelection && selectedIds.length > 0)
+    allRowsSelected !== selection.allRowsSelected ||
+    (resetPage && localSelectedRowIds.length) ||
+    localSelectedRowIds.some((id) => !selectableRowIds.has(id))
   ) {
     setSelection({
-      rows: hasRowSelection
-        ? Object.fromEntries(
-            selectedIds
-              .filter((id) => currentRowIds.has(id))
+      rowSelection: resetPage
+        ? {}
+        : Object.fromEntries(
+            localSelectedRowIds
+              .filter((id) => selectableRowIds.has(id))
               .map((id) => [id, true]),
-          )
-        : {},
-      all: false,
+          ),
+      allRowsSelected,
     });
   }
 
+  const changeSelection = useCallback(
+    (nextRowSelection: RowSelectionState, nextAllRowsSelected = false) => {
+      if (isSelectionControlled) {
+        const next = nextAllRowsSelected
+          ? allPageRowsSelection
+          : nextRowSelection;
+        onRowSelectionChange?.(
+          data.filter((row, index) => {
+            const id = getRowId(row, index);
+            return selectableRowIds.has(id) && next[id] === true;
+          }),
+        );
+      }
+      if (!nextAllRowsSelected || controlledAllRowsSelected === undefined) {
+        setSelection({
+          rowSelection:
+            isSelectionControlled || nextAllRowsSelected
+              ? {}
+              : nextRowSelection,
+          allRowsSelected: controlledAllRowsSelected ?? nextAllRowsSelected,
+        });
+      }
+      if (nextAllRowsSelected !== allRowsSelected)
+        onAllRowsSelectedChange?.(nextAllRowsSelected);
+    },
+    [
+      isSelectionControlled,
+      controlledAllRowsSelected,
+      allRowsSelected,
+      onAllRowsSelectedChange,
+      onRowSelectionChange,
+      allPageRowsSelection,
+      data,
+      getRowId,
+      selectableRowIds,
+    ],
+  );
+
+  // A row edit exits all-results mode with only the remaining page selection.
   const handleRowSelectionChange = useCallback(
     (
       update:
         | RowSelectionState
         | ((previous: RowSelectionState) => RowSelectionState),
     ) => {
-      setSelection((current) => {
-        const next =
-          typeof update === "function" ? update(current.rows) : update;
-        const rows = Object.fromEntries(
+      const next = typeof update === "function" ? update(rowSelection) : update;
+      changeSelection(
+        Object.fromEntries(
           Object.entries(next).filter(
-            ([id, selected]) => selected && currentRowIds.has(id),
+            ([id, selected]) => selected && selectableRowIds.has(id),
           ),
-        );
-        return {
-          rows,
-          all: current.all && Object.keys(current.rows).every((id) => rows[id]),
-        };
-      });
+        ),
+      );
     },
-    [currentRowIds],
+    [changeSelection, selectableRowIds, rowSelection],
   );
 
   const onRowSelectionChangeRef = useRef(onRowSelectionChange);
-  const onAllRowsSelectedChangeRef = useRef(onAllRowsSelectedChange);
-  const selectedRowCount = selectedIds.length;
-
   useEffect(() => {
     onRowSelectionChangeRef.current = onRowSelectionChange;
-    onAllRowsSelectedChangeRef.current = onAllRowsSelectedChange;
-  }, [onRowSelectionChange, onAllRowsSelectedChange]);
+  }, [onRowSelectionChange]);
 
   const table = useTable({
     features,
@@ -207,34 +268,28 @@ export function DataTable<TData extends object, TValue = unknown>({
       rowSelection,
     },
     getRowId,
+    enableRowSelection: isRowSelectable
+      ? (row) => isRowSelectable(row.original)
+      : true,
     onRowSelectionChange: handleRowSelectionChange,
   });
 
   const lastSelectedRows = useRef<Array<TData> | undefined>(undefined);
   useEffect(() => {
-    const rows = table.getSelectedRowModel().rows.map((row) => row.original);
+    if (isSelectionControlled) return;
+    const selectedRows = table
+      .getSelectedRowModel()
+      .rows.map((row) => row.original);
     const previous = lastSelectedRows.current;
     if (
       !previous ||
-      previous.length !== rows.length ||
-      rows.some((row, index) => row !== previous[index])
+      previous.length !== selectedRows.length ||
+      selectedRows.some((row, index) => row !== previous[index])
     ) {
-      lastSelectedRows.current = rows;
-      onRowSelectionChangeRef.current?.(rows);
+      lastSelectedRows.current = selectedRows;
+      onRowSelectionChangeRef.current?.(selectedRows);
     }
-  }, [rowSelection, data, table]);
-
-  const previousAllRowsSelected = useRef(false);
-  useEffect(() => {
-    if (previousAllRowsSelected.current !== allRowsSelected) {
-      previousAllRowsSelected.current = allRowsSelected;
-      onAllRowsSelectedChangeRef.current?.(allRowsSelected);
-    }
-  }, [allRowsSelected]);
-
-  const handleAllRowsSelectedChange = useCallback((all: boolean) => {
-    setSelection((current) => ({ ...current, all }));
-  }, []);
+  }, [isSelectionControlled, rowSelection, data, table]);
 
   const emptyState = empty ?? (
     <Empty
@@ -243,94 +298,57 @@ export function DataTable<TData extends object, TValue = unknown>({
     />
   );
   const rows = table.getRowModel().rows;
+  function getRowClickHandler(row: (typeof rows)[number]) {
+    if (onRowClick) return () => onRowClick(publicRow(row));
+    if (isSelectionControlled && onRowSelectionChange && row.getCanSelect())
+      return () => row.toggleSelected();
+  }
+  function setPageSelected(selected: boolean) {
+    changeSelection(selected ? allPageRowsSelection : {});
+  }
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div
+      className={twMerge(
+        "flex min-w-0 flex-col gap-2",
+        isListLayout && showSelectionBar && "pb-16",
+      )}
+    >
       <div className="relative min-w-0 overflow-hidden rounded-md">
-        {selectedRowCount > 0 && (
-          <div className="bg-card absolute top-0 left-0 z-100 flex h-10 w-full items-center gap-2 px-2">
-            <Checkbox
-              aria-label={t("dataTable.selectAllRows")}
-              checked={table.getIsAllPageRowsSelected()}
-              onCheckedChange={(value) =>
-                table.toggleAllPageRowsSelected(!!value)
-              }
-            />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button size="xs" variant="ghost">
-                    {allRowsSelected
-                      ? t("dataTable.allSelected")
-                      : t("dataTable.selectedRows", {
-                          count: selectedRowCount,
-                        })}
-                    <ChevronDown />
-                  </Button>
-                }
-              />
-              <DropdownMenuContent>
-                <DropdownMenuGroup>
-                  {!table.getIsAllPageRowsSelected() && (
-                    <DropdownMenuItem
-                      onClick={() => table.toggleAllPageRowsSelected(true)}
-                    >
-                      {t("dataTable.selectAllRowsOnPage", {
-                        count: table.getRowModel().rows.length,
-                      })}
-                    </DropdownMenuItem>
-                  )}
-
-                  {!allRowsSelected && (
-                    <DropdownMenuItem
-                      onClick={() => {
-                        table.toggleAllPageRowsSelected(true);
-                        handleAllRowsSelectedChange(true);
-                      }}
-                    >
-                      {t("dataTable.selectAll")}
-                    </DropdownMenuItem>
-                  )}
-
-                  <DropdownMenuItem
-                    onClick={() => {
-                      table.toggleAllPageRowsSelected(false);
-                      handleAllRowsSelectedChange(false);
-                    }}
-                  >
-                    {t("dataTable.unselectAll")}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {bulkActions}
-          </div>
+        {showSelectionBar && (
+          <SelectionBar
+            isListLayout={isListLayout}
+            selectedRowCount={selectedRowCount}
+            selectableRowCount={selectableRowIds.size}
+            allRowsSelected={allRowsSelected}
+            onPageSelectionChange={setPageSelected}
+            onSelectAll={
+              onAllRowsSelectedChange
+                ? () => changeSelection({}, true)
+                : undefined
+            }
+          >
+            {typeof bulkActions === "function"
+              ? bulkActions({
+                  selectedRows: table
+                    .getSelectedRowModel()
+                    .rows.filter((row) => row.getCanSelect())
+                    .map((row) => row.original),
+                  isListLayout,
+                  allRowsSelected,
+                  clearSelection: () => setPageSelected(false),
+                })
+              : bulkActions}
+          </SelectionBar>
         )}
-
-        {list ? (
+        {isListLayout ? (
           <div data-slot="data-table-list" className="bg-card">
-            {hasRowSelection && (
-              <div
-                inert={selectedRowCount > 0}
-                className="flex h-10 items-center border-b px-3"
-              >
-                <Checkbox
-                  aria-label={t("dataTable.selectAllRows")}
-                  checked={table.getIsAllPageRowsSelected()}
-                  onCheckedChange={(value) =>
-                    table.toggleAllPageRowsSelected(!!value)
-                  }
-                />
-              </div>
-            )}
             {rows.length ? (
               <ul className="divide-y">
                 {rows.map((row) => (
                   <DataListRow
                     key={row.id}
                     selected={row.getIsSelected()}
-                    onClick={onRowClick && (() => onRowClick(publicRow(row)))}
+                    onClick={getRowClickHandler(row)}
                     onDragOver={
                       onRowDragOver &&
                       ((event) => onRowDragOver(event, publicRow(row)))
@@ -363,7 +381,7 @@ export function DataTable<TData extends object, TValue = unknown>({
         ) : (
           <ScrollArea className="w-full [&_[data-slot=table-container]]:overflow-visible">
             <Table className="bg-card table-fixed">
-              <TableHeader inert={selectedRowCount > 0}>
+              <TableHeader inert={showSelectionBar}>
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow
                     key={headerGroup.id}
@@ -402,7 +420,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                       data-state={row.getIsSelected() ? "selected" : undefined}
                       className={twMerge(
                         "group bg-card hover:bg-muted",
-                        onRowClick && "cursor-pointer",
+                        getRowClickHandler(row) && "cursor-pointer",
                       )}
                       onDragOver={
                         onRowDragOver &&
@@ -412,9 +430,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                         onRowDrop &&
                         ((event) => onRowDrop(event, publicRow(row)))
                       }
-                      {...(onRowClick
-                        ? { onClick: () => onRowClick?.(publicRow(row)) }
-                        : {})}
+                      onClick={getRowClickHandler(row)}
                     >
                       {row.getVisibleCells().map((cell) => (
                         <TableCell
@@ -426,7 +442,7 @@ export function DataTable<TData extends object, TValue = unknown>({
                             } as CSSProperties
                           }
                           className={twMerge(
-                            "bg-card group-hover:bg-muted whitespace-normal",
+                            "bg-card group-hover:bg-muted group-data-[state=selected]:bg-muted whitespace-normal",
                             getColumnClassNames<TData>(cell.column),
                           )}
                           onClick={

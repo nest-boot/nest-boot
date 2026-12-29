@@ -88,6 +88,8 @@ export class EmailSubmissionService {
 
 For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBulk([{ data, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
 
+Unless you supply a `jobId`, `add` and `addBulk` generate a distinct UUID v7 for each job. BullMQ manages the execution IDs of scheduled jobs.
+
 Declare recurring work with `@Cron` or `@Interval` from `@nest-boot/schedule`. A scheduler can call `job.add(data)` when it fires. See the [Schedule guide](../../apps/docs/content/docs/schedule.mdx).
 
 Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`.

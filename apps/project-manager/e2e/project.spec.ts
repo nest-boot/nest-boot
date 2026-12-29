@@ -442,7 +442,7 @@ test("manages project labels and uses them to filter the project list", async ({
   });
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await settings.click();
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Create label", exact: true }).click();
   await page.getByLabel("Label name", { exact: true }).fill("Platform team");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Platform team", { exact: true })).toBeVisible();
@@ -480,7 +480,8 @@ test("manages project labels and uses them to filter the project list", async ({
 
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await settings.click();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Platform team" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete", exact: true })

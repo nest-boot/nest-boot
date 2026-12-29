@@ -9,6 +9,7 @@ import {
 } from "./interfaces/index.js";
 import type { ConnectionBuildResult } from "./types/connection-build-result.type.js";
 import {
+  createBulkArgs,
   createConnection,
   createConnectionArgs,
   createCountArgs,
@@ -37,6 +38,7 @@ type RegisterOrder<
  * - Connection type with edges and pageInfo
  * - Edge type with node and cursor
  * - ConnectionArgs type with first, last, after, before, orderBy, filter, and query
+ * - CountArgs and BulkArgs with query and filter
  * - Order input type for sorting
  * - Filter scalar type for MongoDB-style filtering
  * @template Entity - The MikroORM entity type for the connection
@@ -88,13 +90,13 @@ export class ConnectionBuilder<
   private readonly options: ConnectionBuilderOptions;
 
   /**
-   * Map of field names to their sort/filter options.
+   * Every BaseEntity has an ID. An explicit addField call replaces this default.
    * @internal
    */
   private readonly fieldOptionsMap = new Map<
     string,
     ConnectionFieldOptions<Entity>
-  >();
+  >([["id", { field: "id", type: "string" }]]);
 
   /**
    * Creates a new ConnectionBuilder instance.
@@ -215,6 +217,12 @@ export class ConnectionBuilder<
       Filter,
       Connection,
     );
+    const BulkArgs = createBulkArgs(
+      this.entityName,
+      this.fieldOptionsMap,
+      Filter,
+      Connection,
+    );
     const ConnectionArgs = createConnectionArgs(
       this.entityName,
       this.fieldOptionsMap,
@@ -227,6 +235,7 @@ export class ConnectionBuilder<
       Connection,
       ConnectionArgs,
       CountArgs,
+      BulkArgs,
       Edge,
       Filter,
       filterQuerySchema,
@@ -234,6 +243,7 @@ export class ConnectionBuilder<
       OrderField,
       [`${this.entityName}Connection`]: Connection,
       [`${this.entityName}ConnectionArgs`]: ConnectionArgs,
+      [`${this.entityName}BulkArgs`]: BulkArgs,
       [`${this.entityName}Edge`]: Edge,
       [`${this.entityName}Filter`]: Filter,
       [`${this.entityName}Order`]: Order,

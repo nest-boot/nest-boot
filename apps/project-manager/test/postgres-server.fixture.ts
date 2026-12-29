@@ -239,9 +239,13 @@ export function createPostgresE2eContext() {
   }, 30_000);
 
   beforeEach(() => {
-    // Independent cases get their own per-IP rate limit budget across the shared worker.
+    // Linux routes all of 127/8 to loopback. On macOS only 127.0.0.1 is
+    // available without adding privileged loopback aliases.
     graphqlAgent = new Agent({
-      localAddress: `127.0.${Math.floor(sharedClientIndex / 254)}.${(sharedClientIndex % 254) + 1}`,
+      localAddress:
+        process.platform === 'darwin'
+          ? '127.0.0.1'
+          : `127.0.${Math.floor(sharedClientIndex / 254)}.${(sharedClientIndex % 254) + 1}`,
     });
     sharedClientIndex++;
   });
@@ -253,17 +257,18 @@ export function createPostgresE2eContext() {
   });
 
   /**
-   * Starts the file and schedule consumers for this test database.
+   * Starts queue consumers for this test database.
+   * @param queues - Queue names to consume.
    * @returns The worker application context.
    */
-  async function startWorker() {
+  async function startWorker(queues = ['schedule', 'file']) {
     if (!retentionWorker) {
       const { AppModule } = await import('../src/app/app.module.js');
       retentionWorker = await NestFactory.createApplicationContext(AppModule, {
         logger: false,
         abortOnError: false,
       });
-      await retentionWorker.get(QueueManager).start(['schedule', 'file']);
+      await retentionWorker.get(QueueManager).start(queues);
     }
     return retentionWorker;
   }

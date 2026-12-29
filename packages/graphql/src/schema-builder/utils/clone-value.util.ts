@@ -4,8 +4,10 @@ import {
   isInputObjectType,
   isListType,
   isNonNullType,
+  isScalarType,
 } from "graphql";
 
+import { SCALAR_INPUT_CLONE_EXTENSION } from "../../graphql.constants.js";
 import { isCopiedValue } from "./is-copied-value.util.js";
 
 /**
@@ -26,6 +28,16 @@ export function cloneValue<T>(
   }
   if (copies.has(value)) {
     return copies.get(value) as T;
+  }
+  // A scalar can keep private metadata keyed by object identity. Let it
+  // associate the isolated value without changing how arguments are copied.
+  if (isScalarType(nullable)) {
+    const onClone = nullable.extensions[SCALAR_INPUT_CLONE_EXTENSION];
+    if (typeof onClone === "function") {
+      const copy = cloneValue(value, undefined, copies);
+      onClone(value, copy);
+      return copy;
+    }
   }
   if (value instanceof Date) {
     return new Date(value.getTime()) as T;

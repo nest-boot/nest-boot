@@ -20,14 +20,16 @@ test("keeps issue sorting and row actions without reorder controls", async ({
   const { selectedWorkspace } = await graphqlRequest<{
     selectedWorkspace: {
       issueStatuses: { edges: Array<{ node: { id: string } }> };
+      members: { edges: Array<{ node: { id: string } }> };
     };
   }>(
     page.request,
-    "query { selectedWorkspace { issueStatuses(first: 1) { edges { node { id } } } } }",
+    "query { selectedWorkspace { issueStatuses(first: 1) { edges { node { id } } } members(first: 1) { edges { node { id } } } } }",
     {},
     headers,
   );
   const statusId = selectedWorkspace.issueStatuses.edges[0].node.id;
+  const memberId = selectedWorkspace.members.edges[0].node.id;
   for (const title of [
     "First task",
     "Second task with a long title that wraps on mobile",
@@ -36,7 +38,14 @@ test("keeps issue sorting and row actions without reorder controls", async ({
     await graphqlRequest(
       page.request,
       "mutation ($input: IssueCreateInput!) { issueCreate(input: $input) { id } }",
-      { input: { title, statusId, priority: 0 } },
+      {
+        input: {
+          title,
+          statusId,
+          priority: 0,
+          assigneeId: title === "Third task" ? memberId : null,
+        },
+      },
       headers,
     );
   }
@@ -93,6 +102,9 @@ test("keeps issue sorting and row actions without reorder controls", async ({
   await expect(
     items.first().getByText("Assignee", { exact: true }),
   ).toBeVisible();
+  await expect(
+    items.nth(1).getByText("Assignee", { exact: true }),
+  ).toBeHidden();
   expect(
     await items.first().evaluate((el) => el.scrollWidth <= el.clientWidth),
   ).toBe(true);

@@ -97,16 +97,17 @@
     "endTime": "结束时间"
   },
   "dataTable": {
-    "allSelected": "已全选",
+    "allSelected": "已选择所有匹配项",
     "emptyDescription": "调整筛选或搜索条件后重试。",
     "emptyTitle": "没有找到项目",
     "nextPage": "下一页",
     "openRowActions": "打开行操作",
     "previousPage": "上一页",
-    "selectAll": "选择全部",
+    "selection": "批量操作",
+    "selectAll": "选择所有匹配项",
     "selectAllRows": "选择所有行",
-    "selectAllRowsOnPage_other": "选择本页全部 {{count}} 行",
-    "selectedRows_other": "已选择 {{count}} 行",
+    "selectAllRowsOnPage_other": "选择本页全部 {{count}} 项",
+    "selectedRows_other": "已选择 {{count}} 项",
     "selectRow": "选择行",
     "unselectAll": "取消全选"
   },

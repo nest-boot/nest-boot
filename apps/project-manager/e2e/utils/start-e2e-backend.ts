@@ -318,7 +318,17 @@ async function start(): Promise<void> {
 
   fileWorker = spawn(
     process.execPath,
-    ["dist/cli.js", "queue", "start", "--queue", "file"],
+    [
+      "dist/cli.js",
+      "queue",
+      "start",
+      "--queue",
+      "file",
+      "--queue",
+      "bulk",
+      "--queue",
+      "job",
+    ],
     {
       cwd: serverRoot,
       env: serverEnv,

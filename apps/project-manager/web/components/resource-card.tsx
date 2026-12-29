@@ -6,24 +6,28 @@ import {
   CardTitle,
 } from "./thread-ui/card/index.js";
 import { ResourceTable } from "./resource-table.js";
-import type { ResourceTableProps } from "./resource-table.js";
+import type {
+  IdentifiableResource,
+  ResourceTableProps,
+} from "./resource-table.js";
 import type { ReactNode } from "react";
 
-export type ResourceCardProps<Row extends object> = ResourceTableProps<Row> & {
-  title?: ReactNode;
-  actions?: ReactNode;
-  label?: string;
-  /** Collapse an unfiltered empty collection without hiding search results or errors. */
-  hideWhenEmpty?: boolean;
-};
+export type ResourceCardProps<Resource extends IdentifiableResource> =
+  ResourceTableProps<Resource> & {
+    title?: ReactNode;
+    actions?: ReactNode;
+    label?: string;
+    /** Collapse an unfiltered empty collection without hiding search results or errors. */
+    hideWhenEmpty?: boolean;
+  };
 
-export function ResourceCard<Row extends object>({
+export function ResourceCard<Resource extends IdentifiableResource>({
   title,
   actions,
   label,
   hideWhenEmpty,
   ...table
-}: ResourceCardProps<Row>) {
+}: ResourceCardProps<Resource>) {
   const { view } = table;
   const collapsed =
     hideWhenEmpty &&

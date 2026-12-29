@@ -18,7 +18,14 @@ vi.mock("@/contexts/ability-context.js", () => ({
   useAbility: () => ({ can: () => false }),
 }));
 vi.mock("../components/label-view.js", () => ({ useLabelView: () => ({}) }));
-vi.mock("./use-workspace-views.js", () => ({ useWorkspaceViews: () => ({}) }));
+const savedViewId = "6d84d89e-105f-4660-93bf-e4d262930029";
+vi.mock("./use-workspace-views.js", () => ({
+  useWorkspaceViews: () => ({
+    views: {
+      items: [{ id: savedViewId, value: { query: "Release", filter: {} } }],
+    },
+  }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -209,3 +216,44 @@ it("replaces the active triage query on a queue change, refresh and unmount", as
   unmount();
   expect(streams[2].observed).toBe(false);
 });
+
+it("uses effective search criteria for a cross-page action and omits the cursor", async () => {
+  const { result } = renderHook(() =>
+    useWorkspaceDataView({
+      ...options,
+      route: {
+        ...options.route,
+        useSearch: () =>
+          projectSearchSchema.parse({ viewId: "archive", query: "Release" }),
+      },
+      request: () => Promise.resolve(page),
+    }),
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.matching.variables).toEqual({
+    query: "Release",
+    filter: { archived_at: { $ne: null } },
+  });
+});
+
+it.each([
+  ["Release", { customViewId: savedViewId }],
+  ["Launch", { query: "Launch", filter: {} }],
+] as const)(
+  "submits the saved view only while its criteria match %s",
+  async (query, variables) => {
+    const { result } = renderHook(() =>
+      useWorkspaceDataView({
+        ...options,
+        route: {
+          ...options.route,
+          useSearch: () =>
+            projectSearchSchema.parse({ viewId: savedViewId, query }),
+        },
+        request: () => Promise.resolve(page),
+      }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.matching.variables).toEqual(variables);
+  },
+);

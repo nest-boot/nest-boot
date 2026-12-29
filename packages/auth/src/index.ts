@@ -229,6 +229,7 @@ export * from "./core/types/build-ability-callback.type.js";
 export * from "./core/types/permission-name.type.js";
 export * from "./core/types/role-name.type.js";
 export type { UserManyToOneOptions } from "./core/types/user-many-to-one-options.type.js";
+export { createAuthDatabaseSession } from "./core/utils/create-auth-database-session.util.js";
 export { mixinUser } from "./core/utils/mixin-user.util.js";
 export { OAuthScopeOption } from "./oauth-provider/dtos/oauth-scope-option.object.js";
 export { OAuthScope } from "./oauth-provider/enums/oauth-scope.enum.js";

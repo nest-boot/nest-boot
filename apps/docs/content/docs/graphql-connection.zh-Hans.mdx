@@ -133,6 +133,19 @@ import { issueConnectionDefinition } from "../connections/issue.connection-defin
 export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 ```
 
+批量操作可使用同一连接生成的 `BulkArgs`。它只包含 `query` 和 `filter`，省略分页和排序参数。通过 `filter.id.$in` 指定多条记录。注册[自定义视图](/docs/custom-view)后，使用该参数类的 Mutation 还会接受 `customViewId`。业务服务仍需检查写权限，并明确处理空条件。
+
+```typescript title="src/app/issue/dtos/issue-bulk.args.ts"
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueBulkArgs extends issueConnectionDefinition.BulkArgs {}
+```
+
+异步批处理入队时，使用 `@nest-boot/graphql-connection` 的 `getConnectionFilterInput(args.filter)` 取得公开筛选条件的独立副本，连同 `args.query` 和 `getTimezoneOffset()` 一起传给队列。解析器收到的 `args.filter` 已转换为实体字段路径，还可能包含数据库表达式。请在自行复制筛选对象前调用该函数。返回值包含已合并的视图条件，原始输入丢失时会抛出异常。Worker 恢复请求的时区偏移后，对传入的筛选条件执行 `issueConnectionDefinition.filterQuerySchema.parse(filter)`，再按游标分页。
+
 ### 3. 在 Service 中查询
 
 Connection 静态方法使用当前事务或请求的 `EntityManager`。列表和计数应使用相同的工作区和权限条件。
@@ -240,7 +253,11 @@ export class IssueResolver {
 
 ## 过滤操作符完整参考表
 
-`ConnectionBuilder` 中注册的每个字段默认均开启过滤（`filterable: true`；对仅用于排序的列如分数排序 `position`，请显式设置 `filterable: false`）。自动生成的 `${Entity}Filter` 标量同时兼容 JSON 变量与 GraphQL 字面量对象，支持以下 17 个 MongoDB 风格操作符：
+`ConnectionBuilder` 自动注册 `id`。列表和计数查询都可以用 `filter: { id: "…" }` 匹配单个 ID，也可以通过 JSON 变量传入 `{ "id": { "$in": ["…", "…"] } }` 匹配多个 ID。在 `query` 中使用 `id:…` 可以指定 ID，普通关键词默认不匹配 ID。
+
+已注册的字段默认可过滤。使用 `.addField({ field: "id", type: "string", filterable: false })` 可以关闭 ID 过滤，同时保留 ID 排序。对于仅用于排序的字段，如分数排序的 `position`，也可以设置 `filterable: false`。
+
+生成的 `${Entity}Filter` 标量接受 JSON 变量和 GraphQL 内联对象字面量，支持以下 17 个 MongoDB 风格操作符。
 
 | 操作符      | 支持字段类型                                                | 参数形态                             | 语义说明                                                                                  |
 | ----------- | ----------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
@@ -292,7 +309,7 @@ PostgreSQL 以事务开始时的 `now()` 为基准计算相对时间。时间戳
 
 ## 自由文本 `query`（`search-syntax`）与结构化 `filter` 的分工
 
-`ConnectionArgs` 与 `CountArgs` 同时提供 `filter` 与 `query` 两个参数（同时传入时以 `AND` 组合）：
+`ConnectionArgs`、`CountArgs` 和 `BulkArgs` 都支持 `query` 与 `filter`，同时传入时以 `AND` 组合。
 
 - **`filter`（用于程序化 UI 筛选与 API 调用）**：凡是由下拉菜单、状态标签页、复选框或接口逻辑组装的结构化筛选条件，一律通过 `filter` 变量传递：
   ```graphql

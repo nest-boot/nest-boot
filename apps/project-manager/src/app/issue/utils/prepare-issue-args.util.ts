@@ -37,7 +37,9 @@ const ISSUE_QUERY_UUID_FIELDS = [
  * @param args - Issue connection or count arguments.
  * @returns Shallow copy of `args` with the normalized `query`.
  */
-export function prepareIssueArgs<T extends IssueCountArgs>(args: T): T {
+export function prepareIssueArgs<
+  T extends Pick<IssueCountArgs, 'query' | 'filter'>,
+>(args: T): T {
   const query = normalizeIssueSearchQuery(args.query);
   if (hasLabelAssignmentFilter(args.filter, query)) {
     authorize('read', IssueLabel);

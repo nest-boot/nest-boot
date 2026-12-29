@@ -5,9 +5,11 @@ import { DatabaseModule } from '@nest-boot/database';
 import { FileModule } from '@nest-boot/file';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { HistoryModule } from '@nest-boot/history';
+import { JobHistoryModule } from '@nest-boot/job-history';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
+import { CommonModule } from '@/app/common/common.module.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueLifecycleModule } from '@/app/issue-lifecycle/issue-lifecycle.module.js';
 import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
@@ -17,12 +19,16 @@ import { ProjectConnection } from './dtos/project.connection.js';
 import { Project } from './entities/project.entity.js';
 import { ProjectDescriptionFile } from './entities/project-description-file.entity.js';
 import { ProjectHistory } from './entities/project-history.entity.js';
+import { ProjectBulkJob } from './jobs/project-bulk.job.js';
+import { ProjectBulkProcessor } from './processors/project-bulk.processor.js';
 import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
+import { ProjectBulkResolver } from './resolvers/project-bulk.resolver.js';
 import { ProjectHistoryResolver } from './resolvers/project-history.resolver.js';
 import { ProjectStatusProjectsResolver } from './resolvers/project-status-projects.resolver.js';
 import { ProjectRetentionScheduler } from './schedulers/project-retention.scheduler.js';
 import { ProjectService } from './services/project.service.js';
+import { ProjectBulkService } from './services/project-bulk.service.js';
 import { ProjectHistoryService } from './services/project-history.service.js';
 import { ProjectMemberService } from './services/project-member.service.js';
 import { ArchiveProjectTool } from './tools/archive-project.tool.js';
@@ -49,6 +55,8 @@ const tools = [
 
 @Module({
   imports: [
+    CommonModule,
+    JobHistoryModule.forFeature([ProjectBulkJob]),
     DatabaseModule,
     IssueLifecycleModule,
     GraphQLConnectionModule,
@@ -63,6 +71,10 @@ const tools = [
     ScheduleModule,
   ],
   providers: [
+    ProjectBulkJob,
+    ProjectBulkService,
+    ProjectBulkResolver,
+    ProjectBulkProcessor,
     ProjectRepository,
     ProjectService,
     ProjectMemberService,

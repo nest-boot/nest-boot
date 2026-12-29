@@ -5,6 +5,7 @@ import { expectTypeOf } from "vitest";
 import { ConnectionBuilder } from "./connection.builder.js";
 import { OrderDirection } from "./enums/index.js";
 import type {
+  BulkArgsInterface,
   ConnectionReplacementArgs,
   OrderFieldKey,
 } from "./interfaces/index.js";
@@ -220,6 +221,14 @@ it("infers public order keys and their scalar targets from the chain", () => {
   >();
   expectTypeOf(definition.OrderField).toEqualTypeOf<Expected>();
   expectTypeOf(definition.SpecIssueEntityOrderField).toEqualTypeOf<Expected>();
+  const bulk = new definition.BulkArgs();
+  expectTypeOf(bulk).toEqualTypeOf<BulkArgsInterface<SpecIssueEntity>>();
+  bulk.filter = { id: { $in: ["a", "b"] } };
+  bulk.query = "title:book";
+  // @ts-expect-error Bulk selection spans matching pages.
+  bulk.first = 10;
+  // @ts-expect-error Sorting cannot change the target set.
+  bulk.orderBy = { field: "startedAt", direction: OrderDirection.ASC };
   const direction = OrderDirection.ASC;
   const args = new definition.ConnectionArgs();
   args.orderBy = { field: "startedAt", direction };

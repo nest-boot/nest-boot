@@ -12,6 +12,7 @@
   "select_file": "选择文件",
   "alt_text": "替代文本",
   "save_failed": "无法保存文件，请检查文件后重试。",
+  "bulk_delete_in_use": "部分文件正在使用中，删除后相关任务、项目和评论将无法再访问这些文件。此操作无法撤销。",
   "delete_title": "删除 {{filename}}？",
   "delete_in_use_description": "删除后，引用此文件的任务、项目和评论将无法再访问它。",
   "delete_failed": "无法删除文件。",

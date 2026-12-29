@@ -23,7 +23,10 @@ export const CONNECTION_FIND_OPTION_KEYS = [
 /** Scalar extension identifying the schema and fields used to parse a search expression. */
 export const FILTER_METADATA_EXTENSION = "nestBootFilterMetadata";
 
-/** Argument extension identifying the shared connection definition for list and count queries. */
+/** Marks the filter of a bulk mutation that opts into saved view expansion. */
+export const BULK_ARGS_EXTENSION = "nestBootBulkArgs";
+
+/** Argument extension identifying the shared connection definition. */
 export const CONNECTION_DEFINITION_EXTENSION = "nestBootConnectionDefinition";
 
 /** Public inputs before scalar coercion replaces paths and normalizes values. */

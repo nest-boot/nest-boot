@@ -55,11 +55,11 @@ import { UpdateProjectCommentTool } from '@/app/project-comment/tools/update-pro
 import { ListProjectStatusesTool } from '@/app/project-status/tools/list-project-statuses.tool.js';
 import { ReviewTriageTool } from '@/app/triage/tools/review-triage.tool.js';
 import { TriageIssueTool } from '@/app/triage/tools/triage-issue.tool.js';
-import { CreateFileTool } from '@/app/workspace-file-tools/tools/create-file.tool.js';
-import { DeleteFileTool } from '@/app/workspace-file-tools/tools/delete-file.tool.js';
-import { GetFileTool } from '@/app/workspace-file-tools/tools/get-file.tool.js';
-import { ListFilesTool } from '@/app/workspace-file-tools/tools/list-files.tool.js';
-import { UpdateFileTool } from '@/app/workspace-file-tools/tools/update-file.tool.js';
+import { CreateFileTool } from '@/app/workspace-file/tools/create-file.tool.js';
+import { DeleteFileTool } from '@/app/workspace-file/tools/delete-file.tool.js';
+import { GetFileTool } from '@/app/workspace-file/tools/get-file.tool.js';
+import { ListFilesTool } from '@/app/workspace-file/tools/list-files.tool.js';
+import { UpdateFileTool } from '@/app/workspace-file/tools/update-file.tool.js';
 
 import type { AgentChatDto } from '../dtos/agent-chat.dto.js';
 import { WorkspaceMemoryService } from '../services/workspace-memory.service.js';

@@ -1,5 +1,5 @@
 import type { OrderFieldValue } from "../types/order-field-value.type.js";
-import type { CountArgsInterface } from "./count-args-interface.interface.js";
+import type { FilterArgsInterface } from "./filter-args-interface.interface.js";
 import { OrderInterface } from "./order-interface.interface.js";
 
 /**
@@ -30,7 +30,7 @@ import { OrderInterface } from "./order-interface.interface.js";
 export interface ConnectionArgsInterface<
   Entity extends object,
   Field extends OrderFieldValue<Entity> = OrderFieldValue<Entity>,
-> extends CountArgsInterface<Entity> {
+> extends FilterArgsInterface<Entity> {
   /**
    * Returns elements after this cursor (for forward pagination).
    */

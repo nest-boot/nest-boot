@@ -408,6 +408,9 @@ importers:
       '@nest-boot/i18n':
         specifier: workspace:^
         version: link:../../packages/i18n
+      '@nest-boot/job-history':
+        specifier: workspace:^
+        version: link:../../packages/job-history
       '@nest-boot/jwt':
         specifier: workspace:^
         version: link:../../packages/jwt
@@ -3000,6 +3003,9 @@ importers:
       lodash-es:
         specifier: ^4.18.1
         version: 4.18.1
+      uuid:
+        specifier: ^11.1.1
+        version: 11.1.1
     devDependencies:
       '@nest-boot/command':
         specifier: workspace:^

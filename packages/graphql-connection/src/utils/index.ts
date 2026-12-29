@@ -3,10 +3,12 @@ export type { CreateOrderResult } from "../interfaces/create-order-result.interf
 export type { FilterQuerySchema } from "../types/filter-query-schema.type.js";
 export { createConnection } from "./create-connection.util.js";
 export { createConnectionArgs } from "./create-connection-args.util.js";
-export { createCountArgs } from "./create-count-args.util.js";
 export { createEdge } from "./create-edge.util.js";
 export { createFilter } from "./create-filter.util.js";
+export { createBulkArgs, createCountArgs } from "./create-filter-args.util.js";
 export { createOrder } from "./create-order.util.js";
+export { getConnectionFilterInput } from "./get-connection-filter-input.util.js";
 export { getConnectionMetadata } from "./get-connection-metadata.util.js";
+export { getTimezoneOffset } from "./get-timezone-offset.util.js";
 export { intersectConnectionFilters } from "./intersect-connection-filters.util.js";
 export { parseConnectionQuery } from "./parse-connection-query.util.js";

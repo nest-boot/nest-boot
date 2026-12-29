@@ -93,7 +93,7 @@ export class ProjectService {
     );
   }
 
-  private validateFilters(args: ProjectCountArgs): void {
+  validateFilters(args: Pick<ProjectCountArgs, 'query' | 'filter'>): void {
     if (hasLabelAssignmentFilter(args.filter, args.query)) {
       authorize('read', ProjectLabel);
     }

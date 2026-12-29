@@ -18,10 +18,7 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import { useProjectListFilters } from "./components/use-project-list-filters.js";
 import { ProjectForm } from "./components/project-form.js";
 import { useProjectColumns } from "./components/use-project-columns.js";
-import type {
-  DataTableRow,
-  DataTableRowActionProps,
-} from "@/components/thread-ui/data-table/index.js";
+import type { ResourceAction } from "@/components/resource-table.js";
 import type { ListedProject } from "./components/use-project-columns.js";
 
 const projectPageQuery = graphql(`
@@ -208,8 +205,8 @@ function WorkspaceProjects() {
     }
   }
 
-  function actions({ original: project }: DataTableRow<ListedProject>) {
-    const items: Array<DataTableRowActionProps<ListedProject>> = [];
+  function actions(project: ListedProject) {
+    const items: Array<ResourceAction> = [];
     const variables = { id: project.id };
     if (canChangeArchive) {
       const active = scope === "active";
@@ -239,6 +236,28 @@ function WorkspaceProjects() {
   return (
     <ResourcePage
       view={list}
+      bulk={{
+        disabled: busy,
+        actions: {
+          update:
+            canUpdate && scope === "active" ? "projectBulkUpdate" : undefined,
+          archive:
+            canChangeArchive && scope === "active"
+              ? "projectBulkArchive"
+              : undefined,
+          restore:
+            canChangeArchive && scope !== "active"
+              ? "projectBulkUnarchive"
+              : undefined,
+          trash: canMoveToTrash ? "projectBulkDelete" : undefined,
+        },
+        description: (action) =>
+          action === "trash"
+            ? t("bulk.trash")
+            : action === "archive"
+              ? t("bulk.archive")
+              : t("bulk.restore"),
+      }}
       title={t("title")}
       primaryAction={
         scope === "active" && ability.can("create", "Project") && !creating
@@ -256,7 +275,7 @@ function WorkspaceProjects() {
             ? t("list.empty_archived")
             : t("empty")
       }
-      rowActions={canChangeArchive || canMoveToTrash ? actions : undefined}
+      resourceActions={canChangeArchive || canMoveToTrash ? actions : undefined}
       feedback={
         <>
           {fields.feedback}

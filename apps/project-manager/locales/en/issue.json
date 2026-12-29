@@ -138,6 +138,11 @@
     "title": "Triage suggestions"
   },
   "title": "Issues",
+  "bulk": {
+    "archive": "Sub-issues will also be archived.",
+    "restore": "Eligible sub-issues will also be restored.",
+    "trash": "The selected issues and their sub-issues can be restored for 30 days."
+  },
   "trash": {
     "confirm_title": "Move {{identifier}} to the trash?",
     "description": "This issue and its sub-issues will move to trash. You can restore them for 30 days."

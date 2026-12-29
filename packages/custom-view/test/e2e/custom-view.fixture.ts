@@ -15,6 +15,7 @@ import {
   Float,
   GqlExecutionContext,
   GraphQLModule,
+  Mutation,
   ObjectType,
   Query,
   ResolveField,
@@ -100,6 +101,8 @@ class IssueArgs extends issueDefinition.ConnectionArgs {
 }
 @ArgsType()
 class IssueCountArgs extends issueDefinition.CountArgs {}
+@ArgsType()
+class IssueBulkArgs extends issueDefinition.BulkArgs {}
 
 export const inspectGuardArgs = vi.fn((context: ExecutionContext) =>
   GqlExecutionContext.create(context).getArgs<Record<string, unknown>>(),
@@ -120,6 +123,16 @@ class IssueResolver {
 
   @Query(() => Count, { description: "Count matching issues." })
   matchingIssues(@Args() args: IssueCountArgs) {
+    return IssueConnection.count(args);
+  }
+
+  @Mutation(() => Float, { description: "Preview the bulk selection." })
+  async issueBulkPreview(@Args() args: IssueBulkArgs) {
+    return (await IssueConnection.count(args)).count;
+  }
+
+  @Mutation(() => Count, { description: "Count without bulk arguments." })
+  issueCountPreview(@Args() args: IssueCountArgs) {
     return IssueConnection.count(args);
   }
 

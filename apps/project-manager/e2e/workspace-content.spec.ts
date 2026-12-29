@@ -22,7 +22,7 @@ test("manages issue labels and comments in the selected workspace", async ({
   await expect(page).toHaveURL(
     `/workspaces/${workspace.slug}/settings/issue-labels`,
   );
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Create label", exact: true }).click();
   await page.getByLabel("Label name").fill("Release");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Release", { exact: true })).toBeVisible();
@@ -234,6 +234,7 @@ test("shared skills use the same editor for readers without write access", async
     await expect(page.getByRole("button", { name: "打开行操作" })).toHaveCount(
       0,
     );
+    await expect(page.getByRole("checkbox", { name: "选择行" })).toHaveCount(0);
     await page.getByRole("link", { name: "Release", exact: true }).click();
     await expect(page.getByLabel("标题", { exact: true })).toHaveJSProperty(
       "readOnly",
@@ -273,8 +274,13 @@ test("searching skills resets the cursor and preserves workspace scope", async (
   const second = page.getByRole("row").filter({ hasText: "Bug report" });
   await expect(first).toBeVisible();
   await expect(second).toBeHidden();
+  await first.getByRole("checkbox").click();
+  const selection = page.getByRole("group", { name: "Bulk actions" });
+  await expect(selection.getByText("1 selected")).toBeVisible();
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(second).toBeVisible();
+  await expect(selection).toBeHidden();
+  await expect(second.getByRole("checkbox")).not.toBeChecked();
   await expect(first).toBeHidden();
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(first).toBeVisible();
@@ -293,6 +299,39 @@ test("searching skills resets the cursor and preserves workspace scope", async (
   await page.getByRole("link", { name: "Agent skills", exact: true }).click();
   await expect(page).toHaveURL(secondPage);
   await expect(second).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.getByRole("checkbox", { name: "Select row", exact: true }).click();
+  await selection.getByRole("button", { name: "1 selected" }).click();
+  await page
+    .getByRole("menuitem", { name: "Select all matching items" })
+    .click();
+  await expect(
+    selection.getByText("All matching items selected"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(page.getByText("Release notes", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Select row", exact: true }),
+  ).toBeChecked();
+  // With only one visible row, leaving select-all also clears the toolbar.
+  const check = page.getByRole("checkbox", { name: "Select row", exact: true });
+  await check.click();
+  await expect(selection).toBeHidden();
+  await expect(check).not.toBeChecked();
+  await check.click();
+  await selection.getByRole("button", { name: "1 selected" }).click();
+  await page
+    .getByRole("menuitem", { name: "Select all matching items" })
+    .click();
+  await expect(
+    selection.getByText("All matching items selected"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("Bug report", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(
+    selection.getByText("All matching items selected"),
+  ).toBeVisible();
   const search = page.getByRole("combobox", { name: "Search skills" });
   await search.fill("Release no");
   const read = page.waitForRequest(
@@ -305,6 +344,7 @@ test("searching skills resets the cursor and preserves workspace scope", async (
   const request = await read;
   expect(request.headers()["x-workspace"]).toBe(slug);
   const { variables } = request.postDataJSON();
+  await expect(selection).toBeHidden();
   expect(variables.query).toBe('"Release no*"');
   expect(variables.after).toBeUndefined();
   await expect(first).toBeVisible();
@@ -399,6 +439,15 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await page.getByRole("menuitemradio", { name: "All" }).click();
   await expect(used).toBeVisible();
   await expect(unused).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select all rows" }).click();
+  const selection = page.getByRole("group", { name: "Bulk actions" });
+  await selection.getByRole("button", { name: "Delete" }).click();
+  const warning = page.getByRole("alertdialog", { name: "Delete 2 items?" });
+  await expect(warning).toContainText("Some files are in use");
+  await warning.getByRole("button", { name: "Cancel" }).click();
+  await selection.getByRole("button", { name: "2 selected" }).click();
+  await page.getByRole("menuitem", { name: "Unselect all" }).click();
+  await expect(selection).toBeHidden();
   await page.getByRole("button", { name: "Search and filter" }).click();
   await page.getByRole("option", { name: "File usage" }).click();
   await page.getByRole("button", { name: "Unused", exact: true }).click();

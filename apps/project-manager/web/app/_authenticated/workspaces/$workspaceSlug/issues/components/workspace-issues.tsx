@@ -15,10 +15,7 @@ import { useIssueColumns } from "./use-issue-columns.js";
 import { useEstimation } from "./use-estimation.js";
 import { IssueEditor } from "./issue-editor.js";
 import { useIssueList } from "./use-issue-list.js";
-import type {
-  DataTableRow,
-  DataTableRowActionProps,
-} from "@/components/thread-ui/data-table/index.js";
+import type { ResourceAction } from "@/components/resource-table.js";
 import type { ListedIssue } from "./use-issue-list.js";
 import type { Route } from "../page.js";
 
@@ -121,8 +118,8 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
     }
   }
 
-  function actions({ original: issue }: DataTableRow<ListedIssue>) {
-    const items: Array<DataTableRowActionProps<ListedIssue>> = [];
+  function actions(issue: ListedIssue) {
+    const items: Array<ResourceAction> = [];
     const variables = { id: issue.id };
     if (scope === "active" && canUpdate && statusOptions.length) {
       items.push({
@@ -160,6 +157,24 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
   return (
     <ResourcePage
       view={list}
+      bulk={{
+        disabled: busy,
+        actions: {
+          update:
+            canUpdate && scope === "active" ? "issueBulkUpdate" : undefined,
+          archive:
+            canUpdate && scope === "active" ? "issueBulkArchive" : undefined,
+          restore:
+            canUpdate && scope !== "active" ? "issueBulkUnarchive" : undefined,
+          trash: scope !== "trash" && canDelete ? "issueBulkDelete" : undefined,
+        },
+        description: (action) =>
+          action === "trash"
+            ? t("bulk.trash")
+            : action === "archive"
+              ? t("bulk.archive")
+              : t("bulk.restore"),
+      }}
       title={t("title")}
       primaryAction={
         scope === "active" &&
@@ -173,7 +188,7 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
           : undefined
       }
       empty={t("empty")}
-      rowActions={
+      resourceActions={
         canUpdate || (scope !== "trash" && canDelete) ? actions : undefined
       }
       feedback={

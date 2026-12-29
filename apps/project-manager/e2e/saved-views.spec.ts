@@ -244,7 +244,11 @@ test("saves column visibility and order with the current view and resets unsaved
     page.getByRole("button", { name, exact: true });
   const action = (name: string) =>
     page.getByRole("menuitem", { name, exact: true });
-  const headersInOrder = () => page.getByRole("columnheader").allTextContents();
+  const headersInOrder = () =>
+    page
+      .getByRole("columnheader")
+      .filter({ hasNot: page.getByRole("checkbox") })
+      .allTextContents();
   async function editColumns() {
     await display.click();
     await page.getByRole("tab", { name: "Columns" }).click();

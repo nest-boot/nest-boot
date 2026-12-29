@@ -189,6 +189,7 @@ export function useDataView<Row extends object, Meta = unknown>(
     pagination,
     filterProps,
     tableProps,
+    selectionKey: JSON.stringify([listKey, after]),
     meta: displayed?.meta,
     pageInfo: info,
     visibleColumns: layout.visibleColumns,

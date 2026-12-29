@@ -6,10 +6,7 @@ import { createDataTableColumnHelper } from "@/components/thread-ui/data-table/i
 import { useAbility } from "@/contexts/ability-context.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { useAuthWorkspaceMemberContext } from "../../contexts/auth-workspace-member-context.js";
-import type {
-  DataTableProps,
-  DataTableRowActionProps,
-} from "@/components/thread-ui/data-table/index.js";
+import type { ResourceAction } from "@/components/resource-table.js";
 import type { WorkspaceAgentSkillsListQuery } from "@/gql/graphql.js";
 
 export type Skill =
@@ -22,9 +19,7 @@ export function useSkillTable({
 }: {
   busy: boolean;
   onDelete: (skill: Skill) => Promise<void>;
-}): Omit<DataTableProps<Skill>, "data"> & {
-  canManage: (skill: Skill) => boolean;
-} {
+}) {
   const { t } = useTranslation(["agent", "common"]);
   const member = useAuthWorkspaceMemberContext();
   const ability = useAbility();
@@ -35,14 +30,14 @@ export function useSkillTable({
     params: { workspaceSlug, skillId: skill.id },
   });
 
-  const canManage = (skill: Skill) =>
+  const canManage = (skill: Pick<Skill, "member">) =>
     skill.member
       ? skill.member.id === member.id
       : ability.can("manage", "AgentSkill");
   const canUpdate = ability.can("update", "AgentSkill");
   const canDelete = ability.can("delete", "AgentSkill");
   function actions(skill: Skill) {
-    const items: Array<DataTableRowActionProps<Skill>> = [];
+    const items: Array<ResourceAction> = [];
     if (canUpdate)
       items.push({
         label: t("common:action.edit"),
@@ -62,7 +57,6 @@ export function useSkillTable({
 
   return {
     canManage,
-    getRowId: (skill) => skill.id,
     columns: columns.columns([
       columns.column("title", {
         header: t("common:field.title"),
@@ -97,8 +91,7 @@ export function useSkillTable({
         ),
       }),
     ]),
-    rowActions:
-      canUpdate || canDelete ? ({ original }) => actions(original) : undefined,
-    onRowClick: ({ original }) => void navigate(edit(original)),
+    resourceActions: canUpdate || canDelete ? actions : undefined,
+    onResourceClick: (skill: Skill) => void navigate(edit(skill)),
   };
 }

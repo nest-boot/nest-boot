@@ -23,11 +23,20 @@ export function useSettingsBreadcrumbActions() {
 
 export function SettingsPage({
   children,
+  variant = "compact",
   ...props
-}: Pick<PageProps, "title" | "description" | "primaryAction" | "children">) {
+}: Pick<
+  PageProps,
+  | "title"
+  | "description"
+  | "primaryAction"
+  | "secondaryActions"
+  | "variant"
+  | "children"
+>) {
   const breadcrumbActions = useSettingsBreadcrumbActions();
   return (
-    <Page {...props} variant="compact" breadcrumbActions={breadcrumbActions}>
+    <Page {...props} variant={variant} breadcrumbActions={breadcrumbActions}>
       <PageLayout>{children}</PageLayout>
     </Page>
   );

@@ -9,16 +9,13 @@ import { GraphQLNonNull, isEnumType, Kind } from "graphql";
 import { expectTypeOf } from "vitest";
 
 import { ConnectionBuilder } from "./connection.builder.js";
-import { GRAPHQL_CONNECTION_METADATA } from "./graphql-connection.constants.js";
-import type {
-  ConnectionFieldOptions,
-  ConnectionMetadata,
-} from "./interfaces/index.js";
+import type { ConnectionFieldOptions } from "./interfaces/index.js";
 import { PageInfo } from "./objects/index.js";
 import { countCost } from "./utils/count-cost.util.js";
 import { createOrder } from "./utils/create-order.util.js";
 import { estimateConnectionFilterCost } from "./utils/estimate-connection-filter-cost.util.js";
 import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
+import { parseConnectionQuery } from "./utils/parse-connection-query.util.js";
 
 interface BuilderBook {
   id: string;
@@ -62,6 +59,31 @@ describe("ConnectionBuilder", () => {
     expectTypeOf(LegacyBook).not.toExtend<ConnectionEntity>();
   });
 
+  it("filters by ID without including it in keyword searches", () => {
+    const { Connection, Filter } = new ConnectionBuilder(BuilderBookEntity)
+      .addField({ field: "title", type: "string", searchable: true })
+      .build();
+    const metadata = getConnectionMetadata(Connection);
+    const selection = { id: { $in: ["a", "b"] } };
+    expect(Filter.coerceInputValue(selection)).toEqual(selection);
+    expect(parseConnectionQuery("book", metadata)).toEqual({ title: "book" });
+  });
+
+  it("can disable ID filtering without hiding the ID order", () => {
+    const { Connection, Filter, OrderField } = new ConnectionBuilder(
+      BuilderBookEntity,
+    )
+      .addField({ field: "id", type: "string", filterable: false })
+      .build();
+    expect(OrderField).toEqual({ ID: "id" });
+    expect(() => Filter.coerceInputValue({ id: "a" })).toThrow();
+    expect(() =>
+      parseConnectionQuery("id:a", getConnectionMetadata(Connection)),
+    ).toThrow(
+      expect.objectContaining({ extensions: { code: "BAD_USER_INPUT" } }),
+    );
+  });
+
   it("prices normalized filters during reservation and settlement", () => {
     class CostBook extends BaseEntity {
       title!: string;
@@ -69,7 +91,6 @@ describe("ConnectionBuilder", () => {
 
     const { Connection, Filter } = new ConnectionBuilder(CostBook)
       .addField({ field: "title", type: "string", filterable: true })
-      .addField({ field: "id", type: "string", sortable: true })
       .build();
     const metadata = getConnectionMetadata(Connection);
     const cost = (args: Record<string, unknown>) =>
@@ -171,6 +192,7 @@ describe("ConnectionBuilder", () => {
 
     expect(result.BuilderBookEntityConnection).toBe(result.Connection);
     expect(result.BuilderBookEntityConnectionArgs).toBe(result.ConnectionArgs);
+    expect(result.BuilderBookEntityBulkArgs).toBe(result.BulkArgs);
     expect(result.BuilderBookEntityEdge).toBe(result.Edge);
     expect(result.BuilderBookEntityFilter).toBe(result.Filter);
     expect(result.BuilderBookEntityOrder).toBe(result.Order);
@@ -181,17 +203,9 @@ describe("ConnectionBuilder", () => {
       PUBLISHED_AT: "publishedAt",
     });
 
-    const metadata = Reflect.getMetadata(
-      GRAPHQL_CONNECTION_METADATA,
-      result.Connection,
-    ) as ConnectionMetadata<BuilderBook>;
-
-    expect(metadata.entityClass).toBe(BuilderBookEntity);
-    expect([...metadata.fieldOptionsMap.keys()]).toEqual([
-      "title",
-      "author_name",
-      "published_at",
-    ]);
+    expect(getConnectionMetadata(result.Connection).entityClass).toBe(
+      BuilderBookEntity,
+    );
     expect(
       result.filterQuerySchema.parse({
         title: { $fulltext: "你好世界 HELLO!" },
@@ -254,6 +268,11 @@ describe("ConnectionBuilder", () => {
       "query",
       "filter",
     ]);
+    expect(result.BulkArgs).not.toBe(result.CountArgs);
+    expect(fieldNamesAndInvokeTypeFns(result.BulkArgs)).toEqual([
+      "query",
+      "filter",
+    ]);
     expect(fieldNamesAndInvokeTypeFns(result.Order)).toEqual([
       "field",
       "direction",
@@ -273,6 +292,7 @@ it("can exclude ID from public sorting while preserving another sortable field",
     })
     .build();
   expect(result.OrderField).toEqual({ CREATED_AT: "createdAt" });
+  expect(result.Filter.coerceInputValue({ id: "a" })).toEqual({ id: "a" });
 });
 
 it("excludes filter callbacks from the generated sort enum", () => {

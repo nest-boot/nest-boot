@@ -51,6 +51,11 @@
   },
   "target_date": "Target date",
   "title": "Projects",
+  "bulk": {
+    "archive": "Projects with open issues cannot be archived. Issues in other selected projects will be archived with them.",
+    "restore": "Eligible archived issues will also be restored, including independently archived issues.",
+    "trash": "Issues in these projects will be archived. Restoring a project within 30 days also restores eligible archived issues."
+  },
   "trash": {
     "confirm_title": "Move {{name}} to the trash?",
     "description": "Moving this project to the trash archives its issues. Restoring it within 30 days also restores previously archived issues unless their parent is archived or in trash.",

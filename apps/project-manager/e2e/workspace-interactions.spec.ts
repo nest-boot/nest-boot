@@ -71,11 +71,12 @@ test("retries only the read after deleting a label", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const w = await createWorkspaceByApi(page, "Review labels");
   await page.goto("/workspaces/" + w.slug + "/settings/issue-labels");
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Create label", exact: true }).click();
   await page.getByLabel("Label name").fill("Review demo");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const item = page.getByRole("listitem").filter({ hasText: "Review demo" });
-  await item.getByRole("button", { name: "Delete", exact: true }).click();
+  await item.getByRole("button", { name: "Actions for Review demo" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   let deletes = 0;
   let fail = true;
   await page.route("**/api/graphql", (route) => {

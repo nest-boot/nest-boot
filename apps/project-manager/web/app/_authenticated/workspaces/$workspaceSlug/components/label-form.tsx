@@ -25,6 +25,7 @@ import type { LabelDocuments } from "./workspace-label-settings.js";
 export function LabelForm({
   groups,
   createGroup,
+  initialGroup,
   selected,
   label,
   documents,
@@ -33,6 +34,7 @@ export function LabelForm({
 }: {
   groups: Array<Label>;
   createGroup: boolean;
+  initialGroup?: string;
   selected: Array<string>;
   label: Label | null;
   documents: LabelDocuments;
@@ -47,7 +49,9 @@ export function LabelForm({
     label?.groupType ??
       (createGroup && selected.length ? "MULTI_SELECT" : "SINGLE_SELECT"),
   );
-  const [parentId, setParentId] = useState(label?.parent?.id ?? "");
+  const [parentId, setParentId] = useState(
+    label?.parent?.id ?? initialGroup ?? "",
+  );
   const [customColor, setCustomColor] = useState(label?.color);
   const [labelCreate] = useMutation(documents.create, { context });
   const [labelUpdate] = useMutation(documents.update, { context });

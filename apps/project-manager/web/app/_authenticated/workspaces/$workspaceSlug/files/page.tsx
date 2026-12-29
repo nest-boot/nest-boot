@@ -239,6 +239,16 @@ function WorkspaceFiles() {
   return (
     <ResourcePage
       view={list}
+      bulk={{
+        disabled: busy,
+        actions: {
+          delete: canDelete ? "workspaceFileBulkDelete" : undefined,
+        },
+        description: (_, files, all) =>
+          all || files.some((file) => file.used)
+            ? t("bulk_delete_in_use")
+            : t("common:bulk.permanent"),
+      }}
       title={t("title")}
       primaryAction={
         ability.can("create", "WorkspaceFile")
@@ -251,15 +261,15 @@ function WorkspaceFiles() {
       }
       empty={t("empty")}
       feedback={removeFailed && <p role="alert">{t("delete_failed")}</p>}
-      rowActions={
+      resourceActions={
         canEdit || canDelete
-          ? ({ original }) => [
+          ? (file) => [
               ...(canEdit
                 ? [
                     {
                       label: t("common:action.edit"),
                       disabled: busy,
-                      onClick: () => setEditing(original),
+                      onClick: () => setEditing(file),
                     },
                   ]
                 : []),
@@ -268,7 +278,7 @@ function WorkspaceFiles() {
                     {
                       label: t("common:action.delete"),
                       disabled: busy,
-                      onClick: () => removeFile(original),
+                      onClick: () => removeFile(file),
                     },
                   ]
                 : []),

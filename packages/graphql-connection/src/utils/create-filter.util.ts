@@ -1,5 +1,6 @@
 import { ObjectQuery } from "@mikro-orm/core";
 import { tokenizer } from "@nest-boot/database";
+import { SCALAR_INPUT_CLONE_EXTENSION } from "@nest-boot/graphql";
 import { GraphQLScalarType, valueFromASTUntyped } from "graphql";
 import {
   FieldOptions as FilterFieldOptions,
@@ -100,6 +101,14 @@ export function createFilter<Entity extends object>(
   const Filter = new GraphQLScalarType<ObjectQuery<Entity>>({
     name: `${entityName}Filter`,
     extensions: {
+      [SCALAR_INPUT_CLONE_EXTENSION]: (source: object, copy: object) => {
+        if (CONNECTION_FILTER_INPUTS.has(source)) {
+          CONNECTION_FILTER_INPUTS.set(
+            copy,
+            CONNECTION_FILTER_INPUTS.get(source),
+          );
+        }
+      },
       [FILTER_METADATA_EXTENSION]: { fieldOptionsMap, filterQuerySchema },
     },
     description:

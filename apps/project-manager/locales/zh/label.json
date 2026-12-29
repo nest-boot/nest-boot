@@ -39,9 +39,18 @@
   "column": "标签列",
   "none": "无",
   "choose": "选择 {{name}}",
-  "clear": "清空选择",
   "retire_group": "将归档组内所有标签，保留已有分配。",
   "restore_group": "恢复该组和组内全部标签。",
   "no_match": "没有匹配的标签",
-  "selected_other": "已选标签（{{count}}）"
+  "selected_other": "已选标签（{{count}}）",
+  "expand": "展开「{{name}}」",
+  "collapse": "折叠「{{name}}」",
+  "actions": "「{{name}}」的操作",
+  "rename": "重命名「{{name}}」",
+  "describe": "「{{name}}」的描述",
+  "add_description": "添加描述…",
+  "add_child": "在组内创建标签",
+  "select_group": "选择「{{name}}」内的标签",
+  "limit": "一次最多选择 250 个标签。",
+  "color_for": "「{{name}}」的颜色"
 }

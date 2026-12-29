@@ -40,10 +40,19 @@
   "column": "Label column",
   "none": "None",
   "choose": "Select {{name}}",
-  "clear": "Clear selection",
   "retire_group": "Archive this group and all child labels. Existing assignments will be preserved.",
   "restore_group": "Restore this group and all child labels.",
   "no_match": "No matching labels",
   "selected_other": "Selected labels ({{count}})",
-  "selected_one": "Selected label ({{count}})"
+  "selected_one": "Selected label ({{count}})",
+  "expand": "Expand {{name}}",
+  "collapse": "Collapse {{name}}",
+  "actions": "Actions for {{name}}",
+  "rename": "Rename {{name}}",
+  "describe": "Description for {{name}}",
+  "add_description": "Add description…",
+  "add_child": "Add label to group",
+  "select_group": "Select labels in {{name}}",
+  "limit": "Select up to 250 labels at a time.",
+  "color_for": "Color for {{name}}"
 }

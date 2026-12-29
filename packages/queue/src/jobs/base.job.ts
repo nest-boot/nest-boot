@@ -4,6 +4,7 @@ import type {
   JobsOptions,
   RepeatOptions,
 } from "bullmq";
+import { v7 as uuidv7 } from "uuid";
 import type { input, ZodObject, ZodType } from "zod";
 
 import { JOB_NAME, QUEUE_REF } from "../queue.constants.js";
@@ -38,6 +39,14 @@ export abstract class BaseJob {
     return name;
   }
 
+  private submissionOptions(opts?: JobsOptions): JobsOptions {
+    return {
+      ...this.defaultJobOptions,
+      ...opts,
+      jobId: opts?.jobId ?? this.defaultJobOptions?.jobId ?? uuidv7(),
+    };
+  }
+
   /**
    * Validates and enqueues one job.
    * @param data - Original job payload.
@@ -50,10 +59,11 @@ export abstract class BaseJob {
     opts?: JobsOptions,
   ): Promise<JobExecution<Type<J>>> {
     await this.dataSchema.parseAsync(data);
-    return await this.queue[QUEUE_REF].add(this.name, data, {
-      ...this.defaultJobOptions,
-      ...opts,
-    });
+    return await this.queue[QUEUE_REF].add(
+      this.name,
+      data,
+      this.submissionOptions(opts),
+    );
   }
 
   /**
@@ -70,7 +80,7 @@ export abstract class BaseJob {
       jobs.map(({ data, opts }) => ({
         name: this.name,
         data,
-        opts: { ...this.defaultJobOptions, ...opts },
+        opts: this.submissionOptions(opts),
       })),
     );
   }

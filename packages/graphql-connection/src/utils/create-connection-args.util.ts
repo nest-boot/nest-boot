@@ -10,7 +10,7 @@ import type {
   ConnectionFieldOptions,
   OrderInterface,
 } from "../interfaces/index.js";
-import { createCountArgs } from "./create-count-args.util.js";
+import { createCountArgs } from "./create-filter-args.util.js";
 import { getSortableFields } from "./get-sortable-fields.util.js";
 
 /**

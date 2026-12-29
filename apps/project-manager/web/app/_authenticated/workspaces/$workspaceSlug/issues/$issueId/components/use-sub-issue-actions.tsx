@@ -7,9 +7,9 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { workspaceRequest } from "../../../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context.js";
 import type {
-  DataTableProps,
-  DataTableRowActionProps,
-} from "@/components/thread-ui/data-table/index.js";
+  ResourceAction,
+  ResourceTableProps,
+} from "@/components/resource-table.js";
 import type { EmbeddedIssue } from "../../components/embedded-issue-queries.js";
 import type { IssueMoveInput } from "@/gql/graphql.js";
 
@@ -30,13 +30,13 @@ const subIssueMoveMutation = graphql(`
 `);
 
 export function useSubIssueActions({
-  rows,
+  issues,
   editable,
   manual,
   refresh,
   onChanged,
 }: {
-  rows: Array<EmbeddedIssue>;
+  issues: Array<EmbeddedIssue>;
   editable: boolean;
   manual: boolean;
   refresh: (options?: { firstPage?: boolean }) => Promise<void>;
@@ -49,7 +49,7 @@ export function useSubIssueActions({
   const [dragging, setDragging] = useState<string>();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const canMove = editable && manual && rows.length > 1;
+  const canMove = editable && manual && issues.length > 1;
 
   async function change(id: string, position?: IssueMoveInput) {
     if (!editable || pending || (position && !canMove)) return;
@@ -63,7 +63,7 @@ export function useSubIssueActions({
         await unlink({ variables: { id, input: { parentId: null } } });
         await refreshAfterMutation(() =>
           Promise.all([
-            refresh({ firstPage: rows.length === 1 }),
+            refresh({ firstPage: issues.length === 1 }),
             onChanged?.(),
           ]),
         );
@@ -96,17 +96,16 @@ export function useSubIssueActions({
   }
 
   const tableProps: Pick<
-    DataTableProps<EmbeddedIssue>,
-    "rowActions" | "onRowDragOver" | "onRowDrop"
+    ResourceTableProps<EmbeddedIssue>,
+    "resourceActions" | "onResourceDragOver" | "onResourceDrop"
   > = {};
   if (editable) {
-    tableProps.rowActions = ({ original, index }) => {
-      const { id, number } = original;
-      const items: Array<DataTableRowActionProps<EmbeddedIssue>> = [];
+    tableProps.resourceActions = ({ id, number }, index) => {
+      const items: Array<ResourceAction> = [];
       if (canMove) {
         const identifier = "#" + number;
-        const previous = rows[index - 1];
-        const next = rows[index + 1];
+        const previous = issues[index - 1];
+        const next = issues[index + 1];
         items.push(
           {
             label: t("move_issue_up", { identifier }),
@@ -132,19 +131,19 @@ export function useSubIssueActions({
     };
   }
   if (canMove && dragging && !pending) {
-    tableProps.onRowDragOver = (event, { original }) => {
-      if (dragging !== original.id) event.preventDefault();
+    tableProps.onResourceDragOver = (event, { id }) => {
+      if (dragging !== id) event.preventDefault();
     };
-    tableProps.onRowDrop = (event, { original }) => {
-      if (dragging === original.id) return;
+    tableProps.onResourceDrop = (event, { id }) => {
+      if (dragging === id) return;
       event.preventDefault();
       const rect = event.currentTarget.getBoundingClientRect();
       setDragging(undefined);
       void change(
         dragging,
         event.clientY < rect.top + rect.height / 2
-          ? { beforeId: original.id }
-          : { afterId: original.id },
+          ? { beforeId: id }
+          : { afterId: id },
       );
     };
   }

@@ -257,8 +257,8 @@ test("wide lists fill the workspace while settings and ordinary pages stay cente
     [`${base}/settings`, 672],
     [`${base}/settings/issue-statuses`, 672],
     [`${base}/settings/project-statuses`, 672],
-    [`${base}/settings/issue-labels`, 672],
-    [`${base}/settings/project-labels`, 672],
+    [`${base}/settings/issue-labels`, "full"],
+    [`${base}/settings/project-labels`, "full"],
   ] as const) {
     await test.step(path, async () => {
       await page.goto(path);

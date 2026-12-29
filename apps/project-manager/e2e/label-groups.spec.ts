@@ -20,7 +20,7 @@ for (const kind of ["issue", "project"]) {
       page.getByText("Single select", { exact: true }),
     ).toBeVisible();
     for (const label of ["Browser", "Mobile"]) {
-      await button("Create").click();
+      await button("Create label").click();
       await page.getByLabel("Label name").fill("Platform/" + label);
       await button("Create").click();
       await expect(
@@ -124,7 +124,7 @@ test("moves, archives and ungroups existing labels", async ({ page }) => {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   for (const label of ["Chrome", "Safari"]) {
-    await button("Create").click();
+    await button("Create label").click();
     await page.getByLabel("Label name").fill(label);
     await button("Create").click();
     await expect(
@@ -141,12 +141,20 @@ test("moves, archives and ungroups existing labels", async ({ page }) => {
   await expect(group).toContainText("Browsers");
   const select = page.getByRole("checkbox", { name: "Select Safari" });
   await select.click();
-  await button("Move labels (1)").click();
+  await button("Move labels").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Move labels" })
+    .click();
   await expect(select).not.toBeChecked();
   await select.click();
+  await button("Move labels").click();
   await page.getByRole("combobox", { name: "Move to" }).click();
   await page.getByRole("option", { name: "Browsers" }).click();
-  await button("Move labels (1)").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Move labels" })
+    .click();
   await expect(select).not.toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -155,7 +163,8 @@ test("moves, archives and ungroups existing labels", async ({ page }) => {
     ),
   ).toBe(true);
   for (const action of ["Archive", "Restore", "Ungroup"]) {
-    await group.getByRole("button", { name: action, exact: true }).click();
+    await group.getByRole("button", { name: "Actions for Browsers" }).click();
+    await page.getByRole("menuitem", { name: action, exact: true }).click();
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: action, exact: true })
@@ -248,4 +257,112 @@ test("searches and assigns existing labels without creating them in the issue dr
   expect(updates.at(-1)).toEqual({ labelIdsToRemove: [issueLabelCreate.id] });
   await page.reload();
   await expect(chip).toHaveText("Product feedback");
+});
+
+test("filters branches, selects matching children and edits labels in place", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const w = await createWorkspaceByApi(page, "Inline labels");
+  await graphqlRequest(
+    page.request,
+    `mutation {
+   group: issueLabelCreate(input:{name:"Platform",isGroup:true}){id}
+   web: issueLabelCreate(input:{name:"Browser",parentName:"Platform"}){id}
+   app: issueLabelCreate(input:{name:"Mobile",parentName:"Platform"}){id}
+   standalone: issueLabelCreate(input:{name:"Urgent"}){id}
+ }`,
+    {},
+    { "x-workspace": w.slug },
+  );
+  await page.goto("/workspaces/" + w.slug + "/settings/issue-labels");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const field = (name: string) =>
+    page.getByRole("textbox", { name, exact: true });
+  const check = (name: string) =>
+    page.getByRole("checkbox", { name, exact: true });
+  await button("Collapse Platform").click();
+  await expect(check("Select Browser")).toHaveCount(0);
+  const search = page.getByRole("combobox", { name: "Search labels" });
+  await search.fill("brow");
+  await expect(button("Collapse Platform")).toBeVisible();
+  await expect(check("Select Mobile")).toHaveCount(0);
+  await check("Select labels in Platform").click();
+  await expect(check("Select Browser")).toBeChecked();
+  await expect(page.getByText("1 selected")).toBeVisible();
+  await search.fill("");
+  await search.press("Escape");
+  await expect(check("Select Browser")).not.toBeChecked();
+  await check("Select Mobile").click();
+  await expect(check("Select labels in Platform")).toHaveAttribute(
+    "aria-checked",
+    "mixed",
+  );
+  await expect(check("Select Browser")).toBeVisible();
+  await button("1 selected").click();
+  await page.getByRole("menuitem", { name: "Unselect all" }).click();
+  await button("Rename Browser").click();
+  await field("Rename Browser").fill("Discard");
+  await field("Rename Browser").press("Escape");
+  await expect(button("Rename Browser")).toBeVisible();
+  await button("Rename Browser").click();
+  await field("Rename Browser").fill("Mobile");
+  await field("Rename Browser").press("Enter");
+  await expect(field("Rename Browser")).toHaveAttribute("aria-invalid", "true");
+  await expect(field("Rename Browser")).toHaveValue("Mobile");
+  await field("Rename Browser").fill("Web");
+  await field("Rename Browser").press("Enter");
+  await expect(button("Rename Web")).toBeVisible();
+  await button("Description for Web").click();
+  await field("Description for Web").fill("Desktop browsers");
+  await field("Description for Web").blur();
+  await expect(button("Description for Web")).toHaveText("Desktop browsers");
+  await button("Color for Web").click();
+  await page.getByLabel("Color", { exact: true }).fill("#d15244");
+  await button("Save").click();
+  await expect(button("Color for Web").locator("svg")).toHaveAttribute(
+    "fill",
+    /^#d15244$/i,
+  );
+  await page.reload();
+  await expect(button("Description for Web")).toHaveText("Desktop browsers");
+  await search.click();
+  await page.getByRole("option", { name: "Label group", exact: true }).click();
+  await page.getByRole("option", { name: "Platform", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(check("Select Urgent")).toHaveCount(0);
+  await expect(check("Select Web")).toBeVisible();
+  await button("Name").click();
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows).toHaveText([/Platform/, /Web/, /Mobile/]);
+  await button("Actions for Platform").click();
+  await page.getByRole("menuitem", { name: "Add label to group" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create label" });
+  await expect(
+    dialog.getByRole("combobox", { name: "Label group" }),
+  ).toContainText("Platform");
+  await dialog.getByLabel("Label name").fill("API");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(check("Select API")).toBeVisible();
+  await expect(check("Select Urgent")).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 670 });
+  await expect(button("Actions for Platform")).toBeInViewport();
+  await expect(check("Select Web")).toBeInViewport();
+  const before = await check("Select Web").boundingBox();
+  await check("Select Web").click();
+  await expect(button("Move labels")).toBeInViewport();
+  expect((await check("Select Web").boundingBox())?.y).toBe(before?.y);
+  const count = button("1 selected").locator("[aria-live]");
+  expect(await count.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await button("1 selected").click();
+  await page.getByRole("menuitem", { name: "Unselect all" }).click();
+  await expect(button("Move labels")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });
