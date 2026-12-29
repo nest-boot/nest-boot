@@ -213,6 +213,7 @@
       "expected_output": "Compose short settings with List and isolate destructive operations.",
       "files": [],
       "expectations": [
+        "Wraps a standalone List in an explicit Card with flush and omits the old variant prop.",
         "Uses ListItemValue for navigation and ListSelect for the inline choice.",
         "Keeps the labeled switch outside interactive rows.",
         "Places deletion in a separate Card with an unclamped description and a footer action."
@@ -295,6 +296,17 @@
         "Binds form.formId and passes the TanStack Form instance without pending or onDiscard.",
         "Explains reverting to defaults and advances the baseline only on successful saves.",
         "Uses a string form ID with explicit pending and onDiscard for a controlled editor."
+      ]
+    },
+    {
+      "id": 28,
+      "prompt": "项目描述需要带校验的 Markdown 输入框，文档正文不用外框。关闭表单里的拖拽，保留斜杠菜单，上传和 AI 请求怎么接？",
+      "expected_output": "Choose a controlled Markdown surface for each context.",
+      "files": [],
+      "expectations": [
+        "Uses MarkdownInput for the form and MarkdownEditor for the document with Markdown value and onValueChange.",
+        "Disables dnd in the form without disabling slashCommand.",
+        "Keeps uploads and permissions in the app, passes uploaded images to insert and forwards the abort signal through onSuggest."
       ]
     }
   ]

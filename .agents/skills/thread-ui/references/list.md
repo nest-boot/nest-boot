@@ -1,6 +1,6 @@
 # Choose a list
 
-Use [List](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/list.stories.tsx) for short groups of settings, navigation or information. Install `@thread-ui/list` and preserve local changes to its `@thread-ui/card` and `@thread-ui/select` dependencies. List includes a Card by default. Use `variant="plain"` in an existing container. Give the list an accessible name. Use `items` with stable IDs or compose `ListItem` children.
+Use [List](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/list.stories.tsx) for short groups of settings, navigation or information. Install `@thread-ui/list` for the rows and inline choices. Install `@thread-ui/card` separately when the page needs a card. Wrap a standalone group in `<Card flush><List ... /></Card>` to keep row highlights flush with the edges. Render List directly in an existing container. Remove the old List `variant` prop when migrating. Give the list an accessible name. Use `items` with stable IDs or compose `ListItem` children.
 
 - Render a link row with `ListItemValue` in `actions` for a summary and directional chevron.
 - Use `ListSelect` for an in-place choice. Keep the value and save handler in the parent form. Check keyboard selection and focus after Escape.

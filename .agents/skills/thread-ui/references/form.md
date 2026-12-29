@@ -14,6 +14,12 @@ Try submitting by keyboard, fixing a validation error and retrying a failed save
 
 For a localized file picker, check whether the app already owns upload and retry. A translated `Button` can open a hidden file `Input` via a ref. Give the button `type="button"` and expose only one accessible trigger. Show the selected filename for deferred submission. Keep the selected file in app state before clearing the input for repeat selection. Test cancellation and selecting the same file again.
 
+## Markdown
+
+Use [MarkdownInput](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/markdown-input.stories.tsx) for a field with a visible label, optional description and error. Use [MarkdownEditor](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/markdown-editor.stories.tsx) for a document surface with an accessible name. Both accept a Markdown string through `value` and `onValueChange`. Pass `name` for native form submission. Keep block dragging and slash commands independent with `dnd` and `slashCommand`.
+
+The app handles uploads in `onFiles(files, insert)` and passes ready images to `insert`. Keep other attachments in form state. For writing suggestions, return an AI SDK UI message stream Response from `onSuggest(action, text, signal)` and forward the abort signal. Keep credentials, authorization, endpoints and saving in the app.
+
 ## Page-level save actions
 
 For sections that save together, use one native form and one [SaveBar](https://github.com/xudongcc/thread-ui/blob/main/apps/storybook/stories/save-bar.stories.tsx). Check that the installed `layout` exports `LayoutTopOverlay`. For TanStack Form, use `<form id={form.formId}>` with `<SaveBar form={form} />`. The bar tracks changes against defaults, subscribes to submission and resets on discard. Advance the baseline after success with `formApi.reset(savedValues)`. Override `dirty` for normalized changes. A navigation wrapper can use `useSaveBar(form, dirty)` and spread its result into `SaveBar`.
