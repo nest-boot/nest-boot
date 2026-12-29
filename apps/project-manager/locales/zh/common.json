@@ -49,6 +49,7 @@
     "id": "ID",
     "issue_number": "任务编号",
     "last_used_at": "上次使用时间",
+    "members": "成员",
     "name": "名称",
     "person_name": "姓名",
     "position": "手动排序",
@@ -58,7 +59,11 @@
     "slug": "标识",
     "start_date": "开始日期",
     "status": "状态",
+    "title": "标题",
     "updated_at": "更新时间"
+  },
+  "members": {
+    "count_other": "{{count}} 位成员"
   },
   "mutation": {
     "refresh_failed": "已保存成功，但未能加载最新数据。"

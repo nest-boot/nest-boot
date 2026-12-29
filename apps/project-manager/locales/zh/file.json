@@ -16,12 +16,18 @@
   "delete_in_use_description": "删除后，引用此文件的任务、项目和评论将无法再访问它。",
   "delete_failed": "无法删除文件。",
   "insert_image": "插入图片",
+  "markdown_too_long": "内容不能超过 {{limit}} 个字符。",
   "markdown_preview": "Markdown 预览",
   "uploading": "正在上传图片…",
   "upload_failed": "无法插入图片，请检查文件和文本长度。",
   "import_accepted": "文件导入已受理，可再次检查状态。",
   "check_status": "检查状态",
   "search_files": "搜索文件",
+  "attachments": "附件",
+  "detach": "移除附件 {{filename}}",
+  "attach_file": "添加附件",
+  "uploading_file": "正在上传文件…",
+  "file_upload_failed": "无法上传文件，请重试。",
   "description_files": "描述中的文件",
   "load_failed": "无法加载文件。"
 }

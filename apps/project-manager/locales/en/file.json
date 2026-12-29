@@ -16,12 +16,18 @@
   "delete_in_use_description": "Issues, projects and comments that use this file will lose access to it.",
   "delete_failed": "Could not delete the file.",
   "insert_image": "Insert image",
+  "markdown_too_long": "Content cannot exceed {{limit}} characters.",
   "markdown_preview": "Markdown preview",
   "uploading": "Uploading image…",
   "upload_failed": "Could not insert the image. Check the file and the length of the text.",
   "import_accepted": "The import was accepted. You can check its status again.",
   "check_status": "Check status",
   "search_files": "Search files",
+  "attachments": "Attachments",
+  "detach": "Remove attachment {{filename}}",
+  "attach_file": "Attach file",
+  "uploading_file": "Uploading file…",
+  "file_upload_failed": "Could not upload the file.",
   "description_files": "Files in description",
   "load_failed": "Could not load files."
 }

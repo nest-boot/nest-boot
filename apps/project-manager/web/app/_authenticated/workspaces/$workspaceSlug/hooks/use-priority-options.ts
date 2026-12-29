@@ -8,14 +8,18 @@ export function priorityFromSelection(value: string): number | null {
 
 export function usePriorityOptions() {
   const { t } = useTranslation("common");
+  const options = [
+    { value: unsetPriority, label: t("priority.none") },
+    { value: "0", label: t("priority.urgent") },
+    { value: "1", label: t("priority.high") },
+    { value: "2", label: t("priority.medium") },
+    { value: "3", label: t("priority.low") },
+  ];
   return {
     label: t("field.priority"),
-    options: [
-      { value: unsetPriority, label: t("priority.none") },
-      { value: "0", label: t("priority.urgent") },
-      { value: "1", label: t("priority.high") },
-      { value: "2", label: t("priority.medium") },
-      { value: "3", label: t("priority.low") },
-    ],
+    options,
+    format: (value: number | null) =>
+      options.find((item) => item.value === String(value ?? unsetPriority))
+        ?.label,
   };
 }

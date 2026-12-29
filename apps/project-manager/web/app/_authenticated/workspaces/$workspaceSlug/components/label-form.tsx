@@ -1,13 +1,8 @@
 import { useMutation } from "@apollo/client/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { InlineEditor } from "@/components/form/inline-editor.js";
+import { FormDialog } from "@/components/form/form-dialog.js";
 
-import {
-  Card,
-  CardContent,
-  CardFooter,
-} from "@/components/thread-ui/card/index.js";
 import {
   FormLayout,
   FormLayoutItem,
@@ -58,7 +53,11 @@ export function LabelForm({
   const [labelUpdate] = useMutation(documents.update, { context });
   const { pending, failed, submit } = useFormRequest();
   return (
-    <InlineEditor
+    <FormDialog
+      size="lg"
+      title={label ? t("edit") : isGroup ? t("new_group") : t("quick")}
+      submitLabel={t(label ? "common:action.save" : "common:action.create")}
+      onCancel={cancel}
       pending={pending}
       onSubmit={(event) =>
         void submit(event, async (data) => {
@@ -101,90 +100,75 @@ export function LabelForm({
         })
       }
     >
-      <Card>
-        <CardContent>
-          <FieldSet disabled={pending}>
-            <FormLayout>
-              <FormLayoutItem span="1/2">
-                <Input
-                  name="name"
-                  label={t("name")}
-                  defaultValue={label?.name}
-                  maxLength={80}
-                  required
-                />
-              </FormLayoutItem>
-              <FormLayoutItem span="1/2">
-                <Input
-                  name="color"
-                  label={t("color")}
-                  className="w-24"
-                  type="color"
-                  value={
-                    customColor ??
-                    groups.find((g) => g.id === parentId)?.color ??
-                    "#4EA7FC"
-                  }
-                  onChange={(e) => setCustomColor(e.target.value)}
-                />
-              </FormLayoutItem>
-              <FormLayoutItem>
-                {isGroup && selected.length > 0 && !label && (
-                  <p>{t("selected", { count: selected.length })}</p>
-                )}
-                {isGroup ? (
-                  <LabelGroupMode value={mode} onChange={setMode} />
-                ) : (
-                  <LabelGroupSelect
-                    groups={groups}
-                    value={parentId}
-                    onChange={setParentId}
-                  />
-                )}
-                {!label && !isGroup && !parentId && (
-                  <p className="text-muted-foreground text-sm">{t("hint")}</p>
-                )}
-                {label && !label.parent && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setIsGroup(!isGroup);
-                      setParentId("");
-                    }}
-                  >
-                    {isGroup ? t("to_label") : t("convert")}
-                  </Button>
-                )}
-              </FormLayoutItem>
-              <FormLayoutItem>
-                <Textarea
-                  name="description"
-                  label={t("common:field.description")}
-                  defaultValue={label?.description ?? ""}
-                  maxLength={255}
-                />
-              </FormLayoutItem>
-            </FormLayout>
-            {failed && <p role="alert">{t("conflict")}</p>}
-          </FieldSet>
-        </CardContent>
-        <CardFooter>
-          <div className="flex gap-2">
-            <Button type="submit" loading={pending}>
-              {t(label ? "common:action.save" : "common:action.create")}
-            </Button>
-            <Button
-              type="button"
-              disabled={pending}
-              variant="outline"
-              onClick={cancel}
-            >
-              {t("common:action.cancel")}
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
-    </InlineEditor>
+      <FieldSet disabled={pending}>
+        <FormLayout>
+          <FormLayoutItem span="1/2">
+            <Input
+              name="name"
+              label={t("name")}
+              defaultValue={label?.name}
+              maxLength={80}
+              required
+            />
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <Input
+              name="color"
+              label={t("color")}
+              className="w-24"
+              type="color"
+              value={
+                customColor ??
+                groups.find((g) => g.id === parentId)?.color ??
+                "#4EA7FC"
+              }
+              onChange={(e) => setCustomColor(e.target.value)}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            {isGroup && selected.length > 0 && !label && (
+              <p>{t("selected", { count: selected.length })}</p>
+            )}
+            {isGroup ? (
+              <LabelGroupMode value={mode} onChange={setMode} />
+            ) : (
+              <LabelGroupSelect
+                groups={groups}
+                value={parentId}
+                onChange={setParentId}
+              />
+            )}
+            {!label && !isGroup && !parentId && (
+              <p className="text-muted-foreground text-sm">{t("hint")}</p>
+            )}
+            {label && !label.parent && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsGroup(!isGroup);
+                  setParentId("");
+                }}
+              >
+                {isGroup ? t("to_label") : t("convert")}
+              </Button>
+            )}
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Textarea
+              name="description"
+              label={t("common:field.description")}
+              defaultValue={label?.description ?? ""}
+              maxLength={255}
+            />
+          </FormLayoutItem>
+          {failed && (
+            <FormLayoutItem>
+              <p role="alert">{t("conflict")}</p>
+            </FormLayoutItem>
+          )}
+        </FormLayout>
+      </FieldSet>
+    </FormDialog>
   );
 }

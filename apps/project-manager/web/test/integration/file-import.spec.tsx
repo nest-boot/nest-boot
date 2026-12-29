@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { MockedProvider } from "@apollo/client/testing/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { MarkdownField } from "@/app/_authenticated/workspaces/$workspaceSlug/components/markdown-field";
+import { AbilityProvider } from "@/contexts/ability-context.js";
+import { createAbility } from "@/lib/ability.js";
+import { DescriptionFields } from "@/app/_authenticated/workspaces/$workspaceSlug/components/description-fields.js";
 import { SelectedWorkspaceProvider } from "@/app/_authenticated/workspaces/$workspaceSlug/contexts/selected-workspace-context";
 import {
   FileImportStatusDocument,
@@ -34,6 +37,18 @@ it.each(["en", "zh"] as const)(
       query: FileImportStatusDocument,
       variables: { id: "accepted-id" },
     };
+    function TestField() {
+      const [value, setValue] = useState("");
+      return (
+        <DescriptionFields
+          title={{ label: "Title" }}
+          value={value}
+          onValueChange={setValue}
+          resource="Project"
+          onUploading={() => {}}
+        />
+      );
+    }
     const { i18n } = await renderWithRouter(() => (
       <MockedProvider
         mocks={[
@@ -91,19 +106,27 @@ it.each(["en", "zh"] as const)(
             updatedAt: "",
           }}
         >
-          <MarkdownField
-            name="body"
-            label="Body"
-            canUpload
-            onUploading={() => {}}
-          />
+          <AbilityProvider
+            ability={createAbility([
+              {
+                actions: ["read", "create"],
+                subjects: ["WorkspaceFile"],
+                inverted: false,
+              },
+            ])}
+          >
+            <TestField />
+          </AbilityProvider>
         </SelectedWorkspaceProvider>
       </MockedProvider>
     ));
     i18n.addResourceBundle(language, "file", copy);
     await i18n.changeLanguage(language);
-    const insert = page.getByRole("button", { name: copy.insert_image });
-    await expect.element(insert).toBeVisible();
+    await expect
+      .element(
+        page.getByRole("textbox", { name: i18n.t("common:field.description") }),
+      )
+      .toBeVisible();
     const picker =
       document.querySelector<HTMLInputElement>('input[type="file"]')!;
     await expect.element(picker).not.toBeVisible();
@@ -111,11 +134,13 @@ it.each(["en", "zh"] as const)(
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(copy.import_accepted);
-    await expect.element(insert).toBeDisabled();
+    await expect.element(picker).toBeDisabled();
     await page.getByRole("button", { name: copy.check_status }).click();
     await expect
-      .element(page.getByLabelText("Body"))
-      .toHaveValue("![image.png](</files/image.png>)");
+      .element(
+        document.querySelector<HTMLInputElement>('input[name="description"]'),
+      )
+      .toHaveValue("![image.png](/files/image.png)");
     expect(upload).toHaveBeenCalledExactlyOnceWith(uploadUrl, {
       method: "POST",
       body: expect.any(FormData),

@@ -1,4 +1,6 @@
 {
+  "edit": "Edit label",
+  "title": "Labels",
   "read_denied": "You do not have access to labels in this workspace.",
   "loading": "Loading labels…",
   "load_failed": "Could not load labels.",
@@ -8,7 +10,6 @@
   "save_failed": "Could not save the labels. Check your changes and try again.",
   "delete_title": "Delete {{name}}?",
   "delete_failed": "Could not delete the label.",
-  "none_assigned": "No labels assigned.",
   "edit_assignment": "Edit labels",
   "selection_count_one": "{{count}} of 100 labels selected",
   "selection_count_other": "{{count}} of 100 labels selected",
@@ -42,5 +43,6 @@
   "restore_group": "Restore this group and all child labels.",
   "no_match": "No matching labels",
   "selected_other": "Selected labels ({{count}})",
-  "selected_one": "Selected label ({{count}})"
+  "selected_one": "Selected label ({{count}})",
+  "none_assigned": "No labels assigned."
 }

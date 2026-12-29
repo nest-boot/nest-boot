@@ -1,4 +1,6 @@
 {
+  "edit": "编辑标签",
+  "title": "标签",
   "read_denied": "你没有权限查看此工作区的标签。",
   "loading": "正在加载标签…",
   "load_failed": "无法加载标签。",
@@ -8,7 +10,6 @@
   "save_failed": "无法保存标签，请检查修改后重试。",
   "delete_title": "删除 {{name}}？",
   "delete_failed": "无法删除标签。",
-  "none_assigned": "尚未分配标签。",
   "edit_assignment": "编辑标签",
   "selection_count_other": "已选择 {{count}} 个标签，上限 100 个",
   "field": "标签",
@@ -40,5 +41,6 @@
   "retire_group": "将归档组内所有标签，保留已有分配。",
   "restore_group": "恢复该组和组内全部标签。",
   "no_match": "没有匹配的标签",
-  "selected_other": "已选标签（{{count}}）"
+  "selected_other": "已选标签（{{count}}）",
+  "none_assigned": "尚未分配标签。"
 }

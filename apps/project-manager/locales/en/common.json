@@ -49,6 +49,7 @@
     "id": "ID",
     "issue_number": "Issue number",
     "last_used_at": "Last used",
+    "members": "Members",
     "name": "Name",
     "person_name": "Name",
     "position": "Manual order",
@@ -58,7 +59,12 @@
     "slug": "Slug",
     "start_date": "Start date",
     "status": "Status",
+    "title": "Title",
     "updated_at": "Updated at"
+  },
+  "members": {
+    "count_one": "{{count}} member",
+    "count_other": "{{count}} members"
   },
   "mutation": {
     "refresh_failed": "Saved successfully, but the latest data could not be loaded."
