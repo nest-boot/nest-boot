@@ -2,9 +2,9 @@
 "@nest-boot/eslint": minor
 "@nest-boot/graphql": patch
 "@nest-boot/vite": patch
-"@nest-boot/auth": major
-"@nest-boot/custom-field": major
-"@nest-boot/file": major
+"@nest-boot/auth": minor
+"@nest-boot/custom-field": minor
+"@nest-boot/file": minor
 "@nest-boot/job-history": patch
 ---
 
