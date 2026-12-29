@@ -53,7 +53,9 @@ export function FormDialog({
       <DialogContent
         size={size}
         className={
-          onSubmit ? "flex min-w-0 flex-col overflow-hidden" : "min-w-0"
+          onSubmit
+            ? "flex min-w-0 flex-col overflow-hidden"
+            : "flex min-w-0 flex-col"
         }
         showCloseButton={!pending}
       >
