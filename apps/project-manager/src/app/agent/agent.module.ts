@@ -18,7 +18,9 @@ import { TriageModule } from '@/app/triage/triage.module.js';
 import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
 
 import { MainAgent } from './agents/main.agent.js';
+import { WritingAgent } from './agents/writing.agent.js';
 import { AgentController } from './controllers/agent.controller.js';
+import { WritingController } from './controllers/writing.controller.js';
 import { AgentConversationRepository } from './repositories/agent-conversation.repository.js';
 import { AgentMemoryRepository } from './repositories/agent-memory.repository.js';
 import { AgentMessageRepository } from './repositories/agent-message.repository.js';
@@ -47,13 +49,14 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
     TriageModule,
     WorkspaceFileToolsModule,
   ],
-  controllers: [AgentController],
+  controllers: [AgentController, WritingController],
   providers: [
     AgentConversationRepository,
     AgentMessageRepository,
     AgentMemoryRepository,
     AgentConversationResolver,
     AgentMessageResolver,
+    WritingAgent,
     MainAgent,
     AgentConversationService,
     WorkspaceMemoryService,

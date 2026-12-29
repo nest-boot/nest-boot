@@ -105,7 +105,7 @@ export class AgentConversationService {
     return { workspace, resourceId: resourceId ?? { $in: [] } };
   }
 
-  private async requireAccess() {
+  async requireAccess() {
     const key = RequestContext.get(ApiKey);
     if (
       (key && key.kind !== 'user') ||

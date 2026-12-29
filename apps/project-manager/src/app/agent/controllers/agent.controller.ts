@@ -1,11 +1,11 @@
 import { Body, Controller, Post, Res } from '@nestjs/common';
-import { pipeUIMessageStreamToResponse } from 'ai';
 import type { Response } from 'express';
 import { v7 as uuidv7 } from 'uuid';
 
 import { MainAgent } from '../agents/main.agent.js';
 import { AgentChatDto } from '../dtos/agent-chat.dto.js';
 import { AgentConversationService } from '../services/agent-conversation.service.js';
+import { pipeAgentStream } from '../utils/pipe-agent-stream.util.js';
 
 @Controller('agent')
 export class AgentController {
@@ -24,37 +24,12 @@ export class AgentController {
       message.parts[0].text,
       input.memory?.thread,
     );
-    const disconnect = new AbortController();
-    const onClose = () => {
-      if (!response.writableFinished) {
-        disconnect.abort();
-      }
-    };
-    response.once('close', onClose);
-    try {
-      const stream = await this.mainAgent.streamChat(
-        { ...message, id: uuidv7() },
-        memory,
-        AbortSignal.any([disconnect.signal, AbortSignal.timeout(60_000)]),
-      );
-      if (disconnect.signal.aborted) {
-        await stream.cancel();
-        return;
-      }
-      await pipeUIMessageStreamToResponse({
-        response,
-        stream,
-        headers: {
-          'X-Accel-Buffering': 'no',
-          'X-Agent-Thread-Id': memory.thread,
-        },
-      });
-    } catch (error) {
-      if (!disconnect.signal.aborted) {
-        throw error;
-      }
-    } finally {
-      response.off('close', onClose);
-    }
+    await pipeAgentStream(
+      response,
+      (signal) =>
+        this.mainAgent.streamChat({ ...message, id: uuidv7() }, memory, signal),
+      60_000,
+      { 'X-Agent-Thread-Id': memory.thread },
+    );
   }
 }

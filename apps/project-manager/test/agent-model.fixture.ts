@@ -95,6 +95,10 @@ export async function startAgentModel() {
               modelScenario,
               scriptedScenario,
               z.object({ reviewIssueId: uuidIdSchema }),
+              z.object({
+                action: z.enum(['POLISH', 'REWRITE', 'CONTINUE']),
+                text: z.string(),
+              }),
             ])
             .parse(JSON.parse(z.string().parse(user?.content)));
           const tools = messages
@@ -102,7 +106,15 @@ export async function startAgentModel() {
             .filter(({ role }) => role === 'tool');
           let calls: z.output<typeof toolCallSchema>[];
           let answer = 'Workspace request processed.';
-          if ('reviewIssueId' in scenario) {
+          if ('action' in scenario) {
+            calls = [];
+            answer =
+              scenario.text === 'invalid result'
+                ? '{}'
+                : JSON.stringify({
+                    text: scenario.action + ' ' + scenario.text,
+                  });
+          } else if ('reviewIssueId' in scenario) {
             calls = tools.length
               ? []
               : [
@@ -163,6 +175,11 @@ export async function startAgentModel() {
           };
 
           if (stream) {
+            const split = 'action' in scenario ? answer.indexOf(' ') : -1;
+            const textChunks =
+              split > 0
+                ? [answer.slice(0, split), answer.slice(split)]
+                : [answer];
             const events = [
               {
                 type: 'message_start',
@@ -182,17 +199,19 @@ export async function startAgentModel() {
                       ? { ...block, input: {} }
                       : { ...block, text: '' },
                 },
-                {
+                ...(block.type === 'tool_use'
+                  ? [
+                      {
+                        type: 'input_json_delta',
+                        partial_json: JSON.stringify(block.input),
+                      },
+                    ]
+                  : textChunks.map((text) => ({ type: 'text_delta', text }))
+                ).map((delta) => ({
                   type: 'content_block_delta',
                   index,
-                  delta:
-                    block.type === 'tool_use'
-                      ? {
-                          type: 'input_json_delta',
-                          partial_json: JSON.stringify(block.input),
-                        }
-                      : { type: 'text_delta', text: block.text },
-                },
+                  delta,
+                })),
                 { type: 'content_block_stop', index },
               ]),
               {
