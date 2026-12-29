@@ -207,3 +207,40 @@ describe("createSocialProviderConfig", () => {
     expect(resolveOptions).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("GitLab issuer", () => {
+  const options = {
+    clientId: "id",
+    clientSecret: "secret",
+    issuer: "https://gitlab.example.org",
+  };
+  it("uses the self-managed issuer with explicitly enabled GitLab credentials", () => {
+    const config = createConfigStub({
+      AUTH_GITLAB_ENABLED: "true",
+      AUTH_GITLAB_ISSUER: "https://gitlab.example.net",
+    });
+    expect(
+      createSocialProviderConfig(config, "gitlab", false, options),
+    ).toMatchObject({ ...options, issuer: "https://gitlab.example.net" });
+  });
+  it("preserves an explicit issuer when the environment provider is inactive", () => {
+    expect(
+      createSocialProviderConfig(
+        createConfigStub({ AUTH_GITLAB_ISSUER: "https://gitlab.example.net" }),
+        "gitlab",
+        false,
+        options,
+      ),
+    ).toEqual(options);
+  });
+  it("uses the native GitLab.com default without an issuer", () => {
+    const config = createConfigStub({
+      AUTH_GITLAB_ENABLED: "true",
+      AUTH_GITLAB_CLIENT_ID: "id",
+      AUTH_GITLAB_CLIENT_SECRET: "secret",
+    });
+    expect(
+      createSocialProviderConfig(config, "gitlab", false),
+    ).not.toHaveProperty("issuer");
+  });
+});

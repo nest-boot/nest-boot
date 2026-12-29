@@ -21,6 +21,7 @@ export function createOidcConfig(
 
   return {
     providerId: "oidc",
+    name: "SSO",
     clientId: resolveRequiredOidcEnv(configService, "AUTH_OIDC_CLIENT_ID"),
     clientSecret: resolveRequiredOidcEnv(
       configService,

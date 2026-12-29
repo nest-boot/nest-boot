@@ -67,6 +67,18 @@ export class AuthResolver {
   }
 
   /**
+   * Returns the email login setting for anonymous clients.
+   * @returns Whether email and password authentication is enabled.
+   */
+  @Public()
+  @Query(() => Boolean, {
+    description: "Whether this server accepts email and password sign-in.",
+  })
+  async authEmailPasswordEnabled(): Promise<boolean> {
+    return await this.authService.isEmailPasswordEnabled();
+  }
+
+  /**
    * Returns the social and generic OAuth providers enabled by the server.
    * @returns Available social authentication providers.
    */

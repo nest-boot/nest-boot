@@ -213,7 +213,7 @@ type Documents = {
     "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n            slug\n          }\n        }\n      }\n    }\n  }\n": typeof types.GetFirstWorkspaceFromWorkspacesRouteDocument,
     "\n  mutation authSignInFromLoginForm($input: AuthSignInInput!) {\n    authSignIn(input: $input) {\n      user {\n        id\n      }\n    }\n  }\n": typeof types.AuthSignInFromLoginFormDocument,
     "\n  mutation authSignUpFromLoginForm($input: AuthSignUpInput!) {\n    authSignUp(input: $input) {\n      id\n    }\n  }\n": typeof types.AuthSignUpFromLoginFormDocument,
-    "\n  query getSocialProvidersFromLoginForm {\n    socialProviders {\n      id\n      name\n    }\n  }\n": typeof types.GetSocialProvidersFromLoginFormDocument,
+    "\n  query getSocialProvidersFromLoginForm {\n    authEmailPasswordEnabled\n    socialProviders {\n      id\n      name\n    }\n  }\n": typeof types.GetSocialProvidersFromLoginFormDocument,
     "\n  mutation authSocialSignInFromLoginForm($input: AuthSocialSignInInput!) {\n    authSocialSignIn(input: $input) {\n      redirect\n      url\n    }\n  }\n": typeof types.AuthSocialSignInFromLoginFormDocument,
     "\n  mutation authPasswordResetRequestFromForgotPassword(\n    $input: AuthPasswordResetRequestInput!\n  ) {\n    authPasswordResetRequest(input: $input) {\n      status\n    }\n  }\n": typeof types.AuthPasswordResetRequestFromForgotPasswordDocument,
     "\n  query getCurrentUserFromAuthLayout {\n    currentUser {\n      id\n    }\n  }\n": typeof types.GetCurrentUserFromAuthLayoutDocument,
@@ -441,7 +441,7 @@ const documents: Documents = {
     "\n  query getFirstWorkspaceFromWorkspacesRoute {\n    currentUser {\n      workspaces(first: 1) {\n        edges {\n          node {\n            id\n            slug\n          }\n        }\n      }\n    }\n  }\n": types.GetFirstWorkspaceFromWorkspacesRouteDocument,
     "\n  mutation authSignInFromLoginForm($input: AuthSignInInput!) {\n    authSignIn(input: $input) {\n      user {\n        id\n      }\n    }\n  }\n": types.AuthSignInFromLoginFormDocument,
     "\n  mutation authSignUpFromLoginForm($input: AuthSignUpInput!) {\n    authSignUp(input: $input) {\n      id\n    }\n  }\n": types.AuthSignUpFromLoginFormDocument,
-    "\n  query getSocialProvidersFromLoginForm {\n    socialProviders {\n      id\n      name\n    }\n  }\n": types.GetSocialProvidersFromLoginFormDocument,
+    "\n  query getSocialProvidersFromLoginForm {\n    authEmailPasswordEnabled\n    socialProviders {\n      id\n      name\n    }\n  }\n": types.GetSocialProvidersFromLoginFormDocument,
     "\n  mutation authSocialSignInFromLoginForm($input: AuthSocialSignInInput!) {\n    authSocialSignIn(input: $input) {\n      redirect\n      url\n    }\n  }\n": types.AuthSocialSignInFromLoginFormDocument,
     "\n  mutation authPasswordResetRequestFromForgotPassword(\n    $input: AuthPasswordResetRequestInput!\n  ) {\n    authPasswordResetRequest(input: $input) {\n      status\n    }\n  }\n": types.AuthPasswordResetRequestFromForgotPasswordDocument,
     "\n  query getCurrentUserFromAuthLayout {\n    currentUser {\n      id\n    }\n  }\n": types.GetCurrentUserFromAuthLayoutDocument,
@@ -1283,7 +1283,7 @@ export function graphql(source: "\n  mutation authSignUpFromLoginForm($input: Au
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query getSocialProvidersFromLoginForm {\n    socialProviders {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  query getSocialProvidersFromLoginForm {\n    socialProviders {\n      id\n      name\n    }\n  }\n"];
+export function graphql(source: "\n  query getSocialProvidersFromLoginForm {\n    authEmailPasswordEnabled\n    socialProviders {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  query getSocialProvidersFromLoginForm {\n    authEmailPasswordEnabled\n    socialProviders {\n      id\n      name\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

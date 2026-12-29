@@ -59,3 +59,57 @@ describe("createSocialProvidersConfig", () => {
     });
   });
 });
+
+describe.each(["github", "google", "gitlab", "facebook"] as const)(
+  "%s environment",
+  (id) => {
+    const prefix = `AUTH_${id.toUpperCase()}`;
+    const credentials = {
+      [`${prefix}_CLIENT_ID`]: "test-client",
+      [`${prefix}_CLIENT_SECRET`]: "test-secret",
+    };
+    const enabled = { [`${prefix}_ENABLED`]: "true" };
+
+    it("requires explicit enablement and both credentials", () => {
+      expect(
+        createSocialProvidersConfig(createConfigStub(credentials), false),
+      ).toBeUndefined();
+      for (const key of Object.keys(credentials)) {
+        expect(() =>
+          createSocialProvidersConfig(
+            createConfigStub({ ...enabled, ...credentials, [key]: "" }),
+            false,
+          ),
+        ).toThrow(key);
+      }
+    });
+
+    it("honors provider and global signup restrictions", () => {
+      for (const global of [true, false]) {
+        const config = createConfigStub({
+          ...enabled,
+          ...credentials,
+          [`${prefix}_DISABLE_SIGN_UP`]: String(!global),
+        });
+        expect(createSocialProvidersConfig(config, global)?.[id]).toMatchObject(
+          {
+            enabled: true,
+            clientId: "test-client",
+            clientSecret: "test-secret",
+            disableSignUp: true,
+          },
+        );
+      }
+    });
+
+    it("disables an explicitly configured provider without replacing its credentials", () => {
+      expect(
+        createSocialProvidersConfig(
+          createConfigStub({ ...credentials, [`${prefix}_ENABLED`]: "false" }),
+          false,
+          { [id]: { clientId: "manual", clientSecret: "secret" } },
+        )?.[id],
+      ).toEqual({ enabled: false, clientId: "manual", clientSecret: "secret" });
+    });
+  },
+);

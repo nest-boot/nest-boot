@@ -19,6 +19,7 @@ import {
   FieldLabel,
   FieldSeparator,
 } from "@/components/thread-ui/field/index.js";
+import { Spinner } from "@/components/thread-ui/spinner";
 import { toast } from "@/components/thread-ui/toast";
 
 import { Button } from "@/components/thread-ui/button";
@@ -67,6 +68,7 @@ const AUTH_SIGN_UP_FROM_LOGIN_FORM = graphql(`
 
 const GET_SOCIAL_PROVIDERS_FROM_LOGIN_FORM = graphql(`
   query getSocialProvidersFromLoginForm {
+    authEmailPasswordEnabled
     socialProviders {
       id
       name
@@ -103,10 +105,13 @@ export function LoginForm({
   const [authSignIn] = useMutation(AUTH_SIGN_IN_FROM_LOGIN_FORM);
   const [authSignUp] = useMutation(AUTH_SIGN_UP_FROM_LOGIN_FORM);
   const [authSocialSignIn] = useMutation(AUTH_SOCIAL_SIGN_IN_FROM_LOGIN_FORM);
-  const { data: socialProviderData } = useQuery(
-    GET_SOCIAL_PROVIDERS_FROM_LOGIN_FORM,
-  );
+  const {
+    data: socialProviderData,
+    error: providerError,
+    refetch,
+  } = useQuery(GET_SOCIAL_PROVIDERS_FROM_LOGIN_FORM);
   const [socialProviderId, setSocialProviderId] = useState<string>();
+  const emailEnabled = socialProviderData?.authEmailPasswordEnabled;
   const socialProviders = socialProviderData?.socialProviders ?? [];
   const submitLabel = useMemo(
     () =>
@@ -155,7 +160,9 @@ export function LoginForm({
     }
   };
 
-  const { passwordSchema } = usePasswordPolicy(mode === "login");
+  const { passwordSchema } = usePasswordPolicy(
+    mode === "login" || !emailEnabled,
+  );
   const schema =
     mode === "login"
       ? createLoginSchema()
@@ -241,42 +248,68 @@ export function LoginForm({
       <Card>
         <CardHeader className="text-center">
           <CardTitle>{t("auth:welcome_back")}</CardTitle>
-          <CardDescription>{t("auth:email_auth_description")}</CardDescription>
+          {emailEnabled && (
+            <CardDescription>
+              {t("auth:email_auth_description")}
+            </CardDescription>
+          )}
         </CardHeader>
-        <CardContent>
-          <Tabs
-            value={mode}
-            onValueChange={(value) =>
-              navigate({
-                to: value === "register" ? "/auth/register" : "/auth/login",
-                search: redirect ? { redirect } : {},
-              })
-            }
-            className="w-full"
-          >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">
-                <LogIn />
-                {t("auth:form.login_tab")}
-              </TabsTrigger>
-              <TabsTrigger value="register">
-                <UserPlus />
-                {t("auth:form.register_tab")}
-              </TabsTrigger>
-            </TabsList>
-
-            <form
-              noValidate
-              id={formId}
-              onSubmit={(event) => {
-                void submitForm(event, form);
-              }}
-              className="mt-6"
+        {emailEnabled && (
+          <CardContent>
+            <Tabs
+              value={mode}
+              onValueChange={(value) =>
+                navigate({
+                  to: value === "register" ? "/auth/register" : "/auth/login",
+                  search: redirect ? { redirect } : {},
+                })
+              }
+              className="w-full"
             >
-              <FormLayout>
-                {mode === "register" && (
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="login">
+                  <LogIn />
+                  {t("auth:form.login_tab")}
+                </TabsTrigger>
+                <TabsTrigger value="register">
+                  <UserPlus />
+                  {t("auth:form.register_tab")}
+                </TabsTrigger>
+              </TabsList>
+
+              <form
+                noValidate
+                id={formId}
+                onSubmit={(event) => {
+                  void submitForm(event, form);
+                }}
+                className="mt-6"
+              >
+                <FormLayout>
+                  {mode === "register" && (
+                    <FormLayoutItem>
+                      <form.Field name="name">
+                        {(field) => (
+                          <Input
+                            name={field.name}
+                            value={field.state.value}
+                            onChange={(event) =>
+                              field.handleChange(event.target.value)
+                            }
+                            onBlur={() => handleFieldBlur(field)}
+                            error={getFormErrorMessage(field.state.meta.errors)}
+                            id="name"
+                            autoComplete="name"
+                            label={t("common:field.person_name")}
+                            placeholder={t("auth:form.name.placeholder")}
+                          />
+                        )}
+                      </form.Field>
+                    </FormLayoutItem>
+                  )}
+
                   <FormLayoutItem>
-                    <form.Field name="name">
+                    <form.Field name="email">
                       {(field) => (
                         <Input
                           name={field.name}
@@ -286,133 +319,137 @@ export function LoginForm({
                           }
                           onBlur={() => handleFieldBlur(field)}
                           error={getFormErrorMessage(field.state.meta.errors)}
-                          id="name"
-                          autoComplete="name"
-                          label={t("common:field.person_name")}
-                          placeholder={t("auth:form.name.placeholder")}
+                          id="email"
+                          type="email"
+                          autoComplete="email"
+                          label={t("common:field.email")}
+                          placeholder={t("auth:form.email.placeholder")}
                         />
                       )}
                     </form.Field>
                   </FormLayoutItem>
-                )}
 
-                <FormLayoutItem>
-                  <form.Field name="email">
-                    {(field) => (
-                      <Input
-                        name={field.name}
-                        value={field.state.value}
-                        onChange={(event) =>
-                          field.handleChange(event.target.value)
-                        }
-                        onBlur={() => handleFieldBlur(field)}
-                        error={getFormErrorMessage(field.state.meta.errors)}
-                        id="email"
-                        type="email"
-                        autoComplete="email"
-                        label={t("common:field.email")}
-                        placeholder={t("auth:form.email.placeholder")}
-                      />
-                    )}
-                  </form.Field>
-                </FormLayoutItem>
-
-                <FormLayoutItem>
-                  <form.Field name="password">
-                    {(field) => (
-                      <Input
-                        name={field.name}
-                        value={field.state.value}
-                        onChange={(event) =>
-                          field.handleChange(event.target.value)
-                        }
-                        onBlur={() => handleFieldBlur(field)}
-                        error={getFormErrorMessage(field.state.meta.errors)}
-                        id="password"
-                        type="password"
-                        autoComplete={
-                          mode === "login" ? "current-password" : "new-password"
-                        }
-                        label={t("auth:form.password.label")}
-                        placeholder={t("auth:form.password.placeholder")}
-                      />
-                    )}
-                  </form.Field>
-                </FormLayoutItem>
-
-                {mode === "login" && (
                   <FormLayoutItem>
-                    <div className="flex items-center justify-between gap-4 text-sm">
-                      <div>
-                        <Field orientation="horizontal">
-                          <form.Field name="rememberMe">
-                            {(field) => (
-                              <Checkbox
-                                id="remember-me"
-                                checked={field.state.value}
-                                onCheckedChange={field.handleChange}
-                              />
-                            )}
-                          </form.Field>
-                          <FieldLabel htmlFor="remember-me">
-                            {t("auth:form.remember_me")}
-                          </FieldLabel>
-                        </Field>
+                    <form.Field name="password">
+                      {(field) => (
+                        <Input
+                          name={field.name}
+                          value={field.state.value}
+                          onChange={(event) =>
+                            field.handleChange(event.target.value)
+                          }
+                          onBlur={() => handleFieldBlur(field)}
+                          error={getFormErrorMessage(field.state.meta.errors)}
+                          id="password"
+                          type="password"
+                          autoComplete={
+                            mode === "login"
+                              ? "current-password"
+                              : "new-password"
+                          }
+                          label={t("auth:form.password.label")}
+                          placeholder={t("auth:form.password.placeholder")}
+                        />
+                      )}
+                    </form.Field>
+                  </FormLayoutItem>
+
+                  {mode === "login" && (
+                    <FormLayoutItem>
+                      <div className="flex items-center justify-between gap-4 text-sm">
+                        <div>
+                          <Field orientation="horizontal">
+                            <form.Field name="rememberMe">
+                              {(field) => (
+                                <Checkbox
+                                  id="remember-me"
+                                  checked={field.state.value}
+                                  onCheckedChange={field.handleChange}
+                                />
+                              )}
+                            </form.Field>
+                            <FieldLabel htmlFor="remember-me">
+                              {t("auth:form.remember_me")}
+                            </FieldLabel>
+                          </Field>
+                        </div>
+
+                        <Link
+                          to="/auth/forgot-password"
+                          className="text-primary underline-offset-4 hover:underline"
+                        >
+                          {t("auth:form.forgot_password")}
+                        </Link>
                       </div>
+                    </FormLayoutItem>
+                  )}
 
-                      <Link
-                        to="/auth/forgot-password"
-                        className="text-primary underline-offset-4 hover:underline"
-                      >
-                        {t("auth:form.forgot_password")}
-                      </Link>
-                    </div>
-                  </FormLayoutItem>
-                )}
-
-                {formError && (
-                  <FormLayoutItem>
-                    <FieldError>{formError}</FieldError>
-                  </FormLayoutItem>
-                )}
-              </FormLayout>
-            </form>
-          </Tabs>
-        </CardContent>
+                  {formError && (
+                    <FormLayoutItem>
+                      <FieldError>{formError}</FieldError>
+                    </FormLayoutItem>
+                  )}
+                </FormLayout>
+              </form>
+            </Tabs>
+          </CardContent>
+        )}
         <CardFooter>
           <FormLayout className="w-full">
-            <FormLayoutItem>
-              <SubmitButton formApi={form} form={formId} className="w-full">
-                {mode === "login" ? <LogIn /> : <UserPlus />}
-                {submitLabel}
-              </SubmitButton>
-            </FormLayoutItem>
-
-            {socialProviders.length > 0 && (
-              <>
+            {!socialProviderData &&
+              (providerError ? (
                 <FormLayoutItem>
-                  <FieldSeparator>{t("auth:form.or")}</FieldSeparator>
+                  <FieldError>{t("auth:form.auth_failed")}</FieldError>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void refetch()}
+                  >
+                    {t("common:action.retry")}
+                  </Button>
                 </FormLayoutItem>
+              ) : (
+                <Spinner className="mx-auto" />
+              ))}
+            {emailEnabled === false && socialProviders.length === 0 && (
+              <FieldDescription className="text-center">
+                {t("auth:form.no_login_methods")}
+              </FieldDescription>
+            )}
+            {emailEnabled && (
+              <FormLayoutItem>
+                <SubmitButton formApi={form} form={formId} className="w-full">
+                  {mode === "login" ? <LogIn /> : <UserPlus />}
+                  {submitLabel}
+                </SubmitButton>
+              </FormLayoutItem>
+            )}
+            {!emailEnabled && formError && <FieldError>{formError}</FieldError>}
+            {emailEnabled && socialProviders.length > 0 && (
+              <FormLayoutItem>
+                <FieldSeparator>{t("auth:form.or")}</FieldSeparator>
+              </FormLayoutItem>
+            )}
 
-                {socialProviders.map((provider) => (
-                  <FormLayoutItem key={provider.id}>
-                    <Button
-                      className="w-full"
-                      variant="outline"
-                      type="button"
-                      onClick={() => handleSocialLogin(provider)}
-                      disabled={loading || socialProviderId !== undefined}
-                      loading={socialProviderId === provider.id}
-                    >
-                      <ShieldCheck />
-                      {t("auth:continue_with_provider", {
+            {socialProviders.map((provider) => (
+              <FormLayoutItem key={provider.id}>
+                <Button
+                  className="w-full"
+                  variant="outline"
+                  type="button"
+                  onClick={() => handleSocialLogin(provider)}
+                  disabled={loading || socialProviderId !== undefined}
+                  loading={socialProviderId === provider.id}
+                >
+                  <ShieldCheck />
+                  {provider.id === "oidc" && provider.name === "SSO"
+                    ? t("auth:continue_with_sso")
+                    : t("auth:continue_with_provider", {
                         provider: provider.name,
                       })}
-                    </Button>
-                  </FormLayoutItem>
-                ))}
-              </>
-            )}
+                </Button>
+              </FormLayoutItem>
+            ))}
           </FormLayout>
         </CardFooter>
       </Card>

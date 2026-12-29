@@ -47,6 +47,7 @@ describe("createOidcConfig", () => {
       discoveryUrl: "https://oidc.example.com/.well-known/openid-configuration",
       prompt: "login",
       providerId: "oidc",
+      name: "SSO",
       scopes: ["openid", "email"],
     });
   });

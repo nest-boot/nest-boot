@@ -16,6 +16,7 @@ import type { MockedResponse } from "@apollo/client/testing";
 
 const GET_SOCIAL_PROVIDERS = graphql(`
   query getSocialProvidersFromLoginForm {
+    authEmailPasswordEnabled
     socialProviders {
       id
       name
@@ -66,11 +67,47 @@ afterEach(async () => {
 });
 
 describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAccountFormPage browser integration", () => {
+  it("offers only configured providers when email login is disabled", async () => {
+    const socialProviders = [
+      { id: "gitlab", name: "GitLab" },
+      { id: "github", name: "GitHub" },
+      { id: "google", name: "Google" },
+      { id: "facebook", name: "Facebook" },
+      { id: "oidc", name: "SSO" },
+    ];
+    const mocks = [
+      {
+        request: { query: GET_SOCIAL_PROVIDERS },
+        result: { data: { authEmailPasswordEnabled: false, socialProviders } },
+      },
+    ];
+    await renderWithRouter(
+      () => (
+        <MockedProvider mocks={mocks}>
+          <LoginForm mode="login" />
+        </MockedProvider>
+      ),
+      "/auth/login",
+    );
+    for (const { name } of socialProviders) {
+      await expect
+        .element(page.getByRole("button", { name: "Continue with " + name }))
+        .toBeVisible();
+    }
+    await expect.element(page.getByRole("tablist")).not.toBeInTheDocument();
+    await expect.element(page.getByLabelText("Email")).not.toBeInTheDocument();
+    await expect
+      .element(page.getByLabelText("Password"))
+      .not.toBeInTheDocument();
+  });
+
   it("validates LoginForm registration password bounds, focuses invalid login inputs, and retries after server failure", async () => {
     const registerMocks: Array<MockedResponse> = [
       {
         request: { query: GET_SOCIAL_PROVIDERS },
-        result: { data: { socialProviders: [] } },
+        result: {
+          data: { authEmailPasswordEnabled: true, socialProviders: [] },
+        },
       },
       {
         request: { query: GET_PASSWORD_POLICY },
@@ -110,7 +147,9 @@ describe("LoginForm, WorkspaceServiceAccountForm, ApiKeyFormPage, and SystemAcco
     const loginMocks: Array<MockedResponse> = [
       {
         request: { query: GET_SOCIAL_PROVIDERS },
-        result: { data: { socialProviders: [] } },
+        result: {
+          data: { authEmailPasswordEnabled: true, socialProviders: [] },
+        },
       },
       {
         request: {

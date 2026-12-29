@@ -2,6 +2,7 @@ import { headers, RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
+import { SOCIAL_PROVIDER_ENV_CONFIGS } from "../constants/social-provider.constants.js";
 import type { AuthSignUpPayload } from "../dtos/auth-sign-up-payload.object.js";
 import type { PasswordPolicy } from "../dtos/password-policy.object.js";
 import { Session } from "../entities/session.entity.js";
@@ -149,6 +150,15 @@ export class AuthService {
   }
 
   /**
+   * Checks the effective email and password login setting.
+   * @returns Whether users can sign in with a password.
+   */
+  async isEmailPasswordEnabled(): Promise<boolean> {
+    const { options } = await this.auth.$context;
+    return options.emailAndPassword?.enabled === true;
+  }
+
+  /**
    * Lists social and generic OAuth providers currently enabled.
    * @returns Provider identifiers and display names available for sign-in.
    */
@@ -156,7 +166,8 @@ export class AuthService {
     const context = await this.auth.$context;
     return context.socialProviders.map(({ id, name }) => ({
       id,
-      name,
+      name:
+        id === "gitlab" ? SOCIAL_PROVIDER_ENV_CONFIGS.gitlab.displayName : name,
     }));
   }
 

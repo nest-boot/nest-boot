@@ -60,13 +60,19 @@ export function createSocialProviderConfig<T extends SocialProviderId>(
     }) as SocialProviderConfig<T>;
   }
 
+  const issuer =
+    provider === "gitlab" && enabled
+      ? configService.get("AUTH_GITLAB_ISSUER")?.trim()
+      : undefined;
+  const providerOptions = issuer ? { ...options, issuer } : options;
+
   if (!shouldUseCredentialEnv) {
     if (!options) {
       resolveRequiredSocialProviderEnv(configService, provider, "clientId");
     }
 
     return {
-      ...options,
+      ...providerOptions,
       ...(enabledSetting !== undefined ? { enabled } : {}),
       ...(shouldDisableSignUp || options?.disableSignUp === true
         ? { disableSignUp: true }
@@ -75,7 +81,7 @@ export function createSocialProviderConfig<T extends SocialProviderId>(
   }
 
   return {
-    ...options,
+    ...providerOptions,
     clientId: resolveRequiredSocialProviderEnv(
       configService,
       provider,

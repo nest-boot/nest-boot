@@ -31,6 +31,7 @@ describe('Authentication email and providers (e2e)', () => {
   it('exposes only social providers enabled by the server', async () => {
     const result = await gql(/* GraphQL */ `
       query {
+        authEmailPasswordEnabled
         socialProviders {
           id
           name
@@ -39,45 +40,64 @@ describe('Authentication email and providers (e2e)', () => {
     `);
 
     expectNoGraphQLErrors(result);
+    expect(result.body.data.authEmailPasswordEnabled).toBe(true);
     expect(result.body.data.socialProviders).toEqual([
       { id: 'github', name: 'GitHub' },
+      { id: 'google', name: 'Google' },
+      { id: 'gitlab', name: 'GitLab' },
+      { id: 'facebook', name: 'Facebook' },
     ]);
+  });
 
-    const socialSignIn = await gql(
-      /* GraphQL */ `
-        mutation AuthSocialSignIn($input: AuthSocialSignInInput!) {
-          authSocialSignIn(input: $input) {
-            redirect
-            url
-            token
-            user {
-              id
+  it.each([
+    ['github', 'https://github.com', 'read:user'],
+    ['google', 'https://accounts.google.com', 'openid'],
+    ['gitlab', 'https://gitlab.example.org', 'read_user'],
+    ['facebook', 'https://www.facebook.com', 'public_profile'],
+  ])(
+    'starts native %s login with the expected callback',
+    async (provider, origin, scope) => {
+      const socialSignIn = await gql(
+        /* GraphQL */ `
+          mutation AuthSocialSignIn($input: AuthSocialSignInInput!) {
+            authSocialSignIn(input: $input) {
+              redirect
+              url
+              token
+              user {
+                id
+              }
             }
           }
-        }
-      `,
-      {
-        variables: {
-          input: {
-            provider: 'github',
-            callbackURL: 'http://127.0.0.1/user/workspaces',
-            errorCallbackURL: 'http://127.0.0.1/auth/login',
+        `,
+        {
+          variables: {
+            input: {
+              provider,
+              callbackURL: 'http://127.0.0.1/user/workspaces',
+              errorCallbackURL: 'http://127.0.0.1/auth/login',
+            },
           },
         },
-      },
-    );
+      );
 
-    expectNoGraphQLErrors(socialSignIn);
-    expect(socialSignIn.body.data.authSocialSignIn).toMatchObject({
-      redirect: false,
-      token: null,
-      user: null,
-    });
-    expect(new URL(socialSignIn.body.data.authSocialSignIn.url).origin).toBe(
-      'https://github.com',
-    );
-    expect(collectRawSetCookies(socialSignIn).length).toBeGreaterThan(0);
-  });
+      expectNoGraphQLErrors(socialSignIn);
+      expect(socialSignIn.body.data.authSocialSignIn).toMatchObject({
+        redirect: false,
+        token: null,
+        user: null,
+      });
+      const url = new URL(socialSignIn.body.data.authSocialSignIn.url);
+      expect(url.origin).toBe(origin);
+      expect(url.searchParams.get('scope')?.split(' ')).toContain(scope);
+      expect(url.searchParams.get('client_id')).toBe(`${provider}-client-id`);
+      expect(url.searchParams.get('redirect_uri')).toBe(
+        `${ctx.baseUrl}/api/auth/callback/${provider}`,
+      );
+      expect(url.searchParams.get('state')).toBeTruthy();
+      expect(collectRawSetCookies(socialSignIn).length).toBeGreaterThan(0);
+    },
+  );
 
   it('authenticates users with real email and password sessions', async () => {
     const email = uniqueEmail('alice');

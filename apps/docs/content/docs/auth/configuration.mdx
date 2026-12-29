@@ -292,11 +292,23 @@ export function createAuthProviders(
 }
 ```
 
-`AuthModule` also supports zero-code environment auto-discovery via `ConfigService` for GitHub, Google, and generic OIDC:
+`AuthModule` reads the following providers from `ConfigService`. Enable each provider with its `_ENABLED` flag and supply both credentials. Set its optional `_DISABLE_SIGN_UP` flag to `true` to limit sign-in to existing users.
 
-- **GitHub**: `AUTH_GITHUB_ENABLED=true`, `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `AUTH_GITHUB_DISABLE_SIGN_UP`.
-- **Google**: `AUTH_GOOGLE_ENABLED=true`, `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET`, `AUTH_GOOGLE_DISABLE_SIGN_UP`.
-- **Generic OIDC (`id: "oidc"`)**: `AUTH_OIDC_ENABLED=true`, `AUTH_OIDC_CLIENT_ID`, `AUTH_OIDC_CLIENT_SECRET`, `AUTH_OIDC_DISCOVERY_URL`, `AUTH_OIDC_SCOPES`, `AUTH_OIDC_PROMPT`, `AUTH_OIDC_DISABLE_SIGN_UP`.
+| Provider | Enable                  | Client ID                 | Client secret                 | Disable sign-up                 |
+| -------- | ----------------------- | ------------------------- | ----------------------------- | ------------------------------- |
+| GitHub   | `AUTH_GITHUB_ENABLED`   | `AUTH_GITHUB_CLIENT_ID`   | `AUTH_GITHUB_CLIENT_SECRET`   | `AUTH_GITHUB_DISABLE_SIGN_UP`   |
+| Google   | `AUTH_GOOGLE_ENABLED`   | `AUTH_GOOGLE_CLIENT_ID`   | `AUTH_GOOGLE_CLIENT_SECRET`   | `AUTH_GOOGLE_DISABLE_SIGN_UP`   |
+| GitLab   | `AUTH_GITLAB_ENABLED`   | `AUTH_GITLAB_CLIENT_ID`   | `AUTH_GITLAB_CLIENT_SECRET`   | `AUTH_GITLAB_DISABLE_SIGN_UP`   |
+| Facebook | `AUTH_FACEBOOK_ENABLED` | `AUTH_FACEBOOK_CLIENT_ID` | `AUTH_FACEBOOK_CLIENT_SECRET` | `AUTH_FACEBOOK_DISABLE_SIGN_UP` |
+| OIDC     | `AUTH_OIDC_ENABLED`     | `AUTH_OIDC_CLIENT_ID`     | `AUTH_OIDC_CLIENT_SECRET`     | `AUTH_OIDC_DISABLE_SIGN_UP`     |
+
+Register the public callback URL for each OAuth application. The default path is `/api/auth/callback/{id}`, where `id` is `github`, `google`, `gitlab`, `facebook` or `oidc`.
+
+- For GitLab, grant `read_user`. Set `AUTH_GITLAB_ISSUER` to the root URL of a self-managed instance. The default is `https://gitlab.com`.
+- For Facebook, use the App ID and App Secret.
+- For OIDC, set `AUTH_OIDC_DISCOVERY_URL`. Optional settings include `AUTH_OIDC_SCOPES` and `AUTH_OIDC_PROMPT`. The display name is **SSO** and the provider ID stays `oidc`.
+
+Check the public GraphQL fields `socialProviders { id name }` and `authEmailPasswordEnabled` to render the sign-in options. Verify an external sign-in before disabling email login with `AUTH_EMAIL_ENABLED=false`.
 
 ## Role & Permission Catalog Merging
 

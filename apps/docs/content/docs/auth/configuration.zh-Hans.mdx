@@ -292,11 +292,23 @@ export function createAuthProviders(
 }
 ```
 
-此外，`AuthModule` 支持通过 `ConfigService` 零代码自动识别 GitHub、Google 与标准 OIDC 环境变量：
+`AuthModule` 通过 `ConfigService` 读取下列配置。将对应的 `_ENABLED` 设为 `true`，并提供客户端 ID 和密钥。将可选的 `_DISABLE_SIGN_UP` 设为 `true` 可限制该方式仅供已有用户登录。
 
-- **GitHub**：`AUTH_GITHUB_ENABLED=true`、`AUTH_GITHUB_CLIENT_ID`、`AUTH_GITHUB_CLIENT_SECRET`、`AUTH_GITHUB_DISABLE_SIGN_UP`。
-- **Google**：`AUTH_GOOGLE_ENABLED=true`、`AUTH_GOOGLE_CLIENT_ID`、`AUTH_GOOGLE_CLIENT_SECRET`、`AUTH_GOOGLE_DISABLE_SIGN_UP`。
-- **标准 OIDC（`id: "oidc"`）**：`AUTH_OIDC_ENABLED=true`、`AUTH_OIDC_CLIENT_ID`、`AUTH_OIDC_CLIENT_SECRET`、`AUTH_OIDC_DISCOVERY_URL`、`AUTH_OIDC_SCOPES`、`AUTH_OIDC_PROMPT`、`AUTH_OIDC_DISABLE_SIGN_UP`。
+| 登录方式 | 启用                    | 客户端 ID                 | 客户端密钥                    | 禁止注册                        |
+| -------- | ----------------------- | ------------------------- | ----------------------------- | ------------------------------- |
+| GitHub   | `AUTH_GITHUB_ENABLED`   | `AUTH_GITHUB_CLIENT_ID`   | `AUTH_GITHUB_CLIENT_SECRET`   | `AUTH_GITHUB_DISABLE_SIGN_UP`   |
+| Google   | `AUTH_GOOGLE_ENABLED`   | `AUTH_GOOGLE_CLIENT_ID`   | `AUTH_GOOGLE_CLIENT_SECRET`   | `AUTH_GOOGLE_DISABLE_SIGN_UP`   |
+| GitLab   | `AUTH_GITLAB_ENABLED`   | `AUTH_GITLAB_CLIENT_ID`   | `AUTH_GITLAB_CLIENT_SECRET`   | `AUTH_GITLAB_DISABLE_SIGN_UP`   |
+| Facebook | `AUTH_FACEBOOK_ENABLED` | `AUTH_FACEBOOK_CLIENT_ID` | `AUTH_FACEBOOK_CLIENT_SECRET` | `AUTH_FACEBOOK_DISABLE_SIGN_UP` |
+| OIDC     | `AUTH_OIDC_ENABLED`     | `AUTH_OIDC_CLIENT_ID`     | `AUTH_OIDC_CLIENT_SECRET`     | `AUTH_OIDC_DISABLE_SIGN_UP`     |
+
+为每个 OAuth 应用登记外部可访问的回调地址。默认路径为 `/api/auth/callback/{id}`，其中 `id` 为 `github`、`google`、`gitlab`、`facebook` 或 `oidc`。
+
+- GitLab 应用需授权 `read_user`。自建实例将 `AUTH_GITLAB_ISSUER` 设为实例根地址，默认值为 `https://gitlab.com`。
+- Facebook 使用应用的 App ID 和 App Secret。
+- OIDC 还需设置 `AUTH_OIDC_DISCOVERY_URL`，可选配置为 `AUTH_OIDC_SCOPES` 和 `AUTH_OIDC_PROMPT`。显示名称为 **SSO**，内部标识保持 `oidc`。
+
+登录页可通过公开的 GraphQL 字段 `socialProviders { id name }` 和 `authEmailPasswordEnabled` 获取可用的登录方式。先验证第三方登录成功，再设置 `AUTH_EMAIL_ENABLED=false` 关闭邮箱登录。
 
 ## 角色与权限目录合并机制
 

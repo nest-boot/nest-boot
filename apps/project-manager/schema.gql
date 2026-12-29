@@ -6312,6 +6312,9 @@ type Query {
     query: String
   ): AgentSkillConnection!
 
+  """Whether this server accepts email and password sign-in."""
+  authEmailPasswordEnabled: Boolean!
+
   """
   Returns the effective CASL authorization rules evaluated for the current caller and active workspace context.
   """
