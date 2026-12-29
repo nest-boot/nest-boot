@@ -3,6 +3,29 @@
     "cancel": "Cancel",
     "confirm": "Confirm"
   },
+  "markdownEditor": {
+    "label": "Markdown editor",
+    "task": "Task completed",
+    "move": "Move block",
+    "dragToMove": "Drag to move",
+    "heading1": "Heading 1",
+    "heading2": "Heading 2",
+    "bullets": "Bulleted list",
+    "numbers": "Numbered list",
+    "todo": "Checklist",
+    "quote": "Quote",
+    "image": "Insert image",
+    "commandHint": "Type / for commands…",
+    "commands": "Editor commands",
+    "failed": "Could not generate a suggestion.",
+    "generating": "Writing…",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "apply": "Apply",
+    "polish": "Polish",
+    "rewrite": "Rewrite",
+    "continue": "Continue"
+  },
   "dataFilter": {
     "views": {
       "choose": "Choose view",

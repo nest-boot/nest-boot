@@ -3,6 +3,29 @@
     "cancel": "取消",
     "confirm": "确认"
   },
+  "markdownEditor": {
+    "label": "Markdown 编辑器",
+    "task": "标记完成",
+    "move": "移动段落",
+    "dragToMove": "拖动以移动",
+    "heading1": "一级标题",
+    "heading2": "二级标题",
+    "bullets": "无序列表",
+    "numbers": "有序列表",
+    "todo": "待办清单",
+    "quote": "引用",
+    "image": "插入图片",
+    "commandHint": "输入 / 查看命令…",
+    "commands": "编辑命令",
+    "failed": "生成失败，请重试。",
+    "generating": "正在生成…",
+    "cancel": "取消",
+    "retry": "重新生成",
+    "apply": "应用",
+    "polish": "润色",
+    "rewrite": "改写",
+    "continue": "续写"
+  },
   "dataFilter": {
     "views": {
       "choose": "选择视图",
