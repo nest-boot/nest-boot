@@ -20,4 +20,12 @@ export class IssueUpdateInput extends ZodPartialType(
   })
   @ZodField(uuidIdSchema.array().max(100).optional())
   labelIdsToRemove?: string[];
+
+  @Field(() => [ID], {
+    nullable: true,
+    description:
+      'Workspace file IDs to detach independently of the description.',
+  })
+  @ZodField(uuidIdSchema.array().max(100).optional())
+  attachmentFileIdsToRemove?: string[];
 }

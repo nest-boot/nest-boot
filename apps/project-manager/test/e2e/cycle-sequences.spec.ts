@@ -1,13 +1,68 @@
 import * as fc from 'fast-check';
 
 import { cycleAutomationSetup } from '../cycle-automation.fixture.js';
-import { createPostgresE2eContext } from '../postgres-server.fixture.js';
+import {
+  createPostgresE2eContext,
+  expectNoGraphQLErrors,
+} from '../postgres-server.fixture.js';
+import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
 describe('Weekly cycle transitions', () => {
   const ctx = createPostgresE2eContext();
   const setup = cycleAutomationSetup(ctx);
   const runWorker = () =>
     ctx.runRetentionSchedules(['CycleScheduler.rollOverDueCycles']);
+
+  it('enables a dated schedule and assignment rules in a single update', async () => {
+    const { createAuthenticatedUser, createWorkspace } =
+      createWorkspaceAuthHelpers(ctx);
+    const day = (offset: number) =>
+      new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+    const owner = await createAuthenticatedUser('Schedule owner');
+    const workspace = await createWorkspace(owner, 'Dated schedule');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const change = (input: Record<string, unknown>) =>
+      ctx.gql(
+        'mutation($input: WorkspaceSettingsUpdateInput!) {workspaceSettingsUpdate(input:$input){settings{cyclesEnabled cycleStartDay cycleIssueAutoAssignCompleted}}}',
+        { ...scope, variables: { input } },
+      );
+    const start = { cyclesEnabled: true, firstCycleStartDate: day(2) };
+    for (const input of [
+      { firstCycleStartDate: day(2) },
+      { ...start, cycleStartDay: 1 },
+      { ...start, firstCycleStartDate: day(-1) },
+      { ...start, firstCycleStartDate: day(366) },
+    ]) {
+      expect((await change(input)).body.errors[0].extensions.code).toBe(
+        'BAD_REQUEST',
+      );
+    }
+    const result = await change({
+      ...start,
+      cycleDuration: 1,
+      cycleCooldownTime: 1,
+      cycleIssueAutoAssignCompleted: false,
+    });
+    expectNoGraphQLErrors(result);
+    expect(result.body.data.workspaceSettingsUpdate.settings).toEqual({
+      cyclesEnabled: true,
+      cycleStartDay: new Date(day(2)).getUTCDay(),
+      cycleIssueAutoAssignCompleted: false,
+    });
+    expect((await change(start)).body.errors[0].extensions.code).toBe(
+      'BAD_REQUEST',
+    );
+    const list = await ctx.gql(
+      '{ currentWorkspace { nextCycle { startDate } } cycles(first: 3,orderBy:{field:NUMBER,direction:ASC}){edges{node{startDate}}} }',
+      scope,
+    );
+    expectNoGraphQLErrors(list);
+    expect(list.body.data.currentWorkspace.nextCycle.startDate).toBe(day(2));
+    expect(list.body.data.cycles.edges).toEqual([
+      { node: { startDate: day(2) } },
+      { node: { startDate: day(16) } },
+    ]);
+  });
 
   it('moves unfinished work only when an enabled start is processed', async () => {
     const step = fc.constantFrom(

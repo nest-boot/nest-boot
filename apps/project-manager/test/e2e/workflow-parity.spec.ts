@@ -50,6 +50,61 @@ describe('Workspace workflows', () => {
     return { run, request, issue, read, status, restricted };
   };
 
+  it('archives only unused statuses and restores issues to an active status of the same type', async () => {
+    const { run, request, restricted, status } = await setup();
+    const archive = (id: string) =>
+      `mutation { issueStatusArchive(id:"${id}") { id archivedAt } }`;
+    for (const type of ['DUPLICATE', 'UNSTARTED']) {
+      expect(
+        (await request(archive(status(type)))).body.errors?.[0].extensions.code,
+      ).toBe('CONFLICT');
+    }
+    const {
+      issueStatusCreate: { id },
+    }: { issueStatusCreate: { id: string } } = await run(
+      'mutation { issueStatusCreate(input:{type:UNSTARTED,name:"Review"}) { id } }',
+    );
+    const denied = await restricted(archive(id), ['ISSUE_STATUS__READ']);
+    expect(denied.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+    const create = `mutation { issueCreate(input:{title:"Review me",statusId:"${id}"}) { id } }`;
+    const {
+      issueCreate: { id: issueId },
+    }: { issueCreate: { id: string } } = await run(create);
+    expect((await request(archive(id))).body.errors?.[0].extensions.code).toBe(
+      'CONFLICT',
+    );
+    await run(`mutation { issueArchive(id:"${issueId}") { id } }`);
+    const { issueStatusArchive } = await run(archive(id));
+    expect(issueStatusArchive.archivedAt).toBeTruthy();
+    expect((await run(archive(id))).issueStatusArchive).toEqual(
+      issueStatusArchive,
+    );
+    const list = async (includeArchived: boolean) =>
+      (
+        await run(
+          `{selectedWorkspace {issueStatuses(first:50,query:"Review"${includeArchived ? ',includeArchived:true' : ''}) {edges {node {id}}}}}`,
+        )
+      ).selectedWorkspace.issueStatuses.edges;
+    expect(await list(false)).toEqual([]);
+    expect(await list(true)).toEqual([{ node: { id } }]);
+    expect((await request(create)).body.errors).toHaveLength(1);
+    const update = await request(
+      `mutation { issueStatusUpdate(id:"${id}",input:{name:"Changed"}) { id } }`,
+    );
+    expect(update.body.errors?.[0].extensions.code).toBe('NOT_FOUND');
+    const move = await request(
+      `mutation { issueStatusMove(id:"${status('UNSTARTED')}",input:{beforeId:"${id}"}) { id } }`,
+    );
+    expect(move.body.errors).toHaveLength(1);
+    const restored = await run(
+      `mutation { issueUnarchive(id:"${issueId}") { status { id } } }`,
+    );
+    expect(restored.issueUnarchive.status.id).toBe(status('UNSTARTED'));
+    await run(`mutation { issueStatusUnarchive(id:"${id}") { id } }`);
+    expect(await list(false)).toEqual([{ node: { id } }]);
+    await run(create);
+  });
+
   it('keeps unknown start time on direct completion and caps estimates on update', async () => {
     const { issue, status, run, read, request } = await setup();
     const id = await issue('estimate:64');

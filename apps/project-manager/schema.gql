@@ -1159,11 +1159,17 @@ input CustomViewOrderInput {
 
 """Registered list resources for saved views."""
 enum CustomViewResourceType {
+  """Views of AGENT_SKILL resources."""
+  AGENT_SKILL
+
   """Views of ISSUE resources."""
   ISSUE
 
   """Views of PROJECT resources."""
   PROJECT
+
+  """Views of TRIAGE resources."""
+  TRIAGE
 
   """Views of WORKSPACE_FILE resources."""
   WORKSPACE_FILE
@@ -2254,6 +2260,9 @@ input IssueCreateInput {
   """
   assigneeId: ID
 
+  """Workspace file IDs to attach independently of the description."""
+  attachmentFileIdsToAdd: [ID!]
+
   """
   Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
   """
@@ -2296,7 +2305,7 @@ input IssueCreateInput {
   projectId: ID
 
   """
-  Issue status UUID. Creation defaults to Unstarted with a cycle, otherwise Triage or Backlog. Assigning a cycle to Backlog without a status moves it to Unstarted.
+  Issue status UUID. Omit to use the workspace default. Scheduled issues start in Unstarted. Unscheduled reports from service accounts enter Triage when enabled.
   """
   statusId: ID
 
@@ -3006,6 +3015,11 @@ type IssueStatus {
   ): IssueConnection!
 
   """
+  Counts issues in this status in the current workspace, excluding archived and trashed issues.
+  """
+  issuesCount: Count!
+
+  """
   The human-readable name of the issue status, case-insensitively unique within the workspace.
   """
   name: String!
@@ -3071,7 +3085,10 @@ type IssueStatusEdge {
   node: IssueStatus!
 }
 
-"""A filter for IssueStatus that accepts MongoDB query syntax."""
+"""
+A filter for IssueStatus that accepts MongoDB query syntax.
+Supported fields: name
+"""
 scalar IssueStatusFilter
 
 """
@@ -3398,6 +3415,11 @@ input IssueTriageInput {
   """The decision to apply to this issue."""
   action: IssueTriageAction!
 
+  """
+  Priority to set when accepting, from 0 (urgent) to 3 (low). Omit to keep the current priority.
+  """
+  priority: Int
+
   """The original issue UUID, required only for DUPLICATE."""
   relatedIssueId: ID
 
@@ -3422,6 +3444,12 @@ input IssueUpdateInput {
   The UUID of an active user workspace member assigned to the issue, or null if unassigned.
   """
   assigneeId: ID
+
+  """Workspace file IDs to attach independently of the description."""
+  attachmentFileIdsToAdd: [ID!]
+
+  """Workspace file IDs to detach independently of the description."""
+  attachmentFileIdsToRemove: [ID!]
 
   """
   Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates.
@@ -3468,7 +3496,7 @@ input IssueUpdateInput {
   projectId: ID
 
   """
-  Issue status UUID. Creation defaults to Unstarted with a cycle, otherwise Triage or Backlog. Assigning a cycle to Backlog without a status moves it to Unstarted.
+  Issue status UUID. Omit to use the workspace default. Scheduled issues start in Unstarted. Unscheduled reports from service accounts enter Triage when enabled.
   """
   statusId: ID
 
@@ -3889,6 +3917,14 @@ type Mutation {
   ): IssueRelation!
 
   """
+  Archives an unused issue status. Reserved statuses and the last active status in a category cannot be archived. Requires `issue-status:write`.
+  """
+  issueStatusArchive(
+    """The UUID of the issue status to archive."""
+    id: ID!
+  ): IssueStatus!
+
+  """
   Creates a new issue status in the current workspace. Requires `issue-status:write`.
   """
   issueStatusCreate(
@@ -3905,6 +3941,14 @@ type Mutation {
 
     """Same-category anchor specifying either `beforeId` or `afterId`."""
     input: IssueStatusMoveInput!
+  ): IssueStatus!
+
+  """
+  Restores an archived issue status to its category. Requires `issue-status:write`.
+  """
+  issueStatusUnarchive(
+    """The UUID of the issue status to restore."""
+    id: ID!
   ): IssueStatus!
 
   """
@@ -4543,7 +4587,7 @@ type Mutation {
   ): WorkspaceMemberUpdatePayload
 
   """
-  Update planning and triage settings. Changing the cadence adjusts the schedule. Disabling closes the current cycle and removes future cycles. Requires cycle:write.
+  Update workspace settings. Changing the cadence adjusts the schedule. Disabling cycles closes the current cycle and removes future cycles. Requires cycle:write and, to change the default issue status or toggle triage, issue-status:write.
   """
   workspaceSettingsUpdate(
     """Settings to change in the current workspace."""
@@ -5978,6 +6022,11 @@ type ProjectStatus {
   """
   position: String!
 
+  """
+  Counts projects in this status in the current workspace, excluding archived and trashed projects.
+  """
+  projectsCount: Count!
+
   """The immutable lifecycle category of this status."""
   type: ProjectStatusType!
 
@@ -6235,6 +6284,9 @@ type Query {
 
     """Returns the elements that come before the specified cursor."""
     before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
 
     """Filter agent skills using MongoDB query syntax."""
     filter: AgentSkillFilter
@@ -8175,6 +8227,9 @@ type Workspace {
     """Returns the elements that come before the specified cursor."""
     before: String
 
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter agent skills using MongoDB query syntax."""
     filter: AgentSkillFilter
 
@@ -8344,6 +8399,11 @@ type Workspace {
     first: Int
 
     """
+    Include archived issue statuses along with active statuses. Defaults to false.
+    """
+    includeArchived: Boolean
+
+    """
     Returns up to the last `n` elements from the list. Use a value from 1 to 100.
     """
     last: Int
@@ -8352,7 +8412,9 @@ type Workspace {
     orderBy: IssueStatusOrder
 
     """
-    Optional search query string for issue statuses (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `name`
     """
     query: String
   ): IssueStatusConnection!
@@ -8410,6 +8472,9 @@ type Workspace {
   """Human-readable display name of the workspace."""
   name: String!
 
+  """The first upcoming cycle in this workspace, if scheduled."""
+  nextCycle: Cycle
+
   """
   Project statuses configured in this workspace, ordered by category progression and `position` ascending by default.
   """
@@ -8460,6 +8525,11 @@ type Workspace {
 
   """When the workspace record was last updated, in UTC."""
   updatedAt: DateTime!
+
+  """
+  Workflows in the selected workspace. Unreadable features are reported as disabled.
+  """
+  workflowSettings: WorkspaceWorkflowSettings
 }
 
 """
@@ -8776,11 +8846,17 @@ enum WorkspaceCustomViewOrderField {
 
 """Registered list resources for saved views."""
 enum WorkspaceCustomViewResourceType {
+  """Views of AGENT_SKILL resources."""
+  AGENT_SKILL
+
   """Views of ISSUE resources."""
   ISSUE
 
   """Views of PROJECT resources."""
   PROJECT
+
+  """Views of TRIAGE resources."""
+  TRIAGE
 
   """Views of WORKSPACE_FILE resources."""
   WORKSPACE_FILE
@@ -9142,6 +9218,9 @@ type WorkspaceMember {
     """Returns the elements that come before the specified cursor."""
     before: String
 
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter agent skills using MongoDB query syntax."""
     filter: AgentSkillFilter
 
@@ -9500,13 +9579,16 @@ type WorkspaceSettings {
   """
   cycleStartDay: Int!
 
-  """
-  Disabling closes the current cycle and removes future cycles without deleting issues.
-  """
+  """Whether the workspace schedules recurring cycles."""
   cyclesEnabled: Boolean!
 
   """Weight of unestimated work in point totals, either zero or one."""
   defaultIssueEstimate: Float!
+
+  """
+  Default status for member-created issues. Falls back to the first active Backlog status.
+  """
+  defaultIssueStatus: IssueStatus!
 
   """Allow explicit zero-point estimates."""
   issueEstimationAllowZero: Boolean!
@@ -9522,6 +9604,9 @@ type WorkspaceSettings {
   """
   issueEstimationType: IssueEstimationType!
 
+  """Route integration reports without a status or cycle to triage."""
+  triageEnabled: Boolean!
+
   """Triage intelligence behavior for assigning an owner."""
   triageIntelligenceAssigneeMode: IssueSuggestionMode!
 
@@ -9536,6 +9621,9 @@ type WorkspaceSettings {
 
   """Triage intelligence behavior for marking duplicate issues."""
   triageIntelligenceSimilarIssueMode: IssueSuggestionMode!
+
+  """Require a priority when accepting an issue from triage."""
+  triageRequirePriority: Boolean!
 
   """
   Number of upcoming cycles to schedule: 1, 2, 3, 4, 6, 8, 10, 12, or 15.
@@ -9575,6 +9663,16 @@ input WorkspaceSettingsUpdateInput {
   """Weight of unestimated work in point totals, either zero or one."""
   defaultIssueEstimate: Float
 
+  """
+  Active Backlog or Unstarted status for new member issues. Pass null to use the first active Backlog status.
+  """
+  defaultIssueStatusId: ID
+
+  """
+  First date when enabling cycles, from today through 365 days ahead in the workspace time zone. Sets the weekday and cannot be combined with cycleStartDay.
+  """
+  firstCycleStartDate: Date
+
   """Allow explicit zero-point estimates."""
   issueEstimationAllowZero: Boolean
 
@@ -9591,6 +9689,9 @@ input WorkspaceSettingsUpdateInput {
   """
   moveUnscheduledToBacklog: Boolean
 
+  """Route integration reports without a status or cycle to triage."""
+  triageEnabled: Boolean
+
   """Triage intelligence behavior for assigning an owner."""
   triageIntelligenceAssigneeMode: IssueSuggestionMode
 
@@ -9605,6 +9706,9 @@ input WorkspaceSettingsUpdateInput {
 
   """Triage intelligence behavior for marking duplicate issues."""
   triageIntelligenceSimilarIssueMode: IssueSuggestionMode
+
+  """Require a priority when accepting an issue from triage."""
+  triageRequirePriority: Boolean
 
   """
   Number of upcoming cycles to schedule: 1, 2, 3, 4, 6, 8, 10, 12, or 15.
@@ -9639,4 +9743,16 @@ input WorkspaceUpdateInput {
 type WorkspaceUpdatePayload {
   """ID of the updated workspace."""
   id: ID!
+}
+
+"""Cycle and triage rules for this workspace."""
+type WorkspaceWorkflowSettings {
+  """Whether the workspace schedules recurring cycles."""
+  cyclesEnabled: Boolean!
+
+  """Route integration reports without a status or cycle to triage."""
+  triageEnabled: Boolean!
+
+  """Require a priority when accepting an issue from triage."""
+  triageRequirePriority: Boolean!
 }

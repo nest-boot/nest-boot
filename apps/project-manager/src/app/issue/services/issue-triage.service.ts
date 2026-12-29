@@ -20,10 +20,12 @@ import { IssueRepository } from '../repositories/issue.repository.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
 import { CycleAssignmentService } from './cycle-assignment.service.js';
 import { IssueRelationService } from './issue-relation.service.js';
+import { IssueWorkflowService } from './issue-workflow.service.js';
 
 @Injectable()
 export class IssueTriageService {
   constructor(
+    private readonly issueWorkflowService: IssueWorkflowService,
     private readonly em: EntityManager,
     private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly issueRepository: IssueRepository,
@@ -35,9 +37,12 @@ export class IssueTriageService {
   async triage(
     workspace: Workspace | null,
     id: string,
-    { action, until, relatedIssueId }: IssueTriageInput,
+    { action, until, relatedIssueId, priority }: IssueTriageInput,
   ): Promise<Issue> {
     const current = requireWorkspace(workspace);
+    if (priority !== undefined && action !== IssueTriageAction.ACCEPT) {
+      throw new BadRequestException('Only acceptance can set a priority');
+    }
     if ((action === IssueTriageAction.SNOOZE) !== (until != null)) {
       throw new BadRequestException('Provide a deadline only when snoozing');
     }
@@ -81,6 +86,22 @@ export class IssueTriageService {
           throw new ConflictException('This issue is no longer in triage');
         }
 
+        const settings = await this.issueWorkflowService.requireTriage(
+          current.id,
+        );
+        if (action === IssueTriageAction.ACCEPT) {
+          if (
+            settings.triageRequirePriority &&
+            (priority ?? issue.priority) == null
+          ) {
+            throw new BadRequestException(
+              'Choose a priority before accepting this issue',
+            );
+          }
+          if (priority !== undefined) {
+            issue.priority = priority;
+          }
+        }
         const now = new Date();
         if (until && until <= now) {
           throw new BadRequestException('Snooze until a future time');

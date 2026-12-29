@@ -24,8 +24,8 @@ import { CycleRepository } from '../repositories/cycle.repository.js';
 import { WorkspaceSettingsRepository } from '../repositories/workspace-settings.repository.js';
 import { addCycleDays } from '../utils/add-cycle-days.util.js';
 import { cycleDate } from '../utils/cycle-date.util.js';
-import { issuesWhere } from '../utils/issues-where.util.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
+import { IssueWorkflowService } from './issue-workflow.service.js';
 
 /**
  * Shares in-flight sibling reads without caching across serial mutations.
@@ -52,6 +52,7 @@ async function shareRead<T>(key: string, read: () => Promise<T>): Promise<T> {
 @Injectable()
 export class CycleReportService {
   constructor(
+    private readonly issueWorkflowService: IssueWorkflowService,
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly cycleRepository: CycleRepository,
     private readonly workspaceSettingsRepository: WorkspaceSettingsRepository,
@@ -96,7 +97,7 @@ export class CycleReportService {
     return await IssueConnection.find(prepared, {
       where: {
         $and: [
-          issuesWhere(workspace, prepared),
+          await this.issueWorkflowService.where(workspace, prepared),
           atClose
             ? {
                 id: {

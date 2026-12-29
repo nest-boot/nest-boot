@@ -22,6 +22,66 @@ describe('Projects and issue statuses (e2e)', () => {
     addWorkspaceMember,
   } = createWorkspaceAuthHelpers(ctx);
 
+  it('counts active issues and projects independently for each workflow status', async () => {
+    const owner = await createAuthenticatedUser('Workflow owner');
+    const workspace = await createWorkspace(owner, 'Workflow counts');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const created = await gql(
+      `mutation {
+        first: issueCreate(input: {title: "First"}) { id }
+        second: issueCreate(input: {title: "Second"}) { id }
+        project: projectCreate(input: {name: "Project"}) { id }
+      }`,
+      scope,
+    );
+    expectNoGraphQLErrors(created);
+    /**
+     * Reads both sets of counts in one workspace request.
+     * @returns The status connections with their usage counts.
+     */
+    async function counts() {
+      const result = await gql(
+        `query {
+          selectedWorkspace {
+            issueStatuses(first: 2) { edges { node { type issuesCount { count precision } } } }
+            projectStatuses(first: 2) { edges { node { type projectsCount { count precision } } } }
+          }
+        }`,
+        scope,
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.selectedWorkspace;
+    }
+    const before = await counts();
+    expect(before.issueStatuses.edges[0].node).toEqual({
+      type: 'BACKLOG',
+      issuesCount: { count: 2, precision: 'EXACT' },
+    });
+    expect(before.projectStatuses.edges[0].node).toEqual({
+      type: 'BACKLOG',
+      projectsCount: { count: 1, precision: 'EXACT' },
+    });
+    expect(before.issueStatuses.edges[1].node.issuesCount.count).toBe(0);
+    expect(before.projectStatuses.edges[1].node.projectsCount.count).toBe(0);
+    const archived = await gql(
+      `mutation ($issue: ID!, $project: ID!) {
+        issueArchive(id:$issue) { id }
+        projectArchive(id:$project) { id }
+      }`,
+      {
+        ...scope,
+        variables: {
+          issue: created.body.data.first.id,
+          project: created.body.data.project.id,
+        },
+      },
+    );
+    expectNoGraphQLErrors(archived);
+    const after = await counts();
+    expect(after.issueStatuses.edges[0].node.issuesCount.count).toBe(1);
+    expect(after.projectStatuses.edges[0].node.projectsCount.count).toBe(0);
+  });
+
   it('checks conditional create permissions on each new issue and project when custom fields are omitted', async () => {
     const owner = await createAuthenticatedUser('Conditional creator');
     const workspace = Object.assign(

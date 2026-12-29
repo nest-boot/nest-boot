@@ -137,16 +137,19 @@ describe('Workspace attachments (e2e)', () => {
         expectNoGraphQLErrors(res);
         return res.body.data;
       };
+      let intake = '';
       if (path === 'triage') {
         await run(
-          'mutation {issueStatusCreate(input:{type:TRIAGE,name:"Triage"}){id}}',
+          'mutation { workspaceSettingsUpdate(input: {triageEnabled: true}) { settings { triageEnabled } } }',
         );
+        const [triage] = await workspaceIssueStatuses(scope);
+        intake = `,statusId:"${triage.id}"`;
       }
       const {
         original,
         duplicate,
       }: { original: { id: string }; duplicate: { id: string } } = await run(
-        'mutation {original:issueCreate(input:{title:"First"}){id} duplicate:issueCreate(input:{title:"Again"}){id}}',
+        `mutation {original:issueCreate(input:{title:"First"}){id} duplicate:issueCreate(input:{title:"Again"${intake}}){id}}`,
       );
       const file = await seedFile(workspaceId);
       const shared = await seedFile(workspaceId);

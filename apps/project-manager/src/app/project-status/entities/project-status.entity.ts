@@ -1,8 +1,15 @@
-import { type Opt, t } from '@mikro-orm/core';
-import { Entity, Enum, Property } from '@mikro-orm/decorators/legacy';
+import { Collection, type Opt, t } from '@mikro-orm/core';
+import {
+  Entity,
+  Enum,
+  OneToMany,
+  Property,
+} from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { BaseEntity, mixinPosition } from '@nest-boot/database';
 import { Field, ObjectType } from '@nest-boot/graphql';
+
+import type { Project } from '@/app/project/entities/project.entity.js';
 
 import { ProjectStatusType } from '../enums/project-status-type.enum.js';
 
@@ -61,4 +68,11 @@ export class ProjectStatus extends mixinPosition(mixinWorkspace(BaseEntity), {
   })
   @Property({ type: t.datetime, length: 3, nullable: true })
   archivedAt: Date | null = null;
+
+  @OneToMany<Project, ProjectStatus>({
+    type: 'Project',
+    mappedBy: 'status',
+    hidden: true,
+  })
+  projects = new Collection<Project>(this);
 }

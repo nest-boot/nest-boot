@@ -29,7 +29,6 @@ import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.
 import { IssueLabelService } from '@/app/issue-label/services/issue-label.service.js';
 import type { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
-import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 import type { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
 
@@ -42,13 +41,14 @@ import { Issue } from '../entities/issue.entity.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import { IssueSuggestionRepository } from '../repositories/issue-suggestion.repository.js';
-import { issuesWhere } from '../utils/issues-where.util.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
 import { CycleAssignmentService } from './cycle-assignment.service.js';
 import { DuplicateEffectsService } from './duplicate-effects.service.js';
 import { IssueEstimationService } from './issue-estimation.service.js';
+import { IssueFilesService } from './issue-files.service.js';
 import { IssueOrderService } from './issue-order.service.js';
+import { IssueWorkflowService } from './issue-workflow.service.js';
 
 @Injectable()
 export class IssueService {
@@ -61,19 +61,20 @@ export class IssueService {
     private readonly duplicateEffectsService: DuplicateEffectsService,
     private readonly issueEstimationService: IssueEstimationService,
     private readonly issueOrderService: IssueOrderService,
+    private readonly issueFilesService: IssueFilesService,
     private readonly issueLabelService: IssueLabelService,
     private readonly customFieldService: CustomFieldService,
     private readonly fileMarkdownService: FileMarkdownService,
     private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly projectService: ProjectService,
-    private readonly issueStatusService: IssueStatusService,
+    private readonly issueWorkflowService: IssueWorkflowService,
   ) {}
 
   @PreAuthorize('read', Issue)
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
     const prepared = prepareIssueArgs(args);
     return await IssueConnection.find(prepared, {
-      where: issuesWhere(workspace, prepared),
+      where: await this.issueWorkflowService.where(workspace, prepared),
     });
   }
 
@@ -81,7 +82,7 @@ export class IssueService {
   async countIssues(workspace: Workspace | null, args: IssueCountArgs) {
     const prepared = prepareIssueArgs(args);
     return await IssueConnection.count(prepared, {
-      where: issuesWhere(workspace, prepared),
+      where: await this.issueWorkflowService.where(workspace, prepared),
     });
   }
 
@@ -96,11 +97,24 @@ export class IssueService {
     return await IssueConnection.findByParent(project, 'issues', prepared, {
       where: {
         $and: [
-          issuesWhere(workspace, prepared),
+          await this.issueWorkflowService.where(workspace, prepared),
           { project: { workspace: workspaceId } },
         ],
       },
     });
+  }
+
+  @PreAuthorize('read', Issue)
+  async countStatusIssues(workspace: Workspace | null, status: IssueStatus) {
+    const args = { includeArchived: false, includeTrashed: false };
+    return await IssueConnection.countByParent(
+      status,
+      'issues',
+      {},
+      {
+        where: await this.issueWorkflowService.where(workspace, args),
+      },
+    );
   }
 
   @PreAuthorize('read', Issue)
@@ -114,7 +128,7 @@ export class IssueService {
     return await IssueConnection.findByParent(status, 'issues', prepared, {
       where: {
         $and: [
-          issuesWhere(workspace, prepared),
+          await this.issueWorkflowService.where(workspace, prepared),
           { status: { workspace: workspaceId } },
         ],
       },
@@ -142,7 +156,7 @@ export class IssueService {
       {
         where: {
           $and: [
-            issuesWhere(workspace, prepared),
+            await this.issueWorkflowService.where(workspace, prepared),
             { parent: { workspace: workspaceId } },
           ],
         },
@@ -171,15 +185,15 @@ export class IssueService {
             assigneeId,
             description,
             customFields,
+            attachmentFileIdsToAdd: add,
             labelIdsToAdd,
             ...fields
           } = input;
           await this.cycleAssignmentService.lockSchedule(id);
-          const status = await this.issueStatusService.resolveForIssue(
-            id,
+          const status = await this.issueWorkflowService.resolveStatus(id, {
             statusId,
             cycleId,
-          );
+          });
           const project = await this.projectService.requireAssignable(
             id,
             projectId,
@@ -238,6 +252,7 @@ export class IssueService {
           );
           await this.issueLabelService.applyChanges(issue, labelIdsToAdd);
           em.persist(issue);
+          await this.issueFilesService.apply(current, issue, add);
           if (content.fileIds.length) {
             await this.fileMarkdownService.sync(issue, content.fileIds);
           }
@@ -284,15 +299,16 @@ export class IssueService {
             assigneeId,
             description,
             customFields,
+            attachmentFileIdsToAdd: add,
             labelIdsToAdd,
+            attachmentFileIdsToRemove: remove,
             labelIdsToRemove,
             ...fields
           } = input;
-          const nextStatus = await this.issueStatusService.resolveForIssue(
+          const nextStatus = await this.issueWorkflowService.resolveStatus(
             current.id,
-            statusId,
-            cycleId,
-            issue.status.getEntity(),
+            input,
+            issue,
           );
           const project =
             projectId === undefined || projectId === (issue.project?.id ?? null)
@@ -319,6 +335,7 @@ export class IssueService {
             assigneeId === (issue.assignee?.id ?? null)
               ? issue.assignee
               : await this.findAssignee(current.id, assigneeId);
+          await this.issueFilesService.apply(current, issue, add, remove);
           await this.issueLabelService.applyChanges(
             issue,
             labelIdsToAdd,

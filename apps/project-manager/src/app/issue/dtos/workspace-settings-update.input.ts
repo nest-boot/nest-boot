@@ -1,5 +1,15 @@
-import { Field, Float, InputType, Int } from '@nest-boot/graphql';
+import {
+  calendarDateSchema,
+  Field,
+  Float,
+  GraphQLDate,
+  ID,
+  InputType,
+  Int,
+} from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
+
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 import { IssueEstimationType } from '../enums/issue-estimation-type.enum.js';
 import { IssueSuggestionMode } from '../enums/issue-suggestion-mode.enum.js';
@@ -9,6 +19,29 @@ import { IssueSuggestionMode } from '../enums/issue-suggestion-mode.enum.js';
     'Changes to workspace planning and triage settings. Omit a field to keep its value.',
 })
 export class WorkspaceSettingsUpdateInput {
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'Active Backlog or Unstarted status for new member issues. Pass null to use the first active Backlog status.',
+  })
+  @ZodField(uuidIdSchema.nullish())
+  defaultIssueStatusId?: string | null;
+
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      'Route integration reports without a status or cycle to triage.',
+  })
+  @ZodField((z) => z.boolean().optional())
+  triageEnabled?: boolean;
+
+  @Field(() => Boolean, {
+    nullable: true,
+    description: 'Require a priority when accepting an issue from triage.',
+  })
+  @ZodField((z) => z.boolean().optional())
+  triageRequirePriority?: boolean;
+
   @Field(() => IssueSuggestionMode, {
     nullable: true,
     description: 'Triage intelligence behavior for assigning an owner.',
@@ -81,6 +114,14 @@ export class WorkspaceSettingsUpdateInput {
   })
   @ZodField((z) => z.boolean().optional())
   cyclesEnabled?: boolean;
+
+  @Field(() => GraphQLDate, {
+    nullable: true,
+    description:
+      'First date when enabling cycles, from today through 365 days ahead in the workspace time zone. Sets the weekday and cannot be combined with cycleStartDay.',
+  })
+  @ZodField(calendarDateSchema.optional())
+  firstCycleStartDate?: string;
 
   @Field(() => Int, {
     nullable: true,

@@ -88,7 +88,10 @@ import { languages } from '../../i18n.js';
     LoggerModule.forRoot(),
     DatabaseModule.forRoot({
       driver: PostgreSqlDriver,
-      migrations: { snapshotOnMigrate: false },
+      migrations: {
+        snapshotOnMigrate: false,
+        snapshotName: '.snapshot-postgres',
+      },
     }),
     AuthModule.forRootAsync({
       features: authFeatures,

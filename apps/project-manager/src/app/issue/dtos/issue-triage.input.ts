@@ -1,6 +1,7 @@
-import { Field, ID, InputType } from '@nest-boot/graphql';
+import { Field, ID, InputType, Int } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 
+import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 import { IssueTriageAction } from '../enums/issue-triage-action.enum.js';
@@ -14,6 +15,14 @@ export class IssueTriageInput {
   })
   @ZodField((z) => z.enum(IssueTriageAction))
   action!: IssueTriageAction;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Priority to set when accepting, from 0 (urgent) to 3 (low). Omit to keep the current priority.',
+  })
+  @ZodField(prioritySchema.optional())
+  priority?: number;
 
   @Field(() => Date, {
     nullable: true,

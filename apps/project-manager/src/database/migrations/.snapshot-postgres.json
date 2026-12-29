@@ -6250,6 +6250,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "searchable_name": {
+          "name": "searchable_name",
+          "type": "tsvector",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": []
+        },
         "type": {
           "name": "type",
           "type": "text",
@@ -6318,6 +6334,15 @@
           "keyName": "issue_status_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["searchable_name"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "issue_status_searchable_name_index",
+          "primary": false,
+          "unique": false,
+          "type": "fulltext"
         },
         {
           "columnNames": ["workspace_id", "id"],
@@ -14184,6 +14209,23 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "default_issue_status_id": {
+          "name": "default_issue_status_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "id": {
           "name": "id",
           "type": "uuid",
@@ -14257,6 +14299,23 @@
             "T_SHIRT"
           ],
           "mappedType": "enum"
+        },
+        "triage_enabled": {
+          "name": "triage_enabled",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "triage_intelligence_assignee_mode": {
           "name": "triage_intelligence_assignee_mode",
@@ -14342,6 +14401,23 @@
           "collation": null,
           "enumItems": ["DISABLED", "SUGGEST", "AUTO_APPLY"],
           "mappedType": "enum"
+        },
+        "triage_require_priority": {
+          "name": "triage_require_priority",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
         },
         "upcoming_cycle_count": {
           "name": "upcoming_cycle_count",
@@ -14479,6 +14555,13 @@
         }
       ],
       "foreignKeys": {
+        "workspace_settings_default_issue_status_foreign": {
+          "columnNames": ["default_issue_status_id", "workspace_id"],
+          "constraintName": "workspace_settings_default_issue_status_foreign",
+          "localTableName": "public.workspace_settings",
+          "referencedColumnNames": ["id", "workspace_id"],
+          "referencedTableName": "public.issue_status"
+        },
         "workspace_settings_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
           "constraintName": "workspace_settings_workspace_id_foreign",

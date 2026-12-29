@@ -11,8 +11,10 @@ import type { IssueRepository } from '../repositories/issue.repository.js';
 import type { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import type { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
 import type { IssueSuggestionRepository } from '../repositories/issue-suggestion.repository.js';
+import type { CycleAssignmentService } from './cycle-assignment.service.js';
 import type { DuplicateEffectsService } from './duplicate-effects.service.js';
 import { IssueRelationService } from './issue-relation.service.js';
+import type { IssueWorkflowService } from './issue-workflow.service.js';
 
 vi.mock('@nest-boot/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@nest-boot/auth')>();
@@ -53,6 +55,8 @@ describe('IssueRelationService', () => {
       lockWorkspace: vi.fn().mockResolvedValue(true),
     };
     const service = new IssueRelationService(
+      {} as IssueWorkflowService,
+      {} as CycleAssignmentService,
       em as unknown as EntityManager,
       issueRepository as unknown as IssueRepository,
       issueRelationRepository as unknown as IssueRelationRepository,

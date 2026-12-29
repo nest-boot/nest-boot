@@ -32,11 +32,15 @@ import { IssueSuggestionRepository } from '../repositories/issue-suggestion.repo
 import { assertValidIssueRelationFilter } from '../utils/assert-valid-issue-relation-filter.util.js';
 import { canonicalizeIssueRelation } from '../utils/canonicalize-issue-relation.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
+import { CycleAssignmentService } from './cycle-assignment.service.js';
 import { DuplicateEffectsService } from './duplicate-effects.service.js';
+import { IssueWorkflowService } from './issue-workflow.service.js';
 
 @Injectable()
 export class IssueRelationService {
   constructor(
+    private readonly issueWorkflowService: IssueWorkflowService,
+    private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly em: EntityManager,
     private readonly issueRepository: IssueRepository,
     private readonly issueRelationRepository: IssueRelationRepository,
@@ -94,6 +98,9 @@ export class IssueRelationService {
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
+          if (options?.requireTriage) {
+            await this.cycleAssignmentService.lockSchedule(current.id);
+          }
           await this.requireLockedWorkspace(current.id);
           const { subjectIssue, otherIssue } = await this.loadRelationEndpoints(
             current.id,
@@ -105,6 +112,9 @@ export class IssueRelationService {
             subjectIssue.status.getEntity().type !== IssueStatusType.TRIAGE
           ) {
             throw new ConflictException('This issue is no longer in triage');
+          }
+          if (options?.requireTriage) {
+            await this.issueWorkflowService.requireTriage(current.id);
           }
           const { sourceIssue, targetIssue, canonicalType } =
             canonicalizeIssueRelation(subjectIssue, otherIssue, input.type);

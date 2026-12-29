@@ -75,6 +75,41 @@ describe('Workspace custom views (e2e)', () => {
     expect(deleted.body.data?.workspaceCustomViewDelete).toBe(id);
   });
 
+  it('isolates skills and triage from issue views and validates their definitions', async () => {
+    const owner = await createAuthenticatedUser('Inbox owner');
+    const workspace = await createWorkspace(owner, 'Separate views');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const create = (resourceType: string, filter: Record<string, unknown>) =>
+      gql(
+        'mutation($input: WorkspaceCustomViewCreateInput!) { workspaceCustomViewCreate(input: $input) { id resourceType definition { filter } } }',
+        {
+          ...scope,
+          variables: {
+            input: { resourceType, name: 'Mine', definition: { filter } },
+          },
+        },
+      );
+    for (const [resource, filter] of [
+      ['AGENT_SKILL', { name: 'checklist' }],
+      ['TRIAGE', { snoozed: true, priority: { $in: [0] } }],
+    ] as const) {
+      const result = await create(resource, filter);
+      expectNoGraphQLErrors(result);
+      expect(result.body.data.workspaceCustomViewCreate).toMatchObject({
+        resourceType: resource,
+        definition: { filter },
+      });
+      const rejected = await create(resource, { archived_at: { $ne: null } });
+      expect(rejected.body.errors?.length).toBeGreaterThan(0);
+    }
+    const issues = await gql(
+      'query { workspaceCustomViews(resourceType: ISSUE, first: 10) { edges { node { id } } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(issues);
+    expect(issues.body.data.workspaceCustomViews.edges).toEqual([]);
+  });
+
   it('applies an Issue view to root lists, counts and project issues, preserving project scope and filter costs', async () => {
     const owner = await createAuthenticatedUser('Issue views');
     const home = await createWorkspace(owner, 'Issue views');

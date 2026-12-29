@@ -1,5 +1,6 @@
 import { AuthWorkspace, type Workspace } from '@nest-boot/auth';
 import { Args, Parent, ResolveField, Resolver } from '@nest-boot/graphql';
+import { Count } from '@nest-boot/graphql-connection';
 
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 
@@ -21,5 +22,16 @@ export class IssueStatusIssuesResolver {
     @Args() args: IssueConnectionArgs,
   ) {
     return await this.issueService.listStatusIssues(workspace, status, args);
+  }
+
+  @ResolveField(() => Count, {
+    description:
+      'Counts issues in this status in the current workspace, excluding archived and trashed issues.',
+  })
+  async issuesCount(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Parent() status: IssueStatus,
+  ) {
+    return await this.issueService.countStatusIssues(workspace, status);
   }
 }

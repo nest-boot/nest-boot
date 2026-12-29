@@ -20,6 +20,7 @@ import { ProjectHistory } from './entities/project-history.entity.js';
 import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
 import { ProjectHistoryResolver } from './resolvers/project-history.resolver.js';
+import { ProjectStatusProjectsResolver } from './resolvers/project-status-projects.resolver.js';
 import { ProjectRetentionScheduler } from './schedulers/project-retention.scheduler.js';
 import { ProjectService } from './services/project.service.js';
 import { ProjectHistoryService } from './services/project-history.service.js';
@@ -67,6 +68,7 @@ const tools = [
     ProjectMemberService,
     ProjectHistoryService,
     ProjectResolver,
+    ProjectStatusProjectsResolver,
     ProjectHistoryResolver,
     ProjectRetentionScheduler,
     ...tools,

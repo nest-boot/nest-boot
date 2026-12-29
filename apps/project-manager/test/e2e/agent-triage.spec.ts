@@ -9,7 +9,8 @@ import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
 describe('Workspace assistant triage (e2e)', () => {
   const ctx = createPostgresE2eContext();
-  const { createUserApiKey } = createWorkspaceAuthHelpers(ctx);
+  const { createUserApiKey, workspaceIssueStatuses } =
+    createWorkspaceAuthHelpers(ctx);
 
   it('delegates review with only the caller’s permitted read tools', async () => {
     const { owner, workspace, home, runTools } = await setupAgentTools(ctx);
@@ -83,13 +84,14 @@ describe('Workspace assistant triage (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
     expectNoGraphQLErrors(
       await ctx.gql(
-        'mutation { issueStatusCreate(input: { type: TRIAGE, name: "Incoming" }) { id } }',
+        'mutation { workspaceSettingsUpdate(input: {triageEnabled: true}) { settings { triageEnabled } } }',
         scope,
       ),
     );
+    const [triage] = await workspaceIssueStatuses(scope);
     const report = await ctx.gql(
-      'mutation { issueCreate(input: { title: "Broken export" }) { id } }',
-      scope,
+      'mutation ($id: ID!) { issueCreate(input: { title: "Broken export", statusId: $id }) { id } }',
+      { ...scope, variables: { id: triage.id } },
     );
     expectNoGraphQLErrors(report);
     const id = report.body.data.issueCreate.id as string;

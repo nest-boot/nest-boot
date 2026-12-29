@@ -12,9 +12,124 @@ describe('Issue status order (e2e)', () => {
   const {
     createAuthenticatedUser,
     createWorkspace,
+    createWorkspaceApiKey,
     workspaceIssueStatuses,
     addWorkspaceMember,
   } = createWorkspaceAuthHelpers(ctx);
+
+  it('keeps the member default independent of triage, ordering and other workspaces', async () => {
+    const user = await createAuthenticatedUser('Status owner');
+    const home = await createWorkspace(user, 'Defaults');
+    const other = await createWorkspace(user, 'Outside');
+    const scope = { workspaceId: home.id, cookies: user.cookies };
+    const run = async (query: string) => {
+      const result = await gql(query, scope);
+      expectNoGraphQLErrors(result);
+      return result.body.data;
+    };
+    const read = '{selectedWorkspace{settings{defaultIssueStatus{id}}}}';
+    const save = (id: string | null) =>
+      `mutation {workspaceSettingsUpdate(input:{defaultIssueStatusId:${JSON.stringify(id)}}){settings{defaultIssueStatus{id}}}}`;
+    const archive = (id: string) =>
+      `mutation {issueStatusArchive(id:"${id}"){id}}`;
+    const [backlog, todo, started] = await workspaceIssueStatuses(scope);
+    const [outside] = await workspaceIssueStatuses({
+      ...scope,
+      workspaceId: other.id,
+    });
+    expect(
+      (await run(read)).selectedWorkspace.settings.defaultIssueStatus.id,
+    ).toBe(backlog.id);
+    const {
+      issueStatusCreate: { id },
+    }: { issueStatusCreate: { id: string } } = await run(
+      'mutation {issueStatusCreate(input:{type:UNSTARTED,name:"Next"}){id} workspaceSettingsUpdate(input:{triageEnabled:true}){settings{triageEnabled}}}',
+    );
+    const [triage] = await workspaceIssueStatuses(scope);
+    expect(triage.type).toBe('TRIAGE');
+    for (const invalid of [triage, started, outside]) {
+      expect(
+        (await gql(save(invalid.id), scope)).body.errors[0].extensions.code,
+      ).toBe('BAD_REQUEST');
+    }
+    const key = await createWorkspaceApiKey(user, home.id, {
+      name: 'Cycle editor',
+      permissions: ['CYCLE__WRITE'],
+    });
+    const denied = await gql(save(id), {
+      workspaceId: home.id,
+      bearerToken: key.apiKey,
+    });
+    expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    expect(
+      (await run(save(id))).workspaceSettingsUpdate.settings.defaultIssueStatus
+        .id,
+    ).toBe(id);
+    expect((await gql(archive(id), scope)).body.errors[0].extensions.code).toBe(
+      'CONFLICT',
+    );
+    await run(
+      `mutation {issueStatusMove(id:"${id}",input:{beforeId:"${todo.id}"}){id}}`,
+    );
+    expect(
+      (await run(read)).selectedWorkspace.settings.defaultIssueStatus.id,
+    ).toBe(id);
+    const create =
+      'mutation {issueCreate(input:{title:"Member task"}){status{id}}}';
+    expect((await run(create)).issueCreate.status.id).toBe(id);
+    await run(save(backlog.id));
+    expect((await run(create)).issueCreate.status.id).toBe(backlog.id);
+    await run(archive(todo.id));
+    expect(
+      (await gql(save(todo.id), scope)).body.errors[0].extensions.code,
+    ).toBe('BAD_REQUEST');
+    await run(save(id));
+    await run(save(null));
+    expect(
+      (await run(read)).selectedWorkspace.settings.defaultIssueStatus.id,
+    ).toBe(backlog.id);
+  });
+
+  it('searches status names before pagination within the selected workspace', async () => {
+    const owner = await createAuthenticatedUser('Status search owner');
+    const home = await createWorkspace(owner, 'Status search');
+    const other = await createWorkspace(owner, 'Other statuses');
+    const scope = { workspaceId: home.id, cookies: owner.cookies };
+    for (const [workspaceId, name] of [
+      [home.id, 'Release Review'],
+      [home.id, 'Design Review'],
+      [other.id, 'Foreign Review'],
+    ]) {
+      const created = await gql(
+        'mutation ($input: IssueStatusCreateInput!) { issueStatusCreate(input: $input) { id } }',
+        {
+          ...scope,
+          workspaceId,
+          variables: { input: { type: 'STARTED', name, color: '#2563eb' } },
+        },
+      );
+      expectNoGraphQLErrors(created);
+    }
+    const search = async (query: string, after?: string) => {
+      const response = await gql(
+        'query ($query: String!, $after: String) { selectedWorkspace { issueStatuses(first: 1, query: $query, after: $after) { edges { node { name } } pageInfo { hasNextPage endCursor } } } }',
+        { ...scope, variables: { query, after } },
+      );
+      expectNoGraphQLErrors(response);
+      return response.body.data.selectedWorkspace.issueStatuses;
+    };
+    const first = await search('review');
+    expect(first.pageInfo.hasNextPage).toBe(true);
+    const next = await search('review', first.pageInfo.endCursor);
+    expect(next.pageInfo.hasNextPage).toBe(false);
+    expect([first.edges[0].node.name, next.edges[0].node.name].sort()).toEqual([
+      'Design Review',
+      'Release Review',
+    ]);
+    expect((await search('progress')).edges).toEqual([
+      { node: { name: 'In progress' } },
+    ]);
+  });
 
   it('restricts status changes by workspace and maintains order across cursor pages', async () => {
     const owner = await createAuthenticatedUser('Workflow owner');

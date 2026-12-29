@@ -21,6 +21,7 @@ import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.
 import { IssueLifecycleService } from '@/app/issue/services/issue-lifecycle.service.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectLabelService } from '@/app/project-label/services/project-label.service.js';
+import type { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 import { ProjectStatusService } from '@/app/project-status/services/project-status.service.js';
 
 import { ProjectConnection } from '../dtos/project.connection.js';
@@ -74,6 +75,22 @@ export class ProjectService {
     return await ProjectConnection.count(args, {
       where,
     });
+  }
+
+  @PreAuthorize('read', Project)
+  async countStatusProjects(
+    workspace: Workspace | null,
+    status: ProjectStatus,
+  ) {
+    const args = { includeArchived: false, includeTrashed: false };
+    return await ProjectConnection.countByParent(
+      status,
+      'projects',
+      {},
+      {
+        where: this.projectsWhere(workspace, args),
+      },
+    );
   }
 
   private validateFilters(args: ProjectCountArgs): void {

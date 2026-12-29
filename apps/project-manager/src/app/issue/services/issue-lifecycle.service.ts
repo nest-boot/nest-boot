@@ -1,4 +1,4 @@
-import { EntityManager, LoadStrategy, LockMode } from '@mikro-orm/core';
+import { EntityManager, LoadStrategy, LockMode, ref } from '@mikro-orm/core';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { t } from '@nest-boot/i18n';
 import {
@@ -11,6 +11,7 @@ import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
+import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 
 import { Issue } from '../entities/issue.entity.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
@@ -22,6 +23,7 @@ export class IssueLifecycleService {
     private readonly em: EntityManager,
     private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly issueRepository: IssueRepository,
+    private readonly issueStatusService: IssueStatusService,
   ) {}
 
   @PreAuthorize('update', Issue)
@@ -62,12 +64,7 @@ export class IssueLifecycleService {
       if (issue.archivedAt || issue.trashedAt) {
         await this.cascade(current, issue, 'restore', new Date());
         issue.trashSourceId = null;
-        issue.cycle = await this.cycleAssignmentService.resolve(
-          current,
-          issue.status.getEntity().type,
-          undefined,
-          issue,
-        );
+        await this.restoreAssignments(current, issue);
         issue.archivedAt = null;
         issue.archivedBy = null;
         issue.trashedAt = null;
@@ -247,16 +244,26 @@ export class IssueLifecycleService {
         issue.archivedBy = null;
       }
       if (!issue.archivedAt && !issue.trashedAt) {
-        issue.cycle = await this.cycleAssignmentService.resolve(
-          workspace,
-          issue.status.getEntity().type,
-          undefined,
-          issue,
-        );
+        await this.restoreAssignments(workspace, issue);
       }
     }
     issue.lastModifiedAt = now;
     issue.lastModifiedBy = actor;
+  }
+
+  private async restoreAssignments(workspace: Workspace, issue: Issue) {
+    const status = issue.status.getEntity();
+    if (status.archivedAt) {
+      issue.status = ref(
+        await this.issueStatusService.requireFirst(workspace.id, status.type),
+      );
+    }
+    issue.cycle = await this.cycleAssignmentService.resolve(
+      workspace,
+      status.type,
+      undefined,
+      issue,
+    );
   }
 
   async purgeDeletedIssues(): Promise<void> {

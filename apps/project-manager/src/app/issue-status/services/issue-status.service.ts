@@ -38,7 +38,7 @@ export class IssueStatusService {
   @PreAuthorize('read', IssueStatus)
   async list(
     workspace: Workspace | null,
-    args: IssueStatusConnectionArgs,
+    { includeArchived, ...args }: IssueStatusConnectionArgs,
     workspaceId = workspace?.id,
   ) {
     const { id } = requireWorkspace(workspace);
@@ -50,37 +50,73 @@ export class IssueStatusService {
           direction: OrderDirection.ASC,
         },
       },
-      { where: { $and: [{ workspace: id }, { workspace: workspaceId }] } },
+      {
+        where: {
+          $and: [{ workspace: id }, { workspace: workspaceId }],
+          ...(includeArchived ? {} : { archivedAt: null }),
+        },
+      },
     );
   }
 
   async create(workspace: Workspace | null, input: IssueStatusCreateInput) {
-    return await this.editStatuses(workspace, (em, statuses, workspaceId) => {
-      if (input.type === IssueStatusType.DUPLICATE) {
-        throw new ConflictException('Duplicate is a reserved status');
+    return await this.editStatuses(workspace, (em, statuses, workspaceId) =>
+      this.addStatus(em, statuses, workspaceId, input),
+    );
+  }
+
+  async ensureTriageStatus(workspace: Workspace) {
+    await this.editStatuses(workspace, (em, statuses, workspaceId) => {
+      if (
+        statuses.some(
+          ({ type, archivedAt }) =>
+            type === IssueStatusType.TRIAGE && !archivedAt,
+        )
+      ) {
+        return;
       }
-      if (statuses.length >= 50) {
-        throw new ConflictException(
-          'A workspace can have up to 50 issue statuses',
-        );
+      const names = new Set(statuses.map(({ name }) => name.toLowerCase()));
+      let name = 'Triage';
+      for (let n = 2; names.has(name.toLowerCase()); n++) {
+        name = 'Triage ' + String(n);
       }
-      this.requireAvailableName(statuses, input.name);
-      const typeIndex = statusTypes.indexOf(input.type);
-      const nextCategory = statuses.findIndex(
-        (status) => statusTypes.indexOf(status.type) > typeIndex,
-      );
-      const position = this.allocatePosition(
-        statuses,
-        nextCategory === -1 ? statuses.length : nextCategory,
-      );
-      const status = this.issueStatusRepository.create({
-        ...input,
-        workspace: workspaceId,
-        position,
+      this.addStatus(em, statuses, workspaceId, {
+        type: IssueStatusType.TRIAGE,
+        name,
       });
-      em.persist(status);
-      return status;
     });
+  }
+
+  private addStatus(
+    em: EntityManager,
+    statuses: IssueStatus[],
+    workspaceId: string,
+    input: IssueStatusCreateInput,
+  ) {
+    if (input.type === IssueStatusType.DUPLICATE) {
+      throw new ConflictException('Duplicate is a reserved status');
+    }
+    if (statuses.length >= 50) {
+      throw new ConflictException(
+        'A workspace can have up to 50 issue statuses',
+      );
+    }
+    this.requireAvailableName(statuses, input.name);
+    const typeIndex = statusTypes.indexOf(input.type);
+    const nextCategory = statuses.findIndex(
+      (status) => statusTypes.indexOf(status.type) > typeIndex,
+    );
+    const position = this.allocatePosition(
+      statuses,
+      nextCategory === -1 ? statuses.length : nextCategory,
+    );
+    const status = this.issueStatusRepository.create({
+      ...input,
+      workspace: workspaceId,
+      position,
+    });
+    em.persist(status);
+    return status;
   }
 
   async update(
@@ -90,7 +126,7 @@ export class IssueStatusService {
   ): Promise<IssueStatus> {
     return await this.editStatuses(workspace, (_em, statuses) => {
       const status = statuses.find((item) => item.id === id);
-      if (!status) {
+      if (!status || status.archivedAt) {
         throw new NotFoundException('Issue status not found');
       }
       if (input.name !== undefined) {
@@ -118,12 +154,12 @@ export class IssueStatusService {
     }
     return await this.editStatuses(workspace, (_em, statuses) => {
       const status = statuses.find((item) => item.id === id);
-      if (!status) {
+      if (!status || status.archivedAt) {
         throw new NotFoundException('Issue status not found');
       }
       const anchorIndex = statuses.findIndex((item) => item.id === anchorId);
       const anchor = statuses[anchorIndex];
-      if (anchor?.type !== status.type) {
+      if (anchor?.type !== status.type || anchor.archivedAt) {
         throw new BadRequestException(
           'The move anchor must be in the same status category',
         );
@@ -140,13 +176,72 @@ export class IssueStatusService {
     });
   }
 
+  async setArchived(
+    workspace: Workspace | null,
+    id: string,
+    archived: boolean,
+  ) {
+    return await this.editStatuses(
+      workspace,
+      async (_em, statuses, workspaceId) => {
+        const status = statuses.find((item) => item.id === id);
+        if (!status) {
+          throw new NotFoundException('Issue status not found');
+        }
+        if (!archived) {
+          status.archivedAt = null;
+          return status;
+        }
+        if (status.archivedAt) {
+          return status;
+        }
+        if (
+          status.type === IssueStatusType.DUPLICATE ||
+          status.type === IssueStatusType.TRIAGE
+        ) {
+          throw new ConflictException(
+            'Reserved issue statuses cannot be archived',
+          );
+        }
+        if (
+          !statuses.some(
+            (item) =>
+              item !== status && item.type === status.type && !item.archivedAt,
+          )
+        ) {
+          throw new ConflictException(
+            'Keep at least one active issue status in each category',
+          );
+        }
+        const defaultId =
+          (await this.issueStatusRepository.configuredDefaultId(workspaceId)) ??
+          statuses.find(
+            (item) => item.type === IssueStatusType.BACKLOG && !item.archivedAt,
+          )?.id;
+        if (status.id === defaultId) {
+          throw new ConflictException(
+            'Choose a different default issue status first',
+          );
+        }
+        // Issue assignment and restoration hold the shared workspace lock.
+        if (await this.issueStatusRepository.hasActiveIssues(workspaceId, id)) {
+          throw new ConflictException(
+            'Move active issues to another status before archiving this status',
+          );
+        }
+        status.archivedAt = new Date();
+        return status;
+      },
+    );
+  }
+
   private async editStatuses<T>(
     workspace: Workspace | null,
     edit: (
       em: EntityManager,
       statuses: IssueStatus[],
       workspaceId: string,
-    ) => T,
+    ) => T | Promise<T>,
   ): Promise<T> {
     const current = requireWorkspace(workspace);
     authorize('write', IssueStatus);
@@ -158,15 +253,35 @@ export class IssueStatusService {
         { workspace: current.id },
         { orderBy: { position: 'asc', id: 'asc' } },
       );
-      return edit(em, statuses, current.id);
+      return await edit(em, statuses, current.id);
     });
+  }
+
+  async defaultForWorkspace(workspace: string, statusId?: string) {
+    if (!statusId) {
+      return await this.requireFirst(workspace, IssueStatusType.BACKLOG);
+    }
+    const status = await this.issueStatusRepository.findOne({
+      workspace,
+      id: statusId,
+      archivedAt: null,
+      type: { $in: [IssueStatusType.BACKLOG, IssueStatusType.UNSTARTED] },
+    });
+    if (!status) {
+      throw new BadRequestException(
+        'Choose an active Backlog or Unstarted status in this workspace',
+      );
+    }
+    return status;
   }
 
   async resolveForIssue(
     workspace: string,
     statusId: string | undefined,
     cycleId: string | null | undefined,
+    triageEnabled: boolean,
     current?: IssueStatus,
+    defaultId?: string,
   ): Promise<IssueStatus> {
     if (statusId !== undefined) {
       const status = await this.issueStatusRepository.findOne({
@@ -187,20 +302,25 @@ export class IssueStatusService {
           'Mark the issue as a duplicate of an original issue',
         );
       }
+      if (
+        status.type === IssueStatusType.TRIAGE &&
+        !triageEnabled &&
+        current?.id !== status.id
+      ) {
+        throw new ConflictException('Triage is disabled');
+      }
       return status;
     }
-    if (cycleId && (!current || current.type === IssueStatusType.BACKLOG)) {
-      return await this.requireFirst(workspace, IssueStatusType.UNSTARTED);
-    }
-    if (current) {
+    if (current && (!cycleId || current.type !== IssueStatusType.BACKLOG)) {
       return current;
     }
-    // Categories are ordered by the workflow, with Triage before Backlog.
-    return await this.requireFirst(
-      workspace,
-      IssueStatusType.TRIAGE,
-      IssueStatusType.BACKLOG,
-    );
+    if (!cycleId || defaultId) {
+      const status = await this.defaultForWorkspace(workspace, defaultId);
+      if (!cycleId || status.type === IssueStatusType.UNSTARTED) {
+        return status;
+      }
+    }
+    return await this.requireFirst(workspace, IssueStatusType.UNSTARTED);
   }
 
   async requireFirst(

@@ -2,6 +2,8 @@ import { type EntityManager } from '@mikro-orm/core';
 import { authorize, Workspace } from '@nest-boot/auth';
 import { ConflictException } from '@nestjs/common';
 
+import type { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
+
 import { Issue } from '../entities/issue.entity.js';
 import type { IssueRepository } from '../repositories/issue.repository.js';
 import type { CycleAssignmentService } from './cycle-assignment.service.js';
@@ -39,6 +41,7 @@ describe('IssueLifecycleService', () => {
         lockSchedule: vi.fn(),
       } as unknown as CycleAssignmentService,
       issueRepository as unknown as IssueRepository,
+      { requireFirst: vi.fn() } as unknown as IssueStatusService,
     );
     return { service, em, issueRepository };
   };

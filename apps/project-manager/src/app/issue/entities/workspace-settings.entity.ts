@@ -1,4 +1,4 @@
-import { type Opt, t } from '@mikro-orm/core';
+import { type Opt, type Ref, t } from '@mikro-orm/core';
 import {
   Check,
   Entity,
@@ -6,8 +6,10 @@ import {
   Property,
   Unique,
 } from '@mikro-orm/decorators/legacy';
-import { mixinWorkspace } from '@nest-boot/auth';
+import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
+
+import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 
 import { IssueEstimationType } from '../enums/issue-estimation-type.enum.js';
 import { IssueSuggestionMode } from '../enums/issue-suggestion-mode.enum.js';
@@ -25,6 +27,13 @@ import { estimationScale } from '../utils/estimation-scale.util.js';
     'cycle_duration between 1 and 8 and cycle_cooldown_time between 0 and 3 and cycle_start_day between 0 and 6 and upcoming_cycle_count in (1, 2, 3, 4, 6, 8, 10, 12, 15)',
 })
 export class WorkspaceSettings extends mixinWorkspace(BaseEntity) {
+  @WorkspaceManyToOne(() => IssueStatus, {
+    foreignKeyName: 'workspace_settings_default_issue_status_foreign',
+    nullable: true,
+    deleteRule: 'no action',
+  })
+  defaultIssueStatus: Ref<IssueStatus> | null = null;
+
   @Enum({
     items: () => IssueSuggestionMode,
     default: IssueSuggestionMode.SUGGEST,
@@ -54,6 +63,12 @@ export class WorkspaceSettings extends mixinWorkspace(BaseEntity) {
     default: IssueSuggestionMode.SUGGEST,
   })
   triageIntelligenceSimilarIssueMode!: IssueSuggestionMode;
+
+  @Property({ type: t.boolean, default: false })
+  triageEnabled: Opt<boolean> = false;
+
+  @Property({ type: t.boolean, default: false })
+  triageRequirePriority: Opt<boolean> = false;
 
   @Enum({
     items: () => IssueEstimationType,

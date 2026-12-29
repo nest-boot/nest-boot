@@ -96,6 +96,16 @@ describe('Agent conversations and skills (e2e)', () => {
         expect.arrayContaining(ids.map((id) => ({ node: { id } }))),
       );
     }
+    for (const query of ['issue-w*', '"Issue wr*"', 'absent*']) {
+      const result = await gql(
+        'query ($query: String!) { agentSkills(first: 10, query: $query) { edges { node { id } } } }',
+        { ...ownerScope, variables: { query } },
+      );
+      expectNoGraphQLErrors(result);
+      expect(result.body.data.agentSkills.edges).toEqual(
+        query === 'absent*' ? [] : [{ node: { id: sharedId } }],
+      );
+    }
     const nested = await gql(
       'query { selectedWorkspace { agentSkills(first: 1) { edges { node { id } } } } currentWorkspaceMember { agentSkills(first: 1) { edges { node { id } } } } }',
       memberScope,

@@ -178,20 +178,26 @@ describe('Issue history (e2e)', () => {
     expect(await readHistory()).toEqual([]);
   });
 
-  it('allows the application role to append snapshots but not modify or remove them directly', async () => {
-    const privileges = await ctx.migrationOrm.em.execute(
-      `select has_table_privilege('authenticated','issue_history','INSERT') as can_insert,
-              has_table_privilege('authenticated','issue_history','UPDATE') as can_update,
-              has_table_privilege('authenticated','issue_history','DELETE') as can_delete,
-              has_table_privilege('authenticated','issue_history','TRUNCATE') as can_truncate`,
-    );
-    expect(privileges).toEqual([
-      {
-        can_insert: true,
-        can_update: false,
-        can_delete: false,
-        can_truncate: false,
-      },
-    ]);
-  });
+  it.each(['issue_history', 'project_history'])(
+    'allows request roles to append to %s but not modify or remove snapshots directly',
+    async (table) => {
+      for (const role of ['anonymous', 'authenticated']) {
+        const privileges = await ctx.migrationOrm.em.execute(
+          `select has_table_privilege(?, ?, 'INSERT') as can_insert,
+                  has_table_privilege(?, ?, 'UPDATE') as can_update,
+                  has_table_privilege(?, ?, 'DELETE') as can_delete,
+                  has_table_privilege(?, ?, 'TRUNCATE') as can_truncate`,
+          [role, table, role, table, role, table, role, table],
+        );
+        expect(privileges).toEqual([
+          {
+            can_insert: true,
+            can_update: false,
+            can_delete: false,
+            can_truncate: false,
+          },
+        ]);
+      }
+    },
+  );
 });

@@ -1,5 +1,6 @@
-import { EntityManager, LockMode } from '@mikro-orm/core';
+import { EntityManager, LockMode, ref } from '@mikro-orm/core';
 import {
+  authorize,
   PreAuthorize,
   type Workspace,
   WorkspaceRepository,
@@ -15,6 +16,8 @@ import {
 
 import { createOnce } from '@/app/common/utils/create-once.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
+import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
+import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 
 import { CycleConnection } from '../dtos/cycle.connection.js';
 import type { CycleConnectionArgs } from '../dtos/cycle-connection.args.js';
@@ -29,6 +32,20 @@ import { nextCycleStart } from '../utils/next-cycle-start.util.js';
 import { CycleAssignmentService } from './cycle-assignment.service.js';
 import { CycleScheduleService } from './cycle-schedule.service.js';
 
+/**
+ * Checks the first day against the workspace calendar.
+ * @param startDate - Requested start date.
+ * @param today - Current date in the workspace time zone.
+ * @throws {BadRequestException} If the date falls outside the scheduling window.
+ */
+function validateFirstDate(startDate: string, today: string) {
+  if (startDate < today || startDate > addCycleDays(today, 365)) {
+    throw new BadRequestException(
+      'Choose today or a start date within the next 365 days',
+    );
+  }
+}
+
 const nextSlot = Symbol('nextCycle');
 const previousSlot = Symbol('previousCycle');
 
@@ -36,6 +53,7 @@ const previousSlot = Symbol('previousCycle');
 export class CycleService {
   constructor(
     private readonly em: EntityManager,
+    private readonly issueStatusService: IssueStatusService,
     private readonly cycleScheduleService: CycleScheduleService,
     private readonly cycleAssignmentService: CycleAssignmentService,
     private readonly workspaceRepository: WorkspaceRepository,
@@ -160,7 +178,38 @@ export class CycleService {
       const locked = await this.lock(id);
       const settings = await this.loadOrCreateSettings(id);
       const wasLocked = settings.cyclesEnabled && settings.cycleLockToActive;
-      const { moveUnscheduledToBacklog, ...changes } = input;
+      const today = cycleDate(locked.timezone).format('YYYY-MM-DD');
+      const {
+        defaultIssueStatusId,
+        moveUnscheduledToBacklog,
+        firstCycleStartDate,
+        ...changes
+      } = input;
+      if (defaultIssueStatusId !== undefined) {
+        authorize('write', IssueStatus);
+        settings.defaultIssueStatus =
+          defaultIssueStatusId === null
+            ? null
+            : ref(
+                await this.issueStatusService.defaultForWorkspace(
+                  id,
+                  defaultIssueStatusId,
+                ),
+              );
+      }
+      if (firstCycleStartDate !== undefined) {
+        if (
+          settings.cyclesEnabled ||
+          !changes.cyclesEnabled ||
+          changes.cycleStartDay !== undefined
+        ) {
+          throw new BadRequestException(
+            'Choose a first date instead of a weekday only when enabling cycles',
+          );
+        }
+        validateFirstDate(firstCycleStartDate, today);
+        changes.cycleStartDay = new Date(firstCycleStartDate).getUTCDay();
+      }
       const replan =
         (changes.cycleDuration !== undefined &&
           changes.cycleDuration !== settings.cycleDuration) ||
@@ -173,6 +222,11 @@ export class CycleService {
       const shrink =
         changes.upcomingCycleCount !== undefined &&
         changes.upcomingCycleCount < settings.upcomingCycleCount;
+      if (changes.triageEnabled === true) {
+        await this.issueStatusService.ensureTriageStatus(locked);
+      } else if (changes.triageEnabled === false) {
+        authorize('write', IssueStatus);
+      }
       this.workspaceSettingsRepository.assign(settings, changes);
       if (settings.cycleLockToActive) {
         if (changes.cycleIssueAutoAssignStarted !== undefined) {
@@ -189,7 +243,6 @@ export class CycleService {
           'Move to backlog only when enabling the active cycle requirement',
         );
       }
-      const today = cycleDate(locked.timezone).format('YYYY-MM-DD');
       if (settings.cyclesEnabled && (scheduleChanged || replan || enableLock)) {
         const pending = await this.cycleRepository.find(
           { workspace: id, archivedAt: null, closedAt: null },
@@ -198,10 +251,9 @@ export class CycleService {
         if (!pending.length && scheduleChanged) {
           pending.push(
             await this.cycleScheduleService.first(locked, {
-              startDate: nextCycleStart(
-                addCycleDays(today, 1),
-                settings.cycleStartDay,
-              ),
+              startDate:
+                firstCycleStartDate ??
+                nextCycleStart(addCycleDays(today, 1), settings.cycleStartDay),
               durationWeeks: settings.cycleDuration,
             }),
           );
@@ -268,14 +320,7 @@ export class CycleService {
     return await this.em.transactional(async () => {
       const locked = await this.lock(current.id);
       const today = cycleDate(locked.timezone).format('YYYY-MM-DD');
-      if (
-        input.startDate < today ||
-        input.startDate > addCycleDays(today, 365)
-      ) {
-        throw new BadRequestException(
-          'Choose today or a start date within the next 365 days',
-        );
-      }
+      validateFirstDate(input.startDate, today);
       if (
         await this.cycleRepository.findOne({
           workspace: locked.id,

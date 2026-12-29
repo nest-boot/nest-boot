@@ -2,11 +2,12 @@ import { Field, Float, Int, ObjectType } from '@nest-boot/graphql';
 
 import { IssueEstimationType } from '../enums/issue-estimation-type.enum.js';
 import { IssueSuggestionMode } from '../enums/issue-suggestion-mode.enum.js';
+import { WorkspaceWorkflowSettings } from './workspace-workflow-settings.object.js';
 
 @ObjectType('WorkspaceSettings', {
   description: 'Planning and triage settings for a workspace.',
 })
-export class WorkspaceSettingsView {
+export class WorkspaceSettingsView extends WorkspaceWorkflowSettings {
   @Field(() => IssueSuggestionMode, {
     description: 'Triage intelligence behavior for assigning an owner.',
   })
@@ -57,12 +58,6 @@ export class WorkspaceSettingsView {
       'Available numeric choices in order. Empty when estimates are hidden.',
   })
   issueEstimationScale!: number[];
-
-  @Field(() => Boolean, {
-    description:
-      'Disabling closes the current cycle and removes future cycles without deleting issues.',
-  })
-  cyclesEnabled!: boolean;
 
   @Field(() => Int, {
     description: 'Length of recurring cycles in weeks, from 1 to 8.',

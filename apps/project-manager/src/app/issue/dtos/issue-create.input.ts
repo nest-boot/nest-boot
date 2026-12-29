@@ -33,7 +33,7 @@ export class IssueCreateInput extends mixinCustomFieldsInput() {
   @Field(() => ID, {
     nullable: true,
     description:
-      'Issue status UUID. Creation defaults to Unstarted with a cycle, otherwise Triage or Backlog. Assigning a cycle to Backlog without a status moves it to Unstarted.',
+      'Issue status UUID. Omit to use the workspace default. Scheduled issues start in Unstarted. Unscheduled reports from service accounts enter Triage when enabled.',
   })
   @ZodField(uuidIdSchema.optional())
   statusId?: string;
@@ -101,4 +101,12 @@ export class IssueCreateInput extends mixinCustomFieldsInput() {
   })
   @ZodField(uuidIdSchema.array().max(100).optional())
   labelIdsToAdd?: string[];
+
+  @Field(() => [ID], {
+    nullable: true,
+    description:
+      'Workspace file IDs to attach independently of the description.',
+  })
+  @ZodField(uuidIdSchema.array().max(100).optional())
+  attachmentFileIdsToAdd?: string[];
 }

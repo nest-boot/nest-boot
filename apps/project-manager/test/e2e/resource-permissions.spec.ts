@@ -97,6 +97,37 @@ describe('Workspace resource permissions (e2e)', () => {
     expect(asAdmin.body.data.issueDelete).toBe(issue.id);
   });
 
+  it('exposes only readable features of the selected workspace in workflow settings', async () => {
+    const owner = await createAuthenticatedUser('Workflow owner');
+    const workspace = await createWorkspace(owner, 'Workflow visibility');
+    expectNoGraphQLErrors(
+      await ctx.gql(
+        'mutation { workspaceSettingsUpdate(input: { cyclesEnabled: true, triageEnabled: true, triageRequirePriority: true }) { settings { cyclesEnabled triageEnabled } } }',
+        { workspaceId: workspace.id, cookies: owner.cookies },
+      ),
+    );
+    for (const permission of ['CYCLE__READ', 'ISSUE__READ', 'PROJECT__READ']) {
+      const key = await createWorkspaceApiKey(owner, workspace.id, {
+        name: permission,
+        permissions: [permission],
+      });
+      const response = await ctx.gql(
+        '{ currentWorkspace { workflowSettings { cyclesEnabled triageEnabled triageRequirePriority } } }',
+        { workspaceId: workspace.id, bearerToken: key.apiKey },
+      );
+      expectNoGraphQLErrors(response);
+      expect(response.body.data.currentWorkspace.workflowSettings).toEqual(
+        permission === 'PROJECT__READ'
+          ? null
+          : {
+              cyclesEnabled: permission === 'CYCLE__READ',
+              triageEnabled: permission === 'ISSUE__READ',
+              triageRequirePriority: permission === 'ISSUE__READ',
+            },
+      );
+    }
+  });
+
   it('allows each write grant to read and change only its resource', async () => {
     const owner = await createAuthenticatedUser('Configuration owner');
     const workspace = await createWorkspace(owner, 'Configuration');

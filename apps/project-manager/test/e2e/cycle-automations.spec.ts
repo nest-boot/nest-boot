@@ -45,7 +45,7 @@ describe('Workspace cycle automations', () => {
     };
     expect(await submit()).toEqual(expected);
     await request(
-      'mutation {issueStatusCreate(input:{type:TRIAGE,name:"Intake"}){id}}',
+      'mutation { workspaceSettingsUpdate(input: {triageEnabled: true}) { settings { triageEnabled } } }',
     );
     expect(await submit()).toEqual(expected);
     expect((await create('BACKLOG', activeCycle.id)).cycle).toBeNull();

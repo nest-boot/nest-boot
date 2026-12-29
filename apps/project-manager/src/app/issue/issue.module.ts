@@ -17,6 +17,7 @@ import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 
 import { IssueConnection } from './dtos/issue.connection.js';
+import { TriageConnection } from './dtos/triage.connection.js';
 import { Issue } from './entities/issue.entity.js';
 import { IssueDescriptionFile } from './entities/issue-description-file.entity.js';
 import { IssueHistory } from './entities/issue-history.entity.js';
@@ -44,6 +45,7 @@ import { IssueSuggestionResolver } from './resolvers/issue-suggestion.resolver.j
 import { IssueTriageResolver } from './resolvers/issue-triage.resolver.js';
 import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
 import { WorkspaceSettingsResolver } from './resolvers/workspace-settings.resolver.js';
+import { WorkspaceSettingsViewResolver } from './resolvers/workspace-settings-view.resolver.js';
 import { CycleScheduler } from './schedulers/cycle.scheduler.js';
 import { IssueRetentionScheduler } from './schedulers/issue-retention.scheduler.js';
 import { CycleService } from './services/cycle.service.js';
@@ -53,12 +55,14 @@ import { CycleScheduleService } from './services/cycle-schedule.service.js';
 import { DuplicateEffectsService } from './services/duplicate-effects.service.js';
 import { IssueService } from './services/issue.service.js';
 import { IssueEstimationService } from './services/issue-estimation.service.js';
+import { IssueFilesService } from './services/issue-files.service.js';
 import { IssueHistoryService } from './services/issue-history.service.js';
 import { IssueOrderService } from './services/issue-order.service.js';
 import { IssueRelationService } from './services/issue-relation.service.js';
 import { IssueSuggestionService } from './services/issue-suggestion.service.js';
 import { IssueSuggestionReasonService } from './services/issue-suggestion-reason.service.js';
 import { IssueTriageService } from './services/issue-triage.service.js';
+import { IssueWorkflowService } from './services/issue-workflow.service.js';
 import { ArchiveIssueTool } from './tools/archive-issue.tool.js';
 import { CountIssuesTool } from './tools/count-issues.tool.js';
 import { CreateIssueTool } from './tools/create-issue.tool.js';
@@ -113,7 +117,7 @@ const tools = [
     GraphQLConnectionModule,
     HistoryModule.forFeature([IssueHistory]),
     CustomFieldModule.forFeature([Issue]),
-    CustomViewModule.forFeature([IssueConnection]),
+    CustomViewModule.forFeature([IssueConnection, TriageConnection]),
     FileModule.forFeature([IssueDescriptionFile]),
     AuthModule,
     IssueLabelModule,
@@ -129,8 +133,10 @@ const tools = [
     CycleReportService,
     CycleManagementService,
     WorkspaceSettingsResolver,
+    WorkspaceSettingsViewResolver,
     CycleScheduler,
     CycleService,
+    IssueWorkflowService,
     CycleScheduleService,
     IssueRepository,
     IssueAttachmentRepository,
@@ -143,6 +149,7 @@ const tools = [
     IssueSuggestionReasonService,
     IssueSuggestionService,
     IssueService,
+    IssueFilesService,
     IssueHistoryService,
     IssueOrderService,
     IssueRelationService,

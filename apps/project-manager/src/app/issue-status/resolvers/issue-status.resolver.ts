@@ -20,6 +20,46 @@ import { IssueStatusService } from '../services/issue-status.service.js';
 export class IssueStatusResolver {
   constructor(private readonly issueStatusService: IssueStatusService) {}
 
+  @PreAuthorize('write', IssueStatus)
+  @Mutation(() => IssueStatus, {
+    description:
+      'Archives an unused issue status. Reserved statuses and the last active status in a category cannot be archived. Requires `issue-status:write`.',
+  })
+  async issueStatusArchive(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args(
+      'id',
+      {
+        type: () => ID,
+        description: 'The UUID of the issue status to archive.',
+      },
+      new UuidIdPipe(),
+    )
+    id: string,
+  ) {
+    return await this.issueStatusService.setArchived(workspace, id, true);
+  }
+
+  @PreAuthorize('write', IssueStatus)
+  @Mutation(() => IssueStatus, {
+    description:
+      'Restores an archived issue status to its category. Requires `issue-status:write`.',
+  })
+  async issueStatusUnarchive(
+    @AuthWorkspace() workspace: Workspace | null,
+    @Args(
+      'id',
+      {
+        type: () => ID,
+        description: 'The UUID of the issue status to restore.',
+      },
+      new UuidIdPipe(),
+    )
+    id: string,
+  ) {
+    return await this.issueStatusService.setArchived(workspace, id, false);
+  }
+
   @ResolveField(() => String, {
     description:
       'Lexicographical display position of the issue status within its `type` category, with lower values first.',

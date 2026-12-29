@@ -6,6 +6,14 @@ export const issueStatusConnectionDefinition = new ConnectionBuilder(
   IssueStatus,
 )
   .addField({
+    field: 'name',
+    type: 'string',
+    filterable: true,
+    searchable: true,
+    fulltext: 'searchableName',
+    prefix: true,
+  })
+  .addField({
     field: 'position',
     type: 'string',
     sortable: true,

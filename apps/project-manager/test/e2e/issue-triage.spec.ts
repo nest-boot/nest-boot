@@ -15,9 +15,19 @@ describe('Workspace issue triage (e2e)', () => {
   } = createWorkspaceAuthHelpers(ctx);
 
   const enable =
-    'mutation { issueStatusCreate(input: {type: TRIAGE, name: "Incoming"}) { id } }';
+    'mutation { workspaceSettingsUpdate(input: {triageEnabled: true}) { settings { triageEnabled } } }';
   const submit =
     'mutation { issueCreate(input: {title: "Inbound report"}) { id number } }';
+  const sendToTriage = async (
+    scope: Parameters<typeof workspaceIssueStatuses>[0],
+  ) => {
+    const [triage] = await workspaceIssueStatuses(scope);
+    expect(triage.type).toBe('TRIAGE');
+    return await gql(
+      'mutation ($id: ID!) { issueCreate(input: {title: "Inbound report",statusId:$id}) { id number } }',
+      { ...scope, variables: { id: triage.id } },
+    );
+  };
   const decide = `mutation ($id: ID!, $input: IssueTriageInput!) {
     issueTriage(id: $id, input: $input) {
       id status { type } triageSnoozedUntil canceledAt
@@ -29,6 +39,89 @@ describe('Workspace issue triage (e2e)', () => {
     snoozed: issues(first: 10, triage: SNOOZED) { edges { node { id } } }
     snoozedCount: issuesCount(triage: SNOOZED) { count }
   }`;
+
+  it('keeps intake independent of status creation and preserves queued work while disabled', async () => {
+    const owner = await createAuthenticatedUser('Triage settings');
+    const workspace = await createWorkspace(owner, 'Optional intake');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const run = async (query: string) => {
+      const result = await gql(query, scope);
+      expectNoGraphQLErrors(result);
+      return result.body.data;
+    };
+    const set = (input: string) =>
+      run(
+        `mutation {workspaceSettingsUpdate(input:{${input}}){settings{triageEnabled triageRequirePriority}}}`,
+      );
+    const flags = await run(
+      '{ currentWorkspace { settings { triageEnabled triageRequirePriority } } }',
+    );
+    expect(flags.currentWorkspace.settings).toEqual({
+      triageEnabled: false,
+      triageRequirePriority: false,
+    });
+    const { issueStatusCreate: status }: { issueStatusCreate: { id: string } } =
+      await run(
+        'mutation {issueStatusCreate(input:{type:TRIAGE,name:"Incoming"}){id}}',
+      );
+    const create =
+      'mutation {issueCreate(input:{title:"Review"}){id status{id type}}}';
+    expect((await run(create)).issueCreate.status.type).toBe('BACKLOG');
+    await set('triageEnabled:true,triageRequirePriority:true');
+    expect((await run(create)).issueCreate.status.type).toBe('BACKLOG');
+    const {
+      issueCreate: report,
+    }: { issueCreate: { id: string; status: { id: string } } } = await run(
+      `mutation {issueCreate(input:{title:"Review",statusId:"${status.id}"}){id status{id type}}}`,
+    );
+    expect(report.status.id).toBe(status.id);
+    const accept = (priority = '') =>
+      gql(
+        `mutation {issueTriage(id:"${report.id}", input:{action:ACCEPT ${priority}}){priority status{type}}}`,
+        scope,
+      );
+    expect((await accept()).body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    const [, backlog] = await workspaceIssueStatuses(scope);
+    expect(backlog.type).toBe('BACKLOG');
+    expect(
+      (
+        await gql(
+          `mutation {issueUpdate(id:"${report.id}",input:{statusId:"${backlog.id}"}){id}}`,
+          scope,
+        )
+      ).body.errors[0].extensions.code,
+    ).toBe('BAD_REQUEST');
+    await set('triageEnabled:false');
+    expect((await run(queues)).readyCount.count).toBe(0);
+    expect((await run(create)).issueCreate.status.type).toBe('BACKLOG');
+    expect(
+      (
+        await gql(
+          `mutation {issueCreate(input:{title:"Blocked",statusId:"${status.id}"}){id}}`,
+          scope,
+        )
+      ).body.errors[0].extensions.code,
+    ).toBe('CONFLICT');
+    expect((await accept()).body.errors[0].extensions.code).toBe('CONFLICT');
+    const enabled = await set('triageEnabled:true');
+    expect(enabled.workspaceSettingsUpdate.settings.triageRequirePriority).toBe(
+      true,
+    );
+    expect((await run(queues)).ready.edges).toEqual([
+      { node: { id: report.id } },
+    ]);
+    expect(
+      (await workspaceIssueStatuses(scope)).filter(
+        ({ type }) => type === 'TRIAGE',
+      ),
+    ).toHaveLength(1);
+    const result = await accept('priority:0');
+    expectNoGraphQLErrors(result);
+    expect(result.body.data.issueTriage).toEqual({
+      priority: 0,
+      status: { type: 'BACKLOG' },
+    });
+  });
 
   it('routes submissions to backlog before triage setup and enforces workspace, permission and decision boundaries', async () => {
     const owner = await createAuthenticatedUser('Intake owner');
@@ -114,7 +207,7 @@ describe('Workspace issue triage (e2e)', () => {
     const workspace = await createWorkspace(owner, 'Review later');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     expectNoGraphQLErrors(await gql(enable, scope));
-    const created = await gql(submit, scope);
+    const created = await sendToTriage(scope);
     expectNoGraphQLErrors(created);
     const id = created.body.data.issueCreate.id as string;
     const review = (input: Record<string, unknown>) =>
@@ -198,7 +291,7 @@ describe('Workspace issue triage (e2e)', () => {
     const [backlog] = await workspaceIssueStatuses(scope);
     const enabled = await gql(enable, scope);
     expectNoGraphQLErrors(enabled);
-    const created = await gql(submit, scope);
+    const created = await sendToTriage(scope);
     expectNoGraphQLErrors(created);
     const id = created.body.data.issueCreate.id as string;
     const until = new Date(Date.now() + 86_400_000).toISOString();
@@ -208,10 +301,9 @@ describe('Workspace issue triage (e2e)', () => {
         variables: { id, input: { action: 'SNOOZE', until } },
       }),
     );
-    for (const statusId of [
-      backlog.id,
-      enabled.body.data.issueStatusCreate.id,
-    ]) {
+    const [triage] = await workspaceIssueStatuses(scope);
+    expect(triage.type).toBe('TRIAGE');
+    for (const statusId of [backlog.id, triage.id]) {
       const updated = await gql(
         'mutation ($id: ID!, $statusId: ID!) { issueUpdate(id: $id, input: {statusId: $statusId}) { triageSnoozedUntil } }',
         { ...scope, variables: { id, statusId } },
@@ -239,7 +331,7 @@ describe('Workspace issue triage (e2e)', () => {
     const workspace = await createWorkspace(owner, 'Duplicate review');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     expectNoGraphQLErrors(await gql(enable, scope));
-    const source = await gql(submit, scope);
+    const source = await sendToTriage(scope);
     const target = await gql(submit, scope);
     const id = source.body.data.issueCreate.id as string;
     const relatedIssueId = target.body.data.issueCreate.id as string;

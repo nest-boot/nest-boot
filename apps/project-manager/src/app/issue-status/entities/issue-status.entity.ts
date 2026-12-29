@@ -6,8 +6,12 @@ import {
   Property,
 } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
-import { BaseEntity, mixinPosition } from '@nest-boot/database';
-import { Field, ObjectType } from '@nest-boot/graphql';
+import {
+  BaseEntity,
+  mixinPosition,
+  SearchableProperty,
+} from '@nest-boot/database';
+import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
@@ -25,6 +29,10 @@ export class IssueStatus extends mixinPosition(mixinWorkspace(BaseEntity)) {
   })
   @Property({ type: t.text })
   name!: string;
+
+  @SearchableProperty({ properties: 'name', nullable: true })
+  @HideField()
+  searchableName: string | null = null;
 
   @Field(() => String, {
     description:
