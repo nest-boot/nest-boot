@@ -47,6 +47,12 @@ const listRow = tv({
   },
   variants: {
     clickable: { true: { row: "hover:bg-muted cursor-pointer" } },
+    selectable: {
+      true: {
+        row: "[&>[data-slot=checkbox]]:mt-0.5",
+        field: "has-[>:last-child:empty]:hidden",
+      },
+    },
   },
 });
 
@@ -61,7 +67,10 @@ export function DataListRow({
   const selection = cells.find((cell) => cell.id === "$select");
   const actions = cells.find((cell) => cell.id === "$actions");
   const title = cells.find((cell) => cell.slot === "title");
-  const styles = listRow({ clickable: !!props.onClick });
+  const styles = listRow({
+    clickable: !!props.onClick,
+    selectable: !!selection,
+  });
   const actionMenu = actions && (
     <div className={styles.menu()} onClick={(event) => event.stopPropagation()}>
       {actions.content}

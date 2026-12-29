@@ -8,6 +8,7 @@ import {
 
 import type { ConnectionFieldOptions } from "../interfaces/index.js";
 import { createFilter } from "./create-filter.util.js";
+import { getConnectionFilterInput } from "./get-connection-filter-input.util.js";
 
 interface Book {
   title: string;
@@ -56,7 +57,13 @@ describe("createFilter", () => {
     };
 
     expect(filterQuerySchema.parse(input)).toEqual(expected);
-    expect(Filter.coerceInputValue(input)).toEqual(expected);
+    const coerced = Filter.coerceInputValue(input);
+    expect(coerced).toEqual(expected);
+    expect(getConnectionFilterInput(coerced)).toEqual(input);
+    expect(getConnectionFilterInput(coerced)).not.toBe(input);
+    expect(() => getConnectionFilterInput({ ...coerced })).toThrow(TypeError);
+    expect(getConnectionFilterInput(null)).toBeNull();
+    expect(getConnectionFilterInput(undefined)).toBeUndefined();
     expect(Filter.coerceInputValue(JSON.stringify(input))).toEqual(expected);
     expect(
       Filter.coerceInputLiteral?.({

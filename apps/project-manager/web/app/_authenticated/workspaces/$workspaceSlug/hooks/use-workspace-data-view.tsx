@@ -10,7 +10,7 @@ import { useDataView } from "@/hooks/use-data-view.js";
 import { useStoredResourceSearch } from "@/hooks/use-resource-navigation.js";
 import { hasListConditions, viewScope } from "@/schemas/list-view-search.js";
 import { useLabelView } from "../components/label-view.js";
-import { issueFilter } from "../components/saved-view-value.js";
+import { issueFilter, viewDefinition } from "../components/saved-view-value.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import {
   connectionOptions,
@@ -213,6 +213,26 @@ export function useWorkspaceDataView<
       includeTrashed: scope === "trash",
     });
   }
+  const saved = views?.items?.find(
+    (item) => !item.disabled && item.id === search.viewId,
+  );
+  const { query, filter } = viewDefinition(resource, value);
+  const sameView =
+    saved &&
+    saved.value.query === value.query &&
+    isEqual(saved.value.filter, value.filter);
+  // Never send a preset id or apply the stored criteria over an edited view.
+  const matching = {
+    key: JSON.stringify([key, search.viewId, query, filter, orderBy]),
+    client,
+    workspace: workspace.slug,
+    variables: {
+      ...(sameView ? { customViewId: saved.id } : { query, filter }),
+      ...(!query && !Object.keys(filter).length
+        ? { filter: { id: { $ne: null } } }
+        : {}),
+    },
+  };
   const toPage = connectionPage<Row, Meta>;
   const view = useDataView<Row, Meta>({
     pageKey: urlPage,
@@ -280,6 +300,7 @@ export function useWorkspaceDataView<
   ) : undefined;
   return {
     ...view,
+    matching,
     refresh,
     visit,
     routeSearch: search,

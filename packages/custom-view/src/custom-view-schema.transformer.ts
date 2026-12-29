@@ -5,6 +5,7 @@ import {
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
 import {
+  BULK_ARGS_EXTENSION,
   CONNECTION_DEFINITION_EXTENSION,
   type ConnectionClass,
   Count,
@@ -47,7 +48,8 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     return mapSchema(schema, {
       [MapperKind.COMPOSITE_FIELD]: (field, name, parentType) =>
         this.configure(field, name, parentType),
-      [MapperKind.MUTATION_ROOT_FIELD]: () => undefined,
+      [MapperKind.MUTATION_ROOT_FIELD]: (field, name, parentType) =>
+        this.configure(field, name, parentType, true),
       [MapperKind.SUBSCRIPTION_ROOT_FIELD]: () => undefined,
     });
   }
@@ -56,24 +58,30 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     field: Readonly<GraphQLFieldConfig<unknown, unknown>>,
     name: string,
     parentType: string,
+    mutation = false,
   ) {
-    const definition =
-      field.args?.filter?.extensions?.[CONNECTION_DEFINITION_EXTENSION];
+    const extensions = field.args?.filter?.extensions;
+    const definition = extensions?.[CONNECTION_DEFINITION_EXTENSION];
+    const bulk = extensions?.[BULK_ARGS_EXTENSION] === true;
+    if (typeof definition !== "function" || mutation !== bulk) {
+      return;
+    }
     const returnType = getNullableType(field.type);
-    if (typeof definition !== "function" || !isObjectType(returnType)) {
+    const returnName = isObjectType(returnType) ? returnType.name : undefined;
+    if (!bulk && !returnName) {
       return;
     }
 
     const metadata = getConnectionMetadata(
       (definition as () => ConnectionClass<object>)(),
     );
-    const count = returnType.name === Count.name;
+    const selectionOnly = bulk || returnName === Count.name;
     const matches = [
       ...this.customViewRegistryService.registeredResources(),
     ].filter(
       (resource) =>
         resource.metadata === metadata &&
-        (count || returnType.name === resource.publicName),
+        (selectionOnly || returnName === resource.publicName),
     );
     const [resource] = matches;
     if (!resource) {
@@ -102,7 +110,7 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
         },
       },
       (args, info, configured) =>
-        this.expand(args, info, configured, resource, count),
+        this.expand(args, info, configured, resource, selectionOnly),
     );
   }
 
@@ -111,7 +119,7 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     info: Pick<GraphQLResolveInfo, "fieldNodes" | "variableValues">,
     field: Readonly<GraphQLFieldConfig<unknown, unknown>>,
     resource: Resource,
-    count: boolean,
+    selectionOnly: boolean,
   ) {
     if (!Object.hasOwn(args, "customViewId")) {
       return args;
@@ -172,7 +180,7 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
         );
       }
     }
-    if (!count && definition.orderBy != null) {
+    if (!selectionOnly && definition.orderBy != null) {
       const order = field.args?.orderBy;
       const supplied = info.fieldNodes[0].arguments?.find(
         (arg) => arg.name.value === "orderBy",

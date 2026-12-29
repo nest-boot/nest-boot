@@ -54,7 +54,7 @@ export function EmbeddedIssueList(props: Props) {
     ]),
   });
   const actions = useSubIssueActions({
-    rows: list.data,
+    issues: list.data,
     editable: !!sub?.editable,
     manual:
       !list.filtered &&

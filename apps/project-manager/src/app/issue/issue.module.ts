@@ -6,10 +6,12 @@ import { FileModule } from '@nest-boot/file';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { HistoryModule } from '@nest-boot/history';
+import { JobHistoryModule } from '@nest-boot/job-history';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { IssueAttachmentRepository } from '@/app/attachment/repositories/issue-attachment.repository.js';
+import { CommonModule } from '@/app/common/common.module.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { IssueLifecycleModule } from '@/app/issue-lifecycle/issue-lifecycle.module.js';
@@ -29,6 +31,8 @@ import { IssueSuggestionStatus } from './enums/issue-suggestion-status.enum.js';
 import { IssueSuggestionType } from './enums/issue-suggestion-type.enum.js';
 import { IssueTriageAction } from './enums/issue-triage-action.enum.js';
 import { IssueTriageView } from './enums/issue-triage-view.enum.js';
+import { IssueBulkJob } from './jobs/issue-bulk.job.js';
+import { IssueBulkProcessor } from './processors/issue-bulk.processor.js';
 import { CycleRepository } from './repositories/cycle.repository.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
@@ -38,6 +42,7 @@ import { WorkspaceSettingsRepository } from './repositories/workspace-settings.r
 import { CycleResolver } from './resolvers/cycle.resolver.js';
 import { CycleReportResolver } from './resolvers/cycle-report.resolver.js';
 import { IssueResolver } from './resolvers/issue.resolver.js';
+import { IssueBulkResolver } from './resolvers/issue-bulk.resolver.js';
 import { IssueHistoryResolver } from './resolvers/issue-history.resolver.js';
 import { IssueRelationResolver } from './resolvers/issue-relation.resolver.js';
 import { IssueStatusIssuesResolver } from './resolvers/issue-status-issues.resolver.js';
@@ -54,6 +59,7 @@ import { CycleReportService } from './services/cycle-report.service.js';
 import { CycleScheduleService } from './services/cycle-schedule.service.js';
 import { DuplicateEffectsService } from './services/duplicate-effects.service.js';
 import { IssueService } from './services/issue.service.js';
+import { IssueBulkService } from './services/issue-bulk.service.js';
 import { IssueEstimationService } from './services/issue-estimation.service.js';
 import { IssueFilesService } from './services/issue-files.service.js';
 import { IssueHistoryService } from './services/issue-history.service.js';
@@ -101,6 +107,8 @@ const tools = [
 
 @Module({
   imports: [
+    CommonModule,
+    JobHistoryModule.forFeature([IssueBulkJob]),
     GraphQLModule.forFeature({
       enums: [
         IssueEstimationType,
@@ -128,6 +136,10 @@ const tools = [
     IssueStatusModule,
   ],
   providers: [
+    IssueBulkJob,
+    IssueBulkService,
+    IssueBulkResolver,
+    IssueBulkProcessor,
     CycleResolver,
     CycleReportResolver,
     CycleReportService,

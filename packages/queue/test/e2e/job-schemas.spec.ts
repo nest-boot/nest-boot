@@ -338,6 +338,23 @@ describe("Redis job schema contracts", () => {
     },
   );
 
+  it("assigns distinct UUIDv7 IDs to single and bulk submissions and preserves supplied IDs", async () => {
+    const producer = app.get(ResultLengthJob);
+    const data = {};
+    const single = await producer.add(data);
+    const custom = await producer.add(data, { jobId: "single-email" });
+    const [first, second, third] = await producer.addBulk([
+      { data },
+      { data, opts: { jobId: "batch-email" } },
+      { data },
+    ]);
+    const ids = [single.id, first.id, third.id];
+    expect(z.array(z.uuidv7()).parse(ids)).toEqual(ids);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(custom.id).toBe("single-email");
+    expect(second.id).toBe("batch-email");
+  });
+
   it("merges queue, job and call defaults for single, bulk and scheduled jobs", async () => {
     const producer = app.get(SendEmailJob);
     const data = { text: "options" };

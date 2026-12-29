@@ -70,9 +70,9 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
       resourceType: "RETIRED",
       definition: {},
     });
-    for (const priority of [0, 1, 2, 3, 4, 5]) {
-      seed.create(Issue, { workspace, priority });
-    }
+    const issues = [0, 1, 2, 3, 4, 5].map((priority) =>
+      seed.create(Issue, { workspace, priority }),
+    );
     await seed.flush();
     const service = app.get(WorkspaceCustomViewService);
     await expect(service.get(crypto.randomUUID())).rejects.toThrow(
@@ -180,6 +180,32 @@ it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
             variableValues: { id, ...overrides },
           });
         const invalidInput = { code: "BAD_USER_INPUT", http: { status: 400 } };
+        const mutations = executable.getMutationType()?.getFields();
+        expect(
+          mutations?.issueCountPreview.args.map((arg) => arg.name).sort(),
+        ).toEqual(["filter", "query"]);
+        expect(
+          mutations?.issueBulkPreview.args.map((arg) => arg.name).sort(),
+        ).toEqual(["customViewId", "filter", "query"]);
+        const preview = (customViewId?: string) =>
+          execute(
+            `mutation Preview($customViewId: ID, $filter: IssueFilter!) {
+              issueBulkPreview(customViewId: $customViewId, query: "issue_priority:>=2", filter: $filter)
+            }`,
+            {
+              customViewId,
+              filter: {
+                id: { $in: [1, 2, 5].map((index) => issues[index].id) },
+              },
+            },
+          );
+        expect(await preview()).toEqual({ data: { issueBulkPreview: 2 } });
+        expect(await preview(shared.id)).toEqual({
+          data: { issueBulkPreview: 1 },
+        });
+        expect((await preview(personal.id)).errors?.[0]?.extensions).toEqual(
+          invalidInput,
+        );
         const expectedPage = (priorities: number[]) => ({
           data: {
             issues: {

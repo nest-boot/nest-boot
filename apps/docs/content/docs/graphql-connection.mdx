@@ -133,6 +133,19 @@ import { issueConnectionDefinition } from "../connections/issue.connection-defin
 export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 ```
 
+For bulk mutations, use the same connection’s `BulkArgs`. It selects records with `query` and `filter` and omits pagination and ordering. Use `filter.id.$in` for specific records. Registering [Custom View](/docs/custom-view) adds `customViewId` to mutations using these arguments. The service must still authorize writes and decide how to handle an empty selection predicate.
+
+```typescript title="src/app/issue/dtos/issue-bulk.args.ts"
+import { ArgsType } from "@nest-boot/graphql";
+
+import { issueConnectionDefinition } from "../connections/issue.connection-definition.js";
+
+@ArgsType()
+export class IssueBulkArgs extends issueConnectionDefinition.BulkArgs {}
+```
+
+For a queued operation, pass `getConnectionFilterInput(args.filter)` from `@nest-boot/graphql-connection` to the job together with `args.query` and `getTimezoneOffset()`. The resolver's `args.filter` already contains entity paths and may include database expressions. The helper returns a separate copy of the public input, including saved view conditions. Call it before copying the filter yourself. It throws if the original input is unavailable. In the worker, restore the caller's time zone offset and parse a supplied filter with `issueConnectionDefinition.filterQuerySchema.parse(filter)` before paginating.
+
 ### 3. Query in the service
 
 Static connection methods use the active transaction or request `EntityManager`. Apply the same workspace and authorization filters to lists and counts.
@@ -240,7 +253,11 @@ export class IssueResolver {
 
 ## Filter Operators Reference
 
-Every field registered on `ConnectionBuilder` is filterable by default (`filterable: true`; pass `filterable: false` on sort-only columns such as fractional `position`). The generated `${Entity}Filter` scalar accepts both JSON variables and inline GraphQL object literals using 17 MongoDB-style operators:
+`ConnectionBuilder` registers `id` automatically. Lists and counts accept `filter: { id: "…" }` for a single ID or a JSON filter variable such as `{ "id": { "$in": ["…", "…"] } }` for multiple IDs. In `query`, use `id:…` to target the ID. Bare keywords skip it by default.
+
+Registered fields are filterable by default. Use `.addField({ field: "id", type: "string", filterable: false })` to disable ID filtering while keeping ID ordering. You can also set `filterable: false` on sort-only fields such as fractional `position`.
+
+The generated `${Entity}Filter` scalar accepts JSON variables and inline GraphQL object literals. It supports the following 17 MongoDB-style operators.
 
 | Operator    | Field Types                                                  | Value Shape                                     | Description                                                                                               |
 | ----------- | ------------------------------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -292,7 +309,7 @@ Calendar dates and expanded UTC day boundaries must stay within years 0001–999
 
 ## Free-Text `query` (`search-syntax`) vs Structured `filter`
 
-`ConnectionArgs` and `CountArgs` expose two complementary filtering arguments that are combined with `AND`:
+`ConnectionArgs`, `CountArgs` and `BulkArgs` combine `query` and `filter` with `AND`.
 
 - **`filter` (for programmatic UI & API filters)**: Use `filter` variables whenever application code constructs predicates from dropdowns, tabs, checkboxes, or API parameters:
   ```graphql

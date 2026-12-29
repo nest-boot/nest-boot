@@ -3,6 +3,7 @@ export * from "./dtos/temporary-file-upload-field.object.js";
 export { UserFileConnection } from "./dtos/user-file.connection.js";
 export { UserFileConnectionArgs } from "./dtos/user-file-connection.args.js";
 export { WorkspaceFileConnection } from "./dtos/workspace-file.connection.js";
+export { WorkspaceFileBulkArgs } from "./dtos/workspace-file-bulk.args.js";
 export { WorkspaceFileConnectionArgs } from "./dtos/workspace-file-connection.args.js";
 export { File } from "./entities/file.entity.js";
 export { UserFile } from "./entities/user-file.entity.js";

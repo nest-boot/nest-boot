@@ -58,3 +58,6 @@ export const GRAPHQL_SDL_FILE_HEADER = `\
 # ------------------------------------------------------
 
 `;
+
+/** Optional scalar hook called with the original input object and its isolated copy. */
+export const SCALAR_INPUT_CLONE_EXTENSION = "nestBootScalarInputClone";

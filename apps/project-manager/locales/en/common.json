@@ -25,6 +25,32 @@
     "saving": "Saving...",
     "discard": "Discard"
   },
+  "bulk": {
+    "actions": "Actions",
+    "pending": "Working…",
+    "archive_one": "Archive {{count}} item?",
+    "archive_other": "Archive {{count}} items?",
+    "restore_one": "Restore {{count}} item?",
+    "restore_other": "Restore {{count}} items?",
+    "trash_one": "Move {{count}} item to the trash?",
+    "trash_other": "Move {{count}} items to the trash?",
+    "delete_one": "Delete {{count}} item?",
+    "delete_other": "Delete {{count}} items?",
+    "permanent": "This cannot be undone.",
+    "failed": "Bulk operation failed.",
+    "all": "{{action}} · All matching items?",
+    "history": "Bulk history",
+    "only_failed": "Failed jobs only",
+    "failure": "Failed",
+    "success": "Completed",
+    "refresh": "Refresh",
+    "empty": "No matching operations",
+    "background": "Processing in the background. Check bulk history for results.",
+    "unconfirmed": "Could not confirm the result. Check bulk history.",
+    "update_other": "Set priority for {{count}} items?",
+    "update_one": "Set priority for {{count}} item?",
+    "completed": "Bulk operation completed."
+  },
   "app": {
     "name": "Nest Boot"
   },

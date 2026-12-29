@@ -466,6 +466,29 @@ at the end of the title line. Other columns default to `field`, with the
 header beside the value across the full width. Keep one column model,
 one request and one pagination state. Place sort controls in `DataFilter`.
 
+`ResourceTable`, `ResourceCard` and `ResourcePage` use each resource's stable
+`id` for rendering and selection. IDs must remain unique after conversion to
+strings, including across pages. Use `DataTable` directly with `getRowId` for
+data that needs a custom row key.
+
+Use `resourceActions(resource, index)` and `onResourceClick(resource)` for
+resource interactions. Drag handlers receive the event and resource.
+For `bulkActions`, `DataTable` supplies the current page's `selectedRows`
+and a separate `allRowsSelected` flag for cross-page selection.
+`ResourceTable` exposes these as `selectedResources` and `allResourcesSelected`.
+Both callbacks expose `isListLayout` for the rendered layout and
+`clearSelection` to reset the selection. Column renderers still use the
+standard `DataTable` cell context.
+
+For controlled selection, pass `selectedResourceIds` and
+`onResourceSelectionChange` (on `DataTable`, `selectedRowIds` and
+`onRowSelectionChange`). The callback receives the selected, selectable
+resources on the current page after a user edit. Paging, loading and changes
+from the owner do not trigger it. A controlled row toggles on click unless
+an explicit click handler takes precedence. Omit `bulkActions` to keep the
+table header visible and avoid a floating action bar on mobile. Use
+`getResourceSelectionLabel` to give each checkbox an accessible name.
+
 Pass `summary` to `DataTable` for optional footer content. The summary sits
 at the start and `pagination` at the end. Pagination alone stays centered.
 Omit both props to hide the footer. `useWorkspaceDataView` supplies both
@@ -532,12 +555,18 @@ composition. Triage keeps its own queue layout.
   title={t("title")}
   view={list}
   primaryAction={createAction}
-  rowActions={rowActions}
+  resourceActions={resourceActions}
   empty={t("empty")}
 >
   {dialog}
 </ResourcePage>
 ```
+
+With `bulk` enabled, `ResourcePage` submits one mutation using selected IDs or
+the current matching criteria. Saved views send `customViewId` while their query
+and filters are unchanged. Unchecking a row after selecting all matches limits
+the selection to the current page. Open **Bulk history** to inspect failed jobs
+and their estimated progress, including after a reload.
 
 For an embedded collection, pass a local `useDataView` result to
 `ResourceCard`. Use `actions` for header controls and `hideWhenEmpty` to
@@ -592,8 +621,10 @@ return (
 ```
 
 Use `mode="multiple"` with `useState<string[]>([])` for checkboxes. The
-optional second argument to an `onChange` handler identifies the row that
-changed. Include fixed constraints in `scopeKey` and reset the draft when
+first `onChange` argument contains the complete ordered ID list, including
+choices hidden by search or pagination. The second argument contains selected
+resources on the visible page in multiple mode or the chosen resource in
+single mode. Applied IDs stay checked and disabled and are excluded from retries. Include fixed constraints in `scopeKey` and reset the draft when
 the owner changes. For dialogs, confirm the draft before writing and discard
 it on cancel. [IssuePickerDialog](app/_authenticated/workspaces/$workspaceSlug/issues/$issueId/components/issue-picker-dialog.tsx)
 also shows how to keep completed writes out of a retry.

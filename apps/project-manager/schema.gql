@@ -51,7 +51,7 @@ type AccountEdge {
 
 """
 A filter for Account that accepts MongoDB query syntax.
-Supported fields: created_at, provider_id
+Supported fields: id, created_at, provider_id
 """
 scalar AccountFilter
 
@@ -112,7 +112,7 @@ type AgentConversation {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `created_at`
+    `id`, `created_at`
     """
     query: String
   ): AgentMessageConnection!
@@ -150,7 +150,7 @@ type AgentConversationEdge {
 
 """
 A filter for AgentConversation that accepts MongoDB query syntax.
-Supported fields: updated_at
+Supported fields: id, updated_at
 """
 scalar AgentConversationFilter
 
@@ -216,7 +216,7 @@ type AgentMessageEdge {
 
 """
 A filter for AgentMessage that accepts MongoDB query syntax.
-Supported fields: created_at
+Supported fields: id, created_at
 """
 scalar AgentMessageFilter
 
@@ -342,7 +342,7 @@ type AgentSkillEdge {
 
 """
 A filter for AgentSkill that accepts MongoDB query syntax.
-Supported fields: name, title
+Supported fields: id, name, title
 """
 scalar AgentSkillFilter
 
@@ -634,6 +634,12 @@ input AuthVerificationEmailSendInput {
 
   """Email address of the user account to verify."""
   email: String!
+}
+
+"""The background operation created for a selection."""
+type BulkMutationPayload {
+  """The submitted bulk job."""
+  job: Job!
 }
 
 """
@@ -935,7 +941,7 @@ type CustomFieldDefinitionEdge {
 
 """
 A filter for CustomFieldDefinition that accepts MongoDB query syntax.
-Supported fields: key, name, type, created_at, updated_at
+Supported fields: id, key, name, type, created_at, updated_at
 """
 scalar CustomFieldDefinitionFilter
 
@@ -1295,7 +1301,7 @@ type Cycle {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -1374,7 +1380,7 @@ type Cycle {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -1408,7 +1414,10 @@ type CycleEdge {
   node: Cycle!
 }
 
-"""A filter for Cycle that accepts MongoDB query syntax."""
+"""
+A filter for Cycle that accepts MongoDB query syntax.
+Supported fields: id
+"""
 scalar CycleFilter
 
 """Ordering options for cycle connections."""
@@ -1569,7 +1578,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `created_at`
+    `id`, `created_at`
     """
     query: String
   ): IssueAttachmentConnection!
@@ -1621,7 +1630,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -1660,7 +1669,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `body`, `created_by_id`, `created_at`, `updated_at`
+    `id`, `body`, `created_by_id`, `created_at`, `updated_at`
     """
     query: String
   ): IssueCommentConnection!
@@ -1732,7 +1741,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`, `used`
+    `id`, `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
   ): WorkspaceFileConnection!
@@ -1772,7 +1781,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `created_at`
+    `id`, `created_at`
     """
     query: String
   ): IssueHistoryConnection!
@@ -1809,7 +1818,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `type`, `created_at`, `updated_at`
+    `id`, `type`, `created_at`, `updated_at`
     """
     query: String
   ): IssueRelationConnection!
@@ -1849,7 +1858,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `parent_id`, `is_group`
+    `id`, `name`, `parent_id`, `is_group`
     """
     query: String
   ): IssueLabelConnection!
@@ -1916,7 +1925,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `type`, `created_at`, `updated_at`
+    `id`, `type`, `created_at`, `updated_at`
     """
     query: String
   ): IssueRelationConnection!
@@ -1963,7 +1972,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `score`
+    `id`, `score`
     """
     query: String
 
@@ -2041,7 +2050,7 @@ type IssueAttachmentEdge {
 
 """
 A filter for IssueAttachment that accepts MongoDB query syntax.
-Supported fields: created_at
+Supported fields: id, created_at
 """
 scalar IssueAttachmentFilter
 
@@ -2061,6 +2070,50 @@ enum IssueAttachmentOrderField {
 
   """Order issue attachments by unique identifier."""
   ID
+}
+
+"""
+Fields to change on each selected active issue. Omitted fields are preserved.
+"""
+input IssueBulkUpdateInput {
+  """
+  The UUID of an active user workspace member assigned to the issue, or null if unassigned.
+  """
+  assigneeId: ID
+
+  """
+  UUID of the current or an upcoming cycle in the workspace, or null to clear it.
+  """
+  cycleId: ID
+
+  """The issue due date in YYYY-MM-DD format. Pass null to clear it."""
+  dueDate: Date
+
+  """
+  Integer from 0 to 64, rounded to the nearest workspace level with ties rounded up. Zero requires explicit permission in settings. Null clears the estimate.
+  """
+  estimate: Int
+
+  """Workspace issue label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """Workspace issue label IDs to remove. Up to 100 labels can be assigned."""
+  labelIdsToRemove: [ID!]
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
+
+  """
+  The UUID of an active project in the workspace to associate the issue with, or null for no project.
+  """
+  projectId: ID
+
+  """
+  Issue status UUID. Omit to use the workspace default. Scheduled issues start in Unstarted. Unscheduled reports from service accounts enter Triage when enabled.
+  """
+  statusId: ID
 }
 
 """A Markdown discussion message posted on an issue in a workspace."""
@@ -2100,7 +2153,7 @@ type IssueComment {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`, `used`
+    `id`, `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
   ): WorkspaceFileConnection!
@@ -2132,7 +2185,7 @@ type IssueComment {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `body`, `created_by_id`, `created_at`, `updated_at`
+    `id`, `body`, `created_by_id`, `created_at`, `updated_at`
     """
     query: String
   ): IssueCommentConnection!
@@ -2209,7 +2262,7 @@ type IssueCommentEdge {
 
 """
 A filter for IssueComment that accepts MongoDB query syntax.
-Supported fields: body, created_by_id, created_at, updated_at
+Supported fields: id, body, created_by_id, created_at, updated_at
 """
 scalar IssueCommentFilter
 
@@ -2344,7 +2397,7 @@ enum IssueEstimationType {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, cycle_id, project_id, parent_id, label_group_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+Supported fields: id, number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, cycle_id, project_id, parent_id, label_group_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
 """
 scalar IssueFilter
 
@@ -2482,7 +2535,7 @@ type IssueHistoryEdge {
 
 """
 A filter for IssueHistory that accepts MongoDB query syntax.
-Supported fields: created_at
+Supported fields: id, created_at
 """
 scalar IssueHistoryFilter
 
@@ -2540,7 +2593,7 @@ type IssueLabel {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `parent_id`, `is_group`
+    `id`, `name`, `parent_id`, `is_group`
     """
     query: String
   ): IssueLabelConnection!
@@ -2660,7 +2713,7 @@ type IssueLabelEdge {
 
 """
 A filter for IssueLabel that accepts MongoDB query syntax.
-Supported fields: name, parent_id, is_group
+Supported fields: id, name, parent_id, is_group
 """
 scalar IssueLabelFilter
 
@@ -2874,7 +2927,7 @@ type IssueRelationEdge {
 
 """
 A filter for IssueRelation that accepts MongoDB query syntax.
-Supported fields: type, created_at, updated_at
+Supported fields: id, type, created_at, updated_at
 """
 scalar IssueRelationFilter
 
@@ -3004,7 +3057,7 @@ type IssueStatus {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -3087,7 +3140,7 @@ type IssueStatusEdge {
 
 """
 A filter for IssueStatus that accepts MongoDB query syntax.
-Supported fields: name
+Supported fields: id, name
 """
 scalar IssueStatusFilter
 
@@ -3280,7 +3333,7 @@ type IssueSuggestionEdge {
 
 """
 A filter for IssueSuggestion that accepts MongoDB query syntax.
-Supported fields: score
+Supported fields: id, score
 """
 scalar IssueSuggestionFilter
 
@@ -3514,6 +3567,118 @@ The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](
 """
 scalar JSONObject
 
+"""
+A persisted background job record synchronized from BullMQ queue events.
+"""
+type Job {
+  """When the job record was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  When the job finished (completed or failed), in UTC. Null while still pending or active.
+  """
+  finishedAt: DateTime
+
+  """
+  The job record's unique identifier, stable across queue synchronization events.
+  """
+  id: ID!
+
+  """Handler name identifying the type of job within its queue."""
+  name: String!
+
+  """
+  Finite numeric progress reported by the job worker, or null when unset or non-numeric.
+  """
+  progress: Float
+
+  """Name of the BullMQ queue that owns this job."""
+  queue: String!
+
+  """
+  When a worker started processing the job, in UTC. Null before execution starts.
+  """
+  startedAt: DateTime
+
+  """Current synchronized lifecycle status of the job."""
+  status: JobStatus!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""
+A paginated connection of background queue jobs and pagination metadata.
+"""
+type JobConnection {
+  """A list of edges."""
+  edges: [JobEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one Job and a cursor during pagination.
+"""
+type JobEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of JobEdge."""
+  node: Job!
+}
+
+"""
+A filter for Job that accepts MongoDB query syntax.
+Supported fields: id, queue, name, status, created_at
+"""
+scalar JobFilter
+
+"""Ordering options for job connections."""
+input JobOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order jobs by."""
+  field: JobOrderField!
+}
+
+"""Properties by which job connections can be ordered."""
+enum JobOrderField {
+  """Order jobs by `created_at`."""
+  CREATED_AT
+}
+
+"""Execution state of a background queue job synchronized from BullMQ."""
+enum JobStatus {
+  """Job is currently being processed by a worker."""
+  ACTIVE
+
+  """Job finished executing successfully."""
+  COMPLETED
+
+  """Job is scheduled to run at a future timestamp."""
+  DELAYED
+
+  """
+  Job execution failed; it may still be retried depending on its retry policy.
+  """
+  FAILED
+
+  """Job is queued in the prioritized waiting set."""
+  PRIORITIZED
+
+  """No source job state could be recovered from Redis."""
+  UNKNOWN
+
+  """Job is queued and waiting for an available worker."""
+  WAITING
+
+  """Parent job is waiting for all of its child jobs to complete."""
+  WAITING_CHILDREN
+}
+
 """How many labels from this group can be assigned together."""
 enum LabelGroupType {
   """Allow multiple labels from this group."""
@@ -3528,6 +3693,22 @@ type Mutation {
   Starts a new empty AI assistant conversation for the current caller in the active workspace.
   """
   agentConversationCreate: AgentConversation!
+
+  """Delete matching agent skills in the current workspace."""
+  agentSkillBulkDelete(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter agent skills using MongoDB query syntax."""
+    filter: AgentSkillFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `title`
+    """
+    query: String
+  ): BulkMutationPayload!
 
   """
   Creates a personal or workspace-shared AI assistant skill in the current workspace.
@@ -3777,6 +3958,73 @@ type Mutation {
     """UUID of the issue attachment to remove."""
     id: ID!
   ): ID!
+
+  """Archive matching issues in the current workspace."""
+  issueBulkArchive(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Move matching issues in the current workspace to the trash."""
+  issueBulkDelete(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Restore matching issues in the current workspace."""
+  issueBulkUnarchive(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Update matching issues in the current workspace."""
+  issueBulkUpdate(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """Changes to apply to every selected issue."""
+    input: IssueBulkUpdateInput!
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
 
   """Creates a new Markdown comment on an active issue."""
   issueCommentCreate(
@@ -4040,6 +4288,73 @@ type Mutation {
     """UUID of the project attachment to remove."""
     id: ID!
   ): ID!
+
+  """Archive matching projects in the current workspace."""
+  projectBulkArchive(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter projects using MongoDB query syntax."""
+    filter: ProjectFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Move matching projects in the current workspace to the trash."""
+  projectBulkDelete(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter projects using MongoDB query syntax."""
+    filter: ProjectFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Restore matching projects in the current workspace."""
+  projectBulkUnarchive(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter projects using MongoDB query syntax."""
+    filter: ProjectFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Update matching projects in the current workspace."""
+  projectBulkUpdate(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter projects using MongoDB query syntax."""
+    filter: ProjectFilter
+
+    """Changes to apply to every selected project."""
+    input: ProjectBulkUpdateInput!
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): BulkMutationPayload!
 
   """Creates a new Markdown comment on an active project."""
   projectCommentCreate(
@@ -4470,6 +4785,22 @@ type Mutation {
     """ID of the workspace to delete."""
     id: ID!
   ): WorkspaceDeletePayload!
+
+  """Delete matching workspace files in the current workspace."""
+  workspaceFileBulkDelete(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter workspace files using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `filename`, `mime_type`, `created_at`, `used`
+    """
+    query: String
+  ): BulkMutationPayload!
 
   """
   Imports a staged source URL into a workspace-owned managed file and schedules background ingestion.
@@ -4975,7 +5306,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `created_at`
+    `id`, `created_at`
     """
     query: String
   ): ProjectAttachmentConnection!
@@ -5009,7 +5340,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `body`, `created_by_id`, `created_at`, `updated_at`
+    `id`, `body`, `created_by_id`, `created_at`, `updated_at`
     """
     query: String
   ): ProjectCommentConnection!
@@ -5073,7 +5404,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`, `used`
+    `id`, `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
   ): WorkspaceFileConnection!
@@ -5107,7 +5438,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `created_at`
+    `id`, `created_at`
     """
     query: String
   ): ProjectHistoryConnection!
@@ -5157,7 +5488,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -5204,7 +5535,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `parent_id`, `is_group`
+    `id`, `name`, `parent_id`, `is_group`
     """
     query: String
   ): ProjectLabelConnection!
@@ -5251,7 +5582,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `email`, `type`, `status`, `created_at`
+    `id`, `name`, `email`, `type`, `status`, `created_at`
     """
     query: String
   ): WorkspaceMemberConnection!
@@ -5335,7 +5666,7 @@ type ProjectAttachmentEdge {
 
 """
 A filter for ProjectAttachment that accepts MongoDB query syntax.
-Supported fields: created_at
+Supported fields: id, created_at
 """
 scalar ProjectAttachmentFilter
 
@@ -5355,6 +5686,52 @@ enum ProjectAttachmentOrderField {
 
   """Order project attachments by unique identifier."""
   ID
+}
+
+"""
+Fields to change on each selected active project. Omitted fields are preserved.
+"""
+input ProjectBulkUpdateInput {
+  """Workspace project label IDs to add. Up to 100 labels can be assigned."""
+  labelIdsToAdd: [ID!]
+
+  """
+  Workspace project label IDs to remove. Up to 100 labels can be assigned.
+  """
+  labelIdsToRemove: [ID!]
+
+  """
+  Active workspace member leading the project. A leader is also a project member. Pass null to clear the leadership role.
+  """
+  leaderId: ID
+
+  """
+  Up to 100 active workspace member IDs to add. Existing members are ignored.
+  """
+  memberIdsToAdd: [ID!]
+
+  """
+  Up to 100 workspace member IDs to remove. Cannot include the resulting leader or a member being added.
+  """
+  memberIdsToRemove: [ID!]
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
+
+  """The planned start date in YYYY-MM-DD format. Pass null to clear it."""
+  startDate: Date
+
+  """
+  UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
+  """
+  statusId: ID
+
+  """
+  The target completion date in YYYY-MM-DD format. Pass null to clear it.
+  """
+  targetDate: Date
 }
 
 """A Markdown discussion message posted on a project in a workspace."""
@@ -5394,7 +5771,7 @@ type ProjectComment {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`, `used`
+    `id`, `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
   ): WorkspaceFileConnection!
@@ -5426,7 +5803,7 @@ type ProjectComment {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `body`, `created_by_id`, `created_at`, `updated_at`
+    `id`, `body`, `created_by_id`, `created_at`, `updated_at`
     """
     query: String
   ): ProjectCommentConnection!
@@ -5505,7 +5882,7 @@ type ProjectCommentEdge {
 
 """
 A filter for ProjectComment that accepts MongoDB query syntax.
-Supported fields: body, created_by_id, created_at, updated_at
+Supported fields: id, body, created_by_id, created_at, updated_at
 """
 scalar ProjectCommentFilter
 
@@ -5609,7 +5986,7 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, priority, status_id, status_type, leader_id, label_group_id, label_id, created_at, updated_at, archived_at, trashed_at
+Supported fields: id, name, priority, status_id, status_type, leader_id, label_group_id, label_id, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
 
@@ -5717,7 +6094,7 @@ type ProjectHistoryEdge {
 
 """
 A filter for ProjectHistory that accepts MongoDB query syntax.
-Supported fields: created_at
+Supported fields: id, created_at
 """
 scalar ProjectHistoryFilter
 
@@ -5775,7 +6152,7 @@ type ProjectLabel {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `parent_id`, `is_group`
+    `id`, `name`, `parent_id`, `is_group`
     """
     query: String
   ): ProjectLabelConnection!
@@ -5895,7 +6272,7 @@ type ProjectLabelEdge {
 
 """
 A filter for ProjectLabel that accepts MongoDB query syntax.
-Supported fields: name, parent_id, is_group
+Supported fields: id, name, parent_id, is_group
 """
 scalar ProjectLabelFilter
 
@@ -6086,7 +6463,10 @@ type ProjectStatusEdge {
   node: ProjectStatus!
 }
 
-"""A filter for ProjectStatus that accepts MongoDB query syntax."""
+"""
+A filter for ProjectStatus that accepts MongoDB query syntax.
+Supported fields: id
+"""
 scalar ProjectStatusFilter
 
 """
@@ -6262,7 +6642,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `updated_at`
+    `id`, `updated_at`
     """
     query: String
   ): AgentConversationConnection!
@@ -6307,7 +6687,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `title`
+    `id`, `name`, `title`
     """
     query: String
   ): AgentSkillConnection!
@@ -6382,7 +6762,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `key`, `name`, `type`, `created_at`, `updated_at`
+    `id`, `key`, `name`, `type`, `created_at`, `updated_at`
     """
     query: String
   ): CustomFieldDefinitionConnection!
@@ -6423,7 +6803,9 @@ type Query {
     orderBy: CycleOrder
 
     """
-    Optional search query string for cycles (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`
     """
     query: String
   ): CycleConnection!
@@ -6486,7 +6868,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `parent_id`, `is_group`
+    `id`, `name`, `parent_id`, `is_group`
     """
     query: String
   ): IssueLabelConnection!
@@ -6533,7 +6915,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -6566,7 +6948,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `id`, `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `cycle_id`, `project_id`, `parent_id`, `label_group_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
 
@@ -6650,7 +7032,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `parent_id`, `is_group`
+    `id`, `name`, `parent_id`, `is_group`
     """
     query: String
   ): ProjectLabelConnection!
@@ -6697,7 +7079,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `id`, `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): ProjectConnection!
@@ -6725,7 +7107,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `id`, `name`, `priority`, `status_id`, `status_type`, `leader_id`, `label_group_id`, `label_id`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -6780,7 +7162,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `enabled`, `created_at`
+    `id`, `name`, `enabled`, `created_at`
     """
     query: String
   ): SystemAccountConnection!
@@ -6837,10 +7219,52 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
+    `id`, `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): SystemApiKeyConnection!
+
+  """
+  Finds a visible system-scoped background job (unassociated with a user or workspace) by ID. Requires platform administrator authorization.
+  """
+  systemJob(
+    """The ID of the system-scoped job to fetch."""
+    id: ID!
+  ): Job
+
+  """
+  Lists visible system-scoped background jobs with cursor pagination and filters. Requires platform administrator authorization.
+  """
+  systemJobs(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter jobs using MongoDB query syntax."""
+    filter: JobFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned jobs."""
+    orderBy: JobOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `queue`, `name`, `status`, `created_at`
+    """
+    query: String
+  ): JobConnection!
 
   """
   Finds a platform user account by ID, or returns null if not found or inaccessible.
@@ -6854,6 +7278,48 @@ type Query {
   Lists permission options available for personal API keys owned by the current authenticated user.
   """
   userApiKeyPermissions: [UserApiKeyPermissionOption!]!
+
+  """
+  Finds a visible background job owned by the current authenticated user by ID, or returns null if not found.
+  """
+  userJob(
+    """The ID of the user-scoped job to fetch."""
+    id: ID!
+  ): Job
+
+  """
+  Lists visible background jobs owned by the current authenticated user, with cursor pagination and filters.
+  """
+  userJobs(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter jobs using MongoDB query syntax."""
+    filter: JobFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned jobs."""
+    orderBy: JobOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `queue`, `name`, `status`, `created_at`
+    """
+    query: String
+  ): JobConnection!
 
   """
   Lists configured platform user permissions and whether the current caller can grant each permission.
@@ -6894,7 +7360,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `email`, `created_at`
+    `id`, `name`, `email`, `created_at`
     """
     query: String
   ): UserConnection!
@@ -6909,7 +7375,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `email`, `created_at`
+    `id`, `name`, `email`, `created_at`
     """
     query: String
   ): Count!
@@ -6959,7 +7425,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
+    `id`, `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): WorkspaceApiKeyConnection!
@@ -6995,7 +7461,9 @@ type Query {
     orderBy: WorkspaceCustomViewOrder
 
     """
-    Optional search query string for workspace custom views (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`
     """
     query: String
 
@@ -7016,6 +7484,48 @@ type Query {
     """ID of the workspace invitation to fetch."""
     id: ID!
   ): WorkspaceInvitation
+
+  """
+  Finds a visible background job belonging to the current workspace by ID, or returns null if not found.
+  """
+  workspaceJob(
+    """The ID of the workspace-scoped job to fetch."""
+    id: ID!
+  ): Job
+
+  """
+  Lists visible background jobs belonging to the current workspace, with cursor pagination and filters.
+  """
+  workspaceJobs(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter jobs using MongoDB query syntax."""
+    filter: JobFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned jobs."""
+    orderBy: JobOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `queue`, `name`, `status`, `created_at`
+    """
+    query: String
+  ): JobConnection!
 
   """
   Finds a workspace member in the selected workspace by ID, or returns null if not found.
@@ -7064,7 +7574,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `created_at`
+    `id`, `name`, `created_at`
     """
     query: String
   ): WorkspaceConnection!
@@ -7079,7 +7589,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `created_at`
+    `id`, `name`, `created_at`
     """
     query: String
   ): Count!
@@ -7151,7 +7661,7 @@ type SessionEdge {
 
 """
 A filter for Session that accepts MongoDB query syntax.
-Supported fields: created_at
+Supported fields: id, created_at
 """
 scalar SessionFilter
 
@@ -7211,7 +7721,7 @@ type SystemAccount {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
+    `id`, `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): SystemApiKeyConnection!
@@ -7279,7 +7789,7 @@ type SystemAccountEdge {
 
 """
 A filter for SystemAccount that accepts MongoDB query syntax.
-Supported fields: name, enabled, created_at
+Supported fields: id, name, enabled, created_at
 """
 scalar SystemAccountFilter
 
@@ -7474,7 +7984,7 @@ type SystemApiKeyEdge {
 
 """
 A filter for SystemApiKey that accepts MongoDB query syntax.
-Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
+Supported fields: id, name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
 """
 scalar SystemApiKeyFilter
 
@@ -7617,7 +8127,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `created_at`, `provider_id`
+    `id`, `created_at`, `provider_id`
     """
     query: String
   ): AccountConnection!
@@ -7659,7 +8169,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
+    `id`, `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): UserApiKeyConnection!
@@ -7719,7 +8229,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `email`, `status`, `created_at`
+    `id`, `email`, `status`, `created_at`
     """
     query: String
   ): WorkspaceInvitationConnection!
@@ -7763,7 +8273,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `created_at`
+    `id`, `created_at`
     """
     query: String
   ): SessionConnection!
@@ -7801,7 +8311,7 @@ type User {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `created_at`
+    `id`, `name`, `created_at`
     """
     query: String
   ): WorkspaceConnection!
@@ -7935,7 +8445,7 @@ type UserApiKeyEdge {
 
 """
 A filter for UserApiKey that accepts MongoDB query syntax.
-Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
+Supported fields: id, name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
 """
 scalar UserApiKeyFilter
 
@@ -8081,7 +8591,7 @@ type UserEdge {
 
 """
 A filter for User that accepts MongoDB query syntax.
-Supported fields: name, email, created_at
+Supported fields: id, name, email, created_at
 """
 scalar UserFilter
 
@@ -8252,7 +8762,7 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `title`
+    `id`, `name`, `title`
     """
     query: String
   ): AgentSkillConnection!
@@ -8296,7 +8806,9 @@ type Workspace {
     orderBy: CycleOrder
 
     """
-    Optional search query string for cycles (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`
     """
     query: String
   ): CycleConnection!
@@ -8341,7 +8853,7 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`, `used`
+    `id`, `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
   ): WorkspaceFileConnection!
@@ -8378,7 +8890,7 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `email`, `status`, `created_at`
+    `id`, `email`, `status`, `created_at`
     """
     query: String
   ): WorkspaceInvitationConnection!
@@ -8417,7 +8929,7 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`
+    `id`, `name`
     """
     query: String
   ): IssueStatusConnection!
@@ -8452,7 +8964,7 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `email`, `type`, `status`, `created_at`
+    `id`, `name`, `email`, `type`, `status`, `created_at`
     """
     query: String
   ): WorkspaceMemberConnection!
@@ -8467,7 +8979,7 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `email`, `type`, `status`, `created_at`
+    `id`, `name`, `email`, `type`, `status`, `created_at`
     """
     query: String
   ): Count!
@@ -8510,7 +9022,9 @@ type Workspace {
     orderBy: ProjectStatusOrder
 
     """
-    Optional search query string for project statuses (no search filter parameters are configured on this connection).
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`
     """
     query: String
   ): ProjectStatusConnection!
@@ -8670,7 +9184,7 @@ type WorkspaceApiKeyEdge {
 
 """
 A filter for WorkspaceApiKey that accepts MongoDB query syntax.
-Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
+Supported fields: id, name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
 """
 scalar WorkspaceApiKeyFilter
 
@@ -8829,7 +9343,10 @@ type WorkspaceCustomViewEdge {
   node: WorkspaceCustomView!
 }
 
-"""A filter for WorkspaceCustomView that accepts MongoDB query syntax."""
+"""
+A filter for WorkspaceCustomView that accepts MongoDB query syntax.
+Supported fields: id
+"""
 scalar WorkspaceCustomViewFilter
 
 """Ordering options for workspace custom view connections."""
@@ -9001,7 +9518,7 @@ type WorkspaceFileEdge {
 
 """
 A filter for WorkspaceFile that accepts MongoDB query syntax.
-Supported fields: filename, mime_type, created_at, used
+Supported fields: id, filename, mime_type, created_at, used
 """
 scalar WorkspaceFileFilter
 
@@ -9043,7 +9560,7 @@ input WorkspaceFileUpdateInput {
 
 """
 A filter for Workspace that accepts MongoDB query syntax.
-Supported fields: name, created_at
+Supported fields: id, name, created_at
 """
 scalar WorkspaceFilter
 
@@ -9156,7 +9673,7 @@ type WorkspaceInvitationEdge {
 
 """
 A filter for WorkspaceInvitation that accepts MongoDB query syntax.
-Supported fields: email, status, created_at
+Supported fields: id, email, status, created_at
 """
 scalar WorkspaceInvitationFilter
 
@@ -9243,7 +9760,7 @@ type WorkspaceMember {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `title`
+    `id`, `name`, `title`
     """
     query: String
   ): AgentSkillConnection!
@@ -9277,7 +9794,7 @@ type WorkspaceMember {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
+    `id`, `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
     """
     query: String
   ): WorkspaceApiKeyConnection!
@@ -9384,7 +9901,7 @@ type WorkspaceMemberEdge {
 
 """
 A filter for WorkspaceMember that accepts MongoDB query syntax.
-Supported fields: name, email, type, status, created_at
+Supported fields: id, name, email, type, status, created_at
 """
 scalar WorkspaceMemberFilter
 

@@ -251,6 +251,16 @@ export interface DataTableRowActionProps<TData extends object> {
   onClick?: (row: DataTableRow<TData>) => Promise<void> | void;
 }
 
+export interface DataTableSelection<TData> {
+  /** True only after explicitly selecting all matching pages. */
+  allRowsSelected: boolean;
+  /** Selected rows on the current page. */
+  selectedRows: Array<TData>;
+  /** True when the table is rendered as a list. */
+  isListLayout: boolean;
+  clearSelection: () => void;
+}
+
 export interface DataTableProps<TData extends object, TValue = unknown> {
   columns: Array<DataTableColumnProps<TData, TValue>>;
   data: Array<TData>;
@@ -266,11 +276,21 @@ export interface DataTableProps<TData extends object, TValue = unknown> {
   /** Footer content before the pagination controls, e.g. a localized result count. */
   summary?: ReactNode;
   pagination?: DataTablePaginationProps;
-  /** Selection is limited to supplied data; missing row IDs are removed on updates. */
-  onRowSelectionChange?: (rows: Array<TData>) => void;
-  /** Reports explicit select-all mode; deselection or invalidated selection revokes it. */
+  /** Controlled selection, keyed by getRowId. Only visible IDs participate in page actions.
+   * Controlled rows toggle on click unless an explicit onRowClick is supplied. */
+  selectedRowIds?: ReadonlyArray<string>;
+  /** Accessible label for each row checkbox. */
+  getRowSelectionLabel?: (row: TData) => string;
+  /** Selectable rows on this page. Controlled selection emits only on user edits. */
+  onRowSelectionChange?: (selectedRows: Array<TData>) => void;
+  /** Control selection across pages independently of the visible rows. */
+  allRowsSelected?: boolean;
+  /** Enables select-all across pages. A single row change returns to local selection. */
   onAllRowsSelectedChange?: (selected: boolean) => void;
-  bulkActions?: ReactNode;
+  isRowSelectable?: (row: TData) => boolean;
+  bulkActions?:
+    | ReactNode
+    | ((selection: DataTableSelection<TData>) => ReactNode);
   empty?: ReactNode;
   getRowId?: (row: TData, index: number) => string;
   onRowDragOver?: (

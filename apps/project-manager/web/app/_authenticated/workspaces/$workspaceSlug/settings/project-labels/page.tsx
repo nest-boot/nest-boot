@@ -14,6 +14,7 @@ const labelsQuery = graphql(`
           name
           color
           description
+          createdAt
           groupType
           isGroup
           retiredAt

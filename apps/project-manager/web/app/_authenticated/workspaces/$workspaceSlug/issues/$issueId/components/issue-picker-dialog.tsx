@@ -50,24 +50,25 @@ export function IssuePickerDialog({
     excludeNumber: issueNumber,
     unparented,
   });
-  function change(value: string | null | Array<string>, item: EmbeddedIssue) {
-    setFailed(undefined);
-    if (!Array.isArray(value)) {
-      setSelected(value === null ? [] : [item]);
-      return;
-    }
-    setSelected(
-      value.includes(item.id)
-        ? [...selected, item]
-        : selected.filter((choice) => choice.id !== item.id),
-    );
-  }
   const selection = single
-    ? ({ mode, value: selected[0]?.id ?? null, onChange: change } as const)
+    ? ({
+        mode,
+        value: selected[0]?.id ?? null,
+        onChange: (value: string | null, item: EmbeddedIssue) => {
+          setFailed(undefined);
+          setSelected(value === null ? [] : [item]);
+        },
+      } as const)
     : ({
         mode,
         value: selected.map((item) => item.id),
-        onChange: change,
+        onChange: (ids: Array<string>, page: Array<EmbeddedIssue>) => {
+          setFailed(undefined);
+          const choices = new Map(
+            [...selected, ...page].map((item) => [item.id, item]),
+          );
+          setSelected(ids.map((id) => choices.get(id)!));
+        },
       } as const);
 
   async function confirm() {

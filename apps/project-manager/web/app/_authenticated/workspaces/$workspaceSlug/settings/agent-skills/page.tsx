@@ -174,6 +174,16 @@ function WorkspaceSkills() {
   return (
     <ResourcePage
       view={list}
+      bulk={{
+        disabled: creating || removing,
+        canSelect: canManage,
+        actions: {
+          delete: ability.can("delete", "AgentSkill")
+            ? "agentSkillBulkDelete"
+            : undefined,
+        },
+        description: () => t("common:bulk.permanent"),
+      }}
       breadcrumbActions={breadcrumbActions}
       title={t("skills.title")}
       primaryAction={
@@ -186,9 +196,10 @@ function WorkspaceSkills() {
           : undefined
       }
       empty={t("skills.empty")}
-      onRowClick={table.onRowClick}
-      getRowId={table.getRowId}
-      rowActions={list.data.some(canManage) ? table.rowActions : undefined}
+      onResourceClick={table.onResourceClick}
+      resourceActions={
+        list.data.some(canManage) ? table.resourceActions : undefined
+      }
       feedback={removeFailed && <p role="alert">{t("skills.delete_failed")}</p>}
     >
       {creating && (

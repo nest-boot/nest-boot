@@ -5,10 +5,11 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import type { TypedDocumentNode } from "@apollo/client";
 import type { WorkspaceIssueLabelsQuery } from "@/gql/graphql.js";
 
-export type Label = Omit<
-  WorkspaceIssueLabelsQuery["labels"]["edges"][number]["node"],
-  "description"
-> & { description?: string | null };
+type CatalogLabel =
+  WorkspaceIssueLabelsQuery["labels"]["edges"][number]["node"];
+type Metadata = "description" | "createdAt";
+export type Label = Omit<CatalogLabel, Metadata> &
+  Partial<Pick<CatalogLabel, Metadata>>;
 export type CatalogDocument = TypedDocumentNode<
   {
     labels: {

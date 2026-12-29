@@ -97,13 +97,14 @@
     "endTime": "End time"
   },
   "dataTable": {
-    "allSelected": "All selected",
+    "allSelected": "All matching items selected",
     "emptyDescription": "Try changing the filters or search term.",
     "emptyTitle": "No items found",
     "nextPage": "Next page",
     "openRowActions": "Open row actions",
     "previousPage": "Previous page",
-    "selectAll": "Select all",
+    "selection": "Bulk actions",
+    "selectAll": "Select all matching items",
     "selectAllRows": "Select all rows",
     "selectAllRowsOnPage_one": "Select all {{count}} on page",
     "selectAllRowsOnPage_other": "Select all {{count}} on page",

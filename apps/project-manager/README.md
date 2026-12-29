@@ -20,7 +20,7 @@ pnpm --filter @nest-boot/project-manager dev
 Open `http://localhost:3000` and check verification emails in [Mailpit](http://localhost:38025).
 Create a workspace to try **Issues** and **Projects**. Workspace pages use the slug in
 the URL and the `x-workspace` header. The API also accepts a workspace ID in this
-header. For file imports and scheduled jobs, [start the workers](#archive-and-trash)
+header. For file imports, bulk operations and scheduled jobs, [start the workers](#bulk-operations-and-workers)
 in a second terminal.
 
 The `nestBoot()` Vite plugin loads `src/main.ts`
@@ -825,16 +825,55 @@ who archived or trashed the issue. Projects also expose `trashedBy`.
 Restoring a resource clears its lifecycle timestamps and actor references.
 Removing an acting member clears their references and retains the timestamps.
 
-Run the file and schedule workers alongside the API to import files, dispatch outstanding imports and purge expired records.
-It uses the Redis connection configured in `REDIS_URL`.
+### Bulk operations and workers
+
+The issue, project, workspace file and agent skill modules each register their own
+mutation resolver, job, processor and service. They share one `BulkQueue` in
+`src/app/common/queues`. The shared `BulkService` handles submission, workspace
+context, cursor pagination and progress. Each module defines its own permissions,
+selection rules and writes.
+
+Run the workers alongside the API with the same `REDIS_URL` and `QUEUE_PREFIX`.
+The `bulk` worker processes selected resources and the `job` worker persists Job History.
+The file and schedule workers import files, dispatch outstanding imports and purge expired records.
 
 ```bash
-pnpm --filter @nest-boot/project-manager nb queue start --queue file --queue schedule
+pnpm --filter @nest-boot/project-manager nb queue start --queue file --queue schedule --queue bulk --queue job
 ```
 
-For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule`.
+For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule --queue bulk --queue job`.
 Set `QUEUE_PREFIX` to a distinct
 value for each deployment that shares the same Redis database.
+
+Bulk mutations accept authenticated workspace requests, including API keys with
+the required permissions. Issues and projects support
+`BulkArchive`, `BulkUnarchive`, `BulkUpdate` and `BulkDelete`. Deletion moves them to
+the trash. Files and skills use `workspaceFileBulkDelete` and `agentSkillBulkDelete`.
+Supply a selection using `customViewId`, `query` or `filter`. The server intersects
+the criteria and checks access at submission. It queues the effective query and
+filter without reading the full list. Signing out or revoking a key does not
+cancel accepted work. For an explicit selection, send `{ "id": { "$in": ["…"] } }` as
+the filter variable. The worker reads matching records at execution time in
+ascending ID order, 100 at a time, using the connection's end cursor. Each page
+reflects current data, so changes to records ahead of the cursor can affect the
+result. An archive-only restore excludes trashed records, even if they were
+archived before deletion. Editing the saved view does not change the submitted criteria. The
+worker retains workspace isolation, audit attribution and domain validation.
+
+Bulk mutations return `job { id status progress }`. Use this same history ID to poll
+`workspaceJob(id: …) { id status progress }`. Polling and listing history require
+workspace read access (`WORKSPACE__READ` for API keys). Progress is an estimated
+percentage. Only multi-page selections need a count.
+The worker uses the connection's existing bounded count once. When the count is
+a lower bound, it estimates one count window of remaining work. Progress reaches
+100 only after the last page. An operation can finish processing all rows and still
+have status `FAILED` if any resource was rejected. Successful writes are retained.
+
+Filter `workspaceJobs` with `{ "queue": { "$eq": "bulk" }, "status": { "$eq": "failed" } }`.
+Job History retains the standard queue input snapshot. The worker reports numeric
+progress and a generic failure for rejected resources without collecting per-item errors. A stalled job
+fails without replaying the selection. Progress reflects the last recorded
+checkpoint and some later writes may already have committed. The UI never resubmits a job.
 
 ### Linear reference for archive and trash
 

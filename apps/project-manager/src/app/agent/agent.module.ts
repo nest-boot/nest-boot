@@ -15,7 +15,7 @@ import { ProjectModule } from '@/app/project/project.module.js';
 import { ProjectCommentModule } from '@/app/project-comment/project-comment.module.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 import { TriageModule } from '@/app/triage/triage.module.js';
-import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
+import { WorkspaceFileModule } from '@/app/workspace-file/workspace-file.module.js';
 
 import { MainAgent } from './agents/main.agent.js';
 import { WritingAgent } from './agents/writing.agent.js';
@@ -47,7 +47,7 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
     ProjectStatusModule,
     IssueStatusModule,
     TriageModule,
-    WorkspaceFileToolsModule,
+    WorkspaceFileModule,
   ],
   controllers: [AgentController, WritingController],
   providers: [

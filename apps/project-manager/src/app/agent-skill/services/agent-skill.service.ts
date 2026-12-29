@@ -58,6 +58,16 @@ export class AgentSkillService {
   }
 
   @PreAuthorize('read', AgentSkill)
+  async count(
+    workspace: Workspace | null,
+    args: Pick<AgentSkillConnectionArgs, 'filter' | 'query'>,
+  ) {
+    return await AgentSkillConnection.count(args, {
+      where: this.visibleIn(requireWorkspace(workspace).id),
+    });
+  }
+
+  @PreAuthorize('read', AgentSkill)
   async get(workspace: Workspace | null, id: string) {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await this.agentSkillRepository.findOne({

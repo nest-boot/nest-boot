@@ -178,6 +178,8 @@ export class EmailSubmissionService {
 
 普通任务调用 `add(data, opts)` 时，本次传入的选项优先于 Job 构造函数 `super(...)` 的默认值，其次才使用队列的 `defaultJobOptions`。`addBulk([{ data, opts }])` 对每条任务分别应用这个顺序。例如，Job 默认最多尝试 3 次，调用 `sendEmailJob.add({ to }, { attempts: 4 })` 就把这条任务改为最多尝试 4 次。
 
+未指定 `jobId` 时，`add` 和 `addBulk` 会为每个任务生成独立的 UUID v7。定时任务的执行 ID 仍由 BullMQ 管理。
+
 周期性业务任务由 `@nest-boot/schedule` 的 `@Cron` 或 `@Interval` 声明。定时触发后，调度器可以调用 `job.add(data)` 投递到业务队列。见[定时任务](/docs/schedule)。
 
 有返回值的任务声明 `resultSchema`。装饰器在编译期检查处理器签名。投递、消费和完成时使用 Zod 校验原始 JSON 值。处理器收到的是由 `z.input` 推导的原生 BullMQ Job，调用 `updateData()` 后重试也会重新校验。通过 Job 投递任务，通过队列执行 `getJob`、`getDelayed` 等管理操作。

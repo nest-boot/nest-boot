@@ -109,32 +109,48 @@ export function useTableColumns<TData extends object, TValue>({
   locale,
   timeZone,
   rowActions,
-  hasRowSelection,
+  enableRowSelection,
+  getRowSelectionLabel,
 }: Pick<
   DataTableProps<TData, TValue>,
-  "columns" | "locale" | "timeZone" | "rowActions"
-> & { hasRowSelection: boolean }) {
+  "columns" | "locale" | "timeZone" | "rowActions" | "getRowSelectionLabel"
+> & { enableRowSelection: boolean }) {
   const { t } = useTranslation("thread-ui");
   const hasRowActions = !!rowActions;
 
   return useMemo(() => {
     return [
-      ...(hasRowSelection
+      ...(enableRowSelection
         ? [
             {
               id: "$select",
-              header: ({ table }) => (
-                <Checkbox
-                  aria-label={t("dataTable.selectAllRows")}
-                  checked={table.getIsAllPageRowsSelected()}
-                  onCheckedChange={(value) =>
-                    table.toggleAllPageRowsSelected(!!value)
-                  }
-                />
-              ),
+              header: ({ table }) => {
+                const selectable = table
+                  .getRowModel()
+                  .rows.filter((row) => row.getCanSelect());
+                const count = selectable.filter((row) =>
+                  row.getIsSelected(),
+                ).length;
+                const checked = count > 0 && count === selectable.length;
+                return (
+                  <Checkbox
+                    aria-label={t("dataTable.selectAllRows")}
+                    disabled={!selectable.length}
+                    checked={checked}
+                    indeterminate={!checked && count > 0}
+                    onCheckedChange={() =>
+                      table.toggleAllPageRowsSelected(!checked)
+                    }
+                  />
+                );
+              },
               cell: ({ row }) => (
                 <Checkbox
-                  aria-label={t("dataTable.selectRow")}
+                  aria-label={
+                    getRowSelectionLabel?.(row.original) ??
+                    t("dataTable.selectRow")
+                  }
+                  disabled={!row.getCanSelect()}
                   checked={row.getIsSelected()}
                   onCheckedChange={(value) => row.toggleSelected(!!value)}
                   onClick={(event) => event.stopPropagation()}
@@ -236,7 +252,8 @@ export function useTableColumns<TData extends object, TValue>({
     ];
   }, [
     columns,
-    hasRowSelection,
+    enableRowSelection,
+    getRowSelectionLabel,
     hasRowActions,
     rowActions,
     t,

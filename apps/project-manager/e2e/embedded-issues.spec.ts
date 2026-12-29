@@ -50,7 +50,9 @@ test("selects existing sub-issues across pages and search, without reparenting",
   const done = dialog.getByRole("button", { name: "Done", exact: true });
   await expect(done).toBeDisabled();
   await page.setViewportSize({ width: 1024, height: 600 });
-  await expect(dialog.getByRole("checkbox")).toHaveCount(10);
+  await expect(
+    dialog.getByRole("row").getByRole("checkbox", { name: /^#/ }),
+  ).toHaveCount(10);
   await expect(done).toBeInViewport({ ratio: 1 });
   expect(
     await dialog.evaluate((el) => el.scrollHeight <= el.clientHeight),
@@ -88,7 +90,9 @@ test("selects existing sub-issues across pages and search, without reparenting",
   await clearListFilters(page);
   await expect(card.getByRole("link")).toHaveCount(2);
   await add.click();
-  await expect(dialog.getByRole("checkbox")).toHaveCount(10);
+  await expect(
+    dialog.getByRole("row").getByRole("checkbox", { name: /^#/ }),
+  ).toHaveCount(10);
   await expect(
     dialog.getByRole("checkbox", { name: /Ticket 9|Design|Planning/ }),
   ).toHaveCount(0);
@@ -111,12 +115,19 @@ test("keeps the selected tasks when the picker switches between table and list",
   const dialog = page.getByRole("dialog", { name: "Link as sub-issues" });
   const design = dialog.getByRole("checkbox", { name: /Design/ });
   await expect(dialog.getByRole("columnheader")).toHaveText([
+    "",
     "Title",
     "Status",
     "Assignee",
   ]);
   await expect(dialog).toHaveCSS("width", "768px");
+  const all = dialog.getByRole("checkbox", { name: "Select all rows" });
+  await all.click();
+  await expect(dialog.getByText("2 issues selected")).toBeVisible();
+  await all.click();
+  await expect(design).not.toBeChecked();
   await design.press("Space");
+  await expect(all).toHaveAttribute("aria-checked", "mixed");
   for (const width of [767, 390, 768]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(dialog.getByRole("table")).toHaveCount(width < 768 ? 0 : 1);
@@ -126,6 +137,7 @@ test("keeps the selected tasks when the picker switches between table and list",
       width - (width < 768 ? 16 : 32) + "px",
     );
     await expect(design).toBeChecked();
+    await expect(dialog.locator('[data-slot="selection-bar"]')).toHaveCount(0);
     await expect(
       dialog.getByRole("button", { name: "Done", exact: true }),
     ).toBeInViewport();
@@ -190,6 +202,13 @@ test("retains only unsaved choices when a parent cycle is rejected", async ({
   await expect(dialog.getByRole("alert")).toContainText("#1");
   await expect(dialog.getByText("2 issues selected")).toBeVisible();
   await expect(choice("Design")).toBeDisabled();
+  await expect(choice("Design")).toBeChecked();
+  const all = dialog.getByRole("checkbox", { name: "Select all rows" });
+  await all.click();
+  await expect(choice("Design")).toBeChecked();
+  await expect(done).toBeDisabled();
+  await all.click();
+  await expect(dialog.getByText("2 issues selected")).toBeVisible();
   await choice("Planning").click();
   await done.click();
   await expect(dialog).toBeHidden();

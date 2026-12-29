@@ -12,6 +12,7 @@
   "select_file": "Select file",
   "alt_text": "Alternative text",
   "save_failed": "Could not save the file. Check the file and try again.",
+  "bulk_delete_in_use": "Some files are in use. Issues, projects and comments will lose access to them. This cannot be undone.",
   "delete_title": "Delete {{filename}}?",
   "delete_in_use_description": "Issues, projects and comments that use this file will lose access to it.",
   "delete_failed": "Could not delete the file.",

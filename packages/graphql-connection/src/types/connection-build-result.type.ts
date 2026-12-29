@@ -4,6 +4,7 @@ import type { Type } from "@nestjs/common";
 import { GraphQLScalarType } from "graphql";
 
 import {
+  BulkArgsInterface,
   ConnectionArgsInterface,
   CountArgsInterface,
   EdgeInterface,
@@ -39,6 +40,8 @@ export type ConnectionBuildResult<
   >;
   /** Search and filter arguments for the count query. */
   CountArgs: Type<CountArgsInterface<Entity>>;
+  /** Search and filter arguments for bulk mutations. */
+  BulkArgs: Type<BulkArgsInterface<Entity>>;
   /** The generated Edge object type class. */
   Edge: Type<EdgeInterface<Entity>>;
   /** GraphQL scalar type for filter queries. */
@@ -56,6 +59,10 @@ export type ConnectionBuildResult<
   Record<
     `${EntityClass<Entity>["name"]}ConnectionArgs`,
     Type<ConnectionArgsInterface<Entity, SortField<Entity, Orders>>>
+  > &
+  Record<
+    `${EntityClass<Entity>["name"]}BulkArgs`,
+    Type<BulkArgsInterface<Entity>>
   > &
   Record<`${EntityClass<Entity>["name"]}Edge`, Type<EdgeInterface<Entity>>> &
   Record<

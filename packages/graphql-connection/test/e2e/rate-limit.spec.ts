@@ -396,6 +396,16 @@ describe("Connection cost over GraphQL HTTP", () => {
     const url = await startApp(GraphQLRateLimitModule.forRoot({}));
     const cases = [
       ["{ catalogCount { count } }", 10, { count: 3 }],
+      [
+        `{ catalogCount(query: "id:${fixtureId(1)}") { count } }`,
+        11,
+        { count: 1 },
+      ],
+      [
+        `{ catalogCount(filter: { id: "${fixtureId(2)}" }) { count } }`,
+        11,
+        { count: 1 },
+      ],
       ['{ catalogCount(query: "name:alpha") { count } }', 11, { count: 2 }],
       [
         '{ catalogCount(filter: { name: "beta" }) { count } }',

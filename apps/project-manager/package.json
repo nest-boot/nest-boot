@@ -79,6 +79,7 @@
     "@nest-boot/health-check": "workspace:^",
     "@nest-boot/history": "workspace:^",
     "@nest-boot/i18n": "workspace:^",
+    "@nest-boot/job-history": "workspace:^",
     "@nest-boot/jwt": "workspace:^",
     "@nest-boot/logger": "workspace:^",
     "@nest-boot/mailer": "workspace:^",

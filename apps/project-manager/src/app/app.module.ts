@@ -10,6 +10,7 @@ import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { GraphQLRateLimitModule } from '@nest-boot/graphql-rate-limit';
 import { HealthCheckModule } from '@nest-boot/health-check';
 import { I18nModule } from '@nest-boot/i18n';
+import { JobHistoryModule } from '@nest-boot/job-history';
 import { JwtModule } from '@nest-boot/jwt';
 import { LoggerModule } from '@nest-boot/logger';
 import { type AnyMastraTool, MastraModule } from '@nest-boot/mastra';
@@ -72,11 +73,11 @@ import { ListProjectCommentsTool } from '@/app/project-comment/tools/list-projec
 import { UpdateProjectCommentTool } from '@/app/project-comment/tools/update-project-comment.tool.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 import { ListProjectStatusesTool } from '@/app/project-status/tools/list-project-statuses.tool.js';
-import { CreateFileTool } from '@/app/workspace-file-tools/tools/create-file.tool.js';
-import { GetFileTool } from '@/app/workspace-file-tools/tools/get-file.tool.js';
-import { ListFilesTool } from '@/app/workspace-file-tools/tools/list-files.tool.js';
-import { UpdateFileTool } from '@/app/workspace-file-tools/tools/update-file.tool.js';
-import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
+import { CreateFileTool } from '@/app/workspace-file/tools/create-file.tool.js';
+import { GetFileTool } from '@/app/workspace-file/tools/get-file.tool.js';
+import { ListFilesTool } from '@/app/workspace-file/tools/list-files.tool.js';
+import { UpdateFileTool } from '@/app/workspace-file/tools/update-file.tool.js';
+import { WorkspaceFileModule } from '@/app/workspace-file/workspace-file.module.js';
 
 import { languages } from '../../i18n.js';
 
@@ -131,7 +132,7 @@ import { languages } from '../../i18n.js';
         IssueStatusModule,
         ProjectModule,
         ProjectStatusModule,
-        WorkspaceFileToolsModule,
+        WorkspaceFileModule,
       ],
       inject: [
         CreateIssueCommentTool,
@@ -192,6 +193,7 @@ import { languages } from '../../i18n.js';
       }),
     }),
     QueueModule.forRoot(),
+    JobHistoryModule.forRoot(),
     ScheduleModule.forRoot(),
     ValidatorModule.forRoot(),
     FileMarkdownModule,
@@ -203,6 +205,7 @@ import { languages } from '../../i18n.js';
     ProjectCommentModule,
     AttachmentModule,
     AgentSkillModule,
+    WorkspaceFileModule,
     AgentModule,
   ],
 })
