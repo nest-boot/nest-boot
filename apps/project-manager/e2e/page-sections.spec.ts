@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openDatedCycleSetup, saveCycleSetup } from "./utils/cycle-settings.js";
 import { signInAsE2eAdministrator } from "./utils/auth.js";
 import { graphqlRequest } from "./utils/graphql.js";
 import { createWorkspaceByApi } from "./utils/workspace.js";
@@ -21,23 +22,36 @@ test("workspace sections follow the available content width and retain reading o
     {},
     headers,
   );
-  const { projectCreate, issueCreate } = await graphqlRequest<{
+  const { projectCreate } = await graphqlRequest<{
     projectCreate: { id: string };
-    issueCreate: { id: string };
   }>(
     page.request,
-    `mutation ($status:ID!) {
-      projectCreate(input:{name:"Relaunch", description:"Project brief"}) { id }
-      issueCreate(input:{title:"Publish release",description:"Issue brief",priority:0,statusId:$status}) { id }
+    'mutation { projectCreate(input:{name:"Relaunch", description:"Project brief"}) { id } }',
+    {},
+    headers,
+  );
+  const { issueCreate } = await graphqlRequest<{ issueCreate: { id: string } }>(
+    page.request,
+    `mutation ($status:ID!, $project:ID!) {
+      issueCreate(input:{title:"Publish release",description:"Issue brief",priority:0,statusId:$status,projectId:$project}) { id }
     }`,
-    { status: selectedWorkspace.issueStatuses.edges[0].node.id },
+    {
+      status: selectedWorkspace.issueStatuses.edges[0].node.id,
+      project: projectCreate.id,
+    },
     headers,
   );
   const main = page.getByRole("main");
   const grid = main.locator('[data-slot="page-layout"]');
   const sections = grid.locator(':scope > [data-slot="page-layout-section"]');
 
-  async function checkColumns(left: Locator, right: Locator, ratio: number) {
+  const properties = page.getByRole("region", { name: "Properties" });
+  async function checkColumns(
+    left: Locator,
+    right: Locator,
+    ratio: number,
+    embedded = false,
+  ) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(grid).toHaveCount(1);
     await expect(left).toBeVisible();
@@ -47,13 +61,18 @@ test("workspace sections follow the available content width and retain reading o
     await expect(right.locator('[data-slot="card"]').first()).toBeVisible();
     await expect(cards.locator('[data-slot="card"]')).toHaveCount(0);
     if (ratio === 2) {
-      await expect(cards.getByText(/^(Issue|Project) brief$/)).toBeVisible();
+      await expect(left.getByText(/^(Issue|Project) brief$/)).toBeVisible();
       await expect(
         cards.getByRole("heading", { name: "Comments" }),
       ).toBeVisible();
+      await expect(properties).toBeVisible();
+      await expect(properties).toHaveAttribute(
+        "data-slot",
+        embedded ? "property-bar" : "property-list",
+      );
       await expect(
-        cards.getByRole("heading", { name: "Properties" }),
-      ).toBeVisible();
+        properties.locator("dt").filter({ hasText: "Priority" }),
+      ).toHaveCount(1);
     }
     // Measure both columns in the same frame while the header resizes.
     const [start, end] = await left
@@ -70,23 +89,37 @@ test("workspace sections follow the available content width and retain reading o
     for (const width of [1024, 390]) {
       await page.setViewportSize({ width, height: 844 });
       if (ratio === 2) {
-        const properties = main.getByRole("heading", { name: "Properties" });
         await expect(properties).toBeInViewport();
         const content = main.getByText(/^(Issue|Project) brief$/);
-        expect((await properties.boundingBox())!.y).toBeLessThan(
-          (await content.boundingBox())!.y,
-        );
-        // A stacked section uses display: contents. Only the grid should add a gap.
-        const propertiesCard = cards.filter({
-          has: page.getByRole("heading", { name: "Properties" }),
-        });
-        const descriptionCard = cards.filter({
-          hasText: /^(Issue|Project) brief$/,
-        });
-        const box = (await propertiesCard.boundingBox())!;
-        expect(
-          (await descriptionCard.boundingBox())!.y - box.y - box.height,
-        ).toBeCloseTo(gap, 0);
+        if (embedded) {
+          const card = cards.filter({ hasText: "Issue brief" });
+          await expect(
+            card.getByRole("region", { name: "Properties" }),
+          ).toBeVisible();
+          expect((await properties.boundingBox())!.y).toBeGreaterThan(
+            (await content.boundingBox())!.y,
+          );
+        } else {
+          expect((await properties.boundingBox())!.y).toBeLessThan(
+            (await content.boundingBox())!.y,
+          );
+          // A stacked section uses display: contents. Only the grid should add a gap.
+          const propertiesCard = cards.filter({
+            has: properties,
+          });
+          const description = main.locator('[data-slot="card"], form').filter({
+            has: page.getByText(/^(Issue|Project) brief$/),
+          });
+          // Read both edges in one frame while the responsive header is moving.
+          const [upper, lower] = await propertiesCard
+            .or(description)
+            .evaluateAll((elements) =>
+              elements
+                .map((el) => el.getBoundingClientRect().toJSON())
+                .sort((a, b) => a.top - b.top),
+            );
+          expect(lower.top - upper.bottom).toBeCloseTo(gap, 0);
+        }
         const comments = main.getByRole("heading", { name: "Comments" });
         expect((await comments.boundingBox())!.y).toBeGreaterThan(
           (await content.boundingBox())!.y,
@@ -112,15 +145,22 @@ test("workspace sections follow the available content width and retain reading o
 
   await page.goto(`${base}/issues/${issueCreate.id}`);
   await expect(main.getByText("Issue brief")).toBeVisible();
+  await expect(
+    main.locator('[data-slot="card"]').getByText("Issue brief"),
+  ).toHaveCount(1);
+  await expect(
+    main.locator('[data-slot="card"] input[name="title"]'),
+  ).toHaveCount(1);
   await expect(sections).toHaveCount(2);
   await checkColumns(
     sections.filter({ hasText: "Issue brief" }),
-    sections.filter({ hasText: "Assignee" }),
+    sections.filter({ hasText: "Relations" }),
     2,
+    true,
   );
   await expect(sections.first()).toContainText("Comments");
   await expect(sections.last()).toContainText("Relations");
-  await expect(sections.last()).toContainText("Urgent");
+  await expect(sections.first()).toContainText("Urgent");
 
   await page.goto(`${base}/projects/${projectCreate.id}`);
   await expect(main.getByText("Project brief")).toBeVisible();
@@ -143,7 +183,8 @@ test("workspace sections follow the available content width and retain reading o
   await expect(sections.nth(1)).toContainText("1 issue");
 
   await page.goto(`${base}/cycles`);
-  await page.getByRole("button", { name: "Enable cycles" }).click();
+  await openDatedCycleSetup(page);
+  await saveCycleSetup(page);
   await checkColumns(
     sections.filter({
       has: page.getByRole("button", { name: /Cycle 1 Current/ }),

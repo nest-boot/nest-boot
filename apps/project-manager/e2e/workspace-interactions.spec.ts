@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseScheduleOption } from "./utils/cycle-settings.js";
 import { issueAction } from "./utils/issue-table.js";
 import { signInAsE2eAdministrator } from "./utils/auth";
 import { createWorkspaceByApi } from "./utils/workspace";
@@ -9,7 +10,10 @@ import { addListFilter } from "./utils/data-filter";
 test("invalid system account search stays editable", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   await page.goto("/admin/system-accounts");
-  const search = page.getByRole("textbox", { name: "Search", exact: true });
+  const search = page.getByRole("combobox", {
+    name: "Search system accounts",
+    exact: true,
+  });
   await search.fill("(");
   await search.press("Enter");
   const invalid = page.getByText("Check your search or filters and try again.");
@@ -22,9 +26,14 @@ test("invalid system account search stays editable", async ({ page }) => {
 test("preserves a triage draft when a poll fails", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const w = await createWorkspaceByApi(page, "Review triage");
+  await graphqlRequest(
+    page.request,
+    "mutation { workspaceSettingsUpdate(input:{triageEnabled:true}){settings{triageEnabled}} }",
+    {},
+    { "x-workspace": w.slug },
+  );
   await page.clock.install();
   await page.goto("/workspaces/" + w.slug + "/triage");
-  await page.getByRole("button", { name: "Enable triage" }).click();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const title = page.getByLabel("Title", { exact: true });
   await title.fill("draft for review");
@@ -32,16 +41,30 @@ test("preserves a triage draft when a poll fails", async ({ page }) => {
   await page.route("**/api/graphql", (route) => {
     if (
       route.request().postDataJSON()?.operationName === "WorkspaceTriage" &&
-      !hit++
+      ++hit % 2 === 1
     ) {
       return route.fulfill({ status: 503, body: "unavailable" });
     }
     return route.continue();
   });
+  // Polling continues behind the modal. Retry becomes interactive after dismissal.
+  const retry = page.getByText("Retry", { exact: true });
+  const dialog = page.getByRole("dialog", { name: "Send to triage" });
   await page.clock.fastForward(31_000);
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(title).toBeVisible();
+  await expect(retry).toBeAttached();
   await expect(title).toHaveValue("draft for review");
+  await page.clock.fastForward(31_000);
+  await expect(retry).not.toBeAttached();
+  await expect(title).toHaveValue("draft for review");
+  await page.clock.fastForward(31_000);
+  await expect(retry).toBeAttached();
+  await expect(title).toHaveValue("draft for review");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "View: Ready (0)" }),
+  ).toBeVisible();
+  await expect.poll(() => hit).toBe(4);
 });
 
 test("retries only the read after deleting a label", async ({ page }) => {
@@ -173,8 +196,8 @@ test("keeps the current project view visible on mobile", async ({ page }) => {
 test("caps text filter input at the schema limit", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   await page.goto("/admin/users");
-  await page.getByRole("button", { name: "Add Filter" }).click();
-  await page.getByRole("menuitem", { name: "Name", exact: true }).click();
+  await page.getByRole("button", { name: "Search and filter" }).click();
+  await page.getByRole("option", { name: "Name", exact: true }).click();
   const name = page.getByRole("textbox", { name: "Name", exact: true });
   await name.fill("x".repeat(256));
   await name.press("Enter");
@@ -184,17 +207,14 @@ test("caps text filter input at the schema limit", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("cannot dismiss a cycle dialog while saving", async ({ page }) => {
+test("locks cycle settings and discard while saving", async ({ page }) => {
   await signInAsE2eAdministrator(page);
   const w = await createWorkspaceByApi(page, "Settings review");
-  await page.goto("/workspaces/" + w.slug + "/cycles");
-  await page.getByRole("button", { name: "Enable cycles" }).click();
-  await page.getByRole("button", { name: "Cycle settings" }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Cycle settings",
-    exact: true,
-  });
-  await dialog.getByLabel("Weeks per cycle").fill("3");
+  await page.goto("/workspaces/" + w.slug + "/settings/cycles");
+  const main = page.getByRole("main");
+  const toggle = main.getByRole("switch", { name: "Enable cycles" });
+  await toggle.click();
+  await chooseScheduleOption(page, "Cycle duration", "3 weeks");
   let release!: () => void;
   const hold = new Promise<void>((resolve) => {
     release = resolve;
@@ -204,15 +224,55 @@ test("cannot dismiss a cycle dialog while saving", async ({ page }) => {
       await hold;
     await route.continue();
   });
-  const save = dialog.getByRole("button", { name: "Save" });
+  const save = main.getByRole("button", { name: "Save", exact: true });
   await save.click();
   try {
     await expect(save).toBeDisabled();
     await page.keyboard.press("Escape");
-    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
-    await expect(dialog).toHaveAttribute("data-open", "");
+    await expect(main.getByRole("button", { name: "Discard" })).toBeDisabled();
+    await expect(toggle).toBeDisabled();
   } finally {
     release();
   }
+  await expect(save).toBeHidden();
+  await expect(toggle).toBeChecked();
+});
+
+test("keeps the issue creation actions in reach on a narrow screen and restores the list on cancel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await signInAsE2eAdministrator(page);
+  const w = await createWorkspaceByApi(page, "Mobile issue creation");
+  await page.goto(`/workspaces/${w.slug}/issues?query=launch`);
+  const create = async () => {
+    await page
+      .getByRole("button", { name: "More actions", exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Create", exact: true }).click();
+  };
+  await create();
+  const dialog = page.getByRole("dialog", { name: "New issue" });
+  const title = dialog.getByLabel("Title", { exact: true });
+  await title.fill("Draft");
+  await dialog
+    .getByRole("combobox", { name: "Parent issue" })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    dialog.getByRole("button", { name: "Create", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await dialog
+      .locator("form")
+      .evaluate((form) => form.scrollWidth <= form.clientWidth),
+  ).toBe(true);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Search issues", { exact: true })).toHaveValue(
+    "launch",
+  );
+  await create();
+  await expect(title).toHaveValue("");
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });

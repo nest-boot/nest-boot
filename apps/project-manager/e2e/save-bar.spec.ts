@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseScheduleOption } from "./utils/cycle-settings.js";
 import { signInAsE2eAdministrator } from "./utils/auth.js";
 import { createWorkspaceByApi } from "./utils/workspace.js";
 import { issueAction } from "./utils/issue-table.js";
@@ -156,7 +157,7 @@ test("a mobile save toast leaves the drawer trigger clickable", async ({
 }) => {
   const base = await workspacePath(page);
   await page.setViewportSize({ width: 382, height: 580 });
-  await page.goto(base + "/settings/triage-intelligence");
+  await page.goto(base + "/settings/triage");
   const main = page.getByRole("main");
   await main.getByRole("combobox").first().click();
   await page.getByRole("option", { name: "Auto-apply" }).click();
@@ -195,7 +196,7 @@ test("triage discards or keeps changes without writing on navigation", async ({
 }) => {
   const base = await workspacePath(page);
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto(base + "/settings/triage-intelligence");
+  await page.goto(base + "/settings/triage");
   const main = page.getByRole("main");
   const bar = main.getByRole("region", { name: "Unsaved changes" });
   const select = main.getByRole("combobox", { name: "Duplicate issues" });
@@ -208,7 +209,7 @@ test("triage discards or keeps changes without writing on navigation", async ({
   await expect(bar).toBeInViewport();
   await page.setViewportSize({ width: 800, height: 500 });
   const heading = main.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText("Triage intelligence");
+  await expect(heading).toHaveText("Triage settings");
   await expect(heading.getByRole("button")).toHaveCount(0);
   const title = await heading.boundingBox();
   expect(title!.x + title!.width).toBeGreaterThan((await bar.boundingBox())!.x);
@@ -295,20 +296,32 @@ test("estimate changes exclude hidden rules and recover from a failed initial re
   });
 });
 
-test("cycle bar tracks changes across both cards", async ({ page }) => {
+test("cycle bar tracks changes across the switch, schedule and rules cards", async ({
+  page,
+}) => {
   const base = await workspacePath(page);
   await page.goto(base + "/settings/cycles");
   const main = page.getByRole("main");
   const save = main.getByRole("button", { name: "Save", exact: true });
-  await main.getByRole("switch", { name: "Automatic scheduling" }).click();
+  const cards = main.locator('[data-slot="card"]');
+  await expect(cards).toHaveCount(2);
+  await main.getByRole("switch", { name: "Enable cycles" }).click();
+  await expect(cards).toHaveCount(3);
+  await expect(
+    cards.nth(0).getByRole("switch", { name: "Enable cycles" }),
+  ).toBeChecked();
+  await expect(cards.nth(1).getByLabel("Cycle duration")).toBeVisible();
+  await expect(
+    cards.nth(2).getByRole("switch", { name: "When work starts" }),
+  ).toBeVisible();
   await save.click();
   await expect(page.getByText("Cycle settings saved")).toBeVisible();
   await expect(save).toHaveCount(0);
-  const weeks = main.getByLabel("Weeks per cycle");
-  const before = await weeks.inputValue();
-  await weeks.fill(before === "3" ? "4" : "3");
+  const weeks = main.getByLabel("Cycle duration");
+  await expect(weeks).toContainText("2 weeks");
+  await chooseScheduleOption(page, "Cycle duration", "3 weeks");
   await expect(save).toBeVisible();
-  await weeks.fill(before);
+  await chooseScheduleOption(page, "Cycle duration", "2 weeks");
   await expect(save).toHaveCount(0);
   const completed = main.getByRole("switch", {
     name: "When work is completed",
@@ -361,20 +374,21 @@ test("editing a distant issue reveals the editor and protects the draft", async 
     {},
     { "x-workspace": base.split("/")[2] },
   );
-  await page.goto(base + "/issues");
+  await page.goto(base + "/settings");
+  await page.getByRole("link", { name: "Issues", exact: true }).click();
   await issueAction(page, 1, "Edit");
   const title = page.getByLabel("Title", { exact: true });
   await expect(title).toBeInViewport();
   await title.fill("Unsaved draft");
-  await page.getByRole("link", { name: "Task 4", exact: true }).click();
+  await page.goBack();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Cancel" })
     .click();
   await expect(title).toHaveValue("Unsaved draft");
   await title.fill("Task 0");
-  await page.getByRole("link", { name: "Task 4", exact: true }).click();
-  await expect(page).toHaveURL(/issues\/[^/?]+/);
+  await page.goBack();
+  await expect(page).toHaveURL(base + "/settings");
 });
 
 test("user and member details are links on desktop and mobile", async ({
@@ -416,4 +430,23 @@ test("creating outside a search keeps filters and provides a link to the issue",
   await expect(search).toHaveValue("nomatchxyz");
   await page.getByRole("button", { name: "View issue", exact: true }).click();
   await expect(page).toHaveURL(/issues\/[^/?]+/);
+});
+
+test("Chinese save bar keeps concise action names on desktop and mobile", async ({
+  page,
+}) => {
+  const base = await workspacePath(page);
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh"));
+  await page.goto(base + "/settings/cycles");
+  await page.getByRole("switch", { name: "启用迭代" }).click();
+  const bar = page.getByRole("region", { name: "未保存的更改", exact: true });
+  const discard = bar.getByRole("button", { name: "放弃", exact: true });
+  const save = bar.getByRole("button", { name: "保存", exact: true });
+  await expect(bar.getByRole("status")).toHaveText("未保存的更改");
+  await expect(discard).toHaveText("放弃");
+  await expect(save).toHaveText("保存");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(save).toBeVisible();
+  await discard.click();
+  await expect(bar).toBeHidden();
 });

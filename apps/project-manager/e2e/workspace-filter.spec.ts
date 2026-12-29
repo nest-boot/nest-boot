@@ -21,7 +21,10 @@ test("filters workspaces, preserves pagination state, and opens rows without an 
 
   await page.goto("/user/workspaces");
   const links = page.getByRole("table").getByRole("link");
-  const search = page.getByRole("textbox", { name: "Search", exact: true });
+  const search = page.getByRole("combobox", {
+    name: "Search workspace names",
+    exact: true,
+  });
   await expect(links).toHaveCount(4);
   await expect(page.getByRole("columnheader")).toHaveCount(3);
   await search.fill(query);
@@ -36,8 +39,10 @@ test("filters workspaces, preserves pagination state, and opens rows without an 
   await expect(links).toHaveCount(1);
   expect(new URL(page.url()).searchParams.get("after")).toBeTruthy();
 
-  await page.getByRole("button", { name: "Add Filter", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Name", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search and filter", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Name", exact: true }).click();
   const nameFilter = page.getByRole("textbox", { name: "Name", exact: true });
   await nameFilter.fill(name);
   await nameFilter.press("Enter");

@@ -15,7 +15,7 @@ test("workspace lists, setup and settings group each work area on its own surfac
     "files",
     "triage",
     "cycles",
-    "agent-skills",
+    "settings/agent-skills",
     "settings/issue-labels",
     "settings/project-labels",
     "settings/issue-statuses",
@@ -23,14 +23,16 @@ test("workspace lists, setup and settings group each work area on its own surfac
     "settings/members",
     "settings/api-keys",
     "settings/general",
-    "settings/triage-intelligence",
+    "settings/triage",
     "settings/estimates",
     "settings",
   ]) {
     await test.step(route, async () => {
       await page.goto(`/workspaces/${workspace.slug}/${route}`);
       await expect(cards.first()).toBeVisible();
-      if (["issues", "projects", "files"].includes(route)) {
+      if (
+        ["issues", "projects", "files", "settings/agent-skills"].includes(route)
+      ) {
         await expect(
           cards.filter({ has: page.locator('[data-slot="data-filter"]') }),
         ).toHaveCount(1);
@@ -43,13 +45,23 @@ test("workspace lists, setup and settings group each work area on its own surfac
         expect(color).not.toBe("rgba(0, 0, 0, 0)");
         expect(color).not.toBe(await main.evaluate(background));
         await main.getByRole("button", { name: "Create", exact: true }).click();
-        const editor = cards.filter({
-          has: page.getByRole("button", { name: "Cancel", exact: true }),
-        });
-        await expect(editor).toBeVisible();
-        await expect(editor.locator('[data-slot="data-filter"]')).toHaveCount(
+        const dialog = page.getByRole("dialog", { name: "New issue" });
+        await expect(dialog.locator('[data-slot="card"]')).toHaveCount(0);
+        await expect(
+          dialog.getByRole("textbox", { name: "Description" }),
+        ).toHaveCSS("min-height", "96px");
+        await expect(
+          dialog.getByRole("region", { name: "Properties" }),
+        ).toBeVisible();
+        await expect(
+          dialog.getByRole("button", { name: "Attach file" }),
+        ).toBeVisible();
+        await expect(dialog.locator('[data-slot="data-filter"]')).toHaveCount(
           0,
         );
+        await dialog
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
       }
       await expect(cards.locator('[data-slot="card"]')).toHaveCount(0);
     });
