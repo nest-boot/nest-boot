@@ -2,7 +2,7 @@ import { Paperclip, Plus } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { Input } from "@/components/thread-ui/input/index.js";
-import { PropertyChip } from "@/components/thread-ui/property-list/index.js";
+import { PropertyChip } from "@/components/property-list/index.js";
 
 export function FilePicker({
   label,

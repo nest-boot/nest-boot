@@ -110,6 +110,7 @@
     "urgent": "Urgent"
   },
   "query": {
+    "search_field": "Search {{field}}",
     "failed": "Could not load the requested data.",
     "invalid_input": "Check your search or filters and try again.",
     "loading": "Loading…",

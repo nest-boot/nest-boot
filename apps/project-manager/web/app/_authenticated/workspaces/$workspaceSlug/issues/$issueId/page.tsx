@@ -2,10 +2,7 @@ import { useApolloClient, useQuery } from "@apollo/client/react";
 import { useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import {
-  PropertyBar,
-  PropertyList,
-} from "@/components/thread-ui/property-list/index.js";
+import { PropertyBar, PropertyList } from "@/components/property-list/index.js";
 import { Card, CardContent } from "@/components/thread-ui/card/index.js";
 import { QueryReadError } from "@/components/query-feedback.js";
 import { issueSearchSchema } from "@/schemas/issue-search-schema.js";

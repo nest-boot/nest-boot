@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { graphql } from "@/gql/index.js";
-import { PropertySelect } from "@/components/thread-ui/property-list/index.js";
+import { PropertySelect } from "@/components/property-list/index.js";
 import { workspaceRequest } from "../../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
-import type { PropertySelectProps } from "@/components/thread-ui/property-list/index.js";
+import type { PropertySelectProps } from "@/components/property-list/index.js";
 
 const parentChoicesQuery = graphql(`
   query IssueParentChoices($after: String, $query: String) {

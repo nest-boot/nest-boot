@@ -1,7 +1,7 @@
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PropertyChip } from "@/components/thread-ui/property-list/index.js";
+import { PropertyChip } from "@/components/property-list/index.js";
 import {
   Popover,
   PopoverContent,

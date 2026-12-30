@@ -1,7 +1,6 @@
 "use client";
 
 import { Combobox as BaseCombobox } from "@base-ui/react";
-import { tv } from "tailwind-variants";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,18 +11,6 @@ import {
 } from "@/components/thread-ui/combobox/index.js";
 import { DataFilter } from "@/components/thread-ui/data-filter/index.js";
 import type { ReactElement, ReactNode } from "react";
-
-const styles = tv({
-  slots: {
-    content:
-      "flex w-72 max-w-[min(var(--available-width),calc(100vw-1.5rem))] min-w-0 flex-col",
-    header: "border-b px-3 py-2",
-    list: "min-h-0 text-start",
-    item: "wrap-anywhere",
-    status: "text-muted-foreground px-3 py-3 text-sm",
-    footer: "border-t p-1.5",
-  },
-})();
 
 export type PropertyOption = { value: string; label: string; icon?: ReactNode };
 export type PropertySearch = {
@@ -56,7 +43,7 @@ export function PropertyCombobox({
   trigger: (selected?: PropertyOption) => ReactElement;
   placeholderValue?: string;
 }) {
-  const { t } = useTranslation("thread-ui");
+  const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   // A draft selection can be outside the first page once the query resets.
@@ -72,10 +59,7 @@ export function PropertyCombobox({
     : !query && selected && !items.includes(selected)
       ? [...items, selected]
       : items;
-  const placeholder = t("propertyList.search", {
-    defaultValue: "Search {{field}}",
-    field: label,
-  });
+  const placeholder = t("query.search_field", { field: label });
 
   return (
     <Combobox<PropertyOption>
@@ -112,9 +96,9 @@ export function PropertyCombobox({
       <ComboboxContent
         align="end"
         aria-label={label}
-        className={styles.content()}
+        className="flex w-72 max-w-[min(var(--available-width),calc(100vw-1.5rem))] min-w-0 flex-col"
       >
-        <div className={styles.header()}>
+        <div className="border-b px-3 py-2">
           {open && (
             <DataFilter
               size="sm"
@@ -125,23 +109,21 @@ export function PropertyCombobox({
             />
           )}
         </div>
-        <ComboboxList className={styles.list()}>
+        <ComboboxList className="min-h-0 text-start">
           {(item: PropertyOption) => (
             <ComboboxItem key={item.value} value={item}>
               {item.icon}
-              <span className={styles.item()}>{item.label}</span>
+              <span className="wrap-anywhere">{item.label}</span>
             </ComboboxItem>
           )}
         </ComboboxList>
         {(waiting || loading || (!options.length && !error)) && (
-          <p role="status" className={styles.status()}>
-            {waiting || loading
-              ? t("propertyList.loading", "Loading…")
-              : t("propertyList.noMatches", "No matching results")}
+          <p role="status" className="text-muted-foreground px-3 py-3 text-sm">
+            {waiting || loading ? t("query.loading") : t("query.no_matches")}
           </p>
         )}
         {!waiting && !loading && footer && (
-          <div className={styles.footer()}>{footer}</div>
+          <div className="border-t p-1.5">{footer}</div>
         )}
       </ComboboxContent>
     </Combobox>

@@ -3,11 +3,6 @@
     "cancel": "Cancel",
     "confirm": "Confirm"
   },
-  "propertyList": {
-    "search": "Search {{field}}",
-    "loading": "Loading…",
-    "noMatches": "No matching results"
-  },
   "markdownEditor": {
     "label": "Markdown editor",
     "task": "Task completed",

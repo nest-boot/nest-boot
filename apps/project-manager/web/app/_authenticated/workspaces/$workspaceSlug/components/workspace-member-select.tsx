@@ -19,7 +19,7 @@ import {
 import {
   PropertyChip,
   PropertySelect,
-} from "@/components/thread-ui/property-list/index.js";
+} from "@/components/property-list/index.js";
 import {
   useActiveWorkspaceMembers,
   useWorkspaceMemberAvatar,
@@ -167,7 +167,7 @@ function MultipleMembers({
   locked,
   initialMembers = [],
 }: MultipleProps) {
-  const { t } = useTranslation(["common", "thread-ui"]);
+  const { t } = useTranslation("common");
   const title = label ?? t("field.members");
   // A fast reopen can reuse a closing popover, including its debounced search.
   const [session, setSession] = useState(0);
@@ -253,7 +253,7 @@ function MemberChoices({
   disabled?: boolean;
   toggle: (member: MemberOption, checked: boolean) => void;
 }) {
-  const { t } = useTranslation(["common", "thread-ui"]);
+  const { t } = useTranslation("common");
   const id = useId();
   const [query, setQuery] = useState("");
   const { members, loading, failed, loadMore } =
@@ -274,9 +274,7 @@ function MemberChoices({
           size="sm"
           filters={[]}
           search={{
-            placeholder: t("thread-ui:propertyList.search", {
-              field: title,
-            }),
+            placeholder: t("query.search_field", { field: title }),
           }}
           loading={loading}
           onChange={({ query }) => setQuery(query.trim())}

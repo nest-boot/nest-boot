@@ -10,7 +10,7 @@ import {
 import {
   PropertyBar,
   PropertySelect,
-} from "@/components/thread-ui/property-list/index.js";
+} from "@/components/property-list/index.js";
 import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";

@@ -6,7 +6,7 @@ import { useAbility } from "@/contexts/ability-context.js";
 import {
   PropertyRow,
   PropertySelect,
-} from "@/components/thread-ui/property-list/index.js";
+} from "@/components/property-list/index.js";
 import { IssueStatusLabel } from "../../components/issue-status-label.js";
 import { issueStatusOption } from "../../../components/status-icon.js";
 import {

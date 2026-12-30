@@ -13,10 +13,7 @@ import { Link } from "@/components/link";
 import { Page } from "@/components/thread-ui/page";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
-import {
-  PropertyList,
-  PropertyRow,
-} from "@/components/thread-ui/property-list/index.js";
+import { PropertyList, PropertyRow } from "@/components/property-list/index.js";
 import { WorkspaceMemberName } from "../../components/workspace-member-select.js";
 import { Markdown } from "../../components/markdown.js";
 import { DetailLayout } from "../../components/detail-layout.js";

@@ -1,7 +1,6 @@
 "use client";
 
 import { Select as BaseSelect } from "@base-ui/react/select";
-import { tv } from "tailwind-variants";
 import { Button } from "@/components/thread-ui/button/index.js";
 import {
   Select,
@@ -14,8 +13,6 @@ import { PropertyRow, PropertyTrigger } from "./primitives.js";
 import { PropertyCombobox } from "./property-combobox.js";
 import type { PropertyOption, PropertySearch } from "./property-combobox.js";
 import type { ReactNode } from "react";
-
-const popup = tv({ base: "w-max max-w-[min(22rem,var(--available-width))]" });
 
 export type PropertySelectProps = {
   label: string;
@@ -102,7 +99,10 @@ export function PropertySelect({
       >
         {placeholderValue ?? <BaseSelect.Value placeholder={label} />}
       </BaseSelect.Trigger>
-      <SelectContent align="end" className={popup()}>
+      <SelectContent
+        align="end"
+        className="w-max max-w-[min(22rem,var(--available-width))]"
+      >
         {items.map((item) => (
           <SelectItem key={item.value} value={item.value}>
             {item.icon}

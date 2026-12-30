@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as BaseButton } from "@base-ui/react/button";
 import { useId } from "react";
 import { tv } from "tailwind-variants";
 import { buttonVariants } from "@/components/thread-ui/button/index.js";
@@ -55,7 +56,7 @@ export function PropertyChip({
 }: ComponentProps<"button"> &
   VariantProps<typeof chipVariants> & { icon?: ReactNode }) {
   return (
-    <button
+    <BaseButton
       type="button"
       data-slot="property-chip"
       className={buttonVariants({
@@ -67,6 +68,6 @@ export function PropertyChip({
     >
       {icon}
       <span className={styles.value()}>{children}</span>
-    </button>
+    </BaseButton>
   );
 }

@@ -3,11 +3,6 @@
     "cancel": "取消",
     "confirm": "确认"
   },
-  "propertyList": {
-    "search": "搜索{{field}}",
-    "loading": "正在加载…",
-    "noMatches": "没有匹配的结果"
-  },
   "markdownEditor": {
     "label": "Markdown 编辑器",
     "task": "标记完成",

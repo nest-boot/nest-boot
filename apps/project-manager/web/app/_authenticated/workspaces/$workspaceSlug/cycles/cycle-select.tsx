@@ -1,10 +1,10 @@
 import { Repeat2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { PropertySelect } from "@/components/thread-ui/property-list/index.js";
+import { PropertySelect } from "@/components/property-list/index.js";
 import { assignedCycle } from "../../../../../../src/app/issue-status/utils/assigned-cycle.util.js";
 import { useCycleOptions } from "./use-cycle-options.js";
-import type { PropertySelectProps } from "@/components/thread-ui/property-list/index.js";
+import type { PropertySelectProps } from "@/components/property-list/index.js";
 import type { IssueStatusType } from "@/gql/graphql";
 
 export function CycleSelect({

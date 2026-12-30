@@ -104,6 +104,7 @@
     "urgent": "紧急"
   },
   "query": {
+    "search_field": "搜索{{field}}",
     "failed": "无法加载请求的数据。",
     "invalid_input": "请检查搜索条件或筛选条件后再试。",
     "loading": "正在加载…",

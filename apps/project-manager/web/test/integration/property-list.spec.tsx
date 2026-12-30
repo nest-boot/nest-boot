@@ -5,7 +5,7 @@ import {
   PropertyList,
   PropertyRow,
   PropertySelect,
-} from "@/components/thread-ui/property-list/index.js";
+} from "@/components/property-list/index.js";
 
 const items = [
   { value: "open", label: "Open" },

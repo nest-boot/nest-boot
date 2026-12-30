@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as BaseButton } from "@base-ui/react/button";
 import { ChevronsUpDown } from "lucide-react";
 import { tv } from "tailwind-variants";
 import type { ComponentProps, ReactNode } from "react";
@@ -66,7 +67,7 @@ export function PropertyTrigger({
 }: ComponentProps<"button">) {
   const styles = trigger();
   return (
-    <button
+    <BaseButton
       type="button"
       data-slot="property-trigger"
       className={styles.root({ className })}
@@ -74,6 +75,6 @@ export function PropertyTrigger({
     >
       <span className={styles.value()}>{children}</span>
       <ChevronsUpDown aria-hidden className={styles.icon()} />
-    </button>
+    </BaseButton>
   );
 }

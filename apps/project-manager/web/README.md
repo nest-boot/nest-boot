@@ -346,9 +346,9 @@ Use direct `PageLayoutSection` children and keep drafts mounted during resize.
 | Workspace assistant | `1/3` conversations and `2/3` chat                    | History sheet beside the new conversation button |
 | Workspace overview  | Active cycle above two equal count cards              | Stack the progress and count cards               |
 
-Use `DetailLayout` on details. Project and read-only issue details wrap a named
-[`PropertyList`](components/thread-ui/property-list/index.tsx) in `Card` and
-`CardContent`. Use `PropertyRow` for read-only values, `PropertySelect` for
+Use `DetailLayout` on details. The app maintains [`PropertyList`](components/property-list/index.tsx)
+and its selectors in `web/components/property-list`. They compose Thread UI controls.
+Project and read-only issue details wrap a named `PropertyList` in `Card` and `CardContent`. Use `PropertyRow` for read-only values, `PropertySelect` for
 inline choices and `PropertyTrigger` for a custom popover such as a date picker.
 The application supplies the options, search callbacks and permissions.
 Issue, sub-issue and project dialogs and editable issue details use `PropertyBar` with
