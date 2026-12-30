@@ -2,11 +2,22 @@ import { randomBytes } from "node:crypto";
 
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
-import { Module, type Type } from "@nestjs/common";
+import { Controller, Get, Module, type Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import type { Auth } from "better-auth";
 
+import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
+import { getCurrentAccessCredential } from "../../src/common/utils/get-current-access-credential.util.js";
+import { AUTH_TOKEN } from "../../src/core/constants/auth.constants.js";
+import { User } from "../../src/core/entities/user.entity.js";
 import { AuthService } from "../../src/core/services/auth.service.js";
+import { OAuthAccessToken } from "../../src/oauth-provider/entities/oauth-access-token.entity.js";
+import { OAuthClient } from "../../src/oauth-provider/entities/oauth-client.entity.js";
+import { OAuthConsent } from "../../src/oauth-provider/entities/oauth-consent.entity.js";
+import { OAuthGrantService } from "../../src/oauth-provider/services/oauth-grant.service.js";
+import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
+import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 
 const baseURL = "https://auth.example";
 const root = "/.well-known/oauth-protected-resource";
@@ -175,6 +186,118 @@ it("discovers only registered feature resources behind an API prefix", async () 
     );
     expect(denied.status).toBe(400);
     expect(await denied.json()).toMatchObject({ error: "invalid_scope" });
+  } finally {
+    await app.close();
+  }
+});
+
+it("binds an opaque token to the same live grant over HTTP and in the worker", async () => {
+  @Controller("reports")
+  class ReportsController {
+    @Get()
+    grant() {
+      return getCurrentAccessCredential();
+    }
+  }
+
+  @Module({
+    imports: [
+      AuthModule.forFeature({
+        oauthProvider: { resources: ["/reports", "/other"] },
+      }),
+    ],
+    controllers: [ReportsController],
+  })
+  class ReportsModule {}
+
+  const app = await createApp(ReportsModule);
+  try {
+    await app.listen(0, "127.0.0.1");
+    const orm = app.get(MikroORM);
+    const em = orm.em.fork();
+    await em.execute("create role anonymous");
+    await em.execute("create role authenticated");
+    await orm.schema.create();
+    const user = em.create(User, {
+      name: "Reporter",
+      email: "reporter@example.com",
+      emailVerified: true,
+    });
+    const workspace = em.create(Workspace, { name: "Reports" });
+    const member = em.create(WorkspaceMember, {
+      name: user.name,
+      user,
+      workspace,
+      permissions: ["workspace:read"],
+    });
+    const clientId = "reports-client";
+    em.create(OAuthClient, {
+      clientId,
+      redirectUris: [baseURL + "/callback"],
+    });
+    await em.flush();
+    const scopes = ["workspace:read"];
+    const resources = [baseURL + "/reports"];
+    const referenceId = member.id;
+    const { adapter } = await app.get<Auth>(AUTH_TOKEN).$context;
+    const consent = await adapter.create<{ id: string }>({
+      model: "oauthConsent",
+      data: { userId: user.id, clientId, scopes, resources, referenceId },
+    });
+    const issue = (audiences: string[]) =>
+      adapter.create<{ id: string }>({
+        model: "oauthAccessToken",
+        data: {
+          token: hashApiKey("reports"),
+          userId: user.id,
+          clientId,
+          scopes,
+          resources: audiences,
+          referenceId,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+    await expect(issue([baseURL + "/unregistered"])).rejects.toMatchObject({
+      body: { error: "invalid_grant" },
+    });
+    const { id } = await issue(resources);
+    const grants = app.get(OAuthGrantService);
+    const origin = await app.getUrl();
+    const request = () =>
+      fetch(origin + "/reports", {
+        headers: { authorization: "Bearer oat_reports" },
+      });
+    const expected = {
+      accessTokenId: id,
+      memberId: member.id,
+      clientId,
+      permissions: scopes,
+    };
+    const response = await request();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(expected);
+    expect((await grants.resolve({ id }))?.identity?.oauthGrant).toEqual(
+      expected,
+    );
+    await expect(
+      grants.resolve({
+        token: hashApiKey("reports"),
+        resource: baseURL + "/other",
+      }),
+    ).resolves.toBeNull();
+
+    await em.nativeUpdate(WorkspaceMember, member.id, { status: "DISABLED" });
+    expect((await grants.resolve({ id }))?.identity).toBeNull();
+    await em.nativeUpdate(WorkspaceMember, member.id, { status: "ACTIVE" });
+    await em.nativeUpdate(OAuthConsent, consent.id, {
+      scopes: ["workspace:update"],
+    });
+    expect((await request()).status).toBe(403);
+    await em.nativeDelete(OAuthConsent, consent.id);
+    expect((await grants.resolve({ id }))?.identity).toBeNull();
+    await em.nativeUpdate(OAuthAccessToken, id, { revoked: new Date() });
+    expect((await request()).status).toBe(401);
+    await expect(grants.resolve({ id })).resolves.toBeNull();
   } finally {
     await app.close();
   }

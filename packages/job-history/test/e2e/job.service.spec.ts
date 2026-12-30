@@ -1,9 +1,12 @@
 import { MikroORM, TransactionContext } from "@mikro-orm/core";
 import {
+  ApiKey,
   AuthGuard,
   AuthModule,
+  Session,
   User,
   Workspace,
+  WorkspaceApiKey,
   WorkspaceMember,
 } from "@nest-boot/auth";
 import { JobAuthService, RunAsSubmitter } from "@nest-boot/auth/queue";
@@ -44,7 +47,7 @@ async function createProducer(
 ) {
   return await Test.createTestingModule({
     imports: [
-      JobHistoryModule.forFeature([ReportJob]),
+      JobHistoryModule.forFeature([ReportJob, SendJob]),
       DatabaseModule.forRoot(fixture.databaseOptions),
     ],
     providers: [
@@ -58,6 +61,7 @@ async function createProducer(
         provide: JobAuthService,
         useValue: {
           capture: () => ({
+            apiKeyId: RequestContext.get(ApiKey)?.id,
             userId: RequestContext.get(User)?.id,
             workspaceId: "team",
             workspaceMemberId:
@@ -129,6 +133,51 @@ it("forwards new events in producer-only applications without replaying retained
     expect(await historical.getState()).toBe("waiting");
   } finally {
     await app?.close();
+    await fixture.close();
+  }
+});
+
+it("requires an admin session for a system receipt and rejects a duplicate of another job type", async () => {
+  const fixture = await createRedisFixture();
+  const app = await createProducer(fixture);
+  try {
+    await app.init();
+    const history = app.get(JobService);
+    const em = app.get(MikroORM).em;
+    const jobId = "shared-id";
+    const original = await app.get(SendJob).add({}, { jobId });
+    await RequestContext.run(
+      () =>
+        TransactionContext.create(em.fork(), async () => {
+          const user = Object.assign(new User(), {
+            id: "alice",
+            roles: ["admin"],
+          });
+          RequestContext.set(User, user);
+          await expect(history.getJob(original)).resolves.toBeNull();
+          RequestContext.set(Session, new Session());
+          RequestContext.set(
+            Workspace,
+            Object.assign(new Workspace(), { id: "team" }),
+          );
+          RequestContext.set(
+            WorkspaceMember,
+            Object.assign(new WorkspaceMember(), { id: "alice-member" }),
+          );
+          const duplicate = await app
+            .get(ReportJob)
+            .add({ report: "ignored" }, { jobId });
+          await expect(history.getJob(duplicate)).resolves.toBeNull();
+          await expect(history.getJobOrThrow(original)).resolves.toMatchObject({
+            name: "send",
+            jobId,
+            payload: {},
+          });
+        }),
+      { type: "http" },
+    );
+  } finally {
+    await app.close();
     await fixture.close();
   }
 });
@@ -216,7 +265,7 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
   },
 );
 
-it("resolves a workspace service account without a user ID", async () => {
+it("binds a service account's receipt to its member and API key without a user ID", async () => {
   const fixture = await createRedisFixture();
   let app: TestingModule | undefined;
   try {
@@ -227,6 +276,10 @@ it("resolves a workspace service account without a user ID", async () => {
     const em = app.get(MikroORM).em;
     await RequestContext.run(
       async () => {
+        RequestContext.set(
+          ApiKey,
+          Object.assign(new WorkspaceApiKey(), { id: "key" }),
+        );
         const job = await reports.add({ report: "service" });
         const read = () =>
           TransactionContext.create(em.fork(), () => history.getJob(job));
@@ -246,8 +299,17 @@ it("resolves a workspace service account without a user ID", async () => {
         const row = await read();
         assert.isNotNull(row);
         expect(row.headers).toMatchObject({
-          auth: { workspaceId: "team", workspaceMemberId: "service-member" },
+          auth: {
+            workspaceId: "team",
+            workspaceMemberId: "service-member",
+            apiKeyId: "key",
+          },
         });
+        RequestContext.set(
+          ApiKey,
+          Object.assign(new WorkspaceApiKey(), { id: "other" }),
+        );
+        expect(await read()).toBeNull();
       },
       { type: "http" },
     );

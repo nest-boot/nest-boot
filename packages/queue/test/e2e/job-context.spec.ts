@@ -153,6 +153,29 @@ describe("transport context", () => {
     }
   });
 
+  it("preserves the submitter and payload protection on delayed job reads", async () => {
+    const producer = app.get(ProtectedJob);
+    const job = await RequestContext.run(
+      () => {
+        RequestContext.set(actor, "owner");
+        return producer.add({ id: "later" }, { delay: 60000 });
+      },
+      { type: "http" },
+    );
+    const stored = (await producer.queue.getDelayed()).find(
+      (item) => item.id === job.id,
+    );
+    assert.isDefined(stored);
+    expect(app.get(QueueManager).getJobData(stored)).toMatchObject({
+      payload: { id: "later" },
+      headers: { auth: { userId: "owner", apiKeyId: "key" } },
+    });
+    await expect(stored.updateData(stored.data)).rejects.toThrow(
+      "authorized job",
+    );
+    await stored.remove();
+  });
+
   it("refuses partial batches, duplicate IDs and recurring authorization", async () => {
     const producer = app.get(ProtectedJob);
     const count = await raw.count();

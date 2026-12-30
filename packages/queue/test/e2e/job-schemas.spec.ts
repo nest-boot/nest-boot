@@ -395,6 +395,9 @@ describe("Redis job schema contracts", () => {
     );
     try {
       assert.isDefined(scheduled);
+      expect(await producer.queue.getJobSchedulerIds()).toContain(
+        "weekly-email",
+      );
       expect(
         [single, first, second, scheduled].map((job) => [
           job.name,
@@ -471,5 +474,8 @@ describe("Redis job schema contracts", () => {
       expect(await job.getState()).toBe("failed");
     });
     expect((await raw.getJob(String(job.id)))?.attemptsMade).toBe(1);
+    expect(() => app.get(QueueManager).getJobData(job)).toThrow(
+      "registered queue and job definition",
+    );
   });
 });
