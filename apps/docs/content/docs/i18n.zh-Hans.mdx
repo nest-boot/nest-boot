@@ -87,7 +87,7 @@ pnpm exec i18next-cli extract --dry-run
 `I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在所有 HTTP 路径（包括全局前缀以外的路径）上将内部语言检测中间件注册在 `RequestContextMiddleware` 之后：
 
 1. `i18next-http-middleware` 的 `LanguageDetector` 依次检查 `lng` 查询参数、`i18next` Cookie 和 `Accept-Language` 请求头。
-2. 绑定了协商后语言环境的请求级克隆实例 `req.i18n` 会以 `I18N` Symbol 令牌存入当前活跃的 `RequestContext`。
+2. 绑定了协商后语言环境的请求级克隆实例 `req.i18n` 会以 `I18N` Symbol 令牌存入当前活跃的 `RequestContext`。 同时将协商后的语言写入 `LANGUAGE`，可通过 `RequestContext.getLanguage()` 获取。
 3. 并发请求之间完全隔离，不会修改模块根单例的默认语言状态。
 
 ## 使用 `t()` 翻译文本
@@ -95,7 +95,7 @@ pnpm exec i18next-cli extract --dry-run
 从 `@nest-boot/i18n` 导入 `t`（或其完整别名 `translation`）即可配合插值或复数选项翻译键名：
 
 - **HTTP 和 GraphQL** 请求使用当前 `RequestContext` 中的请求级实例，语言由 HTTP 中间件检测。
-- **CLI 命令和队列任务** 使用上下文关联的 `ModuleRef` 解析当前 Nest 应用的 `I18N` 实例。可传入 `{ lng }` 指定收件人的语言。自行创建独立 Worker 上下文时，通过 `RequestContext.run(callback, { moduleRef })` 关联应用。
+- **CLI 命令和队列任务** 使用上下文关联的 `ModuleRef` 解析当前 Nest 应用的 `I18N` 实例。可通过 `RequestContext.setLanguage("zh")` 覆盖当前上下文的翻译语言。单次调用显式传入的 `{ lng }` 优先。自行创建独立 Worker 上下文时，通过 `RequestContext.run(callback, { moduleRef })` 关联应用。
 - **没有可用的上下文实例时**，`t()` 使用 i18next 自带的默认实例。独立脚本需要自行初始化该实例。应用启动代码如需使用 Nest 配置的翻译，请使用 `@InjectI18n()` 或 `app.get(I18N)`。
 
 ```ts title="src/app/order/services/order-notification.service.ts"

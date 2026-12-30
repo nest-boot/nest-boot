@@ -87,7 +87,7 @@ pnpm exec i18next-cli extract --dry-run
 When `I18nModule` initializes, `I18nCoreModule` registers its internal language-detection middleware on all HTTP paths, including paths outside the Nest global prefix, ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
 
 1. The `i18next-http-middleware` language detector checks the `lng` query parameter, the `i18next` cookie and the `Accept-Language` header in order.
-2. A request-scoped `i18n` clone (`req.i18n`) bound to the negotiated locale is stored in the active `RequestContext` under the `I18N` symbol token.
+2. A request-scoped `i18n` clone (`req.i18n`) bound to the negotiated locale is stored in the active `RequestContext` under the `I18N` symbol token. The negotiated language is stored under `LANGUAGE` and available from `RequestContext.getLanguage()`.
 3. Concurrent requests remain completely isolated from one another without mutating the root singleton's language.
 
 ## Translating Strings with `t()`
@@ -95,7 +95,7 @@ When `I18nModule` initializes, `I18nCoreModule` registers its internal language-
 Import `t` (or its full alias `translation`) from `@nest-boot/i18n` to translate keys with interpolation or pluralization options:
 
 - **HTTP and GraphQL** requests use the request-scoped instance stored in `RequestContext` by the language detection middleware.
-- **CLI commands and queue jobs** resolve the owning Nest application's `I18N` instance through the context's `ModuleRef`. Pass `{ lng }` for a recipient's preferred language. When creating a standalone worker context, associate the application with `RequestContext.run(callback, { moduleRef })`.
+- **CLI commands and queue jobs** resolve the owning Nest application's `I18N` instance through the context's `ModuleRef`. Use `RequestContext.setLanguage("zh")` to override the language for this context. Explicit `{ lng }` on a single call takes precedence. When creating a standalone worker context, associate the application with `RequestContext.run(callback, { moduleRef })`.
 - **When the context cannot supply an instance**, `t()` uses i18next's default instance. Initialize it explicitly in standalone scripts. To use Nest translations during application startup, use `@InjectI18n()` or `app.get(I18N)`.
 
 ```ts title="src/app/order/services/order-notification.service.ts"

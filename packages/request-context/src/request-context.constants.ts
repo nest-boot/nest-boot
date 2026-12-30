@@ -21,3 +21,9 @@ export const REQUEST = "REQUEST";
  * ```
  */
 export const RESPONSE = "RESPONSE";
+
+/** Language selected for the current execution. */
+export const LANGUAGE = Symbol("LANGUAGE");
+
+/** IANA timezone name or fixed ISO offset for the current execution. */
+export const TIMEZONE = Symbol("TIMEZONE");

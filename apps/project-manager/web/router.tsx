@@ -66,7 +66,7 @@ export const getRouter = () => {
                 ? { "x-workspace": workspaceSlug }
                 : {}),
               "Accept-Language": i18next.resolvedLanguage ?? i18next.language,
-              "X-Timezone-Offset": String(new Date().getTimezoneOffset()),
+              "x-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
             },
           };
         });

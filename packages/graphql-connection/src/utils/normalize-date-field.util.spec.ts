@@ -63,7 +63,7 @@ it("normalizes timestamp callback operands without a registered target path", as
           };
           expect(Date.parse(instant.$eq)).toBe(start);
         },
-        { type: "test" },
+        { type: "http" },
       );
     }),
   );
@@ -98,12 +98,18 @@ it.each([
   ["", "0000-02-29"],
   ["", "9999-12-31"],
   ["", "2026-01-01T00:00:00+23:00"],
-])("rejects %s%s before SQL execution", (op, value) => {
-  const error = expect.objectContaining({
-    extensions: { code: "BAD_USER_INPUT" },
-  });
-  expect(() => search(`when:${op}"${value}"`)).toThrow(error);
-  expect(() => filter(op ? { $gte: value } : value)).toThrow(error);
+])("rejects %s%s before SQL execution", async (op, value) => {
+  await RequestContext.run(
+    () => {
+      RequestContext.setTimezone("UTC");
+      const error = expect.objectContaining({
+        extensions: { code: "BAD_USER_INPUT" },
+      });
+      expect(() => search(`when:${op}"${value}"`)).toThrow(error);
+      expect(() => filter(op ? { $gte: value } : value)).toThrow(error);
+    },
+    { type: "test" },
+  );
 });
 
 it("checks ordinary dates and relative calendar ranges too", () => {
@@ -136,13 +142,19 @@ it("resolves calendar callback lists without expanding days", () => {
 });
 
 it("checks UTC rollover and preserves the supported year endpoints", async () => {
-  expect(filter("0001-01-01")).toHaveProperty(
-    "$and.0.startsAt.$gte",
-    "0001-01-01T00:00:00.000Z",
-  );
-  expect(filter("9999-12-30")).toHaveProperty(
-    "$and.1.startsAt.$lt",
-    "9999-12-31T00:00:00.000Z",
+  await RequestContext.run(
+    () => {
+      RequestContext.setTimezone("UTC");
+      expect(filter("0001-01-01")).toHaveProperty(
+        "$and.0.startsAt.$gte",
+        "0001-01-01T00:00:00.000Z",
+      );
+      expect(filter("9999-12-30")).toHaveProperty(
+        "$and.1.startsAt.$lt",
+        "9999-12-31T00:00:00.000Z",
+      );
+    },
+    { type: "test" },
   );
   await RequestContext.run(
     () => {
@@ -152,7 +164,7 @@ it("checks UTC rollover and preserves the supported year endpoints", async () =>
         startsAt: { $gte: "0001-01-01T23:00:00.000Z" },
       });
     },
-    { type: "test" },
+    { type: "http" },
   );
 });
 

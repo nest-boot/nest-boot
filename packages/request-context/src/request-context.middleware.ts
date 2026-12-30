@@ -5,8 +5,10 @@ import type { NextFunction, Request, Response } from "express";
 import {
   REQUEST as CTX_REQUEST_TOKEN,
   RESPONSE as CTX_RESPONSE_TOKEN,
+  TIMEZONE,
 } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
+import { readTimezone } from "./utils/read-timezone.util.js";
 
 /**
  * Express middleware that creates and manages request context for HTTP requests.
@@ -54,6 +56,10 @@ export class RequestContextMiddleware implements NestMiddleware {
     });
 
     ctx.set<Request>(CTX_REQUEST_TOKEN, req);
+    const timezone = readTimezone(req.headers);
+    if (timezone) {
+      ctx.set(TIMEZONE, timezone);
+    }
     ctx.set<Response>(CTX_RESPONSE_TOKEN, res);
 
     await RequestContext.run(() => {

@@ -46,12 +46,12 @@ it("returns the same local day for search and filter pages and counts", async ()
       [fixtureId(3)],
     );
     const { filterQuerySchema } = getConnectionMetadata(Connection);
-    const read = (offset: string, expected: number[]) =>
+    const read = (timezone: string, expected: number[]) =>
       RequestContext.run(
         async () => {
           RequestContext.set(EntityManager, orm.em.fork());
           RequestContext.set(REQUEST, {
-            headers: { "x-timezone-offset": offset },
+            headers: { "x-timezone": timezone },
           });
           for (const args of [
             { query: "created_at:2026-03-08" },
@@ -66,12 +66,17 @@ it("returns the same local day for search and filter pages and counts", async ()
         },
         { type: "http" },
       );
-    await Promise.all([read("-480", [3, 2]), read("210", [4, 3])]);
+    await Promise.all([
+      read("Asia/Shanghai", [3, 2]),
+      read("+08:00", [3, 2]),
+      read("-03:30", [4, 3]),
+      read("America/St_Johns", [4, 3]),
+    ]);
     await RequestContext.run(
       async () => {
         RequestContext.set(EntityManager, orm.em.fork());
         RequestContext.set(REQUEST, {
-          headers: { "x-timezone-offset": "-480" },
+          headers: { "x-timezone": "Asia/Shanghai" },
         });
         // The callback chooses its own target, with no matching direct field registered.
         const { Connection: Events, Filter } = new ConnectionBuilder(Comment)

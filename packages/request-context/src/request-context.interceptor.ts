@@ -11,8 +11,10 @@ import { Observable } from "rxjs";
 import {
   REQUEST as CTX_REQUEST_TOKEN,
   RESPONSE as CTX_RESPONSE_TOKEN,
+  TIMEZONE,
 } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
+import { readTimezone } from "./utils/read-timezone.util.js";
 
 /**
  * NestJS interceptor that creates request context for HTTP and GraphQL requests.
@@ -90,6 +92,10 @@ export class RequestContextInterceptor implements NestInterceptor {
 
     if (request) {
       ctx.set<Request>(CTX_REQUEST_TOKEN, request);
+      const timezone = readTimezone(request.headers);
+      if (timezone) {
+        ctx.set(TIMEZONE, timezone);
+      }
     }
     if (response) {
       ctx.set<Response>(CTX_RESPONSE_TOKEN, response);

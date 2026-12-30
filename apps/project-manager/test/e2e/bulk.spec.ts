@@ -70,6 +70,45 @@ describe('Workspace bulk operations (e2e)', () => {
       });
   }, 20000);
 
+  it('restores a fixed HTTP timezone when evaluating a queued date filter', async () => {
+    const owner = await createAuthenticatedUser('Bulk timezone');
+    const workspace = await createWorkspace(owner, 'Bulk timezone');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const created = await ctx.gql(
+      'mutation { issueCreate(input:{title:"Near midnight",priority:1}){id} }',
+      scope,
+    );
+    const id = created.body.data.issueCreate.id;
+    // In -03:30 this instant is still March 7, unlike UTC or UTC+8.
+    await ctx.migrationOrm.em.execute(
+      "update issue set created_at = '2026-03-08T03:29:59Z' where id = ?",
+      [id],
+    );
+    const queued = await ctx
+      .gql(
+        'mutation($filter:IssueFilter){issueBulkUpdate(filter:$filter,input:{priority:2}){job{id}}}',
+        { ...scope, variables: { filter: { created_at: '2026-03-07' } } },
+      )
+      .set('x-timezone', '-03:30');
+    expect(queued.body.errors, queued.text).toBeUndefined();
+    await ctx.startWorker(['bulk', 'job']);
+    await expect
+      .poll(
+        async () => {
+          const result = await ctx.gql(
+            'query($id:ID!){issue(id:$id){priority}}',
+            {
+              ...scope,
+              variables: { id },
+            },
+          );
+          return result.body.data?.issue.priority;
+        },
+        { timeout: 10000 },
+      )
+      .toBe(2);
+  }, 30000);
+
   it('records failed jobs and isolates history by workspace', async () => {
     const owner = await createAuthenticatedUser('Bulk owner');
     const workspace = await createWorkspace(owner, 'Bulk operations');

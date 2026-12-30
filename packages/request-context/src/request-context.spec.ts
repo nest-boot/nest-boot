@@ -6,6 +6,7 @@ import type { ModuleRef } from "@nestjs/core";
 import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/invalid-class-scope.exception";
 import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
 
+import { LANGUAGE, REQUEST, TIMEZONE } from "./request-context.constants.js";
 import { RequestContext } from "./request-context.js";
 import { RequestContextMiddlewareManager } from "./request-context-middleware.manager.js";
 
@@ -947,4 +948,82 @@ describe("RequestContext", () => {
       expect(seenIds).toEqual(["explicit-root"]);
     });
   });
+});
+
+it("uses the runtime defaults without a context and rejects unscoped writes", () => {
+  const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  expect(RequestContext.getLanguage()).toBe(locale);
+  expect(RequestContext.getTimezone()).toBe(timeZone);
+  expect(RequestContext.getTimezoneOffset()).toBe(
+    new Date().getTimezoneOffset(),
+  );
+  expect(() => {
+    RequestContext.setTimezone("UTC");
+  }).toThrow("not active");
+  expect(() => {
+    RequestContext.setLanguage("de");
+  }).toThrow("not active");
+});
+
+it("isolates language and timezone overrides and derives offsets for each instant", async () => {
+  await RequestContext.run(
+    async () => {
+      RequestContext.setLanguage("zh-Hans");
+      RequestContext.setTimezone("Asia/Shanghai");
+      expect(RequestContext.get(LANGUAGE)).toBe("zh-Hans");
+      expect(RequestContext.get(TIMEZONE)).toBe("Asia/Shanghai");
+      await Promise.all(
+        ["America/New_York", "UTC"].map((zone) =>
+          RequestContext.run(async () => {
+            expect(RequestContext.getLanguage()).toBe("zh-Hans");
+            expect(RequestContext.getTimezoneOffset()).toBe(-480);
+            RequestContext.setTimezone(zone);
+            RequestContext.setLanguage("en-US");
+            await Promise.resolve();
+            expect(RequestContext.getLanguage()).toBe("en-US");
+            expect(RequestContext.getTimezone()).toBe(zone);
+            expect(
+              RequestContext.getTimezoneOffset(new Date("2026-01-01")),
+            ).toBe(zone === "UTC" ? 0 : 300);
+            expect(
+              RequestContext.getTimezoneOffset(new Date("2026-07-01")),
+            ).toBe(zone === "UTC" ? 0 : 240);
+          }),
+        ),
+      );
+      expect(RequestContext.getLanguage()).toBe("zh-Hans");
+      expect(RequestContext.getTimezone()).toBe("Asia/Shanghai");
+      RequestContext.setTimezone("Invalid/Timezone");
+      expect(RequestContext.getTimezone()).toBe(
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+      );
+    },
+    { type: "queue" },
+  );
+});
+
+it("prefers a named HTTP zone and lets explicit overrides replace it", async () => {
+  await RequestContext.run(
+    () => {
+      RequestContext.set(REQUEST, {
+        headers: { "x-timezone": "Asia/Kathmandu", "x-timezone-offset": "0" },
+      });
+      expect(RequestContext.getTimezone()).toBe("Asia/Kathmandu");
+      expect(RequestContext.getTimezoneOffset()).toBe(-345);
+      RequestContext.setTimezone("-00:30");
+      expect(RequestContext.getTimezoneOffset()).toBe(30);
+    },
+    { type: "http" },
+  );
+});
+
+it("converts a legacy HTTP offset to a fixed timezone before computing the offset", async () => {
+  await RequestContext.run(
+    () => {
+      RequestContext.set(REQUEST, { headers: { "x-timezone-offset": "-480" } });
+      expect(RequestContext.getTimezone()).toBe("+08:00");
+      expect(RequestContext.getTimezoneOffset()).toBe(-480);
+    },
+    { type: "http" },
+  );
 });

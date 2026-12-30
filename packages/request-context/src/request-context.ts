@@ -7,10 +7,15 @@ import type { ModuleRef } from "@nestjs/core";
 import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/invalid-class-scope.exception";
 import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
 
+import type { HttpRequestLike } from "./interfaces/http-request-like.interface.js";
+import { LANGUAGE, REQUEST, TIMEZONE } from "./request-context.constants.js";
 import { RequestContextMiddlewareManager } from "./request-context-middleware.manager.js";
 import type { RequestContextCreateOptions } from "./types/request-context-create-options.type.js";
 import type { RequestContextRunOptions } from "./types/request-context-run-options.type.js";
 import type { RequestContextToken } from "./types/request-context-token.type.js";
+import { readTimezone } from "./utils/read-timezone.util.js";
+import { resolveTimezone } from "./utils/resolve-timezone.util.js";
+import { timezoneOffset } from "./utils/timezone-offset.util.js";
 
 /**
  * Any JavaScript value except `undefined`.
@@ -488,6 +493,60 @@ export class RequestContext {
     this.set(typeOrToken, value);
 
     return value as NonUndefined<T>;
+  }
+
+  /** @returns The selected language, falling back to the runtime locale. */
+  static getLanguage(): string {
+    return (
+      this.storage.getStore()?.get<string>(LANGUAGE) ??
+      Intl.DateTimeFormat().resolvedOptions().locale
+    );
+  }
+
+  /**
+   * @param language - Language to use within the active context.
+   * @throws {Error} If there is no active context.
+   */
+  static setLanguage(language: string): void {
+    this.set(LANGUAGE, language);
+  }
+
+  /**
+   * @returns The selected timezone, falling back to the runtime timezone.
+   */
+  static getTimezone(): string {
+    const ctx = this.storage.getStore();
+    const selected = ctx?.get<string>(TIMEZONE);
+    if (selected !== undefined) {
+      return resolveTimezone(selected);
+    }
+    if (ctx?.type === "http") {
+      const headers = ctx.get<HttpRequestLike>(REQUEST)?.headers;
+      const timezone = headers && readTimezone(headers);
+      if (timezone !== undefined) {
+        ctx.set(TIMEZONE, timezone);
+        return timezone;
+      }
+    }
+    return resolveTimezone();
+  }
+
+  /**
+   * @param timezone - IANA timezone name or fixed ISO offset.
+   * Unsupported values select the runtime timezone.
+   * @throws {Error} If there is no active context.
+   */
+  static setTimezone(timezone: string): void {
+    this.set(TIMEZONE, resolveTimezone(timezone));
+  }
+
+  /**
+   * @param date - Instant to evaluate, defaulting to now.
+   * @returns UTC minus local time in minutes for the selected timezone.
+   * @throws {RangeError} If the timezone or date is invalid.
+   */
+  static getTimezoneOffset(date: Date = new Date()): number {
+    return timezoneOffset(this.getTimezone(), date);
   }
 
   /**

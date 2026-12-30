@@ -24,7 +24,7 @@ class TranslationController {
   translate(): TranslationResponse {
     return {
       injected: this.i18n.t("greeting"),
-      language: RequestContext.get<i18n>(I18N)?.language,
+      language: RequestContext.getLanguage(),
       requestScoped: translation("greeting"),
     };
   }
@@ -105,6 +105,25 @@ describe("I18nModule - e2e", () => {
 
     expect(austrian.body).toMatchObject({ requestScoped: "Grüß Gott" });
     expect(german.body).toMatchObject({ requestScoped: "Hallo" });
+  });
+
+  it("uses the application language in workers and isolates scoped overrides", async () => {
+    const app = await createApp(
+      I18nModule.forRoot({ languages: ["en", "de"], fallbackLanguage: "de" }),
+    );
+    await RequestContext.run(
+      async () => {
+        expect(RequestContext.getLanguage()).toBe("de");
+        expect(translation("greeting")).toBe("Hallo");
+        await RequestContext.run(() => {
+          RequestContext.setLanguage("en");
+          expect(translation("greeting")).toBe("Hello");
+          expect(translation("greeting", { lng: "de" })).toBe("Hallo");
+        });
+        expect(translation("greeting")).toBe("Hallo");
+      },
+      { type: "queue", moduleRef: app.get(ModuleRef) },
+    );
   });
 
   it("resolves command and queue translations per application without replacing the global instance", async () => {
