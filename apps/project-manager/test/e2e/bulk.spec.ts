@@ -167,11 +167,9 @@ describe('Workspace bulk operations (e2e)', () => {
       headers: {
         language: expect.any(String),
         timezone: expect.any(String),
-        auth: {
-          userId: expect.any(String),
-          workspaceId: workspace.id,
-          workspaceMemberId: expect.any(String),
-        },
+        'auth-user-id': expect.any(String),
+        'auth-workspace-id': workspace.id,
+        'auth-workspace-member-id': expect.any(String),
       },
     });
     await expect(queued?.updateData(queued.data)).rejects.toThrow(
@@ -475,11 +473,11 @@ describe('Workspace bulk operations (e2e)', () => {
       'select headers from job where id=?',
       [job.id],
     );
-    expect(history.headers.auth).toEqual({
-      apiKeyId: writer.entity.id,
-      userId: owner.user.id,
-      workspaceId,
-      workspaceMemberId: expect.any(String),
+    expect(history.headers).toMatchObject({
+      'auth-api-key-id': writer.entity.id,
+      'auth-user-id': owner.user.id,
+      'auth-workspace-id': workspaceId,
+      'auth-workspace-member-id': expect.any(String),
     });
   }, 40000);
 

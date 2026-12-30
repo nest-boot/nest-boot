@@ -89,7 +89,7 @@ describe("Job history persistence in PostgreSQL", () => {
       ...key,
       name: "export",
       payload: {},
-      headers: { language: "en", timezone: "UTC", auth: { userId: "actor" } },
+      headers: { language: "en", timezone: "UTC", "auth-user-id": "actor" },
       createdAt: new Date(1000),
     };
     await TransactionContext.create(orm.em.fork(), async () => {
@@ -108,7 +108,7 @@ describe("Job history persistence in PostgreSQL", () => {
       await expect(
         repository.saveSnapshot({
           ...input,
-          headers: { ...input.headers, auth: { userId: "other" } },
+          headers: { ...input.headers, "auth-user-id": "other" },
         }),
       ).resolves.toBeNull();
     });

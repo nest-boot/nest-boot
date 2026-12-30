@@ -12,9 +12,9 @@ export { QueueManager } from "./queue.manager.js";
 export { QueueModule } from "./queue.module.js";
 export { BaseQueue } from "./queues/base.queue.js";
 export { jobHeadersSchema } from "./schemas/job-headers.schema.js";
-export type { JobAuth } from "./types/job-auth.type.js";
 export type { JobHeaders } from "./types/job-headers.type.js";
 export type { QueueModuleOptions } from "./types/queue-module-options.type.js";
+export { jobAuthorizationHeaders } from "./utils/job-authorization-headers.util.js";
 export { REQUEST as JOB_REF } from "@nestjs/core";
 export {
   type JobProgress,

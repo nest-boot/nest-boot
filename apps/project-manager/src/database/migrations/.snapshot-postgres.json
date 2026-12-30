@@ -7227,7 +7227,7 @@
       },
       "indexes": [
         {
-          "columnNames": ["headers.auth.userId", "created_at", "id"],
+          "columnNames": ["headers.auth-user-id", "created_at", "id"],
           "composite": true,
           "constraint": false,
           "keyName": "job_auth_user_created_id",
@@ -7235,7 +7235,7 @@
           "unique": false,
           "columns": [
             {
-              "name": "headers.auth.userId"
+              "name": "headers.auth-user-id"
             },
             {
               "name": "created_at"
@@ -7246,7 +7246,7 @@
           ]
         },
         {
-          "columnNames": ["headers.auth.workspaceId", "created_at", "id"],
+          "columnNames": ["headers.auth-workspace-id", "created_at", "id"],
           "composite": true,
           "constraint": false,
           "keyName": "job_auth_workspace_created_id",
@@ -7254,7 +7254,7 @@
           "unique": false,
           "columns": [
             {
-              "name": "headers.auth.workspaceId"
+              "name": "headers.auth-workspace-id"
             },
             {
               "name": "created_at"
@@ -7287,7 +7287,7 @@
           "keyName": "job_system_created_id",
           "primary": false,
           "unique": false,
-          "where": "\"headers\"->'auth'->>'userId' is null and \"headers\"->'auth'->>'workspaceId' is null"
+          "where": "\"headers\"->>'auth-user-id' is null and \"headers\"->>'auth-workspace-id' is null"
         }
       ],
       "checks": [

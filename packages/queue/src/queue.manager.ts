@@ -100,7 +100,7 @@ export class QueueManager
     }
     return {
       payload: job.data.payload,
-      headers: verifyJob(job, definition.authorization),
+      headers: verifyJob(job, definition.authorization).headers,
     };
   }
 

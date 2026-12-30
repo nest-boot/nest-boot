@@ -20,5 +20,5 @@ Pass the producer result to `jobService.getJobOrThrow(job)` and return the recor
 ## Diagnose missing history
 
 - **Missing row** — Check the migration and the `job` worker. Verify producers and workers share the Redis connection and prefix. Writes are asynchronous.
-- **Hidden row** — Check the registered pair and owner. Workspace reads require an authorized current workspace and matching `headers.auth.workspaceId`. User reads match `headers.auth.userId`. System reads require an administrator user session and both IDs absent or null.
+- **Hidden row** — Check the registered pair and owner. Workspace reads require an authorized current workspace and matching `headers["auth-workspace-id"]`. User reads match `headers["auth-user-id"]`. System reads require an administrator user session and both IDs absent or null.
 - **Stale row** — Shutdown can lose a terminal event. Restart does not replay it. The `job` worker runs the built-in `cleanup` schedule daily at 00:00 UTC and prunes rows inactive for over 30 days. Queue registers it directly, so a `schedule` worker is unnecessary for cleanup.

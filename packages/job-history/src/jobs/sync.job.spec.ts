@@ -14,7 +14,7 @@ it.each([
   { name: 123 },
   { failedReason: 123 },
   { payload: [] },
-  { headers: {} },
+  { headers: { "trace-id": 42 } },
 ])("rejects invalid history fields in the sync payload: %j", async (fields) => {
   await expect(
     new SyncJob().payloadSchema.parseAsync({

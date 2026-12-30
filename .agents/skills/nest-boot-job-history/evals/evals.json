@@ -8,7 +8,7 @@
       "files": [],
       "expectations": [
         "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeatureAsync and no mikro-orm.config.ts is needed",
-        "Registers the export job class with JobHistoryModule.forFeature([ExportJob]) and uses @RunAsSubmitter() to populate headers.auth.workspaceId automatically",
+        "Registers the export job class with JobHistoryModule.forFeature([ExportJob]) and uses @RunAsSubmitter() to populate the auth-workspace-id header automatically",
         "Notes that the job queue worker must run (nb queue start / --queue job) and that JobService enforces user/workspace/system authorization without RLS on the job table",
         "Uses the history ID from currentWorkspace.jobs for job(id: …) and keeps the Redis job ID internal"
       ]

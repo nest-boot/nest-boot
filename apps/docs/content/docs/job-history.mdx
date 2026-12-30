@@ -52,7 +52,9 @@ pnpm exec nb database migration up
 
 ## Registering queryable job histories
 
-All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. Only `headers.auth` determines ownership. A job carrying both user and workspace IDs is visible in both lists. Plain jobs without either ID are system jobs.
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. The `auth-user-id` and `auth-workspace-id` headers determine ownership. A job carrying both user and workspace IDs is visible in both lists. Plain jobs without either ID are system jobs.
+
+When upgrading from nested identity fields, stop submissions and drain queued jobs and history events. Stop workers, migrate existing rows and rebuild ownership indexes before starting Queue, Auth and Job History together. See `Migration20261230121419` and `Migration20261230121825` in Project Manager.
 
 Drain pending tasks and history events before switching producers and workers together. New databases create both JSONB columns directly. For existing installations, archive old records and review the generated migration before replacing `data` and rebuilding the ownership indexes. Rows missing both nested IDs can appear in administrator system history.
 
@@ -117,9 +119,9 @@ In a producer, pass the job returned by `add()` to `jobService.getJob(job)` to o
 
 `job(id: ID!)` returns a registered job if the caller can read it through at least one of the scopes below. Missing or inaccessible records return `null`. The nested lists also check that the parent ID matches the current user or authorized workspace. Root `jobs` lists system jobs only.
 
-- **User scope (`currentUser.jobs`)**: Requires an authenticated `User` and matches rows where `job.headers.auth.userId === currentUser.id`.
-- **Workspace scope (`currentWorkspace.jobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.headers.auth.workspaceId === currentWorkspace.id`.
-- **System scope (`Query.jobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.headers.auth.userId` and `job.headers.auth.workspaceId` are absent or `null`.
+- **User scope (`currentUser.jobs`)**: Requires an authenticated `User` and matches rows where `job.headers["auth-user-id"] === currentUser.id`.
+- **Workspace scope (`currentWorkspace.jobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.headers["auth-workspace-id"] === currentWorkspace.id`.
+- **System scope (`Query.jobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.headers["auth-user-id"]` and `job.headers["auth-workspace-id"]` are absent or `null`.
 - **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `updatedAt`, `startedAt`, and `finishedAt`. Raw `payload`, `headers`, `returnValue`, `failedReason`, and internal queue `jobId` values are never exposed.
 
 Connections support cursor pagination and filtering by `queue`, `name`, `status`, and `created_at`. Rows are ordered by creation time, newest first by default.
@@ -142,6 +144,6 @@ Connections support cursor pagination and filtering by `queue`, `name`, `status`
 ## Missing or stale history
 
 - **No database row.** Check the migration and verify that a worker consumes the `job` queue using the same Redis connection and prefix as the application.
-- **A row exists but the query is empty.** Check that the registered queue and job name both match, then check `headers.auth.userId` and `headers.auth.workspaceId` and the authenticated scope. Registration also exposes matching snapshots already inside the retention window.
+- **A row exists but the query is empty.** Check that the registered queue and job name both match, then check `headers["auth-user-id"]` and `headers["auth-workspace-id"]` and the authenticated scope. Registration also exposes matching snapshots already inside the retention window.
 - **Status is stuck.** History follows live events. A terminal event still unread at shutdown is not replayed on restart.
 - **Older rows disappeared.** Job History registers `cleanup` directly on the `job` queue. The `job` worker prunes records inactive for over 30 days daily at 00:00 UTC. No `schedule` worker is required.

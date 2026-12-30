@@ -1,19 +1,21 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { type ObjectQuery, raw } from "@mikro-orm/core";
 import {
-  getCurrentAccessCredential,
   Session,
   User,
   UserService,
   Workspace,
-  WorkspaceMember,
   WorkspaceService,
 } from "@nest-boot/auth";
+import { isJobSubmitter } from "@nest-boot/auth/queue";
 import {
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
 import {
   BaseQueue,
+  jobAuthorizationHeaders,
   type JobContext,
   type JobProgress,
   type JobState,
@@ -137,37 +139,13 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
     const { headers } = this.queueManager.getJobData(job);
-    const { auth } = headers;
+    const auth = jobAuthorizationHeaders(headers);
     // A submission receipt belongs to the actor that enqueued the job. A write-only
     // credential can receive its own receipt without gaining workspace history access.
-    if (!auth) {
-      if (!user || !this.isAdminSession(user)) {
-        return null;
-      }
-    } else if (auth.workspaceMemberId) {
-      const credential = getCurrentAccessCredential();
-      const apiKeyId =
-        credential && "id" in credential ? credential.id : undefined;
-      const tokenId =
-        credential && "accessTokenId" in credential
-          ? credential.accessTokenId
-          : undefined;
-      if (
-        !RequestContext.isActive() ||
-        !auth.workspaceId ||
-        auth.workspaceId !== RequestContext.get(Workspace)?.id ||
-        auth.workspaceMemberId !== RequestContext.get(WorkspaceMember)?.id ||
-        auth.userId !== user?.id ||
-        auth.apiKeyId !== apiKeyId ||
-        auth.oauthAccessTokenId !== tokenId
-      ) {
-        return null;
-      }
-    } else if (
-      auth.userId
-        ? auth.userId !== user?.id
-        : !auth.workspaceId ||
-          auth.workspaceId !== this.workspaceService?.getCurrentWorkspace()?.id
+    if (
+      auth
+        ? !isJobSubmitter(auth, this.workspaceService)
+        : !user || !this.isAdminSession(user)
     ) {
       return null;
     }
@@ -196,7 +174,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
     const retained = this.queueManager.getJobData(stored);
-    if (JSON.stringify(retained.headers.auth) !== JSON.stringify(auth)) {
+    if (!isDeepStrictEqual(jobAuthorizationHeaders(retained.headers), auth)) {
       return null;
     }
     return await this.jobRepository.saveSnapshot({
@@ -277,20 +255,20 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   private userFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."headers"->'auth'->>'userId'`)]: id,
+      [raw((alias) => `${alias}."headers"->>'auth-user-id'`)]: id,
     };
   }
 
   private workspaceFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."headers"->'auth'->>'workspaceId'`)]: id,
+      [raw((alias) => `${alias}."headers"->>'auth-workspace-id'`)]: id,
     };
   }
 
   private systemFilter(): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."headers"->'auth'->>'userId'`)]: null,
-      [raw((alias) => `${alias}."headers"->'auth'->>'workspaceId'`)]: null,
+      [raw((alias) => `${alias}."headers"->>'auth-user-id'`)]: null,
+      [raw((alias) => `${alias}."headers"->>'auth-workspace-id'`)]: null,
     };
   }
 

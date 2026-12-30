@@ -36,17 +36,21 @@ export async function runInQueueContext<T>(
     name: job.name,
     queueName: job.queueName,
   });
-  const headers = verifyJob(job, authorization);
-  context.set(LANGUAGE, headers.language);
-  context.set(TIMEZONE, headers.timezone);
+  const { headers, auth } = verifyJob(job, authorization);
+  if (headers.language) {
+    context.set(LANGUAGE, headers.language);
+  }
+  if (headers.timezone) {
+    context.set(TIMEZONE, headers.timezone);
+  }
 
-  if (!authorization || !headers.auth) {
+  if (!authorization || !auth) {
     return await RequestContext.run(() => callback(headers), context);
   }
 
   const attempt: JobAuthorizationAttempt = {
     provider: authorization,
-    auth: headers.auth,
+    auth,
     state: "pending",
   };
   jobAuthorizations.set(context, attempt);

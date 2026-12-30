@@ -1,6 +1,6 @@
 import { EntityManager } from "@mikro-orm/core";
 import { DatabaseSession } from "@nest-boot/database";
-import type { JobAuth, JobAuthorization } from "@nest-boot/queue";
+import type { JobAuthorization, JobHeaders } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   ForbiddenException,
@@ -8,21 +8,33 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
+import { z } from "zod";
 
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
-import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { User } from "../../core/entities/user.entity.js";
 import type { AuthContextPatch } from "../../core/interfaces/auth-context-patch.interface.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { createAuthDatabaseSession } from "../../core/utils/create-auth-database-session.util.js";
 import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
-import { isOAuthGrant } from "../../oauth-provider/utils/is-oauth-grant.util.js";
-import { Workspace } from "../../workspace/entities/workspace.entity.js";
-import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
+import { currentJobSubmitter } from "../utils/current-job-submitter.util.js";
+
+const id = z.string().min(1);
+const jobAuthSchema = z
+  .strictObject({
+    "auth-workspace-id": id,
+    "auth-workspace-member-id": id,
+    "auth-user-id": id.optional(),
+    "auth-api-key-id": id.optional(),
+    "auth-oauth-access-token-id": id.optional(),
+  })
+  .refine(
+    (headers) =>
+      !(headers["auth-api-key-id"] && headers["auth-oauth-access-token-id"]),
+  );
+type JobAuth = z.infer<typeof jobAuthSchema>;
 
 const JOB_ACTOR = Symbol("JobActor");
 
@@ -41,7 +53,7 @@ export class JobAuthService implements JobAuthorization {
   /**
    * @returns Verified actor and credential references without any secrets.
    */
-  capture(): JobAuth {
+  capture(): JobHeaders {
     if (
       !RequestContext.isActive() ||
       RequestContext.current().type === "queue" ||
@@ -49,24 +61,13 @@ export class JobAuthService implements JobAuthorization {
     ) {
       throw new ForbiddenException("A submitting request is required");
     }
-    const workspace = RequestContext.get(Workspace);
-    const member = RequestContext.get(WorkspaceMember);
-    if (!workspace || !member) {
+    const headers = currentJobSubmitter();
+    if (!headers) {
       throw new ForbiddenException(
         "An authorized workspace member is required",
       );
     }
-    const credential = getCurrentAccessCredential();
-    return {
-      userId: RequestContext.get(User)?.id,
-      workspaceId: workspace.id,
-      workspaceMemberId: member.id,
-      ...(isOAuthGrant(credential)
-        ? { oauthAccessTokenId: credential.accessTokenId }
-        : credential
-          ? { apiKeyId: credential.id }
-          : {}),
-    };
+    return headers;
   }
 
   /** Sets the anonymous database role until the submitter is verified. */
@@ -75,16 +76,21 @@ export class JobAuthService implements JobAuthorization {
   }
 
   /**
-   * @param auth - Trusted actor identifiers from the queue.
+   * @param headers - Authorization headers captured at submission.
    */
-  async restore(auth: JobAuth): Promise<void> {
+  async restore(headers: JobHeaders): Promise<void> {
+    const result = jobAuthSchema.safeParse(headers);
+    if (!result.success) {
+      throw new UnauthorizedException("Invalid workspace job identity");
+    }
+    const auth = result.data;
     const identity = await this.resolveIdentity(auth);
     if (
       !identity?.selectedWorkspace ||
       !identity.member ||
-      identity.selectedWorkspace.id !== auth.workspaceId ||
-      identity.member.id !== auth.workspaceMemberId ||
-      identity.user?.id !== auth.userId
+      identity.selectedWorkspace.id !== auth["auth-workspace-id"] ||
+      identity.member.id !== auth["auth-workspace-member-id"] ||
+      identity.user?.id !== auth["auth-user-id"]
     ) {
       throw new UnauthorizedException("Invalid workspace job identity");
     }
@@ -95,15 +101,15 @@ export class JobAuthService implements JobAuthorization {
   private async resolveIdentity(
     auth: JobAuth,
   ): Promise<AuthContextPatch | null> {
-    if (auth.oauthAccessTokenId) {
+    if (auth["auth-oauth-access-token-id"]) {
       const token = await this.oAuthGrantService.resolve({
-        id: auth.oauthAccessTokenId,
+        id: auth["auth-oauth-access-token-id"],
       });
       return token?.identity ?? null;
     }
-    if (auth.apiKeyId) {
+    if (auth["auth-api-key-id"]) {
       const validation = await this.apiKeyAuthenticationService?.restore(
-        auth.apiKeyId,
+        auth["auth-api-key-id"],
       );
       if (!validation || "systemAccount" in validation) {
         return null;
@@ -117,7 +123,7 @@ export class JobAuthService implements JobAuthorization {
           session: null,
         };
       }
-      if (validation.user.id !== auth.userId) {
+      if (validation.user.id !== auth["auth-user-id"]) {
         return null;
       }
       return await this.resolveMemberIdentity(auth, validation.apiKey);
@@ -129,9 +135,13 @@ export class JobAuthService implements JobAuthorization {
     auth: JobAuth,
     apiKey: AuthContextPatch["apiKey"],
   ): Promise<AuthContextPatch | null> {
-    const { workspaceId, workspaceMemberId, userId } = auth;
+    const {
+      "auth-workspace-id": workspaceId,
+      "auth-workspace-member-id": workspaceMemberId,
+      "auth-user-id": userId,
+    } = auth;
     const members = this.workspaceMemberRepository;
-    if (!userId || !workspaceId || !workspaceMemberId || !members) {
+    if (!userId || !members) {
       return null;
     }
     return await runAuthQuery(

@@ -17,7 +17,9 @@ application migrations, and import `JobHistoryModule` directly in any feature mo
 injects `JobService`.
 History IDs use UUIDv7. `(queue, jobId)` identifies the source Redis job.
 
-All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. Only `headers.auth` determines ownership. A job carrying both user and workspace IDs is visible in both lists. Plain jobs without either ID are system jobs.
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. The `auth-user-id` and `auth-workspace-id` headers determine ownership. A job carrying both user and workspace IDs is visible in both lists. Plain jobs without either ID are system jobs.
+
+When upgrading from nested identity fields, stop submissions and drain queued jobs and history events. Stop workers, migrate existing rows and rebuild ownership indexes before starting Queue, Auth and Job History together. See `Migration20261230121419` and `Migration20261230121825` in Project Manager.
 
 Drain pending tasks and history events before switching producers and workers together. New databases create both JSONB columns directly. For existing installations, archive old records and review the generated migration before replacing `data` and rebuilding the ownership indexes. Rows missing both nested IDs can appear in administrator system history.
 
@@ -50,11 +52,11 @@ Use `job(id: ID!)` with the history ID. A registered job is visible if it matche
 any scope available to the caller. Missing or inaccessible jobs return `null`.
 Nested lists require the parent ID to match the current user or authorized workspace.
 
-| Query                   | Access scope                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------- |
-| `currentUser.jobs`      | `headers.auth.userId` matches the current user                                                    |
-| `currentWorkspace.jobs` | `headers.auth.workspaceId` matches the selected workspace after membership and read authorization |
-| `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization                       |
+| Query                   | Access scope                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `currentUser.jobs`      | `headers["auth-user-id"]` matches the current user                                                    |
+| `currentWorkspace.jobs` | `headers["auth-workspace-id"]` matches the selected workspace after membership and read authorization |
+| `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization                           |
 
 System reads use AuthModule's configured `features.user.adminRoles`. API keys do not inherit
 their owner's administrator access. Empty strings count as present owner values.
