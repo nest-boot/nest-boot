@@ -1,3 +1,22 @@
+## 8.10.0
+
+### Minor Changes
+
+- d605fd7: Capture language, timezone and any submitter credentials by ID at submission time, once per batch. Apply `@RunAsSubmitter()` from `@nest-boot/auth/queue` to a `BaseJob` subclass to revalidate the workspace member and original credential and rebuild the current ability and database session on every attempt.
+  
+  Custom `JobAuthorization` providers can prepare the initial database session before the worker creates its entity manager. Queue converts `UnauthorizedException` to a non-retryable failure only during identity restoration.
+  
+  Job History replaces the `data` column with two nullable JSONB columns, `payload` and `headers`. Ownership queries and indexes use `headers.auth`. Immediate registration checks the job retained in Redis so a deduplicated submission cannot claim another submitter's history. After Redis removes a job, registration requires an existing matching history record.
+  
+  Drain pending jobs and history events, upgrade producers and workers together, and apply the new JSONB indexes. Archive old records before the upgrade. Project Manager uses a fresh database baseline. Existing installations need their own migration to replace `data`. Retained rows missing both nested IDs can appear in administrator system history.
+- d605fd7: This v8 release changes the job format and processor API. Rename `dataSchema` to `payloadSchema` on each job and submit with `add(payload, opts)` or `addBulk([{ payload, opts }])`. BullMQ stores `{ payload, headers }` in `job.data` for single, bulk and scheduled jobs. Drain old jobs and refresh scheduler templates before running the new workers.
+  
+  Replace `JobExecution<typeof MyJob>` in processors with `JobContext<typeof MyJob>`. The processor receives a single context instance with parsed Zod output in `job.payload`, submission metadata in `job.headers`, retry counts in `job.attemptsMade` and `job.maxAttempts`, cancellation in `job.signal` and progress reporting through `job.updateProgress()`. Use the queue for native management operations. Producer results and Redis retain the original input.
+  
+  During processing, `JOB_REF` and `JobContext` resolve to the same instance. Before parsing, `JOB_REF` provides only the job ID, name and queue name.
+  
+  Queue now provides `job.schedule(id, options, payload)` and `queue.getJobSchedulerIds()`. Schedule and Job History use these APIs for recurring jobs. Their existing decorators and cleanup intervals stay unchanged.
+
 ## 8.9.0
 
 ### Minor Changes
