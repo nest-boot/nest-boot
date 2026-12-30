@@ -1,3 +1,16 @@
+## 8.19.0
+
+### Minor Changes
+
+- 86c1e70: Export `createAuthDatabaseSession` for workspace-scoped background jobs and `WorkspaceFileBulkArgs` for application-defined file mutations.
+
+### Patch Changes
+
+- Updated dependencies [86c1e70]
+- Updated dependencies [86c1e70]
+  - @nest-boot/graphql@8.7.0
+  - @nest-boot/graphql-connection@8.9.0
+
 ## 8.18.0
 
 ### Minor Changes

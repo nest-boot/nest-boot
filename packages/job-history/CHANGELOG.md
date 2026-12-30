@@ -1,5 +1,24 @@
 # @nest-boot/job-history
 
+## 8.7.0
+
+### Minor Changes
+
+- 1ce938c: Use `job(id: ID!)` for a background job visible to the current user, authorized workspace or administrator session. This replaces `userJob`, `workspaceJob` and `systemJob`. In TypeScript, use `JobService.getJob` for all three lookups.
+  
+  Migrate `userJobs` to `currentUser.jobs`, `workspaceJobs` to `currentWorkspace.jobs`, and `systemJobs` to the system-only root `jobs`. The former root fields have been removed. Regenerate clients and update response paths before upgrading. No database migration is required.
+
+### Patch Changes
+
+- Updated dependencies [86c1e70]
+- Updated dependencies [86c1e70]
+- Updated dependencies [86c1e70]
+- Updated dependencies [86c1e70]
+  - @nest-boot/graphql@8.7.0
+  - @nest-boot/graphql-connection@8.9.0
+  - @nest-boot/queue@8.9.0
+  - @nest-boot/auth@8.19.0
+
 ## 8.6.2
 
 ### Patch Changes

@@ -1,3 +1,17 @@
+## 8.9.0
+
+### Minor Changes
+
+- 86c1e70: Generate `BulkArgs` for mutations that select records with the connection's `query` and `filter`. Registered resources also support `customViewId` on these mutations. Saved and supplied conditions intersect before execution, without pagination or sorting.
+  
+  Keep original scalar inputs available across isolated resolver argument copies. Export `getConnectionFilterInput` and `getTimezoneOffset` so workers can reconstruct filters using their public inputs and the caller’s time zone.
+- 86c1e70: Enable `id` filtering by default for connection lists and counts. Use `filter.id` for one ID, `filter.id.$in` for multiple IDs, or `id:…` in a search expression. Keyword search and ordering are unchanged. Register `id` with `filterable: false` to opt out.
+
+### Patch Changes
+
+- Updated dependencies [86c1e70]
+  - @nest-boot/graphql@8.7.0
+
 ## 8.8.0
 
 ### Minor Changes
