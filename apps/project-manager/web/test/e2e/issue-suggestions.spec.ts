@@ -383,8 +383,16 @@ test("auto-applies a duplicate after workspace opt-in and lets the reviewer undo
   await expect(
     page.getByRole("definition").filter({ hasText: "Duplicate" }),
   ).toBeVisible();
+  const originalLabel = `#${original.number} · ${original.title}`;
+  const duplicateOf = page
+    .getByRole("definition")
+    .filter({ hasText: originalLabel });
+  await expect(duplicateOf).toBeVisible();
+  await expect(duplicateOf.getByRole("link")).toHaveCount(0);
   await expect(
-    page.getByRole("definition").getByRole("link", { name: /Invoice missing/ }),
+    page
+      .getByRole("listitem")
+      .getByRole("link", { name: originalLabel, exact: true }),
   ).toHaveAttribute("href", url + "/issues/" + original.id);
   await expect(generate).toHaveCount(0);
   expect(acceptedManually).toBe(false);
