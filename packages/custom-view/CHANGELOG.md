@@ -1,5 +1,22 @@
 # @nest-boot/custom-view
 
+## 8.7.0
+
+### Minor Changes
+
+- 86c1e70: Generate `BulkArgs` for mutations that select records with the connection's `query` and `filter`. Registered resources also support `customViewId` on these mutations. Saved and supplied conditions intersect before execution, without pagination or sorting.
+  
+  Keep original scalar inputs available across isolated resolver argument copies. Export `getConnectionFilterInput` and `getTimezoneOffset` so workers can reconstruct filters using their public inputs and the caller’s time zone.
+
+### Patch Changes
+
+- Updated dependencies [86c1e70]
+- Updated dependencies [86c1e70]
+- Updated dependencies [86c1e70]
+  - @nest-boot/graphql@8.7.0
+  - @nest-boot/graphql-connection@8.9.0
+  - @nest-boot/auth@8.19.0
+
 ## 8.6.0
 
 ### Minor Changes

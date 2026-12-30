@@ -1,3 +1,9 @@
+## 8.9.0
+
+### Minor Changes
+
+- 86c1e70: Generate a UUID v7 for each job submitted through `add` or `addBulk` when no `jobId` is supplied. Existing custom IDs and scheduler-generated IDs are preserved.
+
 ## 8.8.0
 
 ### Minor Changes
