@@ -22,6 +22,7 @@ import { ScheduleModule } from '@nest-boot/schedule';
 import { ValidatorModule } from '@nest-boot/validator';
 import { Module } from '@nestjs/common';
 
+import { AccountBulkModule } from '@/app/account-bulk/account-bulk.module.js';
 import { AgentModule } from '@/app/agent/agent.module.js';
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
 import { AttachmentModule } from '@/app/attachment/attachment.module.js';
@@ -196,6 +197,7 @@ import { languages } from '../../i18n.js';
     JobHistoryModule.forRoot(),
     ScheduleModule.forRoot(),
     ValidatorModule.forRoot(),
+    AccountBulkModule,
     FileMarkdownModule,
     IssueStatusModule,
     ProjectModule,

@@ -52,7 +52,7 @@ pnpm exec nb database migration up
 
 ## Registering queryable job histories
 
-All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. The `auth-user-id` and `auth-workspace-id` headers determine ownership. A job carrying both user and workspace IDs is visible in both lists. Plain jobs without either ID are system jobs.
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. The `auth-user-id` and `auth-workspace-id` headers determine ownership. A job carrying both user and workspace IDs is visible in both lists. Jobs without either ID belong to system history, including jobs submitted by system accounts without a workspace.
 
 When upgrading from nested identity fields, stop submissions and drain queued jobs and history events. Stop workers, migrate existing rows and rebuild ownership indexes before starting Queue, Auth and Job History together. See `Migration20261230121419` and `Migration20261230121825` in Project Manager.
 

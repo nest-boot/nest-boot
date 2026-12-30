@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { authorize, getCurrentAccessCredential } from '@nest-boot/auth';
 import { JobAuthService } from '@nest-boot/auth/queue';
 import { RequestContext } from '@nest-boot/request-context';
+import { UnauthorizedException } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import request from 'supertest';
 
@@ -151,15 +152,13 @@ describe('Workspace OAuth provider', () => {
     });
     await expect(restore('update')).rejects.toThrow();
     await expect(restore('read', crypto.randomUUID())).rejects.toThrow(
-      'Invalid workspace job identity',
+      UnauthorizedException,
     );
     await em.execute(
       "update oauth_access_token set expires_at=now() - interval '1 minute' where id=?",
       [token.id],
     );
-    await expect(restore('read')).rejects.toThrow(
-      'Invalid workspace job identity',
-    );
+    await expect(restore('read')).rejects.toThrow(UnauthorizedException);
   });
 
   it('binds PKCE, consent and refresh to one live membership', async () => {

@@ -141,11 +141,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     const auth = jobAuthorizationHeaders(headers);
     // A submission receipt belongs to the actor that enqueued the job. A write-only
     // credential can receive its own receipt without gaining workspace history access.
-    if (
-      auth
-        ? !isJobSubmitter(auth, this.workspaceService)
-        : !user || !this.isAdminSession(user)
-    ) {
+    if (auth ? !isJobSubmitter(auth) : !user || !this.isAdminSession(user)) {
       return null;
     }
 

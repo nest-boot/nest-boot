@@ -4641,6 +4641,14 @@ type Mutation {
   ): UserBanPayload!
 
   """
+  Rename platform users in order. Requires user administration permission.
+  """
+  userBulkRename(
+    """One to 100 user IDs and display names."""
+    items: [UserBulkRenameInput!]!
+  ): BulkMutationPayload!
+
+  """
   Administratively creates a new platform user account with credential login.
   """
   userCreate(
@@ -4751,6 +4759,12 @@ type Mutation {
     """Partial changes to apply to the workspace API key."""
     input: WorkspaceApiKeyUpdateInput!
   ): WorkspaceApiKey!
+
+  """Create workspaces in order with the submitting user as owner."""
+  workspaceBulkCreate(
+    """One to 100 workspaces to create."""
+    items: [WorkspaceCreateInput!]!
+  ): BulkMutationPayload!
 
   """
   Creates a new workspace with the current authenticated user as its initial owner.
@@ -8477,6 +8491,15 @@ input UserBanInput {
 type UserBanPayload {
   """ID of the banned user account."""
   id: ID!
+}
+
+"""A platform user and their new display name."""
+input UserBulkRenameInput {
+  """Platform user ID."""
+  id: ID!
+
+  """New display name."""
+  name: String!
 }
 
 """

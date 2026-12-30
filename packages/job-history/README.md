@@ -58,6 +58,7 @@ Nested lists require the parent ID to match the current user or authorized works
 | `currentWorkspace.jobs` | `headers["auth-workspace-id"]` matches the selected workspace after membership and read authorization |
 | `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization                           |
 
+System account jobs without a workspace appear in system history.
 System reads use AuthModule's configured `features.user.adminRoles`. API keys do not inherit
 their owner's administrator access. Empty strings count as present owner values.
 User and workspace scopes can overlap when a task carries both IDs. Missing
@@ -80,8 +81,7 @@ support these scoped cursor reads.
 Use `jobService.getJob(id)` for a database-only lookup by history ID.
 When the producer needs a history ID immediately, pass the job returned by
 `add()` to `jobService.getJob(job)`. Both forms require a visible job type.
-A workspace member can receive their own submission result with write-only
-credentials. Reading history by ID still requires the usual read permissions.
+A submitter can receive their own result with a write-only credential when the actor and credential IDs match the submission. Reading history by ID still requires the usual read permissions.
 Use `getJobOrThrow` with either input to throw `NotFoundException` when `getJob` would return `null`.
 
 The producer lookup first checks the database for the queue, job ID, name and

@@ -87,7 +87,7 @@ export class AgentSkill extends mixinWorkspace(BaseEntity) {
 
 ## 3. Scoping Background Workers & Child `RequestContext.run` Blocks
 
-Each queue processor and CLI invocation gets its own root `RequestContext`. For work submitted by a workspace member, use [`@RunAsSubmitter()`](../../nest-boot-queue/SKILL.md). Auth middleware restores the database session and restricted ability before the processor runs.
+Each queue processor and CLI invocation gets its own root `RequestContext`. For work that runs as the authenticated submitter, use [`@RunAsSubmitter()`](../../nest-boot-queue/SKILL.md). Auth middleware restores the database session and restricted ability before the processor runs.
 
 For a plain system job or CLI command, validate the tenant scope independently and fork a tenant-scoped `EntityManager` before opening any transaction.
 

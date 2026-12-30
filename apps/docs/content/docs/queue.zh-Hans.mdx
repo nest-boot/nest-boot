@@ -235,7 +235,7 @@ NODE_ENV=production node dist/cli.js queue start --queue email
 
 `add()` 和 `addBulk()` 在调用时捕获语言和时区，再校验业务输入的 JSON 快照。每次执行或重试都在独立的 `RequestContext` 中恢复语言和时区。通过 `RequestContext.getLanguage()` 和 `RequestContext.getTimezone()` 读取。生产者返回值、队列查询和 Redis 中的 BullMQ `job.data` 都采用 `{ payload, headers }`。其中 `payload` 是原始 JSON 输入，`headers` 由框架生成。处理器可通过 `job.headers` 读取已校验的提交信息。业务输入中的同名字段只属于 `payload`。普通 `BaseJob` 不继承提交者的权限。
 
-启用工作区，在业务模块中导入 `AuthModule`。在继承 `BaseJob` 的任务类上使用 `@nest-boot/auth/queue` 提供的 `@RunAsSubmitter()`。在提交服务中检查操作权限，Worker 继续复用业务服务的鉴权。
+在业务模块中导入 `AuthModule`。在继承 `BaseJob` 的任务类上使用 `@nest-boot/auth/queue` 提供的 `@RunAsSubmitter()`。在提交服务中检查操作权限，Worker 继续复用业务服务的鉴权。
 
 ```ts title="src/app/report/jobs/generate-report.job.ts"
 import { RunAsSubmitter } from "@nest-boot/auth/queue";
@@ -251,6 +251,13 @@ export class GenerateReportJob extends BaseJob {
 }
 ```
 
-在已认证的工作区成员请求中调用 `generateReportJob.add({ reportId })`。`JobHeaders` 的类型是 `Record<string, string>`。Auth 负责识别 `auth-` 前缀。自定义授权提供方通过 `select(headers)` 提取自己的身份字段，没有匹配字段时返回 `undefined`。`language`、`timezone`、`trace-id` 等元数据不参与身份判断。Auth 将 `auth-workspace-id` 和 `auth-workspace-member-id` 写入 `headers`。用户任务还包含 `auth-user-id`。使用凭据时只保存 `auth-api-key-id` 或 `auth-oauth-access-token-id`，不要复制请求头、密钥或令牌。`addBulk()` 在异步校验前只捕获一次提交者身份，整批任务共用该快照。所有数据通过校验后才写入 Redis。队列只允许可信生产端写入。每次执行都重新校验成员、凭据和当前权限。会话提交的任务可在退出登录后继续执行。凭据过期或被撤销时，任务直接失败。数据库临时故障仍按任务配置重试。
+在已认证的请求中调用 `generateReportJob.add({ reportId })`。`JobHeaders` 的类型是 `Record<string, string>`。Auth 负责识别 `auth-` 前缀。自定义授权提供方通过 `select(headers)` 提取自己的身份字段，没有匹配字段时返回 `undefined`。`language`、`timezone`、`trace-id` 等元数据不参与身份判断。用户和管理员无需选择工作区即可提交任务。Auth 只记录已验证身份中实际存在的 ID。
 
-Auth 中间件在执行前恢复工作区、操作人、受限的[权限](/docs/auth/authorization)和[数据库](/docs/database)会话。继续调用原有业务服务，保留 `@PreAuthorize` 和逐条资源检查。Worker 没有登录会话。使用 `updateProgress()` 更新进度。授权任务禁止 `updateData()`、周期任务模板和从 Worker 再次提交授权任务。更改输入时需要重新提交。
+- 用户携带 `auth-user-id`。管理员权限由执行时的授权决定。
+- 有效成员身份增加 `auth-workspace-id` 和 `auth-workspace-member-id`。工作区服务账号没有用户 ID。
+- 系统 API Key 携带 `auth-system-account-id`，有已授权的工作区时增加工作区 ID，无需成员身份。
+- API Key 和 OAuth 授权分别携带 `auth-api-key-id` 和 `auth-oauth-access-token-id`。
+
+不要复制请求头、密钥或令牌。`addBulk()` 在异步校验前只捕获一次提交者身份，整批任务共用该快照。所有数据通过校验后才写入 Redis。队列只允许可信生产端写入。每次执行都重新加载提交者和当前权限，并校验关联的成员和凭据。会话提交的任务可在退出登录后继续执行。凭据过期或被撤销时，任务直接失败。数据库临时故障仍按任务配置重试。
+
+Auth 中间件在执行前恢复操作人、已授权的工作区（如有）、受限的[权限](/docs/auth/authorization)和[数据库](/docs/database)会话。继续调用原有业务服务，保留 `@PreAuthorize` 和逐条资源检查。Worker 没有登录会话。使用 `updateProgress()` 更新进度。授权任务禁止 `updateData()`、周期任务模板和从 Worker 再次提交授权任务。更改输入时需要重新提交。

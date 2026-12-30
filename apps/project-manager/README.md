@@ -848,7 +848,53 @@ For a compiled deployment, run `node dist/cli.js queue start --queue file --queu
 Set `QUEUE_PREFIX` to a distinct
 value for each deployment that shares the same Redis database.
 
-Bulk mutations accept authenticated workspace requests, including API keys with
+#### User and administrator examples
+
+The `account-bulk` module exposes two GraphQL mutations that work without a
+selected workspace. Run each operation separately, using an administrator for
+`RenameUsers` and a user with workspace creation permission for `CreateWorkspaces`.
+Pass existing user IDs as the `first` and `second` variables.
+
+```graphql
+mutation RenameUsers($first: ID!, $second: ID!) {
+  userBulkRename(
+    items: [{ id: $first, name: "Ari" }, { id: $second, name: "Jo" }]
+  ) {
+    job {
+      id
+      status
+      progress
+    }
+  }
+}
+
+mutation CreateWorkspaces {
+  workspaceBulkCreate(items: [{ name: "North" }, { name: "South" }]) {
+    job {
+      id
+      status
+      progress
+    }
+  }
+}
+
+query BatchStatus($id: ID!) {
+  job(id: $id) {
+    status
+    progress
+  }
+}
+```
+
+Both jobs use `@RunAsSubmitter()`. The worker checks current permissions through
+`AdminUserService.updateUser` or `WorkspaceService.createWorkspace` for each item.
+The submitting user owns each new workspace. Each batch accepts 1–100 items,
+processes them in order and stops at the first failure. Earlier writes remain
+committed. Poll `BatchStatus` with the returned history ID.
+
+#### Workspace selections
+
+Workspace bulk mutations accept authenticated workspace requests, including API keys with
 the required permissions. Issues and projects support
 `BulkArchive`, `BulkUnarchive`, `BulkUpdate` and `BulkDelete`. Deletion moves them to
 the trash. Files and skills use `workspaceFileBulkDelete` and `agentSkillBulkDelete`.
