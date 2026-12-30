@@ -8,24 +8,32 @@ import type { JobEventData } from "../types/job-event-data.type.js";
 @Repository(Job)
 export class JobRepository extends EntityRepository<Job> {
   /**
-   * @param snapshot - Verified job snapshot from the producer.
+   * @param snapshot - Verified job snapshot from Redis.
    * @returns The existing or newly registered history record.
    */
   async register(
     snapshot: Pick<Job, "queue" | "jobId" | "name" | "data" | "createdAt">,
   ) {
-    const { queue, jobId } = snapshot;
     // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Concurrent queue events can already own this identity.
     await this.upsert(
       { ...snapshot, status: JobStatus.WAITING, progress: 0 },
       { onConflictFields: ["queue", "jobId"], onConflictAction: "ignore" },
     );
     await this.completeSnapshot(snapshot);
-    // Redis may deduplicate a custom job ID submitted by another actor.
+    return await this.findRegistered(snapshot);
+  }
+
+  /**
+   * @param snapshot - Queue identity and submitter expected by the caller.
+   * @returns Only a matching history record, even if the Redis job has been removed.
+   */
+  async findRegistered(
+    snapshot: Pick<Job, "queue" | "jobId" | "name" | "data">,
+  ) {
     return await this.findOneOrFail(
       {
-        queue,
-        jobId,
+        queue: snapshot.queue,
+        jobId: snapshot.jobId,
         name: snapshot.name,
         [raw((alias) => `${alias}."data"->'__REQUEST_CONTEXT__'`)]:
           JSON.stringify(snapshot.data.__REQUEST_CONTEXT__),

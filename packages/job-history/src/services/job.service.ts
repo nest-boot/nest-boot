@@ -21,6 +21,7 @@ import {
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -65,17 +66,44 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
    * Registers an accepted job immediately without overwriting a newer event.
    * @param job - Job returned by the producer.
    * @returns Persistent history record.
+   * @throws {ConflictException} If BullMQ kept a different job name or submitter.
    */
   async register(job: QueueJob) {
     if (!job.id) {
       throw new Error("The queue returned no job ID");
     }
-    return await this.jobRepository.register({
+    // On deduplication BullMQ returns the retained ID with the caller's input.
+    const submitted = {
       queue: job.queueName,
       name: job.name,
       jobId: job.id,
-      createdAt: new Date(job.timestamp),
       data: this.queueManager.historyData(job),
+    };
+    const source = this.queueManager
+      .getQueues()
+      .find((queue) => queue.qualifiedName === job.queueQualifiedName);
+    const stored = await source?.getJob(submitted.jobId);
+    if (!stored) {
+      // A fast worker may already have removed the job. Never guess its owner.
+      return await this.jobRepository.findRegistered(submitted);
+    }
+    const data = this.queueManager.historyData(stored);
+    const context = JSON.stringify(data.__REQUEST_CONTEXT__);
+    if (
+      stored.name !== submitted.name ||
+      context !== JSON.stringify(submitted.data.__REQUEST_CONTEXT__)
+    ) {
+      throw new ConflictException(
+        "Job registration conflicts with the retained job",
+      );
+    }
+    return await this.jobRepository.register({
+      queue: stored.queueName,
+      name: stored.name,
+      jobId: submitted.jobId,
+      createdAt: new Date(stored.timestamp),
+      // Match Redis JSON semantics. MikroORM otherwise writes absent actor IDs as null.
+      data: { ...data, __REQUEST_CONTEXT__: JSON.parse(context) as unknown },
     });
   }
 
