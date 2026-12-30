@@ -5,6 +5,7 @@ export default mutationSuite(
     "src/jobs/base.job.ts",
     "src/schemas/job-headers.schema.ts",
     "src/utils/capture-job-headers.util.ts",
+    "src/utils/job-authorization-headers.util.ts",
     "src/utils/protect-job.util.ts",
     "src/utils/register-job-authorization.util.ts",
     "src/utils/run-in-queue-context.util.ts",

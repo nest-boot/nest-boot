@@ -1,6 +1,7 @@
-import { raw } from "@mikro-orm/core";
+import { isDeepStrictEqual } from "node:util";
+
 import { EntityRepository, Repository } from "@nest-boot/database";
-import type { JobData } from "@nest-boot/queue";
+import { jobAuthorizationHeaders, type JobData } from "@nest-boot/queue";
 
 import { Job } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";
@@ -32,16 +33,21 @@ export class JobRepository extends EntityRepository<Job> {
   async findRegistered(
     snapshot: Pick<JobSnapshot, "queue" | "jobId" | "name" | "headers">,
   ) {
-    return await this.findOne(
+    const job = await this.findOne(
       {
         queue: snapshot.queue,
         jobId: snapshot.jobId,
         name: snapshot.name,
-        [raw((alias) => `${alias}."headers"->'auth'`)]:
-          JSON.stringify(snapshot.headers.auth) ?? null,
       },
       { refresh: true },
     );
+    return job &&
+      isDeepStrictEqual(
+        jobAuthorizationHeaders(job.headers ?? {}),
+        jobAuthorizationHeaders(snapshot.headers),
+      )
+      ? job
+      : null;
   }
 
   private async completeSnapshot(snapshot: JobSnapshot) {

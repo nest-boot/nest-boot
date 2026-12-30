@@ -12,7 +12,7 @@ import { registerJobAuthorization } from "./register-job-authorization.util.js";
 import { runInQueueContext } from "./run-in-queue-context.util.js";
 import { verifyJob } from "./verify-job.util.js";
 
-const auth = { userId: "u1", workspaceId: "w1" };
+const auth = { "auth-subject": "u1" };
 
 const locale = { language: "fr", timezone: "+08:00" };
 const business = { file: "report" };
@@ -70,7 +70,7 @@ describe("worker context", () => {
     });
     await runInQueueContext(
       ref,
-      nativeJob({ ...locale, auth }),
+      nativeJob({ ...locale, ...auth }),
       () => order.push("handler"),
       authorization,
     );
@@ -95,7 +95,7 @@ describe("worker context", () => {
     await expect(
       runInQueueContext(
         ref,
-        nativeJob({ ...locale, auth }),
+        nativeJob({ ...locale, ...auth }),
         processJob,
         authorization,
       ),
@@ -106,16 +106,19 @@ describe("worker context", () => {
 
   it("keeps history reads independent of worker context and restores the actor on every attempt", async () => {
     registerJobAuthorization(manager);
-    const job = protectJob(nativeJob({ ...locale, auth }));
+    const job = protectJob(
+      nativeJob({ ...locale, ...auth, "trace-id": "req1" }),
+    );
     const history = verifyJob(job, authorization).auth;
     expect(history).toEqual(auth);
     assert.isDefined(history);
-    history.userId = "other";
+    history["auth-subject"] = "other";
     const run = () =>
       runInQueueContext(
         ref,
         job,
-        () => {
+        (headers) => {
+          expect(headers["trace-id"]).toBe("req1");
           expect(RequestContext.id).toBe(job.id);
           expect(RequestContext.current().type).toBe("queue");
           expect(RequestContext.get(REQUEST)).toMatchObject({ id: job.id });
@@ -135,7 +138,7 @@ describe("worker context", () => {
 
   it("preserves transient errors and handler exceptions after authentication", async () => {
     registerJobAuthorization(manager);
-    const job = nativeJob({ ...locale, auth });
+    const job = nativeJob({ ...locale, ...auth });
     const run = () => runInQueueContext(ref, job, processJob, authorization);
     const transient = new Error("connection lost");
     restore.mockRejectedValueOnce(transient);
@@ -154,7 +157,7 @@ describe("worker context", () => {
       await expect(
         runInQueueContext(
           ref,
-          nativeJob({ ...locale, auth }),
+          nativeJob({ ...locale, ...auth }),
           processJob,
           authorization,
         ),
@@ -164,8 +167,23 @@ describe("worker context", () => {
     },
   );
 
+  it("uses the runtime locale for a job carrying only custom metadata", async () => {
+    const language = RequestContext.getLanguage();
+    const timezone = RequestContext.getTimezone();
+    await runInQueueContext(
+      ref,
+      nativeJob({ "trace-id": "req1" }),
+      (headers) => {
+        expect(headers).toEqual({ "trace-id": "req1" });
+        expect(RequestContext.getLanguage()).toBe(language);
+        expect(RequestContext.getTimezone()).toBe(timezone);
+      },
+    );
+  });
+
   it("rejects mismatched envelopes before processing", async () => {
-    const protectedJob = nativeJob({ ...locale, auth });
+    registerJobAuthorization(manager);
+    const protectedJob = nativeJob({ ...locale, ...auth });
     await expect(
       runInQueueContext(ref, protectedJob, processJob),
     ).rejects.toThrow(UnrecoverableError);
@@ -185,13 +203,17 @@ describe("worker context", () => {
   });
 
   it("retains submission headers when updating a plain job", async () => {
-    const job = nativeJob(locale);
+    const original = { ...locale, "trace-id": "req1" };
+    const job = nativeJob(original);
     const update = job.updateData;
     const payload = { file: "new" };
-    await protectJob(job).updateData({ payload, headers: { ...locale, auth } });
+    await protectJob(job).updateData({
+      payload,
+      headers: { ...locale, ...auth },
+    });
     expect(update).toHaveBeenCalledExactlyOnceWith({
       payload,
-      headers: locale,
+      headers: original,
     });
   });
 });

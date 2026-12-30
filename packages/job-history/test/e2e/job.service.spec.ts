@@ -60,13 +60,16 @@ async function createProducer(
       {
         provide: JobAuthService,
         useValue: {
-          capture: () => ({
-            apiKeyId: RequestContext.get(ApiKey)?.id,
-            userId: RequestContext.get(User)?.id,
-            workspaceId: "team",
-            workspaceMemberId:
-              (RequestContext.get(User)?.id ?? "service") + "-member",
-          }),
+          capture: () => {
+            const user = RequestContext.get(User);
+            const key = RequestContext.get(ApiKey);
+            return {
+              ...(key && { "auth-api-key-id": key.id }),
+              ...(user && { "auth-user-id": user.id }),
+              "auth-workspace-id": "team",
+              "auth-workspace-member-id": (user?.id ?? "service") + "-member",
+            };
+          },
         },
       },
     ],
@@ -235,11 +238,9 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
         headers: {
           language: original.data.headers.language,
           timezone: original.data.headers.timezone,
-          auth: {
-            userId: "alice",
-            workspaceId: "team",
-            workspaceMemberId: "alice-member",
-          },
+          "auth-user-id": "alice",
+          "auth-workspace-id": "team",
+          "auth-workspace-member-id": "alice-member",
         },
       });
       expect((await asUser("alice", () => history.getJob(row.id)))?.id).toBe(
@@ -299,11 +300,9 @@ it("binds a service account's receipt to its member and API key without a user I
         const row = await read();
         assert.isNotNull(row);
         expect(row.headers).toMatchObject({
-          auth: {
-            workspaceId: "team",
-            workspaceMemberId: "service-member",
-            apiKeyId: "key",
-          },
+          "auth-workspace-id": "team",
+          "auth-workspace-member-id": "service-member",
+          "auth-api-key-id": "key",
         });
         RequestContext.set(
           ApiKey,

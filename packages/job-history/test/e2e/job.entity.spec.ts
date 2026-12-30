@@ -96,7 +96,7 @@ describe("JobEntity PostgreSQL DDL and indexes", () => {
       ).toEqual([]);
       await client.query(`insert into job (id, queue, job_id, name, status, headers, created_at)
         select gen_random_uuid(), 'queue-' || (i % 10), i::text, 'send', 'waiting',
-          jsonb_build_object('auth',jsonb_build_object('userId', 'user-' || (i % 100), 'workspaceId', 'workspace-' || (i % 200))), to_timestamp(i)
+          jsonb_build_object('auth-user-id', 'user-' || (i % 100), 'auth-workspace-id', 'workspace-' || (i % 200)), to_timestamp(i)
         from generate_series(1, 20000) as i`);
       await client.query(`insert into job (id, queue, job_id, name, status, headers, created_at)
         select gen_random_uuid(), 'maintenance', 'system-' || i, 'cleanup', 'waiting', '{}'::jsonb, to_timestamp(i * 20)
@@ -105,18 +105,18 @@ describe("JobEntity PostgreSQL DDL and indexes", () => {
       for (const scope of [
         {
           index: "job_auth_user_created_id",
-          where: "headers->'auth'->>'userId' = $1",
+          where: "headers->>'auth-user-id' = $1",
           values: ["user-1"],
         },
         {
           index: "job_auth_workspace_created_id",
-          where: "headers->'auth'->>'workspaceId' = $1",
+          where: "headers->>'auth-workspace-id' = $1",
           values: ["workspace-1"],
         },
         {
           index: "job_system_created_id",
           where:
-            "headers->'auth'->>'userId' is null and headers->'auth'->>'workspaceId' is null",
+            "headers->>'auth-user-id' is null and headers->>'auth-workspace-id' is null",
           values: [],
         },
       ]) {

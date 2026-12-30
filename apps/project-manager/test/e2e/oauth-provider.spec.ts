@@ -136,10 +136,10 @@ describe('Workspace OAuth provider', () => {
       });
       return RequestContext.run(async () => {
         await worker.get(JobAuthService).restore({
-          userId: owner.user.id,
-          workspaceId,
-          workspaceMemberId: token.reference_id,
-          oauthAccessTokenId: token.id,
+          'auth-user-id': owner.user.id,
+          'auth-workspace-id': workspaceId,
+          'auth-workspace-member-id': token.reference_id,
+          'auth-oauth-access-token-id': token.id,
         });
         authorize(action, Issue);
         return getCurrentAccessCredential();

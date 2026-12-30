@@ -43,7 +43,7 @@ describe("Job queries", () => {
   const submitter = {
     provide: JobAuthService,
     useValue: {
-      capture: () => ({ userId: "alice" }),
+      capture: () => ({ "auth-user-id": "alice" }),
       restore: vi.fn(),
     },
   };

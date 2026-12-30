@@ -877,7 +877,7 @@ page shows all visible workspace queues and refreshes every three seconds while
 the tab is visible and the current page contains unfinished work.
 
 Filter `currentWorkspace.jobs` with `{ "queue": { "$eq": "bulk" }, "status": { "$eq": "failed" } }`.
-Bulk jobs extend `BaseJob` and use `@RunAsSubmitter()` from `@nest-boot/auth/queue`. Job History stores the original business input in `payload`, language and timezone in `headers` and actor and credential IDs in `headers.auth`. The fresh schema indexes ownership directly under `headers.auth`. The worker reports numeric
+Bulk jobs extend `BaseJob` and use `@RunAsSubmitter()` from `@nest-boot/auth/queue`. Job History stores the original business input in `payload`, and flat string metadata in `headers`. Auth captures actor and credential IDs under the `auth-` prefix. History indexes `auth-user-id` and `auth-workspace-id`. The worker reports numeric
 progress and a generic failure for rejected resources without collecting per-item errors. A stalled job
 fails without replaying the selection. Progress reflects the last recorded
 checkpoint and some later writes may already have committed. The UI never resubmits a job.
@@ -1116,6 +1116,7 @@ Start with an empty PostgreSQL database. This example uses a fresh schema baseli
    the job history table with `payload` and `headers` JSONB columns, the issue
    status search index and the same-workspace default status foreign key.
 3. A separate privileges migration keeps issue and project history append-only for request roles.
+4. The job header migrations rebuild ownership indexes and flatten existing actor and credential IDs. Drain old jobs and history events before upgrading producers and workers together.
 
 `database migration create` generates subsequent schema changes from metadata and the
 committed `.snapshot-postgres.json` regardless of the local database name.

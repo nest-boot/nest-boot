@@ -22,7 +22,7 @@ import { JobStatus } from "../enums/job-status.enum.js";
 @Index({
   name: "job_auth_user_created_id",
   columns: [
-    { name: "headers.auth.userId" },
+    { name: "headers.auth-user-id" },
     { name: "createdAt" },
     { name: "id" },
   ],
@@ -30,7 +30,7 @@ import { JobStatus } from "../enums/job-status.enum.js";
 @Index({
   name: "job_auth_workspace_created_id",
   columns: [
-    { name: "headers.auth.workspaceId" },
+    { name: "headers.auth-workspace-id" },
     { name: "createdAt" },
     { name: "id" },
   ],
@@ -38,7 +38,7 @@ import { JobStatus } from "../enums/job-status.enum.js";
 @Index({
   name: "job_system_created_id",
   properties: ["createdAt", "id"],
-  where: `"headers"->'auth'->>'userId' is null and "headers"->'auth'->>'workspaceId' is null`,
+  where: `"headers"->>'auth-user-id' is null and "headers"->>'auth-workspace-id' is null`,
 })
 export class Job extends BaseEntity {
   /** Application-generated ID, stable across synchronization events. */

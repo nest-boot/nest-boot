@@ -120,56 +120,56 @@ describe("scoped Job GraphQL API", () => {
       await orm.schema.create();
       const fixtures = [
         {
-          auth: { userId: "101", workspaceId: "202" },
+          auth: { "auth-user-id": "101", "auth-workspace-id": "202" },
           day: 1,
           queue: "reports",
         },
         {
-          auth: { userId: "102", workspaceId: "201" },
+          auth: { "auth-user-id": "102", "auth-workspace-id": "201" },
           day: 2,
           queue: "exports",
         },
         {
-          auth: { userId: "101", workspaceId: "201" },
+          auth: { "auth-user-id": "101", "auth-workspace-id": "201" },
           day: 2,
           queue: "reports",
         },
         {
-          auth: { userId: "102", workspaceId: "202" },
+          auth: { "auth-user-id": "102", "auth-workspace-id": "202" },
           day: 4,
           queue: "reports",
         },
         {
-          auth: { userId: "101", workspaceId: "201" },
+          auth: { "auth-user-id": "101", "auth-workspace-id": "201" },
           day: 5,
           queue: "schedule",
         },
-        { auth: { userId: "101" }, day: 2, queue: "reports" },
-        { auth: { workspaceId: "201" }, day: 6, queue: "reports" },
+        { auth: { "auth-user-id": "101" }, day: 2, queue: "reports" },
+        { auth: { "auth-workspace-id": "201" }, day: 6, queue: "reports" },
         { auth: {}, day: 8, queue: "maintenance" },
         {
-          auth: { userId: null, workspaceId: null },
+          auth: { "auth-user-id": null, "auth-workspace-id": null },
           day: 8,
           queue: "maintenance",
         },
         {
-          auth: { userId: "", workspaceId: "" },
+          auth: { "auth-user-id": "", "auth-workspace-id": "" },
           day: 10,
           queue: "maintenance",
         },
         {
-          auth: { userId: "101", workspaceId: "201" },
+          auth: { "auth-user-id": "101", "auth-workspace-id": "201" },
           day: 11,
           queue: "hidden",
         },
         { auth: {}, day: 12, queue: "hidden" },
         {
-          auth: { userId: "101", workspaceId: "201" },
+          auth: { "auth-user-id": "101", "auth-workspace-id": "201" },
           day: 13,
           queue: "unregistered",
         },
         {
-          auth: { userId: "101", workspaceId: "201" },
+          auth: { "auth-user-id": "101", "auth-workspace-id": "201" },
           day: 14,
           queue: "reports",
           name: "private-job",
@@ -188,7 +188,7 @@ describe("scoped Job GraphQL API", () => {
             JSON.stringify({
               language: "en",
               timezone: "UTC",
-              auth: fixture.auth,
+              ...fixture.auth,
             }),
             JSON.stringify(index === 0 ? { secret: "progress" } : 20),
             JSON.stringify({ secret: "result" }),
@@ -565,7 +565,7 @@ describe("scoped Job GraphQL API", () => {
   it("rejects identity filtering outside the declared fields", async () => {
     const { body } = await query(
       "query($filter:JobFilter){user { jobs(first:10,filter:$filter){ edges { node { id } } } }}",
-      { filter: { headers: { auth: { userId: "102" } } } },
+      { filter: { headers: { "auth-user-id": "102" } } },
     );
     expect(body.errors).toBeDefined();
     expect(body.data).toBeUndefined();

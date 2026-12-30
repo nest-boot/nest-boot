@@ -1,6 +1,6 @@
 import { EntityManager } from "@mikro-orm/core";
 import { DatabaseSession } from "@nest-boot/database";
-import type { JobAuth } from "@nest-boot/queue";
+import type { JobHeaders } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -17,6 +17,7 @@ import { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.ser
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
+import { isJobSubmitter } from "../utils/is-job-submitter.util.js";
 import { JobAuthService } from "./job-auth.service.js";
 
 describe("workspace job authorization", () => {
@@ -30,9 +31,9 @@ describe("workspace job authorization", () => {
   const workspace = Object.assign(new Workspace(), { id: "w1" });
   const member = Object.assign(new WorkspaceMember(), { id: "m1" });
   const actor = {
-    userId: user.id,
-    workspaceId: workspace.id,
-    workspaceMemberId: member.id,
+    "auth-user-id": user.id,
+    "auth-workspace-id": workspace.id,
+    "auth-workspace-member-id": member.id,
   };
   const key = Object.assign(new WorkspaceApiKey(), {
     id: "k1",
@@ -85,6 +86,26 @@ describe("workspace job authorization", () => {
     );
   });
 
+  it("matches single-scope receipts without accepting a partial credential", async () => {
+    const owner = { "auth-user-id": user.id };
+    const scope = { "auth-workspace-id": workspace.id };
+    expect(isJobSubmitter(owner)).toBe(false);
+    await RequestContext.run(
+      () => {
+        RequestContext.set(User, user);
+        expect(isJobSubmitter(owner)).toBe(true);
+        expect(isJobSubmitter(scope)).toBe(false);
+        expect(isJobSubmitter({ ...owner, "auth-api-key-id": key.id })).toBe(
+          false,
+        );
+        expect(
+          isJobSubmitter(scope, { getCurrentWorkspace: () => workspace }),
+        ).toBe(true);
+      },
+      { type: "http" },
+    );
+  });
+
   it("captures only the actor and the active credential reference", async () => {
     await RequestContext.run(
       () => {
@@ -92,13 +113,18 @@ describe("workspace job authorization", () => {
         RequestContext.set(WorkspaceMember, member);
         RequestContext.set(User, user);
         expect(service.capture()).toStrictEqual(actor);
+        expect(isJobSubmitter(actor)).toBe(true);
         RequestContext.set(ApiKey, key);
-        expect(service.capture()).toStrictEqual({ ...actor, apiKeyId: key.id });
-        RequestContext.delete(User);
+        expect(isJobSubmitter(actor)).toBe(false);
         expect(service.capture()).toStrictEqual({
           ...actor,
-          userId: undefined,
-          apiKeyId: key.id,
+          "auth-api-key-id": key.id,
+        });
+        RequestContext.delete(User);
+        expect(service.capture()).toStrictEqual({
+          "auth-workspace-id": workspace.id,
+          "auth-workspace-member-id": member.id,
+          "auth-api-key-id": key.id,
         });
         RequestContext.set(User, user);
         RequestContext.delete(ApiKey);
@@ -110,7 +136,7 @@ describe("workspace job authorization", () => {
         });
         expect(service.capture()).toStrictEqual({
           ...actor,
-          oauthAccessTokenId: "oauth1",
+          "auth-oauth-access-token-id": "oauth1",
         });
       },
       { type: "http" },
@@ -156,14 +182,14 @@ describe("workspace job authorization", () => {
             selectedWorkspace: workspace,
             session: null,
           };
-          const credential =
+          const credential: JobHeaders =
             kind === "oauth"
-              ? { oauthAccessTokenId: "grant" }
-              : { apiKeyId: key.id };
-          const auth: JobAuth = {
-            userId: user?.id,
-            workspaceId,
-            workspaceMemberId,
+              ? { "auth-oauth-access-token-id": "grant" }
+              : { "auth-api-key-id": key.id };
+          const auth: JobHeaders = {
+            ...(user && { "auth-user-id": user.id }),
+            "auth-workspace-id": workspaceId,
+            "auth-workspace-member-id": workspaceMemberId,
             ...credential,
           };
           const live =
@@ -177,13 +203,13 @@ describe("workspace job authorization", () => {
           initialize.mockClear();
           await RequestContext.run(
             async () => {
-              for (const mismatch of [
-                { userId: "different" },
-                { workspaceId: "different" },
-                { workspaceMemberId: "different" },
+              for (const field of [
+                "auth-user-id",
+                "auth-workspace-id",
+                "auth-workspace-member-id",
               ]) {
                 await expect(
-                  service.restore({ ...auth, ...mismatch }),
+                  service.restore({ ...auth, [field]: "different" }),
                 ).rejects.toThrow(UnauthorizedException);
               }
               expect(initialize).not.toHaveBeenCalled();
@@ -205,10 +231,30 @@ describe("workspace job authorization", () => {
     );
   });
 
+  it("rejects conflicting credentials before looking up either identity", async () => {
+    await expect(
+      service.restore({
+        ...actor,
+        "auth-api-key-id": "key",
+        "auth-oauth-access-token-id": "token",
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(restore).not.toHaveBeenCalled();
+  });
+
   it("rejects incomplete session identifiers before querying membership", async () => {
-    for (const field of ["userId", "workspaceId", "workspaceMemberId"]) {
+    for (const field of [
+      "auth-user-id",
+      "auth-workspace-id",
+      "auth-workspace-member-id",
+    ]) {
       await expect(
-        service.restore({ ...actor, [field]: undefined }),
+        service.restore(
+          Object.fromEntries(
+            Object.entries(actor).filter(([name]) => name !== field),
+          ),
+        ),
       ).rejects.toThrow(UnauthorizedException);
     }
     expect(findOne).not.toHaveBeenCalled();
@@ -219,7 +265,9 @@ describe("workspace job authorization", () => {
     const disabled = await createModule(null);
     try {
       await expect(
-        disabled.get(JobAuthService).restore({ ...actor, apiKeyId: key.id }),
+        disabled
+          .get(JobAuthService)
+          .restore({ ...actor, "auth-api-key-id": key.id }),
       ).rejects.toThrow(UnauthorizedException);
       expect(initialize).not.toHaveBeenCalled();
     } finally {
@@ -234,11 +282,12 @@ describe("workspace job authorization", () => {
       .mockResolvedValueOnce({ systemAccount: { id: "system" } });
     await RequestContext.run(
       async () => {
-        for (const credential of [
-          { oauthAccessTokenId: "expired" },
-          { apiKeyId: "unknown" },
-          { apiKeyId: "system" },
-        ]) {
+        const credentials: JobHeaders[] = [
+          { "auth-oauth-access-token-id": "expired" },
+          { "auth-api-key-id": "unknown" },
+          { "auth-api-key-id": "system" },
+        ];
+        for (const credential of credentials) {
           await expect(
             service.restore({ ...actor, ...credential }),
           ).rejects.toThrow(UnauthorizedException);
@@ -276,7 +325,7 @@ describe("workspace job authorization", () => {
     );
     await withDatabase(async () => {
       await expect(
-        service.restore({ ...actor, apiKeyId: personalKey.id }),
+        service.restore({ ...actor, "auth-api-key-id": personalKey.id }),
       ).rejects.toThrow(UnauthorizedException);
       expect(findOne).not.toHaveBeenCalled();
       expect(initialize).not.toHaveBeenCalled();
@@ -287,7 +336,9 @@ describe("workspace job authorization", () => {
     "restores a current user membership for a %s",
     async (kind) => {
       const personal = kind === "personal key";
-      const auth = personal ? { ...actor, apiKeyId: personalKey.id } : actor;
+      const auth = personal
+        ? { ...actor, "auth-api-key-id": personalKey.id }
+        : actor;
       restore.mockResolvedValue({ apiKey: personalKey, user });
       findOne.mockResolvedValue(membership);
       await withDatabase(async () => {
