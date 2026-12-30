@@ -5,7 +5,7 @@ import { FileQueue } from "../queues/file.queue.js";
 
 @Job(FileQueue, "import")
 export class ImportFileJob extends BaseJob {
-  readonly dataSchema = z.object({ id: z.uuid() });
+  readonly payloadSchema = z.object({ id: z.uuid() });
 
   constructor() {
     super({

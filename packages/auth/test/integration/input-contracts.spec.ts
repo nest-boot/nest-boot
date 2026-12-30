@@ -33,7 +33,7 @@ describe("auth input contracts", () => {
         systemAccountId: "account-1",
         name: "Key",
         permissions: ["admin.user:read"],
-        prefix: "sys_",
+        prefix: "sak_",
         expiresAt: new Date("2030-01-01T00:00:00Z"),
       },
       required: ["name"],
@@ -476,7 +476,7 @@ describe("auth input contracts", () => {
           false,
         );
       }
-      for (const prefix of ["a1", "sk-", "user_", "ws_"]) {
+      for (const prefix of ["a1", "sk-", "uak_", "wak_"]) {
         expect(schema.parse({ name: "Key", prefix })).toEqual({
           name: "Key",
           prefix,

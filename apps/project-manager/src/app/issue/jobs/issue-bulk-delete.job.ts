@@ -1,9 +1,11 @@
+import { RunAsSubmitter } from '@nest-boot/auth/queue';
 import { BaseJob, Job } from '@nest-boot/queue';
 
 import { BulkQueue } from '@/app/common/queues/bulk.queue.js';
-import { bulkDataSchema } from '@/app/common/schemas/bulk-data.schema.js';
+import { bulkPayloadSchema } from '@/app/common/schemas/bulk-payload.schema.js';
 
 @Job(BulkQueue)
+@RunAsSubmitter()
 export class IssueBulkDeleteJob extends BaseJob {
-  readonly dataSchema = bulkDataSchema;
+  readonly payloadSchema = bulkPayloadSchema;
 }

@@ -1,11 +1,8 @@
 import { getAuthAbility, type Workspace } from '@nest-boot/auth';
-import type { JobExecution } from '@nest-boot/queue';
+import type { JobContext } from '@nest-boot/queue';
 import { Injectable } from '@nestjs/common';
 
-import {
-  type BulkPermission,
-  BulkService,
-} from '@/app/common/services/bulk.service.js';
+import { BulkService } from '@/app/common/services/bulk.service.js';
 
 import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
 import type { AgentSkillBulkArgs } from '../dtos/agent-skill-bulk.args.js';
@@ -22,32 +19,22 @@ export class AgentSkillBulkService {
   ) {}
 
   async submit(workspace: Workspace | null, args: AgentSkillBulkArgs) {
-    const permissions: BulkPermission[] = [
-      [AgentSkill, 'read'],
-      [AgentSkill, 'delete'],
-    ];
-    if (getAuthAbility().canUnrestricted('manage', AgentSkill)) {
-      permissions.push([AgentSkill, 'manage']);
-    }
+    getAuthAbility().authorizeUnrestricted('write', AgentSkill);
     return await this.bulkService.submit(
       this.agentSkillBulkDeleteJob,
       workspace,
       args,
       {
         connection: AgentSkillConnection,
-        permissions,
       },
     );
   }
 
-  async execute(job: JobExecution<typeof AgentSkillBulkDeleteJob>) {
-    const shared = job.data.grants.some(
-      ({ operation }) => operation === 'manage',
-    );
+  async execute(job: JobContext<typeof AgentSkillBulkDeleteJob>) {
+    const shared = getAuthAbility().canUnrestricted('manage', AgentSkill);
     await this.bulkService.execute(
       job,
       AgentSkillConnection,
-      [AgentSkill],
       (workspace, criteria) => ({
         count: () => this.agentSkillService.count(workspace, criteria),
         page: (page) =>

@@ -30,7 +30,7 @@ import { EmailQueue } from "../queues/email.queue.js";
 
 @Job(EmailQueue)
 export class SendEmailJob extends BaseJob {
-  readonly dataSchema = z.object({ to: z.email() });
+  readonly payloadSchema = z.object({ to: z.email() });
 
   constructor(configService: ConfigService) {
     super({ attempts: Number(configService.get("EMAIL_ATTEMPTS", "3")) });
@@ -40,7 +40,7 @@ export class SendEmailJob extends BaseJob {
 
 ```ts
 // processors/send-email.processor.ts
-import { type JobExecution, Processor } from "@nest-boot/queue";
+import { type JobContext, Processor } from "@nest-boot/queue";
 
 import { SendEmailJob } from "../jobs/send-email.job.js";
 import { NotificationService } from "../services/notification.service.js";
@@ -49,8 +49,8 @@ import { NotificationService } from "../services/notification.service.js";
 export class SendEmailProcessor {
   constructor(private readonly notificationService: NotificationService) {}
 
-  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
-    await this.notificationService.deliverEmail(job.data.to);
+  async process(job: JobContext<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.payload.to);
   }
 }
 ```
@@ -80,19 +80,23 @@ export class EmailSubmissionService {
 
   sendBatch(recipients: string[]) {
     return this.sendEmailJob.addBulk(
-      recipients.map((to) => ({ data: { to } })),
+      recipients.map((to) => ({ payload: { to } })),
     );
   }
 }
 ```
 
-For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBulk([{ data, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
+For ordinary jobs, options passed to `add(payload, opts)` or to each item in `addBulk([{ payload, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
 
 Unless you supply a `jobId`, `add` and `addBulk` generate a distinct UUID v7 for each job. BullMQ manages the execution IDs of scheduled jobs.
 
-Declare recurring work with `@Cron` or `@Interval` from `@nest-boot/schedule`. A scheduler can call `job.add(data)` when it fires. See the [Schedule guide](../../apps/docs/content/docs/schedule.mdx).
+Declare recurring work with `@Cron` or `@Interval` from `@nest-boot/schedule`. A scheduler can call `job.add(payload)` when it fires. See the [Schedule guide](../../apps/docs/content/docs/schedule.mdx).
 
-Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`.
+For a fixed payload, call `job.schedule(id, options, payload)` on a plain job. Reusing the ID updates the schedule on that job’s queue. Only its worker is needed. Queue rejects schedules for `@RunAsSubmitter()` jobs. Pass `{ type: "cron", value: "0 0 * * *", timezone: "UTC" }` (UTC by default) or `{ type: "interval", value: 60000 }` (milliseconds). Use `job.queue.getJobSchedulerIds()` to list IDs and `job.queue.removeJobScheduler(id)` to remove a schedule.
+
+Declare `resultSchema` for jobs that return a value. The processor receives one `JobContext<typeof SendEmailJob>` per attempt. The worker parses the original JSON on each attempt. The processor reads the `z.output` of `payloadSchema` from `job.payload`, including defaults and transforms, and the verified submission metadata from `job.headers`. The worker validates the processor's return value against `resultSchema` and stores the original return value.
+
+Use `job.updateProgress()`, `job.attemptsMade`, `job.maxAttempts` and `job.signal` inside the processor. The context also exposes `id`, `name` and `queueName`. During processing, `RequestContext.get(JobContext)` and `RequestContext.get(JOB_REF)` return the same instance. Before parsing, middleware can read the three identifiers from `JOB_REF`. Use the queue for management operations such as `getJob` and `getDelayed`.
 
 ## Consumers and events
 
@@ -114,7 +118,7 @@ applications. Readers listen for new events using BullMQ's default starting
 position, without startup replay. Use the read-only `queue.queueEvents` getter
 after application initialization and `queue.worker` after Worker startup.
 The framework creates and closes these transports. `@nest-boot/queue` installs
-BullMQ and exports `UnrecoverableError` and the `JobProgress`, `JobState` and
+BullMQ and exports `UnrecoverableError` and the `JobProgress`, `JobState`, `JobScheduleOptions` and
 `JobSchedulerTemplateOptions` types. Declare `bullmq` in your application only
 if your code imports it directly.
 
@@ -135,3 +139,27 @@ registering queue health indicators.
 
 See the [queue guide](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/queue.mdx)
 for configuration, request context and typed API examples.
+
+## Request context and authorized jobs
+
+`add()` and `addBulk()` capture the language and timezone at call time, then validate a JSON snapshot of the input. The worker restores them in a fresh `RequestContext` for each attempt. Read them through `RequestContext.getLanguage()` and `RequestContext.getTimezone()`. Producer results, queue reads and Redis use `job.data = { payload, headers }`. The payload holds the original JSON input. Queue supplies the headers independently, so a business field named `headers` stays inside the payload. Plain `BaseJob` tasks run without the submitter’s authorization.
+
+Enable workspaces and import `AuthModule` in the feature module. Apply `@RunAsSubmitter()` from `@nest-boot/auth/queue` to the `BaseJob` subclass. Authorize the operation in the submitting service and keep the service checks in the worker.
+
+```ts
+import { RunAsSubmitter } from "@nest-boot/auth/queue";
+import { BaseJob, Job } from "@nest-boot/queue";
+import { z } from "zod";
+
+import { ReportQueue } from "../queues/report.queue.js";
+
+@Job(ReportQueue)
+@RunAsSubmitter()
+export class GenerateReportJob extends BaseJob {
+  readonly payloadSchema = z.strictObject({ reportId: z.string() });
+}
+```
+
+Submit `generateReportJob.add({ reportId })` from a request with an authenticated workspace member. The framework stores only `userId`, `workspaceId`, `workspaceMemberId` and, when applicable, either `apiKeyId` or `oauthAccessTokenId` under `headers.auth`. `addBulk()` captures the submitter once for the entire batch, before asynchronous validation. The queue receives the batch only if every item passes validation. Restrict queue writes to trusted producers. Every attempt rechecks membership, credential validity and current permissions. A session job can outlive sign-out. A revoked or expired credential fails the job without retrying. Temporary database failures follow the configured retry policy.
+
+The Auth middleware restores the workspace, actor, restricted [ability](../auth/README.md) and [database](../database/README.md) session before processing. Call the usual service methods with their `@PreAuthorize` and per-record checks. There is no login session. Use `updateProgress()` for progress. Authorized jobs reject `updateData()`, scheduled templates and submitting another authorized job from a worker. Submit changed input as a new request.

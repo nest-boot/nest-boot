@@ -51,7 +51,7 @@
       "files": [],
       "expectations": [
         "Selects nest-boot-testing and places the in-process PGlite suite under test/integration/*.spec.ts using Test.createTestingModule instead of manual new Service/Repository construction.",
-        "Overrides QueueManager and ScheduleRegistry to avoid Redis bootstrap hangs while keeping the @Job provider real for instanceof checks and spying on enqueue.",
+        "For a submission-only test, overrides unrelated QueueManager and ScheduleRegistry providers and stubs add or addBulk on the real job. For real in-process queue behavior, uses memory:// and starts the relevant workers.",
         "Binds RLS-scoped EntityManager forks onto RequestContext with moduleRef and closes the TestingModule in awaited teardown."
       ]
     },

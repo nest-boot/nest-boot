@@ -8,6 +8,7 @@ import { createMikroOrmAdapterConfig } from "./create-mikro-orm-adapter-config.u
 import { createMikroOrmCustomAdapter } from "./create-mikro-orm-custom-adapter.util.js";
 
 export const mikroOrmAdapter = ({
+  beforeCreate,
   orm,
   entities = authEntityMap,
   defaultUserRole,
@@ -29,6 +30,7 @@ export const mikroOrmAdapter = ({
                     transaction: false,
                   },
                   adapter: createMikroOrmCustomAdapter({
+                    beforeCreate,
                     defaultUserRole,
                     em,
                     entities,
@@ -41,6 +43,7 @@ export const mikroOrmAdapter = ({
           ),
       },
       adapter: createMikroOrmCustomAdapter({
+        beforeCreate,
         defaultUserRole,
         em: orm.em,
         entities,

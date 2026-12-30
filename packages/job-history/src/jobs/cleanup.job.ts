@@ -5,5 +5,5 @@ import { JobQueue } from "../queues/job.queue.js";
 
 @Job(JobQueue)
 export class CleanupJob extends BaseJob {
-  readonly dataSchema = z.object({});
+  readonly payloadSchema = z.object({});
 }

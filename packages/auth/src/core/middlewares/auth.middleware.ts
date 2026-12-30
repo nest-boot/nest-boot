@@ -16,6 +16,7 @@ import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-auth
 import { extractApiKey } from "../../api-key/utils/extract-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { intersectPermissions } from "../../common/utils/intersect-permissions.util.js";
+import { OAUTH_TOKEN_PREFIX } from "../../oauth-provider/constants/oauth-provider.constants.js";
 import { OAuthAuthenticationService } from "../../oauth-provider/services/oauth-authentication.service.js";
 import type { ResolvedOAuthProviderOptions } from "../../oauth-provider/types/resolved-oauth-provider-options.type.js";
 import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
@@ -122,8 +123,10 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
         throw new ForbiddenException("Untrusted resource origin");
       }
       const bearer = extractApiKey(req);
-      // Generated API keys never contain dots. Check explicit OAuth credentials before cookies.
+      // Reject misplaced refresh tokens and old JWTs before considering cookies.
       const hasOAuthToken =
+        bearer?.startsWith(OAUTH_TOKEN_PREFIX.opaqueAccessToken) === true ||
+        bearer?.startsWith(OAUTH_TOKEN_PREFIX.refreshToken) === true ||
         bearer?.includes(".") === true ||
         /^DPoP\s/i.test(req.headers.authorization ?? "");
       if (

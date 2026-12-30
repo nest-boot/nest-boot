@@ -9,7 +9,7 @@ description: "Unified authentication, multi-tenant workspaces, three-tier API ke
 
 - **Session & Social Authentication** — Email/password registration, email verification, password reset, Cookie sessions, OAuth2, and OpenID Connect providers exposed through both Better Auth HTTP callbacks (`/api/auth/*`) and GraphQL queries/mutations.
 - **Multi-Tenant Workspaces** — Opt-in `Workspace`, `WorkspaceMember` (`USER` and `SERVICE_ACCOUNT`), and `WorkspaceInvitation` workflows with `X-Workspace` header and `workspace` cookie resolution.
-- **Three-Tier API Keys** — Personal (`user_`), workspace member/service-account (`ws_`), and platform system-account (`sys_`) Bearer tokens stored as SHA-256 hashes with permission ceilings and terminal revocation audit trails.
+- **Three-Tier API Keys** — Personal (`uak_`), workspace member/service-account (`wak_`), and platform system-account (`sak_`) Bearer tokens stored as SHA-256 hashes with permission ceilings and terminal revocation audit trails.
 - **Defense-in-Depth Authorization** — Request-scoped CASL `AuthAbility` (`@GuardAuthorize`, `@PreAuthorize`, `authorize`, `can`) synchronized automatically with PostgreSQL RLS session roles (`anonymous` / `authenticated`) and `app.auth.*` variables.
 
 ## Installation
@@ -152,15 +152,15 @@ Import static `AuthModule` in feature modules to inject these services. Optional
 | `WorkspaceInvitationService` | `features.workspace.enabled` (`null` when disabled)                                       | Creating, delivering, querying, accepting, rejecting, and canceling workspace email invitations.                                                 |
 | `AdminUserService`           | `features.admin.enabled` (`null` when disabled)                                           | Administrative user CRUD, `userRolesSet()`, `userPermissionsSet()`, `userPasswordSet()`, `userBan()` / `userUnban()`, and user impersonation.    |
 | `SystemAccountService`       | `features.admin.enabled` (`null` when disabled)                                           | Managing independent non-human `SystemAccount` principals and their platform permission ceilings.                                                |
-| `UserApiKeyService`          | `features.apiKey.user.enabled` (`null` when disabled)                                     | Creating, listing, updating, and permanently revoking personal `user_` API keys.                                                                 |
-| `WorkspaceApiKeyService`     | `features.workspace.enabled` & `features.apiKey.workspace.enabled` (`null` when disabled) | Creating (including atomic `SERVICE_ACCOUNT` creation), listing, updating, and revoking `ws_` API keys.                                          |
-| `SystemApiKeyService`        | `features.admin.enabled`, `features.apiKey.system.enabled` (`null` when disabled)         | Administrative issuance, listing, updating, and permanent revocation of `sys_` API keys.                                                         |
+| `UserApiKeyService`          | `features.apiKey.user.enabled` (`null` when disabled)                                     | Creating, listing, updating, and permanently revoking personal `uak_` API keys.                                                                  |
+| `WorkspaceApiKeyService`     | `features.workspace.enabled` & `features.apiKey.workspace.enabled` (`null` when disabled) | Creating (including atomic `SERVICE_ACCOUNT` creation), listing, updating, and revoking `wak_` API keys.                                         |
+| `SystemApiKeyService`        | `features.admin.enabled`, `features.apiKey.system.enabled` (`null` when disabled)         | Administrative issuance, listing, updating, and permanent revocation of `sak_` API keys.                                                         |
 
 ## Section Guide
 
 - **[Configuration](/docs/auth/configuration)** — `AuthModule.forRoot` / `forRootAsync`, feature flags, sessions, email/password, OAuth providers, role merging, and all 35 built-in permissions.
 - **[Authentication](/docs/auth/authentication)** — Registration, email verification, password reset, self-service account lifecycle, OAuth/OIDC social login, and Cookie sessions.
 - **[Workspaces](/docs/auth/workspaces)** — Multi-tenant workspace selection, `USER` vs `SERVICE_ACCOUNT` members, email invitations, and workspace lifecycle APIs.
-- **[API Keys](/docs/auth/api-keys)** — Personal (`user_`), workspace (`ws_`), and system (`sys_`) Bearer tokens, permission ceilings, and revocation semantics.
+- **[API Keys](/docs/auth/api-keys)** — Personal (`uak_`), workspace (`wak_`), and system (`sak_`) Bearer tokens, permission ceilings, and revocation semantics.
 - **[Administration](/docs/auth/admin)** — User administration, bans, session revocation, user impersonation, and cross-tenant platform workspace management.
 - **[Authorization & RLS](/docs/auth/authorization)** — CASL `buildAbility`, `@GuardAuthorize` / `@PreAuthorize` / `authorize`, frontend rule serialization, RLS entity mixins, and background worker forks.

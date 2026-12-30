@@ -315,18 +315,19 @@ describe("Standalone workspace MCP", () => {
         }),
       );
       vi.spyOn(auth, "getCurrentAccessCredential").mockReturnValueOnce({
+        accessTokenId: "access-token-id",
         clientId: "client",
         memberId: "member",
         permissions: ["read"],
       });
-      const delegated = await rpc(true, "read_article", "test.access.token");
+      const delegated = await rpc(true, "read_article", "oat_test");
       expect(delegated).toContain("visible");
-      expect(delegated).not.toContain("test.access.token");
+      expect(delegated).not.toContain("oat_test");
       expect(onAuth).toHaveBeenLastCalledWith(
         expect.objectContaining({
           clientId: "client",
           extra: { sub: "member" },
-          token: "test.access.token",
+          token: "oat_test",
         }),
       );
 
@@ -363,6 +364,7 @@ describe("Standalone workspace MCP", () => {
       let member = "member-one";
       if (kind === "oauth") {
         vi.spyOn(auth, "getCurrentAccessCredential").mockImplementation(() => ({
+          accessTokenId: "access-token-id",
           clientId: client,
           memberId: member,
           permissions: ["read"],
@@ -397,9 +399,7 @@ describe("Standalone workspace MCP", () => {
               "content-type": "application/json",
               accept: "application/json, text/event-stream",
               authorization:
-                kind === "oauth"
-                  ? "Bearer test.access.token"
-                  : "Bearer private-key",
+                kind === "oauth" ? "Bearer oat_test" : "Bearer private-key",
               "mcp-protocol-version": version,
               "mcp-method": method,
               "mcp-name": taskId ?? "read_article",

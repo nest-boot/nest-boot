@@ -1,9 +1,25 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261228073041 extends Migration {
-  override name = 'Migration20261228073041';
+export class Migration20261230111033 extends Migration {
+  override name = 'Migration20261230111033';
 
   override up(): void | Promise<void> {
+    this.addSql(
+      `create table "job" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "queue" text not null, "job_id" text not null, "name" text not null, "payload" jsonb null, "headers" jsonb null, "status" text not null, "progress" jsonb null, "return_value" jsonb null, "failed_reason" text null, "started_at" timestamptz(3) null, "finished_at" timestamptz(3) null, "last_event_ms" bigint not null default '0', "last_event_seq" bigint not null default '0', primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "job_system_created_id" on "job" ("created_at", "id") where "headers"->'auth'->>'userId' is null and "headers"->'auth'->>'workspaceId' is null;`,
+    );
+    this.addSql(
+      `create index "job_auth_workspace_created_id" on "job" (("headers"->'auth'->>'workspaceId'), created_at, id);`,
+    );
+    this.addSql(
+      `create index "job_auth_user_created_id" on "job" (("headers"->'auth'->>'userId'), created_at, id);`,
+    );
+    this.addSql(
+      `alter table "job" add constraint "job_queue_job_id_unique" unique ("queue", "job_id");`,
+    );
+
     this.addSql(
       `create table "jwk" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "public_key" jsonb not null, "private_key" text not null, "expires_at" timestamptz(3) not null, primary key ("id"));`,
     );
@@ -182,7 +198,10 @@ export class Migration20261228073041 extends Migration {
     );
 
     this.addSql(
-      `create table "issue_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz(3) null, primary key ("id"));`,
+      `create table "issue_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "searchable_name" tsvector null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz(3) null, primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "issue_status_searchable_name_index" on "public"."issue_status" using gin("searchable_name");`,
     );
     this.addSql(
       `alter table "issue_status" add constraint "issue_status_workspace_id_id_unique" unique ("workspace_id", "id");`,
@@ -638,13 +657,23 @@ export class Migration20261228073041 extends Migration {
     );
 
     this.addSql(
-      `create table "workspace_settings" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "triage_intelligence_assignee_mode" text not null default 'SUGGEST', "triage_intelligence_project_mode" text not null default 'SUGGEST', "triage_intelligence_label_mode" text not null default 'SUGGEST', "triage_intelligence_related_issue_mode" text not null default 'SUGGEST', "triage_intelligence_similar_issue_mode" text not null default 'SUGGEST', "triage_enabled" boolean not null default false, "triage_require_priority" boolean not null default false, "issue_estimation_type" text not null default 'NOT_USED', "issue_estimation_allow_zero" boolean not null default false, "issue_estimation_extended" boolean not null default false, "default_issue_estimate" int not null default 1, "cycles_enabled" boolean not null default false, "cycle_duration" int not null default 2, "cycle_cooldown_time" int not null default 0, "cycle_start_day" int not null default 1, "upcoming_cycle_count" int not null default 2, "cycle_issue_auto_assign_started" boolean not null default true, "cycle_issue_auto_assign_completed" boolean not null default true, "cycle_lock_to_active" boolean not null default false, primary key ("id"));`,
+      `create table "workspace_settings" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "default_issue_status_id" uuid null, "triage_intelligence_assignee_mode" text not null default 'SUGGEST', "triage_intelligence_project_mode" text not null default 'SUGGEST', "triage_intelligence_label_mode" text not null default 'SUGGEST', "triage_intelligence_related_issue_mode" text not null default 'SUGGEST', "triage_intelligence_similar_issue_mode" text not null default 'SUGGEST', "triage_enabled" boolean not null default false, "triage_require_priority" boolean not null default false, "issue_estimation_type" text not null default 'NOT_USED', "issue_estimation_allow_zero" boolean not null default false, "issue_estimation_extended" boolean not null default false, "default_issue_estimate" int not null default 1, "cycles_enabled" boolean not null default false, "cycle_duration" int not null default 2, "cycle_cooldown_time" int not null default 0, "cycle_start_day" int not null default 1, "upcoming_cycle_count" int not null default 2, "cycle_issue_auto_assign_started" boolean not null default true, "cycle_issue_auto_assign_completed" boolean not null default true, "cycle_lock_to_active" boolean not null default false, primary key ("id"));`,
     );
     this.addSql(
       `alter table "workspace_settings" add constraint "workspace_settings_workspace_id_id_unique" unique ("workspace_id", "id");`,
     );
     this.addSql(
       `alter table "workspace_settings" add constraint "workspace_settings_workspace_id_unique" unique ("workspace_id");`,
+    );
+
+    this.addSql(
+      `alter table "job" add constraint "job_status_check" check ("status" in ('prioritized', 'unknown', 'waiting', 'active', 'completed', 'failed', 'delayed', 'waiting-children'));`,
+    );
+    this.addSql(
+      `create or replace function "job_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "job" for each ROW execute function "job_set_updated_at_fn"();`,
     );
 
     this.addSql(
@@ -1797,6 +1826,9 @@ export class Migration20261228073041 extends Migration {
       `alter table "workspace_settings" add constraint "workspace_settings_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
     this.addSql(
+      `alter table "workspace_settings" add constraint "workspace_settings_default_issue_status_foreign" foreign key ("default_issue_status_id", "workspace_id") references "issue_status" ("id", "workspace_id") on update no action on delete no action;`,
+    );
+    this.addSql(
       `alter table "workspace_settings" add constraint "workspace_settings_cycle_schedule_check" check (cycle_duration between 1 and 8 and cycle_cooldown_time between 0 and 3 and cycle_start_day between 0 and 6 and upcoming_cycle_count in (1, 2, 3, 4, 6, 8, 10, 12, 15));`,
     );
     this.addSql(
@@ -1997,6 +2029,9 @@ export class Migration20261228073041 extends Migration {
     );
     this.addSql(
       `alter table "issue" drop constraint "issue_workspace_status_foreign";`,
+    );
+    this.addSql(
+      `alter table "workspace_settings" drop constraint "workspace_settings_default_issue_status_foreign";`,
     );
     this.addSql(
       `alter table "issue" drop constraint "issue_workspace_cycle_foreign";`,
@@ -2221,6 +2256,9 @@ export class Migration20261228073041 extends Migration {
       `alter table "issue_attachments" drop constraint "issue_attachments_file_id_workspace_id_foreign";`,
     );
 
+    this.addSql(`drop trigger if exists "set_updated_at" on "job";`);
+    this.addSql(`drop function if exists "job_set_updated_at_fn"();`);
+    this.addSql(`drop table if exists "job" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "jwk";`);
     this.addSql(`drop function if exists "jwk_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "jwk" cascade;`);

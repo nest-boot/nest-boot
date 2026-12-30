@@ -18,6 +18,7 @@ import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
 import { AuthHandlerMiddleware } from "./core/middlewares/auth-handler.middleware.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
+import { JobAuthService } from "./queue/services/job-auth.service.js";
 
 const secret =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_abcdefghijklmnopqrstuvwxyz";
@@ -74,6 +75,7 @@ async function createAuthModule(
   const moduleRef = await Test.createTestingModule({
     providers: [
       AuthCoreModule,
+      { provide: JobAuthService, useValue: { restore: vi.fn() } },
       RequestContextMiddlewareManager,
       {
         provide: AUTH_TOKEN,

@@ -59,14 +59,13 @@ import type { ResolvedAuthModuleOptions } from "./core/types/resolved-auth-modul
 import { createAuthDatabaseSession } from "./core/utils/create-auth-database-session.util.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
-import {
-  OAUTH_JWT,
-  OAUTH_RESOURCES,
-} from "./oauth-provider/constants/oauth-provider.constants.js";
+import { OAUTH_RESOURCES } from "./oauth-provider/constants/oauth-provider.constants.js";
 import type { OAuthResourceOptions } from "./oauth-provider/interfaces/oauth-resource-options.interface.js";
+import { OAuthAccessTokenRepository } from "./oauth-provider/repositories/oauth-access-token.repository.js";
 import { OAuthConsentRepository } from "./oauth-provider/repositories/oauth-consent.repository.js";
 import { OAuthAuthenticationService } from "./oauth-provider/services/oauth-authentication.service.js";
 import { OAuthGrantService } from "./oauth-provider/services/oauth-grant.service.js";
+import { JobAuthService } from "./queue/services/job-auth.service.js";
 import { WorkspaceRepository } from "./workspace/repositories/workspace.repository.js";
 import { WorkspaceInvitationRepository } from "./workspace/repositories/workspace-invitation.repository.js";
 import { WorkspaceMemberRepository } from "./workspace/repositories/workspace-member.repository.js";
@@ -90,6 +89,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
   providers: [
     OAuthAuthenticationService,
     OAuthGrantService,
+    OAuthAccessTokenRepository,
     OAuthConsentRepository,
     WorkspaceMemberRepository,
     WorkspaceInvitationRepository,
@@ -138,6 +138,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     ...adminProviders,
     ...apiKeyProviders,
     AuthContextService,
+    JobAuthService,
     ApiKeyService,
     AccountService,
     AuthService,
@@ -160,12 +161,12 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
         AuthContextService,
         ApplicationConfig,
         OAuthGrantService,
-        { token: OAUTH_JWT, optional: true },
       ],
       useFactory: createAuthInstance,
     },
   ],
   exports: [
+    JobAuthService,
     WorkspaceMemberRepository,
     WorkspaceInvitationRepository,
     WorkspaceRepository,

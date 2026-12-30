@@ -5,7 +5,7 @@ import { EmailsQueue } from "../emails.queue.js";
 
 @Job(EmailsQueue, "email")
 export class EmailJob extends BaseJob {
-  readonly dataSchema = z.object({
+  readonly payloadSchema = z.object({
     delay: z.number().optional(),
     userId: z.string().optional(),
   });

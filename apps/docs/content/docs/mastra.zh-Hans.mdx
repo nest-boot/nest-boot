@@ -100,9 +100,9 @@ MCP 将任务和多轮请求绑定到 OAuth 客户端 ID 与工作区成员 ID�
 
 使用 Nest 全局前缀时，为支持服务发现，请排除 `/.well-known/{*path}`。项目管理示例未配置全局前缀，可参考 `apps/project-manager/web` 下的 `/oauth/consent` 路由。登录跳转时保留完整的签名查询字符串及重复键。向 `POST /api/auth/oauth2/consent` 提交原始查询字符串 `oauth_query`、`accept` 和以空格分隔的 `scope`，并通过 `x-workspace` 请求头传入所选工作区 UUID。
 
-在 `AppModule` 中注册一次 `JwtModule.forRoot()`，并将 JWKS 路径排除在全局前缀之外。OAuth 发现文档的 `jwks_uri` 使用此路径，默认为 `/.well-known/jwks.json`。内部 `jwt()` 插件通过 `@nest-boot/jwt` 签发 `at+jwt` 访问令牌，验签时直接在进程内读取公钥。请配置 `APP_URL` 或 JWT 签发者，以及用于加密私钥的 `CRYPT_SECRET` 或 `APP_SECRET`。
+OAuth 签发不透明访问令牌（`oat_`）和轮换刷新令牌（`ort_`）。服务端通过令牌摘要查询授权记录。升级后，使用旧版 JWT 或无前缀刷新令牌的客户端需要重新授权。
 
-[Better Auth OAuth Provider](https://better-auth.com/docs/plugins/oauth-provider) 支持 CIMD 或预注册客户端，关闭动态注册。JWT 的 `sub` 标识用户，`member_id` 标识工作区成员。服务端每次请求都检查客户端、授权记录和成员状态，按当前成员权限与委托范围的交集构建 CASL 权限。启用对应 API Key 功能后，客户端也可发送 Bearer 密钥，并用 `x-workspace` 指定工作区 UUID 或 slug。
+[Better Auth OAuth Provider](https://better-auth.com/docs/plugins/oauth-provider) 支持 CIMD 或预注册客户端，关闭动态注册。服务端每次请求都检查客户端、授权记录和成员状态，按当前成员权限与委托范围的交集构建 CASL 权限。启用对应 API Key 功能后，客户端也可发送 Bearer 密钥，并用 `x-workspace` 指定工作区 UUID 或 slug。
 
 ## 工具定义、DTO Schema 复用与 `@MastraAuthorize`
 

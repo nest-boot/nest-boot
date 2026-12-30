@@ -92,7 +92,7 @@ export class OrderModule {}
 
 ```ts title="src/app/order/processors/fulfill-order.processor.ts"
 import { Logger } from "@nest-boot/logger";
-import { type JobExecution, Processor } from "@nest-boot/queue";
+import { type JobContext, Processor } from "@nest-boot/queue";
 
 import { FulfillOrderJob } from "../jobs/fulfill-order.job.js";
 import { OrderService } from "../services/order.service.js";
@@ -104,10 +104,10 @@ export class FulfillOrderProcessor {
     private readonly logger: Logger,
   ) {}
 
-  async process(job: JobExecution<typeof FulfillOrderJob>): Promise<void> {
+  async process(job: JobContext<typeof FulfillOrderJob>): Promise<void> {
     // 自动附带 "context": "FulfillOrderProcessor" 与 "ctx": { "type": "queue", ... }
-    this.logger.log("Fulfilling order job", { orderId: job.data.orderId });
-    await this.orderService.fulfillOrder(job.data.orderId);
+    this.logger.log("Fulfilling order job", { orderId: job.payload.orderId });
+    await this.orderService.fulfillOrder(job.payload.orderId);
   }
 }
 ```

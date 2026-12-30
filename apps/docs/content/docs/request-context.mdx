@@ -31,11 +31,11 @@ export class AppModule {}
 
 Nest Boot automatically creates and tears down root `RequestContext` instances across three built-in runtime lifecycles:
 
-| `ctx.type`  | Entrypoint                                                                  | Built-in Bindings & Behavior                                                                                                                 |
-| ----------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `"http"`    | `RequestContextMiddleware` (Express) & `RequestContextInterceptor`          | Reads `x-request-id` into `ctx.id` (or generates a UUID), binds `REQUEST` and `RESPONSE`, and covers both REST routes and GraphQL resolvers. |
-| `"queue"`   | [`@nest-boot/queue`](/docs/queue) & [`@nest-boot/schedule`](/docs/schedule) | Creates an isolated context (`id: job.id`) per BullMQ job and scheduled tick with the active job bound to `JOB_REF`.                         |
-| `"command"` | [`@nest-boot/command`](/docs/command) (`CommandFactory.run`)                | Wraps CLI execution (`nb <command>`) in a detached root context (`parent: null`) wired to the application's `ModuleRef`.                     |
+| `ctx.type`  | Entrypoint                                                                  | Built-in Bindings & Behavior                                                                                                                       |
+| ----------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"http"`    | `RequestContextMiddleware` (Express) & `RequestContextInterceptor`          | Reads `x-request-id` into `ctx.id` (or generates a UUID), binds `REQUEST` and `RESPONSE`, and covers both REST routes and GraphQL resolvers.       |
+| `"queue"`   | [`@nest-boot/queue`](/docs/queue) & [`@nest-boot/schedule`](/docs/schedule) | Creates an isolated context (`id: job.id`) per queue job and scheduled tick with `JOB_REF` bound to the processor’s `JobContext` during execution. |
+| `"command"` | [`@nest-boot/command`](/docs/command) (`CommandFactory.run`)                | Wraps CLI execution (`nb <command>`) in a detached root context (`parent: null`) wired to the application's `ModuleRef`.                           |
 
 The [REPL](/docs/repl) runs as `nb repl`. All evaluations share the same CLI request context until the session exits.
 

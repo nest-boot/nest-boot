@@ -19,7 +19,7 @@ export class ProjectBulkResolver {
     @Args() args: ProjectBulkArgs,
   ) {
     return this.projectBulkService.submit(workspace, args, {
-      type: 'projectBulkArchive',
+      type: 'archive',
     });
   }
 
@@ -31,7 +31,7 @@ export class ProjectBulkResolver {
     @Args() args: ProjectBulkArgs,
   ) {
     return this.projectBulkService.submit(workspace, args, {
-      type: 'projectBulkUnarchive',
+      type: 'unarchive',
     });
   }
 
@@ -47,7 +47,7 @@ export class ProjectBulkResolver {
     input: ProjectBulkUpdateInput,
   ) {
     return this.projectBulkService.submit(workspace, args, {
-      type: 'projectBulkUpdate',
+      type: 'update',
       input,
     });
   }
@@ -61,7 +61,7 @@ export class ProjectBulkResolver {
     @Args() args: ProjectBulkArgs,
   ) {
     return this.projectBulkService.submit(workspace, args, {
-      type: 'projectBulkDelete',
+      type: 'delete',
     });
   }
 }

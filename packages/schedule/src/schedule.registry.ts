@@ -14,7 +14,7 @@ import { SCHEDULE_METADATA_KEY } from "./schedule.constants.js";
  *
  * Scans all controllers and providers for methods decorated with
  * {@link Schedule}, {@link Cron}, or {@link Interval}, then registers
- * them as BullMQ job schedulers. Removes stale schedulers that are no
+ * them with the queue. Removes stale schedulers that are no
  * longer defined in the codebase.
  */
 @Injectable()
@@ -41,7 +41,7 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
 
   /**
    * Creates a new ScheduleRegistry instance.
-   * @param runScheduleJob - BullMQ queue for managing scheduled jobs
+   * @param runScheduleJob - Job that invokes each scheduled method
    * @param reflector - NestJS reflector for reading decorator metadata
    * @param discoveryService - NestJS discovery service for scanning providers
    * @param metadataScanner - Scanner for extracting method metadata
@@ -102,59 +102,21 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
     });
   }
 
-  /**
-   * Removes job schedulers that are no longer defined.
-   * @internal
-   */
-  private async cleanUnregisteredSchedules(): Promise<void> {
-    const jobSchedulers = await this.runScheduleJob.queue.getJobSchedulers();
-
-    for (const jobScheduler of jobSchedulers) {
-      if (!this.schedules.has(jobScheduler.key)) {
-        await this.runScheduleJob.queue.removeJobScheduler(jobScheduler.key);
-
-        this.logger.log(
-          `Removed {${jobScheduler.key}, ${jobScheduler.pattern ? "cron" : "interval"}, ${String(jobScheduler.pattern ?? jobScheduler.every)}}`,
-        );
-      }
-    }
-  }
-
-  /**
-   * Registers all discovered schedules as BullMQ job schedulers.
-   * @internal
-   */
-  private async registerSchedules(): Promise<void> {
-    for (const [
-      name,
-      {
-        options: { type, value, timezone, ...jobOptions },
-      },
-    ] of this.schedules.entries()) {
-      await this.runScheduleJob.upsertJobScheduler(
-        name,
-        {
-          tz: timezone ?? "UTC",
-          ...(type === "cron"
-            ? {
-                pattern: value.toString(),
-              }
-            : {
-                every: Number(value),
-              }),
-        },
-        { name },
-        jobOptions,
-      );
-
-      this.logger.log(`Registered {${name}, ${type}, ${String(value)}}`);
-    }
-  }
-
-  /** Discovers all scheduled methods and registers them as BullMQ job schedulers. */
+  /** Synchronizes the queue with all currently declared schedules. */
   async register(): Promise<void> {
     this.discoverySchedules();
-    await this.cleanUnregisteredSchedules();
-    await this.registerSchedules();
+    const { queue } = this.runScheduleJob;
+    for (const id of await queue.getJobSchedulerIds()) {
+      if (!this.schedules.has(id)) {
+        await queue.removeJobScheduler(id);
+        this.logger.log(`Removed schedule ${id}`);
+      }
+    }
+    for (const [name, { options }] of this.schedules) {
+      await this.runScheduleJob.schedule(name, options, { name });
+      this.logger.log(
+        `Registered {${name}, ${options.type}, ${String(options.value)}}`,
+      );
+    }
   }
 }

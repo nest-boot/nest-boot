@@ -4,11 +4,11 @@
     {
       "id": 1,
       "prompt": "Workspace members need to query export progress through GraphQL in Nest Boot. The export job already exists. What do I register, how do I submit it, and how do I get the ID for a detail query? How is the history table registered and who controls access to each scope?",
-      "expected_output": "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeatureAsync (no mikro-orm.config.ts), requires JobHistoryModule.forFeature([ExportJob]) + workspaceId in job.data + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS. Reads the history ID from the scoped history connection.",
+      "expected_output": "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeatureAsync (no mikro-orm.config.ts), requires JobHistoryModule.forFeature([ExportJob]) + @RunAsSubmitter() with the current workspace identity + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS. Reads the history ID from the scoped history connection.",
       "files": [],
       "expectations": [
         "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeatureAsync and no mikro-orm.config.ts is needed",
-        "Registers the export job class with JobHistoryModule.forFeature([ExportJob]) and includes workspaceId in job.data for workspace-scoped visibility",
+        "Registers the export job class with JobHistoryModule.forFeature([ExportJob]) and uses @RunAsSubmitter() to populate headers.auth.workspaceId automatically",
         "Notes that the job queue worker must run (nb queue start / --queue job) and that JobService enforces user/workspace/system authorization without RLS on the job table",
         "Uses the history ID from currentWorkspace.jobs for job(id: …) and keeps the Redis job ID internal"
       ]
@@ -22,6 +22,17 @@
         "Checks the internal job consumer and its Redis connection for missing rows",
         "Checks the exact registered queue and job pair and workspace identity for an existing row",
         "Accounts for asynchronous snapshots and absence of startup replay"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "批量导出 mutation 必须立即返回前端可以轮询的历史 ID。写入事件还没到怎么办？相同 jobId 去重到别人的任务怎么办？",
+      "expected_output": "Uses the producer overload and preserves the original submitter on deduplication.",
+      "files": [],
+      "expectations": [
+        "Passes the result of add to JobService.getJob or getJobOrThrow and returns the history ID",
+        "Checks the retained job on a database miss and refuses to claim a mismatched submitter",
+        "Uses the history ID for later database reads and avoids writing the history table in business code"
       ]
     }
   ]

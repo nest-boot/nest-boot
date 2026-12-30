@@ -1,4 +1,4 @@
-import { type JobExecution, Processor } from "@nest-boot/queue";
+import { type JobContext, Processor } from "@nest-boot/queue";
 
 import { ImportFileJob } from "../jobs/import-file.job.js";
 import { FileLifecycleService } from "../services/file-lifecycle.service.js";
@@ -7,10 +7,10 @@ import { FileLifecycleService } from "../services/file-lifecycle.service.js";
 export class ImportFileProcessor {
   constructor(private readonly fileLifecycleService: FileLifecycleService) {}
 
-  async process(job: JobExecution<typeof ImportFileJob>): Promise<void> {
+  async process(job: JobContext<typeof ImportFileJob>): Promise<void> {
     await this.fileLifecycleService.processImport(
-      job.data.id,
-      job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+      job.payload.id,
+      job.attemptsMade + 1 >= job.maxAttempts,
     );
   }
 }

@@ -6,7 +6,7 @@ import {
   type ResolvedRedisConnection,
   resolveRedisUrl,
 } from "@nest-boot/redis/connection-options";
-import { type ConnectionOptions, Queue as BullmqQueue } from "bullmq";
+import { Redis } from "ioredis";
 
 import { Job as JobEntity } from "../src/entities/job.entity.js";
 import { createPostgresFixture } from "./postgres.fixture.js";
@@ -18,10 +18,9 @@ import { createPostgresFixture } from "./postgres.fixture.js";
  */
 export async function createRedisFixture(initializeSchema = true) {
   const prefix = `queue-test-${randomUUID()}`;
-  const resolved: ResolvedRedisConnection = await resolveRedisUrl(
+  const connection: ResolvedRedisConnection = await resolveRedisUrl(
     ConfigService.get("REDIS_URL", "memory://"),
   );
-  const connection: ConnectionOptions = resolved;
   const options = { connection, prefix };
   const database = await createPostgresFixture();
   const databaseOptions = {
@@ -36,32 +35,34 @@ export async function createRedisFixture(initializeSchema = true) {
       await orm.close();
     }
   }
-  const cleanup = new BullmqQueue("fixture", options);
-  await cleanup.waitUntilReady();
   return {
-    connection,
-    prefix,
     options,
     database,
     databaseOptions,
     async close() {
-      const client = await cleanup.getBackend().client;
-      let cursor = "0";
-      do {
-        const result = await client.scan(cursor, {
-          MATCH: `${prefix}:*`,
-          COUNT: 1000,
-        });
-        cursor = result[0];
-        if (result[1].length) {
-          await client.del(...result[1]);
+      const client = new Redis(connection);
+      try {
+        let cursor = "0";
+        do {
+          const result = await client.scan(
+            cursor,
+            "MATCH",
+            `${prefix}:*`,
+            "COUNT",
+            1000,
+          );
+          cursor = result[0];
+          if (result[1].length) {
+            await client.del(...result[1]);
+          }
+        } while (cursor !== "0");
+      } finally {
+        client.disconnect();
+        if ("close" in connection && typeof connection.close === "function") {
+          await connection.close();
         }
-      } while (cursor !== "0");
-      await cleanup.close();
-      if ("close" in resolved && typeof resolved.close === "function") {
-        await resolved.close();
+        await database.close();
       }
-      await database.close();
     },
   };
 }

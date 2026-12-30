@@ -7,7 +7,7 @@ import {
   BaseJob,
   BaseQueue,
   Job,
-  type JobExecution,
+  type JobContext,
   Processor,
   Queue,
   QueueManager,
@@ -27,7 +27,7 @@ describe("In-memory socketless Redis & BullMQ integration", () => {
 
     @Job(NotificationQueue)
     class NotifyJob extends BaseJob {
-      readonly dataSchema = z.object({ key: z.string(), value: z.string() });
+      readonly payloadSchema = z.object({ key: z.string(), value: z.string() });
       readonly resultSchema = z.string();
     }
 
@@ -35,9 +35,9 @@ describe("In-memory socketless Redis & BullMQ integration", () => {
     class NotifyProcessor {
       constructor(private readonly redis: Redis) {}
 
-      async process(job: JobExecution<typeof NotifyJob>): Promise<string> {
-        await this.redis.set(job.data.key, job.data.value);
-        return `stored:${job.data.value}`;
+      async process(job: JobContext<typeof NotifyJob>): Promise<string> {
+        await this.redis.set(job.payload.key, job.payload.value);
+        return `stored:${job.payload.value}`;
       }
     }
 
@@ -95,15 +95,15 @@ describe("In-memory socketless Redis & BullMQ integration", () => {
 
     @Job(SharedWorkQueue)
     class ComputeJob extends BaseJob {
-      readonly dataSchema = z.object({ n: z.number() });
+      readonly payloadSchema = z.object({ n: z.number() });
       readonly resultSchema = z.number();
     }
 
     @Processor(ComputeJob)
     class ComputeProcessor {
-      async process(job: JobExecution<typeof ComputeJob>): Promise<number> {
+      async process(job: JobContext<typeof ComputeJob>): Promise<number> {
         await Promise.resolve();
-        return job.data.n * 3;
+        return job.payload.n * 3;
       }
     }
 

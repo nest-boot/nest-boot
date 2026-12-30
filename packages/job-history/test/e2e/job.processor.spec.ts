@@ -1,7 +1,7 @@
 import { MikroORM as CoreMikroORM, TransactionContext } from "@mikro-orm/core";
 import type { MikroORM as SqlMikroORM } from "@mikro-orm/sql";
 import { DatabaseModule } from "@nest-boot/database";
-import { type JobExecution } from "@nest-boot/queue";
+import { type JobContext } from "@nest-boot/queue";
 import { Test, type TestingModule } from "@nestjs/testing";
 
 import { JobEntity, JobStatus } from "../../src/index.js";
@@ -65,11 +65,11 @@ describe("Job history persistence in PostgreSQL", () => {
   });
   /**
    * Applies one snapshot through the persistence processor.
-   * @param data - Source event and snapshot.
+   * @param payload - Source event and snapshot.
    * @returns Persistence completion.
    */
-  const apply = (data: JobExecution<typeof SyncJob>["data"]) =>
-    processor.process({ data } as JobExecution<typeof SyncJob>);
+  const apply = (payload: JobContext<typeof SyncJob>["payload"]) =>
+    processor.process({ payload } as JobContext<typeof SyncJob>);
   const snapshot = (jobId: string, name: string) => ({
     queue: "reports",
     jobId,
@@ -77,9 +77,46 @@ describe("Job history persistence in PostgreSQL", () => {
     status: JobStatus.WAITING,
     createdAt: 1000,
   });
+  it("registers ownership after a terminal event without resetting progress", async () => {
+    assert(moduleRef);
+    const repository = moduleRef.get(JobRepository);
+    const key = { queue: "reports", jobId: "finished" };
+    await apply({
+      eventId: "2000-1",
+      snapshot: { ...key, status: JobStatus.COMPLETED, progress: 100 },
+    });
+    const input = {
+      ...key,
+      name: "export",
+      payload: {},
+      headers: { language: "en", timezone: "UTC", auth: { userId: "actor" } },
+      createdAt: new Date(1000),
+    };
+    await TransactionContext.create(orm.em.fork(), async () => {
+      const row = await repository.saveSnapshot(input);
+      assert.isNotNull(row);
+      expect(row).toMatchObject({
+        ...input,
+        status: JobStatus.COMPLETED,
+        progress: 100,
+      });
+      const duplicate = await repository.saveSnapshot({
+        ...input,
+        headers: { ...input.headers, language: "fr", timezone: "+08:00" },
+      });
+      expect(duplicate).toMatchObject({ id: row.id, headers: input.headers });
+      await expect(
+        repository.saveSnapshot({
+          ...input,
+          headers: { ...input.headers, auth: { userId: "other" } },
+        }),
+      ).resolves.toBeNull();
+    });
+  });
+
   it("syncs and prunes history independently of a restricted caller that rolls back", async () => {
     assert(fixture);
-    await apply({ eventId: "1000-0", data: snapshot("expired", "old") });
+    await apply({ eventId: "1000-0", snapshot: snapshot("expired", "old") });
     const scoped = orm.em.fork({ session: { role: "authenticated" } });
     const rollback = new Error("roll back caller");
     if (fixture.isPglite) {
@@ -88,7 +125,7 @@ describe("Job history persistence in PostgreSQL", () => {
       await TransactionContext.create(scoped, async () => {
         await apply({
           eventId: `${Date.now()}-0`,
-          data: snapshot("independent", "saved"),
+          snapshot: snapshot("independent", "saved"),
         });
         await cleanup.process();
       });
@@ -108,7 +145,7 @@ describe("Job history persistence in PostgreSQL", () => {
           expect(await role()).toEqual([{ role: "authenticated" }]);
           await apply({
             eventId: `${Date.now()}-0`,
-            data: snapshot("independent", "saved"),
+            snapshot: snapshot("independent", "saved"),
           });
           expect(await role()).toEqual([{ role: "authenticated" }]);
           await cleanup.process();
@@ -122,21 +159,21 @@ describe("Job history persistence in PostgreSQL", () => {
     );
   });
   it("uses application-generated UUIDv7 IDs, retains them on updates and ignores older stream IDs", async () => {
-    await apply({ eventId: "1000-10", data: snapshot("ordered", "new") });
+    await apply({ eventId: "1000-10", snapshot: snapshot("ordered", "new") });
     const first = await orm.em
       .fork()
       .findOneOrFail(JobEntity, { jobId: "ordered" });
     expect(first.id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
-    await apply({ eventId: "1000-9", data: snapshot("ordered", "old") });
+    await apply({ eventId: "1000-9", snapshot: snapshot("ordered", "old") });
     await apply({
       eventId: "1000-10",
-      data: snapshot("ordered", "duplicate"),
+      snapshot: snapshot("ordered", "duplicate"),
     });
     await apply({
       eventId: "1000-11",
-      data: {
+      snapshot: {
         ...snapshot("ordered", "latest"),
         // @ts-expect-error Source snapshots cannot override application-generated UUIDv7 IDs.
         id: "ignore-this",
@@ -161,12 +198,17 @@ describe("Job history persistence in PostgreSQL", () => {
     const job = snapshot("partial", "export");
     await apply({
       eventId: "1000-0",
-      data: { ...job, data: { scope: "private" }, failedReason: "retry" },
+      snapshot: {
+        ...job,
+        payload: { scope: "private" },
+        headers: { language: "en", timezone: "UTC" },
+        failedReason: "retry",
+      },
     });
     const execute = vi.spyOn(orm.em.getConnection(), "execute");
     await apply({
       eventId: "1001-0",
-      data: {
+      snapshot: {
         queue: job.queue,
         jobId: job.jobId,
         progress: 0,
@@ -182,7 +224,8 @@ describe("Job history persistence in PostgreSQL", () => {
       name: job.name,
       status: job.status,
       createdAt: new Date(job.createdAt),
-      data: { scope: "private" },
+      payload: { scope: "private" },
+      headers: { language: "en", timezone: "UTC" },
       failedReason: null,
       progress: 0,
     });
@@ -193,7 +236,7 @@ describe("Job history persistence in PostgreSQL", () => {
         const seq = (index * 7) % 30;
         return apply({
           eventId: `9007199254740993-${String(seq)}`,
-          data: snapshot("race", String(seq)),
+          snapshot: snapshot("race", String(seq)),
         });
       }),
     );
@@ -215,11 +258,11 @@ describe("Job history persistence in PostgreSQL", () => {
   it("orders milliseconds before sequence numbers without losing bigint precision", async () => {
     await apply({
       eventId: "2000-9007199254740993",
-      data: snapshot("precision", "initial"),
+      snapshot: snapshot("precision", "initial"),
     });
     await apply({
       eventId: "2000-9007199254740994",
-      data: snapshot("precision", "higher-sequence"),
+      snapshot: snapshot("precision", "higher-sequence"),
     });
     let row = await orm.em
       .fork()
@@ -228,9 +271,12 @@ describe("Job history persistence in PostgreSQL", () => {
     expect(row.name).toBe("higher-sequence");
     await apply({
       eventId: "1999-9999999999999999",
-      data: snapshot("precision", "older-ms"),
+      snapshot: snapshot("precision", "older-ms"),
     });
-    await apply({ eventId: "2001-0", data: snapshot("precision", "newer-ms") });
+    await apply({
+      eventId: "2001-0",
+      snapshot: snapshot("precision", "newer-ms"),
+    });
     row = await orm.em.fork().findOneOrFail(JobEntity, { jobId: "precision" });
     expect(row.lastEventMs).toBe(2001n);
     expect(row.lastEventSeq).toBe(0n);
@@ -248,7 +294,8 @@ describe("Job history persistence in PostgreSQL", () => {
         queue: "reports",
         jobId: `expired-${String(index)}`,
         name: "report",
-        data: {},
+        payload: null,
+        headers: null,
         status: statuses[index % statuses.length],
         createdAt: new Date(now),
         finishedAt: null,
@@ -259,7 +306,8 @@ describe("Job history persistence in PostgreSQL", () => {
       queue: "reports",
       jobId: "expired-without-events",
       name: "report",
-      data: {},
+      payload: null,
+      headers: null,
       status: JobStatus.ACTIVE,
       createdAt: new Date(cutoff - 1),
       lastEventMs: 0n,
@@ -290,7 +338,8 @@ describe("Job history persistence in PostgreSQL", () => {
       retained.map((row) => ({
         queue: "reports",
         name: "report",
-        data: {},
+        payload: null,
+        headers: null,
         status: JobStatus.COMPLETED,
         createdAt: new Date(0),
         finishedAt: new Date(0),

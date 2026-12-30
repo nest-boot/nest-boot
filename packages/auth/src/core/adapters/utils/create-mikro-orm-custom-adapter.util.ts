@@ -15,6 +15,7 @@ import { createEntityMetadataResolver } from "./create-entity-metadata-resolver.
 /**
  * Returns factory for the MikroORM-backed Better Auth adapter.
  * @param options - Options used to construct the adapter.
+ * @param options.beforeCreate - Optional provider checks before persistence.
  * @param options.defaultUserRole - Role assigned to newly created users.
  * @param options.em - Entity manager used by the adapter.
  * @param options.entities - Authentication entity classes.
@@ -22,6 +23,7 @@ import { createEntityMetadataResolver } from "./create-entity-metadata-resolver.
  * @returns Factory for the MikroORM-backed Better Auth adapter.
  */
 export function createMikroOrmCustomAdapter({
+  beforeCreate,
   defaultUserRole,
   em,
   entities,
@@ -87,6 +89,9 @@ export function createMikroOrmCustomAdapter({
     return {
       create: async ({ data, model }) =>
         await runUnrestricted(async (em) => {
+          if (beforeCreate) {
+            await beforeCreate(context.getDefaultModelName(model), data);
+          }
           const entityClass = resolver.getEntityClass(model);
           const entityData = resolver.toEntityData(model, data);
           if (

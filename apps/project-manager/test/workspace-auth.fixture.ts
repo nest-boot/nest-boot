@@ -443,12 +443,12 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
 
     expectNoGraphQLErrors(response);
     expect(response.body.data.workspaceApiKeyCreate.apiKey).toMatch(
-      new RegExp(`^${input.prefix ?? 'ws_'}[A-Za-z0-9_-]{64}$`),
+      new RegExp(`^${input.prefix ?? 'wak_'}[A-Za-z0-9_-]{64}$`),
     );
     expect(response.body.data.workspaceApiKeyCreate.entity).toMatchObject({
       revokedAt: null,
       permissions: input.permissions ?? [],
-      prefix: input.prefix ?? 'ws_',
+      prefix: input.prefix ?? 'wak_',
       start: response.body.data.workspaceApiKeyCreate.apiKey.slice(0, 8),
     });
 
@@ -512,7 +512,7 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
 
     expectNoGraphQLErrors(response);
     expect(response.body.data.userApiKeyCreate.apiKey).toMatch(
-      new RegExp(`^${input.prefix ?? 'user_'}[A-Za-z0-9_-]{64}$`),
+      new RegExp(`^${input.prefix ?? 'uak_'}[A-Za-z0-9_-]{64}$`),
     );
     return response.body.data.userApiKeyCreate as {
       apiKey: string;

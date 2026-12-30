@@ -2,8 +2,8 @@ import { Migration } from '@mikro-orm/migrations';
 
 // The bootstrap grants table privileges by default. History is append-only
 // for request roles, including when installing from a new schema baseline.
-export class Migration20261229084900 extends Migration {
-  override name = 'Migration20261229084900';
+export class Migration20261230111050 extends Migration {
+  override name = 'Migration20261230111050';
 
   override up(): void {
     this.addSql(

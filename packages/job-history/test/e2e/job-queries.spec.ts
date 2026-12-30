@@ -1,12 +1,13 @@
 import { MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule, User } from "@nest-boot/auth";
+import { JobAuthService, RunAsSubmitter } from "@nest-boot/auth/queue";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import {
   BaseJob,
   BaseQueue,
   Job,
-  type JobExecution,
+  type JobContext,
   Processor,
   Queue,
   QueueManager,
@@ -39,10 +40,18 @@ describe("Job queries", () => {
     }
   }
 
+  const submitter = {
+    provide: JobAuthService,
+    useValue: {
+      capture: () => ({ userId: "alice" }),
+      restore: vi.fn(),
+    },
+  };
+
   @Job(ReportsQueue, "report")
+  @RunAsSubmitter()
   class ReportJob extends BaseJob {
-    readonly dataSchema = z.object({
-      userId: z.string(),
+    readonly payloadSchema = z.object({
       detailedProgress: z.boolean().optional(),
     });
     readonly resultSchema = z.object({ saved: z.boolean() });
@@ -53,9 +62,9 @@ describe("Job queries", () => {
   class HiddenReportsQueue extends ReportsQueue {}
   @Processor(ReportJob)
   class ReportProcessor {
-    async process(job: JobExecution<typeof ReportJob>) {
+    async process(job: JobContext<typeof ReportJob>) {
       await job.updateProgress(
-        job.data.detailedProgress ? { secret: "internal-progress" } : 80,
+        job.payload.detailedProgress ? { secret: "internal-progress" } : 80,
       );
       return { saved: true };
     }
@@ -77,6 +86,7 @@ describe("Job queries", () => {
   @Module({
     imports: [QueueModule, JobHistoryModule.forFeature([ReportJob])],
     providers: [
+      submitter,
       ReportsQueue,
       ReportJob,
       ReportProcessor,
@@ -89,6 +99,7 @@ describe("Job queries", () => {
   @Module({
     imports: [QueueModule, JobHistoryModule.forFeature([ExportsJob])],
     providers: [
+      submitter,
       ExportsQueue,
       ExportsJob,
       ExportsProcessor,
@@ -135,13 +146,10 @@ describe("Job queries", () => {
     await app.get(QueueManager).start();
     const jobs = await app
       .get(ReportJob)
-      .addBulk([
-        { data: { userId: "alice" } },
-        { data: { userId: "alice", detailedProgress: true } },
-      ]);
-    const exportJob = await app.get(ExportsJob).add({ userId: "alice" });
-    const privateJob = await app.get(PrivateReportJob).add({ userId: "alice" });
-    const hiddenJob = await app.get(HiddenReportsJob).add({ userId: "alice" });
+      .addBulk([{ payload: {} }, { payload: { detailedProgress: true } }]);
+    const exportJob = await app.get(ExportsJob).add({});
+    const privateJob = await app.get(PrivateReportJob).add({});
+    const hiddenJob = await app.get(HiddenReportsJob).add({});
     const em = app.get(MikroORM).em;
     await vi.waitFor(async () => {
       const rows = await em

@@ -1,14 +1,5 @@
 import { EntityManager, type ObjectQuery } from '@mikro-orm/core';
-import {
-  AuthAbility,
-  createAuthDatabaseSession,
-  getAuthAbility,
-  Workspace,
-  WorkspaceMember,
-  WorkspaceMemberRepository,
-  WorkspaceMemberType,
-  WorkspaceRepository,
-} from '@nest-boot/auth';
+import { Workspace } from '@nest-boot/auth';
 import {
   type ConnectionClass,
   type ConnectionResult,
@@ -18,29 +9,19 @@ import {
   OrderDirection,
   parseConnectionQuery,
 } from '@nest-boot/graphql-connection';
-import { JobEntity, JobStatus } from '@nest-boot/job-history';
+import { JobService } from '@nest-boot/job-history';
 import type { BaseJob } from '@nest-boot/queue';
-import {
-  formatTimezoneOffset,
-  RequestContext,
-} from '@nest-boot/request-context';
-import {
-  BadRequestException,
-  HttpException,
-  Injectable,
-  type Type,
-} from '@nestjs/common';
+import { RequestContext } from '@nest-boot/request-context';
+import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 
-import type { BulkData } from '../schemas/bulk-data.schema.js';
+import type { BulkPayload } from '../schemas/bulk-payload.schema.js';
 import { assertValidFilterUuids } from '../utils/assert-valid-filter-uuids.util.js';
 import { estimateBulkProgress } from '../utils/estimate-bulk-progress.util.js';
 import { requireWorkspace } from '../utils/require-workspace.util.js';
 
-export type BulkPermission = [Type, BulkData['grants'][number]['operation']];
-
 export interface BulkExecution {
-  data: BulkData;
+  payload: BulkPayload;
   updateProgress: (value: number) => Promise<void>;
 }
 
@@ -61,8 +42,7 @@ interface BulkPlan<T> {
 export class BulkService {
   constructor(
     private readonly em: EntityManager,
-    private readonly workspaceRepository: WorkspaceRepository,
-    private readonly workspaceMemberRepository: WorkspaceMemberRepository,
+    private readonly jobService: JobService,
   ) {}
 
   async submit<T extends object>(
@@ -71,25 +51,11 @@ export class BulkService {
     args: { query?: string | null; filter?: object | null },
     options: {
       connection: ConnectionClass<T>;
-      permissions: BulkPermission[];
       input?: object;
       validate?: () => string | null | undefined;
     },
   ) {
-    const current = requireWorkspace(workspace);
-    const ability = getAuthAbility();
-    const grants = options.permissions.map(([subject, operation]) => {
-      if (subject === WorkspaceMember) {
-        const target = this.workspaceMemberRepository.create(
-          { workspace: current, type: WorkspaceMemberType.USER },
-          { partial: true, persist: false },
-        );
-        ability.authorize(operation, target);
-      } else {
-        ability.authorizeUnrestricted(operation, subject);
-      }
-      return { subject: subject.name, operation };
-    });
+    requireWorkspace(workspace);
     const { input } = options;
     if (!args.query?.trim() && !Object.keys(args.filter ?? {}).length) {
       throw new BadRequestException(
@@ -106,90 +72,24 @@ export class BulkService {
       options.validate ? options.validate() : args.query,
       getConnectionMetadata(options.connection),
     );
-    const data = producer.dataSchema.parse({
-      workspaceId: current.id,
-      memberId: RequestContext.get(WorkspaceMember)?.id,
-      grants,
-      input,
+    const execution = await producer.add({
+      ...(input && { input }),
       query: args.query ?? undefined,
       filter: getConnectionFilterInput(args.filter) ?? undefined,
-      timezone: RequestContext.getTimezone(),
     });
-    const execution = await producer.add(data);
-    if (!execution.id) {
-      throw new Error('The bulk queue returned no job ID');
-    }
-    // A queue event may have already created a newer snapshot for this execution.
-    // eslint-disable-next-line nest-boot/database-prefer-repository, nest-boot/database-prefer-unit-of-work -- Job History keeps its repository private. Insert only if the worker has not won the race.
-    const job = await this.em.upsert(
-      JobEntity,
-      {
-        queue: execution.queueName,
-        name: execution.name,
-        jobId: execution.id,
-        createdAt: new Date(execution.timestamp),
-        data: { workspaceId: current.id },
-        status: JobStatus.WAITING,
-        progress: 0,
-      },
-      { onConflictFields: ['queue', 'jobId'], onConflictAction: 'ignore' },
-    );
-    return { job };
+    return { job: await this.jobService.getJobOrThrow(execution) };
   }
 
   async execute<T extends { id: string }>(
     job: BulkExecution,
     connection: ConnectionClass<T>,
-    subjects: Type[],
     prepare: (
       workspace: Workspace,
       criteria: { query?: string; filter?: ObjectQuery<T> },
     ) => BulkPlan<T>,
   ) {
-    const { workspaceId, memberId, timezone, timezoneOffset } = job.data;
-    // The queue creates a fresh request context for each job.
-    const em = this.em.fork({
-      useContext: true,
-      session: createAuthDatabaseSession({
-        authenticated: true,
-        workspaceId,
-        selectedWorkspaceId: workspaceId,
-        memberId,
-      }),
-    });
-    RequestContext.set(EntityManager, em);
-    if (timezone !== undefined) {
-      RequestContext.setTimezone(timezone);
-    } else if (timezoneOffset !== undefined) {
-      RequestContext.setTimezone(formatTimezoneOffset(timezoneOffset));
-    }
-
-    const ability = new AuthAbility(
-      job.data.grants.map(({ subject, operation }) => {
-        const entity = subjects.find((candidate) => candidate.name === subject);
-        if (!entity) {
-          throw new Error('Unknown bulk permission subject');
-        }
-        return {
-          action: operation,
-          subject: [entity, subject],
-          ...(entity === WorkspaceMember && {
-            conditions: { workspaceId, type: WorkspaceMemberType.USER },
-          }),
-        };
-      }),
-    );
-    RequestContext.set(AuthAbility, ability);
-    const workspace = await this.workspaceRepository.findOneOrFail(workspaceId);
-    RequestContext.set(Workspace, workspace);
-    if (memberId) {
-      RequestContext.set(
-        WorkspaceMember,
-        this.workspaceMemberRepository.getReference(memberId),
-      );
-    }
-
-    const { query, filter } = job.data;
+    const workspace = RequestContext.getOrThrow(Workspace);
+    const { query, filter } = job.payload;
     const load = prepare(workspace, {
       query,
       filter:
@@ -245,7 +145,7 @@ export class BulkService {
         break;
       }
       after = pageInfo.endCursor ?? undefined;
-      em.clear();
+      this.em.clear();
     }
     if (failed) {
       throw new Error('Some resources could not be processed');

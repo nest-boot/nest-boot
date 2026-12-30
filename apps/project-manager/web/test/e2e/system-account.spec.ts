@@ -91,7 +91,7 @@ test("manages system identities and credentials under admin, with one-time secre
   await getPermissionCheckbox(page, "ADMIN__WORKSPACE__READ").check();
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const secretField = page.getByLabel("Key", { exact: true });
-  await expect(secretField).toHaveValue(/^sys_[A-Za-z0-9_-]{64}$/);
+  await expect(secretField).toHaveValue(/^sak_[A-Za-z0-9_-]{64}$/);
   const secret = await secretField.inputValue();
   expect(attempts).toBe(2);
   expect(accountsCreated).toBe(0);
@@ -394,7 +394,7 @@ test("selects an existing system account and refreshes its key permission ceilin
     });
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.getByLabel("Key", { exact: true })).toHaveValue(
-      /^sys_[A-Za-z0-9_-]{64}$/,
+      /^sak_[A-Za-z0-9_-]{64}$/,
     );
     await expect(page.getByLabel("Owned by", { exact: true })).toHaveValue(
       name,

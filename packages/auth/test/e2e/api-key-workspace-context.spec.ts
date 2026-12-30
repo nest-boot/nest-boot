@@ -301,7 +301,7 @@ describe("workspace selection independently of authentication", () => {
       [account, []],
       [reader, ["admin.workspace:read", "admin.workspace:update"]],
     ] as const;
-    const plaintexts = credentials.map(() => "sys_" + crypto.randomUUID());
+    const plaintexts = credentials.map(() => "sak_" + crypto.randomUUID());
     [key, readKey, emptyKey, oversizedKey] = plaintexts;
     const keys = credentials.map(([owner, permissions], index) =>
       em.create(SystemApiKey, {
@@ -323,7 +323,7 @@ describe("workspace selection independently of authentication", () => {
       workspace: workspaces[0],
       roles: ["owner"],
     });
-    userKey = "user_" + crypto.randomUUID();
+    userKey = "uak_" + crypto.randomUUID();
     const personalKey = em.create(UserApiKey, {
       user,
       name: "Personal key",

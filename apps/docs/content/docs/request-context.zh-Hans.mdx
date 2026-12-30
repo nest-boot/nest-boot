@@ -34,7 +34,7 @@ Nest Boot 会在三种内置运行入口中自动创建和销毁根级 `RequestC
 | `ctx.type`  | 运行入口                                                                     | 内置绑定与行为                                                                                                             |
 | ----------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `"http"`    | `RequestContextMiddleware`（Express）与 `RequestContextInterceptor`          | 自动提取 `x-request-id` 请求头作为 `ctx.id`（未提供时生成 UUID），绑定 `REQUEST` 与 `RESPONSE`，同时覆盖 REST 与 GraphQL。 |
-| `"queue"`   | [`@nest-boot/queue`](/docs/queue) 与 [`@nest-boot/schedule`](/docs/schedule) | 为每个 BullMQ 任务和每次定时调度触发创建独立上下文（`id: job.id`），并将当前任务实例绑定到 `JOB_REF`。                     |
+| `"queue"`   | [`@nest-boot/queue`](/docs/queue) 与 [`@nest-boot/schedule`](/docs/schedule) | 为每个队列任务和每次定时调度触发创建独立上下文（`id: job.id`），处理器执行期间 `JOB_REF` 指向当前 `JobContext`。           |
 | `"command"` | [`@nest-boot/command`](/docs/command)（`CommandFactory.run`）                | 将 CLI 命令执行（`nb <command>`）包裹在绑定了应用 `ModuleRef` 的独立根上下文（`parent: null`）中。                         |
 
 [REPL](/docs/repl) 通过 `nb repl` 运行。会话结束前，所有交互操作共享同一个 CLI 请求上下文。

@@ -1,4 +1,9 @@
-import { BaseJob, Job, type JobProgress } from "@nest-boot/queue";
+import {
+  BaseJob,
+  Job,
+  jobHeadersSchema,
+  type JobProgress,
+} from "@nest-boot/queue";
 import { z } from "zod";
 
 import { JobStatus } from "../enums/job-status.enum.js";
@@ -6,13 +11,14 @@ import { JobQueue } from "../queues/job.queue.js";
 
 @Job(JobQueue)
 export class SyncJob extends BaseJob {
-  readonly dataSchema = z.object({
+  readonly payloadSchema = z.object({
     eventId: z.string().regex(/^\d+-\d+$/),
-    data: z.object({
+    snapshot: z.object({
       queue: z.string(),
       jobId: z.string(),
       name: z.string().optional(),
-      data: z.record(z.string(), z.unknown()).optional(),
+      payload: z.record(z.string(), z.unknown()).optional(),
+      headers: jobHeadersSchema.optional(),
       status: z.enum(JobStatus).optional(),
       progress: z
         .custom<JobProgress>(

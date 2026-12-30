@@ -7,7 +7,7 @@ import {
   BaseJob,
   BaseQueue,
   Job,
-  type JobExecution,
+  JobContext,
   Processor,
   Queue,
   QueueManager,
@@ -20,7 +20,6 @@ describe("Redis job schema contracts", () => {
   let app: TestingModule;
   let raw: BullmqQueue;
   const handled = vi.fn();
-  const updated = vi.fn();
   const backoffStrategy = vi.fn(() => 0);
 
   @Queue("typed")
@@ -42,7 +41,7 @@ describe("Redis job schema contracts", () => {
     constructor(@Inject(emailAttempts.provide) attempts: number) {
       super({ attempts });
     }
-    readonly dataSchema = z.object({
+    readonly payloadSchema = z.object({
       text: z.string().transform((text) => text.length),
     });
     readonly resultSchema = z.object({ length: z.number() });
@@ -52,13 +51,13 @@ describe("Redis job schema contracts", () => {
 
   @Job(TypedQueue, "result-length")
   class ResultLengthJob extends BaseJob {
-    readonly dataSchema = z.object({});
+    readonly payloadSchema = z.object({});
     readonly resultSchema = z.string().transform((value) => value.length);
   }
 
   @Job(TypedQueue, "update-and-retry")
   class UpdateAndRetryJob extends BaseJob {
-    readonly dataSchema = z.object({
+    readonly payloadSchema = z.object({
       text: z.string().transform(async (text) => {
         await Promise.resolve();
         return text.length;
@@ -69,7 +68,7 @@ describe("Redis job schema contracts", () => {
 
   @Job(TypedQueue, "original-values")
   class OriginalValuesJob extends BaseJob {
-    readonly dataSchema = z.object({
+    readonly payloadSchema = z.object({
       count: z.coerce.number(),
       label: z.string().default("default"),
     });
@@ -81,21 +80,21 @@ describe("Redis job schema contracts", () => {
 
   @Job(TypedQueue, "bad-result")
   class BadResultJob extends BaseJob {
-    readonly dataSchema = z.object({});
+    readonly payloadSchema = z.object({});
     readonly resultSchema = z.number();
   }
 
   @Job(TypedQueue, "bad-void")
   class BadVoidJob extends BaseJob {
-    readonly dataSchema = z.object({});
+    readonly payloadSchema = z.object({});
   }
 
   @Processor(SendEmailJob)
   class SendEmailProcessor {
-    async process(job: JobExecution<typeof SendEmailJob>) {
-      handled(job.name, job.data);
+    async process(job: JobContext<typeof SendEmailJob>) {
+      handled(job.name, job.payload);
       await Promise.resolve();
-      return { length: job.data.text.length };
+      return { length: job.payload.text };
     }
   }
   @Processor(ResultLengthJob)
@@ -107,26 +106,25 @@ describe("Redis job schema contracts", () => {
   }
   @Processor(UpdateAndRetryJob)
   class UpdateAndRetryProcessor {
-    async process(job: JobExecution<typeof UpdateAndRetryJob>) {
-      handled(job.name, job.data);
+    async process(job: JobContext<typeof UpdateAndRetryJob>) {
+      handled(job.name, job.payload);
       if (job.attemptsMade === 0) {
-        expect(job).toBeInstanceOf(BullmqJob);
-        expect(Object.hasOwn(job, "updateData")).toBe(false);
-        await job.updateData(job.data);
-        updated(job.data);
-        throw new Error("Retry after updating the raw input");
+        expect(job).toBeInstanceOf(JobContext);
+        expect(job).not.toHaveProperty("updateData");
+        expect(job.maxAttempts).toBe(2);
+        throw new Error("Retry from the original input");
       }
-      return job.data.text.length;
+      return job.payload.text;
     }
   }
   @Processor(OriginalValuesJob)
   class OriginalValuesProcessor {
-    async process(job: JobExecution<typeof OriginalValuesJob>) {
-      expectTypeOf(job.data.label).toEqualTypeOf<string | undefined>();
-      expectTypeOf(job.data.count).toBeUnknown();
-      handled(job.name, job.data);
+    async process(job: JobContext<typeof OriginalValuesJob>) {
+      expectTypeOf(job.payload.label).toEqualTypeOf<string>();
+      expectTypeOf(job.payload.count).toEqualTypeOf<number>();
+      handled(job.name, job.payload);
       await Promise.resolve();
-      return job.data;
+      return job.payload;
     }
   }
   @Processor(BadResultJob)
@@ -185,7 +183,6 @@ describe("Redis job schema contracts", () => {
   });
   beforeEach(() => {
     handled.mockClear();
-    updated.mockClear();
   });
 
   it("exposes submission methods only on the job provider", () => {
@@ -214,19 +211,20 @@ describe("Redis job schema contracts", () => {
     expect(queue.worker.concurrency).toBe(2);
   });
 
-  it("validates data at enqueue and consumption without replacing the original values", async () => {
+  it("passes the parsed payload to the processor and keeps original input in Redis", async () => {
     const queue = app.get(TypedQueue);
     const job = await app.get(SendEmailJob).add({ text: "hello" });
-    expectTypeOf(job.data.text).toEqualTypeOf<string>();
+    expectTypeOf(job.data.payload.text).toEqualTypeOf<string>();
     expectTypeOf(job.returnvalue).toEqualTypeOf<{ length: number }>();
-    expect(job.data.text).toBe("hello");
+    expect(job).toBeInstanceOf(BullmqJob);
+    expect(job.data.payload.text).toBe("hello");
     await vi.waitFor(async () => {
       expect(await job.getState()).toBe("completed");
     });
     const stored = await queue.getJob(String(job.id));
-    expect(stored?.data).toEqual({ text: "hello" });
+    expect(stored?.data.payload).toEqual({ text: "hello" });
     expect(stored?.returnvalue).toEqual({ length: 5 });
-    expect(handled).toHaveBeenCalledWith("send-email", { text: "hello" });
+    expect(handled).toHaveBeenCalledWith("send-email", { text: 5 });
   });
 
   it("validates results and stores their original values", async () => {
@@ -239,7 +237,7 @@ describe("Redis job schema contracts", () => {
     expect((await queue.getJob(String(job.id)))?.returnvalue).toBe("checked");
   });
 
-  it("can write job.data back unchanged and validate it again on retry", async () => {
+  it("applies asynchronous transforms to the original input on every attempt", async () => {
     const queue = app.get(TypedQueue);
     const job = await app
       .get(UpdateAndRetryJob)
@@ -248,18 +246,35 @@ describe("Redis job schema contracts", () => {
       expect(await job.getState()).toBe("completed");
     });
     const stored = await queue.getJob(String(job.id));
-    expect(stored?.data).toEqual({ text: "hello" });
+    expect(stored?.data.payload).toEqual({ text: "hello" });
     expect(stored?.returnvalue).toBe(5);
     expect(stored?.attemptsMade).toBe(2);
     expect(backoffStrategy).toHaveBeenCalledOnce();
-    expect(updated).toHaveBeenCalledExactlyOnceWith({ text: "hello" });
     expect(handled.mock.calls).toEqual([
-      ["update-and-retry", { text: "hello" }],
-      ["update-and-retry", { text: "hello" }],
+      ["update-and-retry", { text: 5 }],
+      ["update-and-retry", { text: 5 }],
     ]);
   });
 
-  it("preserves defaults, coercions and unknown fields as originally supplied", async () => {
+  it("validates and enqueues the same JSON even when the caller reuses a nested object", async () => {
+    const data = { count: "12", extra: { label: "before" } };
+    const job = app.get(OriginalValuesJob);
+    const single = job.add(data);
+    const bulk = job.addBulk([{ payload: data }]);
+    data.count = "invalid";
+    data.extra.label = "after";
+    const expected = { count: "12", extra: { label: "before" } };
+    const [one, [two]] = await Promise.all([single, bulk]);
+    for (const submitted of [one, two]) {
+      await vi.waitFor(async () => {
+        expect(await submitted.getState()).toBe("completed");
+      });
+      const stored = await app.get(TypedQueue).getJob(String(submitted.id));
+      expect(stored?.data.payload).toEqual(expected);
+    }
+  });
+
+  it("applies defaults, coercions and field stripping only to the processor input", async () => {
     const data = { count: "12", extra: "keep" };
     const queue = app.get(TypedQueue);
     const job = await app.get(OriginalValuesJob).add(data);
@@ -267,9 +282,10 @@ describe("Redis job schema contracts", () => {
       expect(await job.getState()).toBe("completed");
     });
     const stored = await queue.getJob(String(job.id));
-    expect(stored?.data).toEqual(data);
-    expect(stored?.returnvalue).toEqual(data);
-    expect(handled).toHaveBeenCalledExactlyOnceWith("original-values", data);
+    expect(stored?.data.payload).toEqual(data);
+    const parsed = { count: 12, label: "default" };
+    expect(stored?.returnvalue).toEqual(parsed);
+    expect(handled).toHaveBeenCalledExactlyOnceWith("original-values", parsed);
   });
 
   it("validates data changed by native updateData before a retry enters the handler", async () => {
@@ -277,7 +293,9 @@ describe("Redis job schema contracts", () => {
     const process = vi
       .spyOn(processor, "process")
       .mockImplementationOnce(async (job) => {
-        await job.updateData({ text: 123 as unknown as string });
+        const stored = await raw.getJob(job.id);
+        assert.isDefined(stored);
+        await stored.updateData({ ...stored.data, payload: { text: 123 } });
         throw new Error("Retry with invalid input");
       });
     try {
@@ -305,8 +323,8 @@ describe("Redis job schema contracts", () => {
       app
         .get(SendEmailJob)
         .addBulk([
-          { data: { text: "valid" } },
-          { data: { text: 123 } as never },
+          { payload: { text: "valid" } },
+          { payload: { text: 123 } as never },
         ]),
     ).rejects.toThrow();
     expect(await raw.count()).toBe(count);
@@ -319,7 +337,10 @@ describe("Redis job schema contracts", () => {
   ])(
     "rejects an externally written invalid %s job before invoking the Processor",
     async (name, data) => {
-      const job = await raw.add(name, data);
+      const job = await raw.add(name, {
+        payload: data,
+        headers: { language: "en", timezone: "UTC" },
+      });
       await vi.waitFor(async () => {
         expect(await job.getState()).toBe("failed");
       });
@@ -330,7 +351,10 @@ describe("Redis job schema contracts", () => {
   it.each(["bad-result", "bad-void"] as const)(
     "fails %s instead of completing an invalid return value",
     async (name) => {
-      const job = await raw.add(name, {});
+      const job = await raw.add(name, {
+        payload: {},
+        headers: { language: "en", timezone: "UTC" },
+      });
       await vi.waitFor(async () => {
         expect(await job.getState()).toBe("failed");
       });
@@ -344,9 +368,9 @@ describe("Redis job schema contracts", () => {
     const single = await producer.add(data);
     const custom = await producer.add(data, { jobId: "single-email" });
     const [first, second, third] = await producer.addBulk([
-      { data },
-      { data, opts: { jobId: "batch-email" } },
-      { data },
+      { payload: data },
+      { payload: data, opts: { jobId: "batch-email" } },
+      { payload: data },
     ]);
     const ids = [single.id, first.id, third.id];
     expect(z.array(z.uuidv7()).parse(ids)).toEqual(ids);
@@ -360,8 +384,8 @@ describe("Redis job schema contracts", () => {
     const data = { text: "options" };
     const single = await producer.add(data);
     const [first, second] = await producer.addBulk([
-      { data },
-      { data, opts: { attempts: 4 } },
+      { payload: data },
+      { payload: data, opts: { attempts: 4 } },
     ]);
     const scheduled = await producer.upsertJobScheduler(
       "weekly-email",
@@ -371,6 +395,9 @@ describe("Redis job schema contracts", () => {
     );
     try {
       assert.isDefined(scheduled);
+      expect(await producer.queue.getJobSchedulerIds()).toContain(
+        "weekly-email",
+      );
       expect(
         [single, first, second, scheduled].map((job) => [
           job.name,
@@ -447,5 +474,8 @@ describe("Redis job schema contracts", () => {
       expect(await job.getState()).toBe("failed");
     });
     expect((await raw.getJob(String(job.id)))?.attemptsMade).toBe(1);
+    expect(() => app.get(QueueManager).getJobData(job)).toThrow(
+      "registered queue and job definition",
+    );
   });
 });

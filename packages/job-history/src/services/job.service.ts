@@ -1,9 +1,11 @@
 import { type ObjectQuery, raw } from "@mikro-orm/core";
 import {
+  getCurrentAccessCredential,
   Session,
   User,
   UserService,
-  type Workspace,
+  Workspace,
+  WorkspaceMember,
   WorkspaceService,
 } from "@nest-boot/auth";
 import {
@@ -12,9 +14,10 @@ import {
 } from "@nest-boot/graphql-connection";
 import {
   BaseQueue,
-  type JobExecution,
+  type JobContext,
   type JobProgress,
   type JobState,
+  type QueueJob,
   QueueManager,
 } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
@@ -24,6 +27,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
@@ -61,16 +65,45 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   /**
-   * Reads one visible task across the caller’s authorized scopes.
-   * @param id - Persisted Job ID.
-   * @returns Matching record in the authorized scope, or null.
+   * Reads visible history by its persisted ID without contacting Redis.
+   * @param id - Persisted history ID.
+   * @returns The matching record, or null if missing or inaccessible.
    */
-  async getJob(id: string): Promise<JobEntity | null> {
-    const scopes: ObjectQuery<JobEntity>[] = [];
+  getJob(id: string): Promise<JobEntity | null>;
+  /**
+   * Reads visible history for a producer result, filling missing metadata from Redis.
+   * @param job - Job returned by the local producer.
+   * @returns The matching record, or null if unavailable or owned by a different submitter.
+   */
+  // eslint-disable-next-line @typescript-eslint/unified-signatures -- Only the producer overload can persist a missing snapshot.
+  getJob(job: QueueJob): Promise<JobEntity | null>;
+  getJob(input: string | QueueJob): Promise<JobEntity | null> {
+    return this.findJob(input);
+  }
+
+  /**
+   * Requires a visible record, resolving a producer result the same way as getJob.
+   * @param input - Persisted history ID or local producer result.
+   * @returns The matching history record.
+   * @throws {NotFoundException} If the record is missing or inaccessible.
+   */
+  async getJobOrThrow(input: string | QueueJob): Promise<JobEntity> {
+    const job = await this.findJob(input);
+    if (!job) {
+      throw new NotFoundException("Job not found");
+    }
+    return job;
+  }
+
+  private async findJob(input: string | QueueJob): Promise<JobEntity | null> {
     const user = RequestContext.isActive()
       ? RequestContext.get(User)
       : undefined;
+    if (typeof input !== "string") {
+      return await this.getSubmittedJob(input, user);
+    }
     const workspace = this.workspaceService?.getCurrentWorkspace();
+    const scopes: ObjectQuery<JobEntity>[] = [];
     if (user?.id) {
       scopes.push(this.userFilter(user.id));
       if (this.isAdminSession(user)) {
@@ -85,13 +118,92 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
         "A user or authorized workspace is required.",
       );
     }
-    if (typeof id !== "string") {
-      return null;
-    }
     return await this.jobRepository.findOne(
-      { $and: [{ id }, this.visibleFilter({ $or: scopes })] },
+      { $and: [{ id: input }, this.visibleFilter({ $or: scopes })] },
       { refresh: true },
     );
+  }
+
+  private async getSubmittedJob(
+    job: QueueJob,
+    user: User | undefined,
+  ): Promise<JobEntity | null> {
+    if (
+      !job?.id ||
+      !this.jobVisibilityService.pairs.some(
+        ({ queue, name }) => queue === job.queueName && name === job.name,
+      )
+    ) {
+      return null;
+    }
+    const { headers } = this.queueManager.getJobData(job);
+    const { auth } = headers;
+    // A submission receipt belongs to the actor that enqueued the job. A write-only
+    // credential can receive its own receipt without gaining workspace history access.
+    if (!auth) {
+      if (!user || !this.isAdminSession(user)) {
+        return null;
+      }
+    } else if (auth.workspaceMemberId) {
+      const credential = getCurrentAccessCredential();
+      const apiKeyId =
+        credential && "id" in credential ? credential.id : undefined;
+      const tokenId =
+        credential && "accessTokenId" in credential
+          ? credential.accessTokenId
+          : undefined;
+      if (
+        !RequestContext.isActive() ||
+        !auth.workspaceId ||
+        auth.workspaceId !== RequestContext.get(Workspace)?.id ||
+        auth.workspaceMemberId !== RequestContext.get(WorkspaceMember)?.id ||
+        auth.userId !== user?.id ||
+        auth.apiKeyId !== apiKeyId ||
+        auth.oauthAccessTokenId !== tokenId
+      ) {
+        return null;
+      }
+    } else if (
+      auth.userId
+        ? auth.userId !== user?.id
+        : !auth.workspaceId ||
+          auth.workspaceId !== this.workspaceService?.getCurrentWorkspace()?.id
+    ) {
+      return null;
+    }
+
+    const submitted = {
+      queue: job.queueName,
+      name: job.name,
+      jobId: job.id,
+      headers,
+    };
+    const existing = await this.jobRepository.findRegistered(submitted);
+    if (existing) {
+      return existing;
+    }
+
+    // BullMQ can return the retained ID together with a duplicate producer's input.
+    const source = this.queueManager
+      .getQueues()
+      .find((queue) => queue.qualifiedName === job.queueQualifiedName);
+    const stored = await source?.getJob(submitted.jobId);
+    if (!stored) {
+      // A worker may have persisted the snapshot and removed the job during the lookup.
+      return await this.jobRepository.findRegistered(submitted);
+    }
+    if (stored.name !== submitted.name) {
+      return null;
+    }
+    const retained = this.queueManager.getJobData(stored);
+    if (JSON.stringify(retained.headers.auth) !== JSON.stringify(auth)) {
+      return null;
+    }
+    return await this.jobRepository.saveSnapshot({
+      ...submitted,
+      createdAt: new Date(stored.timestamp),
+      ...retained,
+    });
   }
 
   /**
@@ -165,20 +277,20 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   private userFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'userId'`)]: id,
+      [raw((alias) => `${alias}."headers"->'auth'->>'userId'`)]: id,
     };
   }
 
   private workspaceFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'workspaceId'`)]: id,
+      [raw((alias) => `${alias}."headers"->'auth'->>'workspaceId'`)]: id,
     };
   }
 
   private systemFilter(): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'userId'`)]: null,
-      [raw((alias) => `${alias}."data"->>'workspaceId'`)]: null,
+      [raw((alias) => `${alias}."headers"->'auth'->>'userId'`)]: null,
+      [raw((alias) => `${alias}."headers"->'auth'->>'workspaceId'`)]: null,
     };
   }
 
@@ -213,9 +325,9 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /** Attaches history forwarding before QueueManager starts its event readers. */
   async onModuleInit(): Promise<void> {
-    await this.cleanupJob.upsertJobScheduler(
+    await this.cleanupJob.schedule(
       "cleanup",
-      { pattern: "0 0 * * *", tz: "UTC" },
+      { type: "cron", value: "0 0 * * *" },
       {},
     );
     for (const source of this.queueManager.getQueues()) {
@@ -277,11 +389,11 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
           ? "prioritized"
           : state;
     const status = jobStatuses.get(stateValue ?? "");
-    const data: JobExecution<typeof SyncJob>["data"]["data"] = {
+    const snapshot: JobContext<typeof SyncJob>["payload"]["snapshot"] = {
       ...(job
         ? {
             name: job.name,
-            data: job.data ?? {},
+            ...this.queueManager.getJobData(job),
             progress: job.progress,
             returnValue: job.returnvalue ?? null,
             failedReason: job.failedReason ?? null,
@@ -295,18 +407,18 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
       ...(status && status !== JobStatus.UNKNOWN ? { status } : {}),
     };
     if (state === "completed") {
-      data.returnValue = args.returnvalue ?? null;
-      data.finishedAt = Number(eventId.split("-")[0]);
+      snapshot.returnValue = args.returnvalue ?? null;
+      snapshot.finishedAt = Number(eventId.split("-")[0]);
     }
     if (state === "failed") {
-      data.failedReason = args.failedReason;
-      data.finishedAt = Number(eventId.split("-")[0]);
+      snapshot.failedReason = args.failedReason;
+      snapshot.finishedAt = Number(eventId.split("-")[0]);
     }
     if (state === "progress") {
-      data.progress = args.data;
+      snapshot.progress = args.data;
     }
     await this.syncJob.add(
-      { eventId, data },
+      { eventId, snapshot },
       {
         deduplication: {
           id: JSON.stringify([source.qualifiedName, eventId]),

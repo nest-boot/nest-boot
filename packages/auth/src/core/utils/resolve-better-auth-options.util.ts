@@ -2,7 +2,7 @@ import type { MikroORM } from "@mikro-orm/core";
 import type { HashService } from "@nest-boot/hash";
 import type { Mailer } from "@nest-boot/mailer";
 import { RequestContext } from "@nest-boot/request-context";
-import { type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
+import { type BetterAuthOptions } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
@@ -40,7 +40,6 @@ import { splitAuthProviders } from "./split-auth-providers.util.js";
  * @param userDeletionService - Service that deletes users and their related records.
  * @param authContext - Current request authentication context.
  * @param grants - Workspace OAuth grant resolver.
- * @param jwtPlugin - Signing plugin for the OAuth provider.
  * @returns Better Auth options assembled from the module configuration.
  * @internal
  */
@@ -52,7 +51,6 @@ export function resolveBetterAuthOptions(
   userDeletionService: UserDeletionService,
   authContext: AuthContextService,
   grants?: OAuthGrantService,
-  jwtPlugin?: BetterAuthPlugin,
 ): BetterAuthOptions {
   // Nest can set its global prefix after the module options have been validated.
   const provider = hasOAuthProvider(options)
@@ -120,7 +118,7 @@ export function resolveBetterAuthOptions(
       : {}),
     plugins: [
       ...(options.features?.oauthProvider?.enabled
-        ? createOAuthProviderPlugins(options, grants, jwtPlugin)
+        ? createOAuthProviderPlugins(options, grants)
         : []),
       ...(genericOAuthConfig.length > 0
         ? [
@@ -131,6 +129,10 @@ export function resolveBetterAuthOptions(
         : []),
     ],
     database: mikroOrmAdapter({
+      beforeCreate:
+        provider && grants
+          ? (model, data) => grants.validateIssuance(model, data)
+          : undefined,
       defaultUserRole: options.features?.user?.defaultRole ?? DEFAULT_USER_ROLE,
       orm,
       entities:

@@ -8,9 +8,7 @@ import { Module } from '@nestjs/common';
 import { CommonModule } from '@/app/common/common.module.js';
 
 import { AgentSkillConnection } from './dtos/agent-skill.connection.js';
-import { AgentSkillBulkJob } from './jobs/agent-skill-bulk.job.js';
 import { AgentSkillBulkDeleteJob } from './jobs/agent-skill-bulk-delete.job.js';
-import { AgentSkillBulkProcessor } from './processors/agent-skill-bulk.processor.js';
 import { AgentSkillBulkDeleteProcessor } from './processors/agent-skill-bulk-delete.processor.js';
 import { AgentSkillRepository } from './repositories/agent-skill.repository.js';
 import { AgentSkillResolver } from './resolvers/agent-skill.resolver.js';
@@ -20,7 +18,7 @@ import { WorkspaceMemberAgentSkillsResolver } from './resolvers/workspace-member
 import { AgentSkillService } from './services/agent-skill.service.js';
 import { AgentSkillBulkService } from './services/agent-skill-bulk.service.js';
 
-const agentSkillBulkJobs = [AgentSkillBulkJob, AgentSkillBulkDeleteJob];
+const agentSkillBulkJobs = [AgentSkillBulkDeleteJob];
 
 @Module({
   imports: [
@@ -35,7 +33,6 @@ const agentSkillBulkJobs = [AgentSkillBulkJob, AgentSkillBulkDeleteJob];
     ...agentSkillBulkJobs,
     AgentSkillBulkService,
     AgentSkillBulkResolver,
-    AgentSkillBulkProcessor,
     AgentSkillBulkDeleteProcessor,
     AgentSkillRepository,
     AgentSkillService,

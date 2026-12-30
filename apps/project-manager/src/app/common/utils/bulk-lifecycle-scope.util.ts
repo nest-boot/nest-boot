@@ -1,4 +1,7 @@
-import type { BulkData } from '../schemas/bulk-data.schema.js';
+import type {
+  BulkOperation,
+  BulkPayload,
+} from '../schemas/bulk-payload.schema.js';
 import { hasRelationFilter } from './has-relation-filter.util.js';
 
 /**
@@ -7,9 +10,9 @@ import { hasRelationFilter } from './has-relation-filter.util.js';
  * @param action - The requested lifecycle operation.
  * @returns Visibility flags for the resource connection.
  */
-export function bulkLifecycleScope(data: BulkData, action: string) {
+export function bulkLifecycleScope(data: BulkPayload, action: BulkOperation) {
   const { filter, query } = data;
-  const restore = action.endsWith('Unarchive');
+  const restore = action === 'unarchive';
   const archived = hasRelationFilter(
     filter,
     query,
@@ -19,7 +22,7 @@ export function bulkLifecycleScope(data: BulkData, action: string) {
   return {
     includeArchived:
       restore ||
-      (action.endsWith('Delete') &&
+      (action === 'delete' &&
         (archived ||
           (typeof filter?.id === 'object' &&
             filter.id !== null &&

@@ -1,5 +1,5 @@
 import {
-  type JobExecution,
+  type JobContext,
   Processor,
   UnrecoverableError,
 } from "@nest-boot/queue";
@@ -11,11 +11,11 @@ import { ScheduleRegistry } from "../schedule.registry.js";
 export class RunScheduleProcessor {
   constructor(private readonly scheduleRegistry: ScheduleRegistry) {}
 
-  async process(job: JobExecution<typeof RunScheduleJob>) {
-    const schedule = this.scheduleRegistry.get(job.data.name);
+  async process(job: JobContext<typeof RunScheduleJob>) {
+    const schedule = this.scheduleRegistry.get(job.payload.name);
     if (!schedule) {
       throw new UnrecoverableError(
-        `No schedule handler for job "${job.data.name}".`,
+        `No schedule handler for job "${job.payload.name}".`,
       );
     }
     await schedule.handler();

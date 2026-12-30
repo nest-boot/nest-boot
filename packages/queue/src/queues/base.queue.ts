@@ -1,11 +1,13 @@
 import { Inject, type OnApplicationShutdown, Optional } from "@nestjs/common";
 import {
+  type Job,
   type JobType,
   Queue as BullmqQueue,
   type QueueEvents as BullmqQueueEvents,
   type Worker,
 } from "bullmq";
 
+import type { JobData } from "../interfaces/job-data.interface.js";
 import type { QueueOptions } from "../interfaces/queue-options.interface.js";
 import {
   QUEUE_EVENTS_REF,
@@ -14,6 +16,7 @@ import {
   WORKER_REF,
 } from "../queue.constants.js";
 import { getQueueName } from "../utils/get-queue-name.util.js";
+import { protectJob } from "../utils/protect-job.util.js";
 
 /** Redis queue with shared producer and Worker options and managed shutdown. */
 export abstract class BaseQueue implements OnApplicationShutdown {
@@ -121,8 +124,8 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    * @param id - Job identifier within this queue.
    * @returns The stored job, if present.
    */
-  getJob(id: string) {
-    return this[QUEUE_REF].getJob(id);
+  async getJob(id: string): Promise<Job<JobData> | undefined> {
+    return protectJob(await this[QUEUE_REF].getJob(id));
   }
 
   /**
@@ -132,13 +135,15 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    * @param asc - Return jobs in ascending order.
    * @returns Jobs matching the requested states and range.
    */
-  getJobs(
+  async getJobs(
     types?: JobType | JobType[],
     start?: number,
     end?: number,
     asc?: boolean,
-  ) {
-    return this[QUEUE_REF].getJobs(types, start, end, asc);
+  ): Promise<Job<JobData>[]> {
+    return (await this[QUEUE_REF].getJobs(types, start, end, asc)).map(
+      protectJob,
+    );
   }
 
   /**
@@ -146,8 +151,8 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    * @param end - Last result index.
    * @returns Delayed jobs within the range.
    */
-  getDelayed(start?: number, end?: number) {
-    return this[QUEUE_REF].getDelayed(start, end);
+  async getDelayed(start?: number, end?: number): Promise<Job<JobData>[]> {
+    return (await this[QUEUE_REF].getDelayed(start, end)).map(protectJob);
   }
 
   /**
@@ -158,6 +163,11 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    */
   getJobSchedulers(start?: number, end?: number, asc?: boolean) {
     return this[QUEUE_REF].getJobSchedulers(start, end, asc);
+  }
+
+  /** @returns IDs of the recurring jobs registered on this queue. */
+  async getJobSchedulerIds(): Promise<string[]> {
+    return (await this.getJobSchedulers()).map(({ key }) => key);
   }
 
   /**

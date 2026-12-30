@@ -288,7 +288,7 @@ export class WorkspaceApiKeyService {
     const { apiKey, data } = this.apiKeyService.prepareCreation(
       options,
       permissions,
-      this.authOptions.features?.apiKey?.workspace?.defaultPrefix ?? "ws_",
+      this.authOptions.features?.apiKey?.workspace?.defaultPrefix ?? "wak_",
     );
     const entity = await this.em.transactional(
       async (em) => {

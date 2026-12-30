@@ -51,7 +51,7 @@ describe("toApiKeyRecord", () => {
       kind: "user" as const,
       name: "name",
       start: "abc",
-      prefix: "user_",
+      prefix: "uak_",
       user: actor,
       permissions: ["admin.user:read"],
       createdAt: new Date(1),

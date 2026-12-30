@@ -470,7 +470,7 @@ describe("API-key management lifecycle", () => {
             name: "Fallback",
           })
         ).entity.prefix,
-      ).toBe("ws_");
+      ).toBe("wak_");
     },
   );
   apiKeyTest(
@@ -504,8 +504,8 @@ describe("API-key management lifecycle", () => {
       const defaultKey = await service.createUserApiKey(user, {
         name: "Default",
       });
-      expect(defaultKey.entity.prefix).toBe("user_");
-      expect(defaultKey.apiKey).toMatch(/^user_[A-Za-z0-9_-]{64}$/u);
+      expect(defaultKey.entity.prefix).toBe("uak_");
+      expect(defaultKey.apiKey).toMatch(/^uak_[A-Za-z0-9_-]{64}$/u);
       const memberKey = await service.createWorkspaceApiKey(
         createTestWorkspace(),
         {
@@ -513,15 +513,15 @@ describe("API-key management lifecycle", () => {
           name: "Default workspace",
         },
       );
-      expect(memberKey.entity.prefix).toBe("ws_");
-      expect(memberKey.apiKey).toMatch(/^ws_[A-Za-z0-9_-]{64}$/u);
+      expect(memberKey.entity.prefix).toBe("wak_");
+      expect(memberKey.apiKey).toMatch(/^wak_[A-Za-z0-9_-]{64}$/u);
       for (const prefix of [
         "sk",
         "sk-",
         "a",
         "abc123-",
-        "user_",
-        "ws_",
+        "uak_",
+        "wak_",
         "a-b",
         "a".repeat(32),
         `${"a".repeat(31)}-`,

@@ -2,6 +2,7 @@ import { mutationSuite } from "../../stryker.config.mjs";
 
 export default mutationSuite(
   [
+    "src/queue/services/job-auth.service.ts",
     "src/core/services/auth-context.service.ts",
     "src/core/utils/create-auth-primary-key-hook.util.ts",
     "src/api-key/services/api-key-authentication.service.ts",
@@ -14,6 +15,7 @@ export default mutationSuite(
     "src/api-key/types/api-key-record.type.ts",
   ],
   [
+    "src/queue/services/job-auth.service.spec.ts",
     "src/core/services/auth-context.service*.spec.ts",
     "src/core/utils/create-auth-primary-key-hook.util.spec.ts",
     "src/core/middlewares/auth.middleware.spec.ts",

@@ -1,10 +1,13 @@
+import { JobAuthService } from '@nest-boot/auth/queue';
+import { BaseJob } from '@nest-boot/queue';
+import { DiscoveryService } from '@nestjs/core';
 import { z } from 'zod';
 
-import { AgentSkillBulkJob } from '@/app/agent-skill/jobs/agent-skill-bulk.job.js';
+import { AgentSkillBulkDeleteJob } from '@/app/agent-skill/jobs/agent-skill-bulk-delete.job.js';
 import { BulkQueue } from '@/app/common/queues/bulk.queue.js';
-import { IssueBulkJob } from '@/app/issue/jobs/issue-bulk.job.js';
-import { ProjectBulkJob } from '@/app/project/jobs/project-bulk.job.js';
-import { WorkspaceFileBulkJob } from '@/app/workspace-file/jobs/workspace-file-bulk.job.js';
+import { IssueBulkArchiveJob } from '@/app/issue/jobs/issue-bulk-archive.job.js';
+import { ProjectBulkArchiveJob } from '@/app/project/jobs/project-bulk-archive.job.js';
+import { WorkspaceFileBulkDeleteJob } from '@/app/workspace-file/jobs/workspace-file-bulk-delete.job.js';
 
 import {
   collectSetCookies,
@@ -17,58 +20,34 @@ describe('Workspace bulk operations (e2e)', () => {
   const { createWorkspace, createAuthenticatedUser, addWorkspaceMember } =
     createWorkspaceAuthHelpers(ctx);
 
-  it('shares one worker without stalled-job redelivery across resource jobs', async () => {
+  it('runs every bulk job as the submitter on one worker without stalled-job redelivery', async () => {
     const app = await ctx.startWorker(['bulk']);
     const queue = app.get(BulkQueue);
-    expect(app.get(IssueBulkJob).queue).toBe(queue);
-    expect(app.get(ProjectBulkJob).queue).toBe(queue);
-    expect(app.get(WorkspaceFileBulkJob).queue).toBe(queue);
-    expect(app.get(AgentSkillBulkJob).queue).toBe(queue);
+    expect(app.get(IssueBulkArchiveJob).queue).toBe(queue);
+    expect(app.get(ProjectBulkArchiveJob).queue).toBe(queue);
+    expect(app.get(WorkspaceFileBulkDeleteJob).queue).toBe(queue);
+    expect(app.get(AgentSkillBulkDeleteJob).queue).toBe(queue);
+    const bulkJobs = app
+      .get(DiscoveryService)
+      .getProviders()
+      .map(({ instance }) => instance)
+      .filter(
+        (job): job is BaseJob => job instanceof BaseJob && job.queue === queue,
+      );
+    expect(bulkJobs.length).toBeGreaterThan(0);
+    for (const job of bulkJobs) {
+      expect(job.authorization, job.name).toBe(app.get(JobAuthService));
+    }
     // BullMQ handles lock loss separately from ordinary job attempts.
     expect(queue.worker.opts.maxStalledCount).toBe(0);
   });
 
-  it('consumes queued jobs from before the operation-specific names and keeps their history visible', async () => {
-    const owner = await createAuthenticatedUser('Legacy bulk owner');
-    const workspace = await createWorkspace(owner, 'Legacy jobs');
-    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
-    const created = await ctx.gql(
-      'mutation { issueCreate(input:{title:"Legacy"}){id} }',
-      scope,
-    );
-    const id = created.body.data.issueCreate.id;
-    const worker = await ctx.startWorker(['bulk', 'job']);
-    const legacy = await worker.get(IssueBulkJob).add({
-      workspaceId: workspace.id,
-      grants: [
-        { subject: 'Issue', operation: 'read' },
-        { subject: 'Issue', operation: 'update' },
-      ],
-      filter: { id: { $in: [id] } },
-      timezoneOffset: 0,
-      action: { type: 'issueBulkUpdate', input: { priority: 2 } },
-    });
-    expect(legacy.name).toBe('issue-bulk');
-    await expect
-      .poll(
-        async () => {
-          const result = await ctx.gql(
-            'query($id:ID!){issue(id:$id){priority} currentWorkspace{jobs(first:1){edges{node{name status}}}}}',
-            { ...scope, variables: { id } },
-          );
-          return result.body.data;
-        },
-        { timeout: 10000 },
-      )
-      .toMatchObject({
-        issue: { priority: 2 },
-        currentWorkspace: {
-          jobs: {
-            edges: [{ node: { name: 'issue-bulk', status: 'COMPLETED' } }],
-          },
-        },
-      });
-  }, 20000);
+  it('rejects direct submissions without an authorized request', async () => {
+    const app = await ctx.startWorker(['bulk']);
+    await expect(
+      app.get(IssueBulkArchiveJob).add({ query: 'priority:1' }),
+    ).rejects.toThrow();
+  });
 
   it('restores a fixed HTTP timezone when evaluating a queued date filter', async () => {
     const owner = await createAuthenticatedUser('Bulk timezone');
@@ -157,19 +136,47 @@ describe('Workspace bulk operations (e2e)', () => {
       });
     const snapshot = await ctx.migrationOrm.em.execute<{
       job_id: string;
+      payload: Record<string, unknown>;
+      headers: Record<string, unknown>;
       progress: number;
       return_value: unknown;
       failed_reason: string | null;
     }>(
-      'select job_id, progress, return_value, failed_reason from job where id = ?',
+      'select job_id, payload, headers, progress, return_value, failed_reason from job where id = ?',
       [job.id],
       'get',
     );
     expect(z.uuidv7().safeParse(snapshot.job_id).success).toBe(true);
     const queued = await worker.get(BulkQueue).getJob(snapshot.job_id);
     expect(queued?.name).toBe('issue-bulk-update');
-    expect(queued?.data).toMatchObject({ input: { statusId } });
-    expect(queued?.data).not.toHaveProperty('action');
+    expect(queued?.data.payload).toMatchObject({ input: { statusId } });
+    for (const key of [
+      'action',
+      'userId',
+      'workspaceId',
+      'memberId',
+      'grants',
+      'timezone',
+      'headers',
+    ]) {
+      expect(queued?.data.payload).not.toHaveProperty(key);
+    }
+    expect(snapshot.payload).toEqual(queued?.data.payload);
+    expect(snapshot.headers).toEqual(queued?.data.headers);
+    expect(snapshot).toMatchObject({
+      headers: {
+        language: expect.any(String),
+        timezone: expect.any(String),
+        auth: {
+          userId: expect.any(String),
+          workspaceId: workspace.id,
+          workspaceMemberId: expect.any(String),
+        },
+      },
+    });
+    await expect(queued?.updateData(queued.data)).rejects.toThrow(
+      'Cannot modify an authorized job',
+    );
     expect(snapshot).toMatchObject({
       progress: 100,
       return_value: null,
@@ -229,7 +236,16 @@ describe('Workspace bulk operations (e2e)', () => {
     expect(
       (await execute(history, failed)).currentWorkspace.jobs.edges,
     ).toEqual([]);
-    expect((await execute(status, { id: job.id })).job).toBeNull();
+    // Personal visibility is independent of the currently selected workspace.
+    expect((await execute(status, { id: job.id })).job).toMatchObject({
+      id: job.id,
+    });
+    const personal = await ctx.gql(status, {
+      cookies: colleague.cookies,
+      variables: { id: job.id },
+    });
+    expect(personal.body.errors, personal.text).toBeUndefined();
+    expect(personal.body.data?.job).toBeNull();
   }, 40000);
 
   it('intersects the saved view, query and filter at execution and records partial failures', async () => {
@@ -395,7 +411,7 @@ describe('Workspace bulk operations (e2e)', () => {
     expect(issues.body.data?.issues.edges).toEqual([]);
   }, 40000);
 
-  it('authorizes keys at submission and uses a stable cursor across shrinking pages', async () => {
+  it('rejects unauthorized submissions and fails a pending job when its API key is revoked', async () => {
     const { createWorkspaceApiKey } = createWorkspaceAuthHelpers(ctx);
     const owner = await createAuthenticatedUser('Bulk key owner');
     const workspace = await createWorkspace(owner, 'Bulk API');
@@ -447,6 +463,37 @@ describe('Workspace bulk operations (e2e)', () => {
       { ...scope, variables: { id: writer.entity.id } },
     );
     expect(revoked.body.errors, revoked.text).toBeUndefined();
+    await ctx.startWorker(['bulk', 'job']);
+    await expect
+      .poll(
+        async () =>
+          (await ctx.gql(status, { ...scope, variables })).body.data?.job,
+        { timeout: 20000 },
+      )
+      .toMatchObject({ status: 'FAILED', progress: 0 });
+    const [history] = await ctx.migrationOrm.em.execute(
+      'select headers from job where id=?',
+      [job.id],
+    );
+    expect(history.headers.auth).toEqual({
+      apiKeyId: writer.entity.id,
+      userId: owner.user.id,
+      workspaceId,
+      workspaceMemberId: expect.any(String),
+    });
+  }, 40000);
+
+  it('uses a stable cursor when archived rows disappear from later pages', async () => {
+    const owner = await createAuthenticatedUser('Bulk pages');
+    const { id: workspaceId } = await createWorkspace(owner, 'Bulk pages');
+    const scope = { workspaceId, cookies: owner.cookies };
+    const next = await ctx.gql(
+      'mutation {issueBulkArchive(query:"priority:1"){job{id}}}',
+      scope,
+    );
+    expect(next.body.errors, next.text).toBeUndefined();
+    const id = next.body.data.issueBulkArchive.job.id;
+    const status = 'query($id:ID!){job(id:$id){id status progress}}';
     // All matches arrive after submission. Archiving the first 100 removes
     // them from the connection before the second page is requested.
     const created = await ctx.gql(
@@ -465,14 +512,14 @@ describe('Workspace bulk operations (e2e)', () => {
       .poll(
         async () =>
           (
-            await ctx.gql(
-              'query{currentWorkspace{jobs(first:5){edges{node{status progress}}}}}',
-              scope,
-            )
-          ).body.data?.currentWorkspace.jobs.edges,
+            await ctx.gql(status, {
+              ...scope,
+              variables: { id },
+            })
+          ).body.data?.job,
         { timeout: 20000 },
       )
-      .toEqual([{ node: { status: 'COMPLETED', progress: 100 } }]);
+      .toMatchObject({ status: 'COMPLETED', progress: 100 });
     const active = await ctx.gql(
       'query{issues(first:5){edges{node{title}}}}',
       scope,
@@ -480,6 +527,70 @@ describe('Workspace bulk operations (e2e)', () => {
     expect(active.body.data.issues.edges).toEqual([
       { node: { title: 'Other' } },
     ]);
+  }, 40000);
+
+  it('rechecks the submitter’s role when an accepted job starts', async () => {
+    const owner = await createAuthenticatedUser('Bulk role owner');
+    const actor = await createAuthenticatedUser('Bulk role member');
+    const { id: workspaceId } = await createWorkspace(owner, 'Bulk role');
+    const member = await addWorkspaceMember(owner, workspaceId, actor.email);
+    const scope = { workspaceId, cookies: owner.cookies };
+    const created = await ctx.gql(
+      'mutation{issueCreate(input:{title:"Keep active",priority:1}){id}}',
+      scope,
+    );
+    expect(created.body.errors, created.text).toBeUndefined();
+    const accepted = await ctx.gql(
+      'mutation{issueBulkArchive(query:"priority:1"){job{id}}}',
+      { workspaceId, cookies: actor.cookies },
+    );
+    expect(accepted.body.errors, accepted.text).toBeUndefined();
+    const id = accepted.body.data.issueBulkArchive.job.id;
+    // Keep membership and read access while removing the role granting write.
+    await ctx.migrationOrm.em.execute(
+      "update workspace_member set roles='{}', permissions='{issue:read}' where id=?",
+      [member.id],
+    );
+    await ctx.startWorker(['bulk', 'job']);
+    await expect
+      .poll(
+        async () => {
+          const result = await ctx.gql('query($id:ID!){job(id:$id){status}}', {
+            ...scope,
+            variables: { id },
+          });
+          return result.body.data?.job?.status;
+        },
+        { timeout: 10000 },
+      )
+      .toBe('FAILED');
+    const [row] = await ctx.migrationOrm.em.execute(
+      'select archived_at from issue where id=?',
+      [created.body.data.issueCreate.id],
+    );
+    expect(row.archived_at).toBeNull();
+  }, 40000);
+
+  it('distinguishes user members from service accounts for project changes', async () => {
+    const { createWorkspaceApiKey } = createWorkspaceAuthHelpers(ctx);
+    const owner = await createAuthenticatedUser('Bulk membership');
+    const { id: workspaceId } = await createWorkspace(owner, 'Project members');
+    const update =
+      'mutation{projectBulkUpdate(query:"priority:1",input:{leaderId:null}){job{id}}}';
+    const submit = async (permission: string) => {
+      const key = await createWorkspaceApiKey(owner, workspaceId, {
+        name: permission,
+        permissions: ['PROJECT__WRITE', permission],
+      });
+      return await ctx.gql(update, { workspaceId, bearerToken: key.apiKey });
+    };
+    const denied = await submit('WORKSPACE_SERVICE_ACCOUNT__READ');
+    expect(denied.body.errors?.[0].extensions.code, denied.text).toBe(
+      'FORBIDDEN',
+    );
+    const allowed = await submit('WORKSPACE_MEMBER__READ');
+    expect(allowed.body.errors, allowed.text).toBeUndefined();
+    expect(allowed.body.data.projectBulkUpdate.job.id).toBeTruthy();
   }, 40000);
 
   it('rebuilds public filter aliases for a personal key and restricts other keys', async () => {

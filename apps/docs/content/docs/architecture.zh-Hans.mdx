@@ -94,12 +94,12 @@ export class BillingModule {}
 多工作区应用由两层互补机制共同保障租户与权限安全（详见 [CASL 授权与 RLS](/docs/auth/authorization) 与 [数据库持久化](/docs/database)）：
 
 1. **PostgreSQL 行级安全（RLS）作为数据库硬隔离边界**：
-   - `AuthModule` 在 `"database"` 中间件之前通过 `DatabaseSession` 将 HTTP 请求的角色设为 `anonymous` 并清空身份变量。CLI 和后台任务的角色由应用自行配置。
+   - `AuthModule` 在 `"database"` 中间件之前通过 `DatabaseSession` 将 HTTP 请求与授权任务的初始角色设为 `anonymous` 并清空身份变量。CLI 和普通任务的角色由应用自行配置。
    - `AuthMiddleware` 在识别有效会话或 API Key 后切换为 `role: "authenticated"`，并注入 `app.auth.user.id`、`app.auth.workspace.id` 与 `app.auth.workspace_member.id`。
    - 业务实体组合 `mixinWorkspace(BaseEntity)` 与 `@WorkspaceManyToOne(...)`，自动生成原生 PostgreSQL RLS 策略及同工作区复合外键 `(workspace_id, target_id)`。
 2. **服务层 CASL `AuthAbility` 执行细粒度业务鉴权**：
    - Service 通过 `authorize(action, subject, field?)`（或 `@PreAuthorize` / `@GuardAuthorize`）校验角色授权、自定义权限以及 API Key 权限上限。
-   - 后台队列消费者（`ctx.type === "queue"`）**不会**继承触发方 HTTP 请求的登录态；需在 `job.data` 中传递已验证的 `workspaceId` / `userId`，并在事务开始前显式 fork 带租户 `session` 的 `EntityManager`。
+   - 工作区成员提交的授权任务使用 [`@RunAsSubmitter()`](/docs/queue)。Auth 中间件在处理器调用业务服务前恢复工作区数据库会话和受限权限。普通 `BaseJob` 提交时只传递语言和时区。
 
 ## 5. 以 TypeScript 类型为唯一事实来源
 

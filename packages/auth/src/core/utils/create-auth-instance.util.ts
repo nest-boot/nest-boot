@@ -2,11 +2,7 @@ import type { MikroORM } from "@mikro-orm/core";
 import type { HashService } from "@nest-boot/hash";
 import type { Mailer } from "@nest-boot/mailer";
 import type { ApplicationConfig } from "@nestjs/core";
-import {
-  betterAuth,
-  type BetterAuthOptions,
-  type BetterAuthPlugin,
-} from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 
 import type { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
 import type { AuthContextService } from "../services/auth-context.service.js";
@@ -24,7 +20,6 @@ import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js"
  * @param authContext - Current request authentication context.
  * @param applicationConfig - Host application's prefix, configured before initialization.
  * @param grants - Workspace OAuth grant resolver.
- * @param jwtPlugin - Signing plugin for the OAuth provider.
  * @returns Configured Better Auth instance.
  * @internal
  */
@@ -37,7 +32,6 @@ export function createAuthInstance(
   authContext: AuthContextService,
   applicationConfig?: ApplicationConfig,
   grants?: OAuthGrantService,
-  jwtPlugin?: BetterAuthPlugin,
 ): ReturnType<typeof betterAuth> {
   // OAuth feature resources may refer to controllers whose prefix is set after
   // NestFactory.create(). Resolve them at initialization, even after an early read.
@@ -52,7 +46,6 @@ export function createAuthInstance(
         userDeletionService,
         authContext,
         grants,
-        jwtPlugin,
       );
       instance = betterAuth<BetterAuthOptions>(config);
     }

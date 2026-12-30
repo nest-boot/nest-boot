@@ -1,3 +1,4 @@
+import { subject } from '@casl/ability';
 import { LockMode } from '@mikro-orm/core';
 import {
   authorize,
@@ -16,6 +17,11 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import type { ProjectUpdateInput } from '../dtos/project-update.input.js';
 import { Project } from '../entities/project.entity.js';
+
+type MemberChanges = Pick<
+  ProjectUpdateInput,
+  'leaderId' | 'memberIdsToAdd' | 'memberIdsToRemove'
+>;
 
 @Injectable()
 export class ProjectMemberService {
@@ -49,27 +55,40 @@ export class ProjectMemberService {
   }
 
   /**
+   * Checks the user-member scope before submitting or applying a membership change.
+   * @param workspaceId - Workspace containing the project.
+   * @param changes - Requested membership changes.
+   * @returns Whether the input changes the leader or project members.
+   */
+  authorizeChanges(workspaceId: string, changes: MemberChanges): boolean {
+    if (
+      changes.leaderId === undefined &&
+      !changes.memberIdsToAdd?.length &&
+      !changes.memberIdsToRemove?.length
+    ) {
+      return false;
+    }
+    authorize(
+      'read',
+      subject('WorkspaceMember', {
+        workspaceId,
+        type: WorkspaceMemberType.USER,
+      }),
+    );
+    return true;
+  }
+
+  /**
    * Called in the project transaction, with a new or write-locked project.
    * @param project - New or locked project in the current workspace.
    * @param changes - Requested leader and membership changes.
    */
-  async apply(
-    project: Project,
-    changes: Pick<
-      ProjectUpdateInput,
-      'leaderId' | 'memberIdsToAdd' | 'memberIdsToRemove'
-    >,
-  ) {
-    const { leaderId, memberIdsToAdd = [], memberIdsToRemove = [] } = changes;
-    if (
-      leaderId === undefined &&
-      !memberIdsToAdd.length &&
-      !memberIdsToRemove.length
-    ) {
+  async apply(project: Project, changes: MemberChanges) {
+    const workspace = project.workspace.id;
+    if (!this.authorizeChanges(workspace, changes)) {
       return;
     }
-    authorize('read', WorkspaceMember);
-    const workspace = project.workspace.id;
+    const { leaderId, memberIdsToAdd = [], memberIdsToRemove = [] } = changes;
     const add = new Set(memberIdsToAdd.map((id) => id.toLowerCase()));
     const remove = new Set(memberIdsToRemove.map((id) => id.toLowerCase()));
     const leader =

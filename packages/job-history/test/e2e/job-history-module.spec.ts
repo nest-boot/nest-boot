@@ -44,27 +44,12 @@ const mockOrm = {
   close: vi.fn(),
 };
 
-vi.mock("bullmq", async (original) => {
-  const actual = await original<typeof import("bullmq")>();
-  const { EventEmitter } = await import("node:events");
-  return {
-    ...actual,
-    QueueEvents: class extends EventEmitter {
-      close = vi.fn().mockResolvedValue(undefined);
-      run = vi.fn().mockResolvedValue(undefined);
-      waitUntilReady = vi.fn().mockResolvedValue(undefined);
-    },
-    Queue: class extends EventEmitter {
-      close = vi.fn().mockResolvedValue(undefined);
-      upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
-      constructor(
-        readonly name: string,
-        readonly opts: object,
-      ) {
-        super();
-      }
-    },
-  };
+beforeEach(() => {
+  vi.stubEnv("REDIS_URL", "memory://");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 it("shares job services across static and feature imports without mounting a resolver", async () => {
@@ -92,7 +77,7 @@ it("shares job services across static and feature imports without mounting a res
 
 it("requires an existing job provider for each feature registration", async () => {
   class MissingJob extends BaseJob {
-    readonly dataSchema = z.object({});
+    readonly payloadSchema = z.object({});
   }
   const ref = await Test.createTestingModule({
     imports: [JobHistoryModule.forFeature([MissingJob])],

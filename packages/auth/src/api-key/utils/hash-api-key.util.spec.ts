@@ -8,6 +8,8 @@ describe("API-key credentials", () => {
     "",
     "1key",
     "UPPER",
+    "oat_",
+    "ort_custom",
     "-sk",
     "_sk",
     "a b",
@@ -21,8 +23,8 @@ describe("API-key credentials", () => {
 
   it.each([
     "sk-",
-    "user_",
-    "ws_",
+    "uak_",
+    "wak_",
     "a_b",
     `${"a".repeat(31)}_`,
     "sk",

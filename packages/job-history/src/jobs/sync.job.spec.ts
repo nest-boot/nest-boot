@@ -1,4 +1,4 @@
-import type { JobExecution } from "@nest-boot/queue";
+import type { JobContext } from "@nest-boot/queue";
 import { z } from "zod";
 
 import { JobStatus } from "../enums/job-status.enum.js";
@@ -13,20 +13,21 @@ it.each([
   { finishedAt: 1.5 },
   { name: 123 },
   { failedReason: 123 },
-  { data: [] },
+  { payload: [] },
+  { headers: {} },
 ])("rejects invalid history fields in the sync payload: %j", async (fields) => {
   await expect(
-    new SyncJob().dataSchema.parseAsync({
+    new SyncJob().payloadSchema.parseAsync({
       eventId: "1000-1",
-      data: { queue: "email", jobId: "1", ...fields },
+      snapshot: { queue: "email", jobId: "1", ...fields },
     }),
   ).rejects.toBeInstanceOf(z.ZodError);
 });
 
 it("validates complete and partial snapshots with inferred field types", async () => {
-  await new SyncJob().dataSchema.parseAsync({
+  await new SyncJob().payloadSchema.parseAsync({
     eventId: "1000-1",
-    data: {
+    snapshot: {
       queue: "email",
       jobId: "1",
       status: JobStatus.COMPLETED,
@@ -34,13 +35,14 @@ it("validates complete and partial snapshots with inferred field types", async (
       finishedAt: 1000,
     },
   });
-  await new SyncJob().dataSchema.parseAsync({
+  await new SyncJob().payloadSchema.parseAsync({
     eventId: "1000-2",
-    data: {
+    snapshot: {
       queue: "email",
       jobId: "1",
       name: "send",
-      data: { userId: "alice" },
+      payload: { userId: "alice" },
+      headers: { language: "en", timezone: "UTC" },
       status: JobStatus.ACTIVE,
       progress: { done: 1 },
       createdAt: 1000,
@@ -49,7 +51,7 @@ it("validates complete and partial snapshots with inferred field types", async (
       failedReason: null,
     },
   });
-  type Snapshot = JobExecution<typeof SyncJob>["data"]["data"];
+  type Snapshot = JobContext<typeof SyncJob>["payload"]["snapshot"];
   expectTypeOf<Snapshot["status"]>().toEqualTypeOf<JobStatus | undefined>();
   expectTypeOf<Snapshot["createdAt"]>().toEqualTypeOf<number | undefined>();
   expectTypeOf<Snapshot["finishedAt"]>().toEqualTypeOf<

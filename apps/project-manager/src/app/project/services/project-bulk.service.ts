@@ -1,35 +1,35 @@
-import {
-  getAuthAbility,
-  type Workspace,
-  WorkspaceMember,
-} from '@nest-boot/auth';
+import { getAuthAbility, type Workspace } from '@nest-boot/auth';
+import type { JobContext } from '@nest-boot/queue';
 import { Injectable } from '@nestjs/common';
-import type { z } from 'zod';
 
+import type {
+  BulkAction,
+  BulkOperation,
+} from '@/app/common/schemas/bulk-payload.schema.js';
 import {
   type BulkExecution,
-  type BulkPermission,
   BulkService,
 } from '@/app/common/services/bulk.service.js';
 import { bulkLifecycleScope } from '@/app/common/utils/bulk-lifecycle-scope.util.js';
-import { hasLabelAssignmentFilter } from '@/app/common/utils/has-label-assignment-filter.util.js';
-import { Issue } from '@/app/issue/entities/issue.entity.js';
+import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 
 import { ProjectConnection } from '../dtos/project.connection.js';
 import type { ProjectBulkArgs } from '../dtos/project-bulk.args.js';
+import type { ProjectBulkUpdateInput } from '../dtos/project-bulk-update.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectBulkArchiveJob } from '../jobs/project-bulk-archive.job.js';
 import { ProjectBulkDeleteJob } from '../jobs/project-bulk-delete.job.js';
 import { ProjectBulkUnarchiveJob } from '../jobs/project-bulk-unarchive.job.js';
 import { ProjectBulkUpdateJob } from '../jobs/project-bulk-update.job.js';
-import { projectBulkActionSchema } from '../schemas/project-bulk-action.schema.js';
 import { ProjectService } from './project.service.js';
+import { ProjectMemberService } from './project-member.service.js';
 
 @Injectable()
 export class ProjectBulkService {
   constructor(
     private readonly bulkService: BulkService,
+    private readonly projectMemberService: ProjectMemberService,
     private readonly projectBulkArchiveJob: ProjectBulkArchiveJob,
     private readonly projectBulkUnarchiveJob: ProjectBulkUnarchiveJob,
     private readonly projectBulkUpdateJob: ProjectBulkUpdateJob,
@@ -40,47 +40,29 @@ export class ProjectBulkService {
   async submit(
     workspace: Workspace | null,
     args: ProjectBulkArgs,
-    action: z.output<typeof projectBulkActionSchema>,
+    action: BulkAction<ProjectBulkUpdateInput>,
   ) {
-    const permissions: BulkPermission[] = [
-      [Project, 'read'],
-      [Project, action.type === 'projectBulkDelete' ? 'delete' : 'update'],
-    ];
-    const input =
-      action.type === 'projectBulkUpdate' ? action.input : undefined;
-    if (
-      hasLabelAssignmentFilter(args.filter, args.query) ||
-      input?.labelIdsToAdd?.length ||
-      input?.labelIdsToRemove?.length
-    ) {
-      permissions.push([ProjectLabel, 'read']);
+    const input = action.type === 'update' ? action.input : undefined;
+    const ability = getAuthAbility();
+    ability.authorizeUnrestricted('write', Project);
+    if (input?.labelIdsToAdd?.length || input?.labelIdsToRemove?.length) {
+      ability.authorizeUnrestricted('read', ProjectLabel);
     }
-    if (action.type === 'projectBulkUnarchive') {
-      permissions.push([Project, 'delete']);
-    }
-    if (
-      action.type !== 'projectBulkUpdate' &&
-      getAuthAbility().canUnrestricted('update', Issue)
-    ) {
-      permissions.push([Issue, 'update']);
-    }
-    if (
-      input?.leaderId !== undefined ||
-      input?.memberIdsToAdd?.length ||
-      input?.memberIdsToRemove?.length
-    ) {
-      permissions.push([WorkspaceMember, 'read']);
+    if (input) {
+      this.projectMemberService.authorizeChanges(
+        requireWorkspace(workspace).id,
+        input,
+      );
     }
     const producer = {
-      projectBulkArchive: this.projectBulkArchiveJob,
-      projectBulkUnarchive: this.projectBulkUnarchiveJob,
-      projectBulkUpdate: this.projectBulkUpdateJob,
-      projectBulkDelete: this.projectBulkDeleteJob,
+      archive: this.projectBulkArchiveJob,
+      unarchive: this.projectBulkUnarchiveJob,
+      update: this.projectBulkUpdateJob,
+      delete: this.projectBulkDeleteJob,
     }[action.type];
     return await this.bulkService.submit(producer, workspace, args, {
       connection: ProjectConnection,
       input,
-      permissions,
       validate: () => {
         this.projectService.validateFilters(args);
         return args.query;
@@ -88,16 +70,39 @@ export class ProjectBulkService {
     });
   }
 
-  async execute(
+  archive(job: JobContext<typeof ProjectBulkArchiveJob>) {
+    return this.execute(job, 'archive', (workspace, id) =>
+      this.projectService.archiveProject(workspace, id),
+    );
+  }
+
+  unarchive(job: JobContext<typeof ProjectBulkUnarchiveJob>) {
+    return this.execute(job, 'unarchive', (workspace, id) =>
+      this.projectService.unarchiveProject(workspace, id),
+    );
+  }
+
+  delete(job: JobContext<typeof ProjectBulkDeleteJob>) {
+    return this.execute(job, 'delete', (workspace, id) =>
+      this.projectService.deleteProject(workspace, id),
+    );
+  }
+
+  update(job: JobContext<typeof ProjectBulkUpdateJob>) {
+    return this.execute(job, 'update', (workspace, id) =>
+      this.projectService.update(workspace, id, job.payload.input),
+    );
+  }
+
+  private async execute(
     job: BulkExecution,
-    operation: z.input<typeof projectBulkActionSchema>,
+    action: BulkOperation,
+    apply: (workspace: Workspace, id: string) => Promise<unknown>,
   ) {
-    const action = projectBulkActionSchema.parse(operation);
-    const scope = bulkLifecycleScope(job.data, action.type);
+    const scope = bulkLifecycleScope(job.payload, action);
     await this.bulkService.execute(
       job,
       ProjectConnection,
-      [Project, ProjectLabel, Issue, WorkspaceMember],
       (workspace, criteria) => ({
         count: () =>
           this.projectService.count(workspace, { ...criteria, ...scope }),
@@ -108,20 +113,8 @@ export class ProjectBulkService {
             ...scope,
           }),
         eligible: (row) =>
-          action.type !== 'projectBulkUnarchive' ||
-          !!(row.archivedAt ?? row.trashedAt),
-        apply: (id) => {
-          switch (action.type) {
-            case 'projectBulkArchive':
-              return this.projectService.archiveProject(workspace, id);
-            case 'projectBulkUnarchive':
-              return this.projectService.unarchiveProject(workspace, id);
-            case 'projectBulkDelete':
-              return this.projectService.deleteProject(workspace, id);
-            case 'projectBulkUpdate':
-              return this.projectService.update(workspace, id, action.input);
-          }
-        },
+          action !== 'unarchive' || !!(row.archivedAt ?? row.trashedAt),
+        apply: (id) => apply(workspace, id),
       }),
     );
   }

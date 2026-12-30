@@ -40,16 +40,29 @@ export class ApiKeyAuthenticationService {
     if (!plaintext) {
       throw new UnauthorizedException("Missing API key");
     }
+    return await this.resolve({ key: hashApiKey(plaintext) });
+  }
+
+  /**
+   * Revalidates a credential captured by the queue without recording a new login.
+   * @param id - Internal API key identifier.
+   * @returns Current validated credential and owner.
+   */
+  async restore(id: string): Promise<ApiKeyValidation> {
+    return await this.resolve({ id });
+  }
+
+  private async resolve(
+    lookup: { id: string } | { key: string },
+  ): Promise<ApiKeyValidation> {
     const features = resolveAuthFeatures(this.options.features);
     if (!features.apiKey) {
       throw new UnauthorizedException("API keys are disabled");
     }
     return await runAuthQuery(this.em, async () => {
-      const key = hashApiKey(plaintext);
-      const apiKey = await this.apiKeyRepository.findOne(
-        { key },
-        { refresh: true },
-      );
+      const apiKey = await this.apiKeyRepository.findOne(lookup, {
+        refresh: true,
+      });
       if (!apiKey) {
         throw new UnauthorizedException("Invalid API key");
       }
@@ -63,6 +76,9 @@ export class ApiKeyAuthenticationService {
         toApiKeyRecord(apiKey),
         features,
       );
+      if ("id" in lookup) {
+        return identity;
+      }
       const now = new Date();
       // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Check revocation and expiry atomically when recording key usage.
       const updated = await this.apiKeyRepository.nativeUpdate(

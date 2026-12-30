@@ -6960,23 +6960,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "data": {
-          "name": "data",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'{}'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "json"
-        },
         "failed_reason": {
           "name": "failed_reason",
           "type": "text",
@@ -7010,6 +6993,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "headers": {
+          "name": "headers",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "json"
         },
         "id": {
           "name": "id",
@@ -7095,6 +7095,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "json"
         },
         "progress": {
           "name": "progress",
@@ -7210,24 +7227,15 @@
       },
       "indexes": [
         {
-          "columnNames": ["created_at", "id"],
+          "columnNames": ["headers.auth.userId", "created_at", "id"],
           "composite": true,
           "constraint": false,
-          "keyName": "job_created_at_id_index",
-          "primary": false,
-          "unique": false,
-          "where": "\"data\"->>'userId' is null and \"data\"->>'workspaceId' is null"
-        },
-        {
-          "columnNames": ["data.userId", "created_at", "id"],
-          "composite": true,
-          "constraint": false,
-          "keyName": "job_data_userId_created_at_id_index",
+          "keyName": "job_auth_user_created_id",
           "primary": false,
           "unique": false,
           "columns": [
             {
-              "name": "data.userId"
+              "name": "headers.auth.userId"
             },
             {
               "name": "created_at"
@@ -7238,15 +7246,15 @@
           ]
         },
         {
-          "columnNames": ["data.workspaceId", "created_at", "id"],
+          "columnNames": ["headers.auth.workspaceId", "created_at", "id"],
           "composite": true,
           "constraint": false,
-          "keyName": "job_data_workspaceId_created_at_id_index",
+          "keyName": "job_auth_workspace_created_id",
           "primary": false,
           "unique": false,
           "columns": [
             {
-              "name": "data.workspaceId"
+              "name": "headers.auth.workspaceId"
             },
             {
               "name": "created_at"
@@ -7271,6 +7279,15 @@
           "keyName": "job_queue_job_id_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": ["created_at", "id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "job_system_created_id",
+          "primary": false,
+          "unique": false,
+          "where": "\"headers\"->'auth'->>'userId' is null and \"headers\"->'auth'->>'workspaceId' is null"
         }
       ],
       "checks": [

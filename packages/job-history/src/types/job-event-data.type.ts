@@ -9,7 +9,8 @@ export type JobEventData = Pick<
     Pick<
       Job,
       | "name"
-      | "data"
+      | "payload"
+      | "headers"
       | "status"
       | "progress"
       | "returnValue"

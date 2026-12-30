@@ -530,7 +530,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
       revokedBy: null,
     });
     const plaintext: string = data(key).systemApiKeyCreate.apiKey;
-    expect(plaintext).toMatch(/^sys_[A-Za-z0-9_-]{64}$/u);
+    expect(plaintext).toMatch(/^sak_[A-Za-z0-9_-]{64}$/u);
     const stored = await orm.em
       .fork()
       .findOneOrFail(ApiKey, keyId, { populate: ["key"] });

@@ -16,7 +16,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 pnpm add -D vite@^8.3.8
 ```
 
-`@nest-boot/queue` 会安装 BullMQ，并导出 `UnrecoverableError` 以及 `JobProgress`、`JobState` 和 `JobSchedulerTemplateOptions` 类型。仅当应用代码直接导入 `bullmq` 时，才需要在应用中显式安装它。
+`@nest-boot/queue` 会安装 BullMQ，并导出 `UnrecoverableError` 以及 `JobProgress`、`JobState`、`JobScheduleOptions` 和 `JobSchedulerTemplateOptions` 类型。仅当应用代码直接导入 `bullmq` 时，才需要在应用中显式安装它。
 
 ## 根模块配置
 
@@ -121,7 +121,7 @@ import { EmailQueue } from "../queues/email.queue.js";
 
 @Job(EmailQueue)
 export class SendEmailJob extends BaseJob {
-  readonly dataSchema = z.object({ to: z.email() });
+  readonly payloadSchema = z.object({ to: z.email() });
 
   constructor(configService: ConfigService) {
     super({ attempts: configService.getNumber("EMAIL_ATTEMPTS", 3) });
@@ -130,7 +130,7 @@ export class SendEmailJob extends BaseJob {
 ```
 
 ```ts title="src/app/notification/processors/send-email.processor.ts"
-import { type JobExecution, Processor } from "@nest-boot/queue";
+import { type JobContext, Processor } from "@nest-boot/queue";
 
 import { SendEmailJob } from "../jobs/send-email.job.js";
 import { NotificationService } from "../services/notification.service.js";
@@ -139,8 +139,8 @@ import { NotificationService } from "../services/notification.service.js";
 export class SendEmailProcessor {
   constructor(private readonly notificationService: NotificationService) {}
 
-  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
-    await this.notificationService.deliverEmail(job.data.to);
+  async process(job: JobContext<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.payload.to);
   }
 }
 ```
@@ -170,19 +170,37 @@ export class EmailSubmissionService {
 
   sendBatch(recipients: string[]) {
     return this.sendEmailJob.addBulk(
-      recipients.map((to) => ({ data: { to } })),
+      recipients.map((to) => ({ payload: { to } })),
     );
   }
 }
 ```
 
-普通任务调用 `add(data, opts)` 时，本次传入的选项优先于 Job 构造函数 `super(...)` 的默认值，其次才使用队列的 `defaultJobOptions`。`addBulk([{ data, opts }])` 对每条任务分别应用这个顺序。例如，Job 默认最多尝试 3 次，调用 `sendEmailJob.add({ to }, { attempts: 4 })` 就把这条任务改为最多尝试 4 次。
+普通任务调用 `add(payload, opts)` 时，本次传入的选项优先于 Job 构造函数 `super(...)` 的默认值，其次才使用队列的 `defaultJobOptions`。`addBulk([{ payload, opts }])` 对每条任务分别应用这个顺序。例如，Job 默认最多尝试 3 次，调用 `sendEmailJob.add({ to }, { attempts: 4 })` 就把这条任务改为最多尝试 4 次。
 
 未指定 `jobId` 时，`add` 和 `addBulk` 会为每个任务生成独立的 UUID v7。定时任务的执行 ID 仍由 BullMQ 管理。
 
-周期性业务任务由 `@nest-boot/schedule` 的 `@Cron` 或 `@Interval` 声明。定时触发后，调度器可以调用 `job.add(data)` 投递到业务队列。见[定时任务](/docs/schedule)。
+### 按 ID 管理周期任务
 
-有返回值的任务声明 `resultSchema`。装饰器在编译期检查处理器签名。投递、消费和完成时使用 Zod 校验原始 JSON 值。处理器收到的是由 `z.input` 推导的原生 BullMQ Job，调用 `updateData()` 后重试也会重新校验。通过 Job 投递任务，通过队列执行 `getJob`、`getDelayed` 等管理操作。
+向固定收件人发送邮件时，可以直接在 `email` 队列上调用 `job.schedule(id, options, payload)`。下面的示例每天 UTC 09:00 触发，只需运行 `email` Worker。在同一队列复用调度 ID 会更新规则，每次执行都有独立的任务 ID。
+
+```ts
+await this.sendEmailJob.schedule(
+  "daily-digest",
+  { type: "cron", value: "0 9 * * *" },
+  { to: "team@example.com" },
+);
+```
+
+`JobScheduleOptions` 的 Cron 时区默认为 UTC。固定间隔用毫秒表示，例如 `{ type: "interval", value: 60_000 }`。用 `job.queue.getJobSchedulerIds()` 列出调度 ID，用 `job.queue.removeJobScheduler("daily-digest")` 取消后续执行。
+
+周期任务使用普通 Job。`@RunAsSubmitter()` 任务不支持周期调度。若需要每次触发时重新查询收件人，可用 [`@Cron` 或 `@Interval`](/docs/schedule) 装饰方法，在方法内调用 `job.add(payload)`。此时需要同时消费 `schedule` 和 `email` 队列。
+
+### 处理器上下文和返回值
+
+有返回值的任务声明 `resultSchema`。Worker 每次执行都会向处理器传入一个 `JobContext<typeof SendEmailJob>` 实例。处理器通过 `job.payload` 读取 `payloadSchema` 的 `z.output`，包含默认值和转换结果。每次重试都会重新解析原始输入。Worker 用 `resultSchema` 校验处理器的返回值，并保存原始返回值。
+
+处理器通过 `job.updateProgress()` 更新进度，通过 `job.attemptsMade`、`job.maxAttempts` 和 `job.signal` 获取已尝试次数、最大尝试次数和取消信号。上下文还提供 `id`、`name` 和 `queueName`。处理器执行期间，`RequestContext.get(JobContext)` 和 `RequestContext.get(JOB_REF)` 返回同一个实例。解析前的中间件可通过 `JOB_REF` 读取这三个标识。使用队列执行 `getJob`、`getDelayed` 等管理操作。
 
 ## 使用 `nb queue start` 启动消费进程
 
@@ -213,66 +231,26 @@ NODE_ENV=production node dist/cli.js queue start --queue email
 
 如果传入了未注册的 `--queue` 队列名，或所选队列没有任何匹配的 `@Processor` 提供者，`QueueStartCommand` 会立即报错退出以尽早暴露部署配置错误。收到 `SIGINT` 或 `SIGTERM` 信号时，`QueueManager` 会停止拉取新任务，并在优雅等待执行中的任务完成后关闭连接。
 
-## Worker 中的权限与行级安全 (RLS)
+## 请求上下文和授权任务
 
-`"queue"` 类型的 `RequestContext` **不会**继承发起 HTTP 请求时的 `User`、`Workspace`、`WorkspaceMember` 或 CASL [`AuthAbility`](/docs/auth/authorization)，也不会继承 HTTP 请求的 PostgreSQL RLS 会话变量。
+`add()` 和 `addBulk()` 在调用时捕获语言和时区，再校验业务输入的 JSON 快照。每次执行或重试都在独立的 `RequestContext` 中恢复语言和时区。通过 `RequestContext.getLanguage()` 和 `RequestContext.getTimezone()` 读取。生产者返回值、队列查询和 Redis 中的 BullMQ `job.data` 都采用 `{ payload, headers }`。其中 `payload` 是原始 JSON 输入，`headers` 由框架生成。处理器可通过 `job.headers` 读取已校验的提交信息。业务输入中的同名字段只属于 `payload`。普通 `BaseJob` 不继承提交者的权限。
 
-当后台任务需要读写启用了行级安全（RLS）的多租户[数据库](/docs/database)表时：
+启用工作区，在业务模块中导入 `AuthModule`。在继承 `BaseJob` 的任务类上使用 `@nest-boot/auth/queue` 提供的 `@RunAsSubmitter()`。在提交服务中检查操作权限，Worker 继续复用业务服务的鉴权。
 
-1. 在入队前的 HTTP/GraphQL Service 中完成权限校验，并将已验证的身份标识（如 `userId`、`workspaceId`）显式写入 `job.data`。
-2. 在处理器调用的领域 Service 中，**在开启事务之前**通过 `em.fork({ session: ... })` 创建绑定了 `role: "authenticated"` 和 `app.auth.*` 会话变量的租户级 `EntityManager`，并在子级 `RequestContext.run(...)` 块中完成绑定：
+```ts title="src/app/report/jobs/generate-report.job.ts"
+import { RunAsSubmitter } from "@nest-boot/auth/queue";
+import { BaseJob, Job } from "@nest-boot/queue";
+import { z } from "zod";
 
-```ts title="src/app/report/services/report-generation.service.ts"
-import { EntityManager } from "@mikro-orm/core";
-import { Logger } from "@nest-boot/logger";
-import { RequestContext } from "@nest-boot/request-context";
-import { Injectable } from "@nestjs/common";
+import { ReportQueue } from "../queues/report.queue.js";
 
-import { ReportRepository } from "../repositories/report.repository.js";
-
-@Injectable()
-export class ReportGenerationService {
-  constructor(
-    private readonly em: EntityManager,
-    private readonly reportRepository: ReportRepository,
-    private readonly logger: Logger,
-  ) {}
-
-  async generateWorkspaceReport(input: {
-    workspaceId: string;
-    userId: string;
-    reportId: string;
-  }): Promise<void> {
-    const baseEm = this.em.getContext(false);
-    if (baseEm.isInTransaction()) {
-      throw new Error(
-        "Establish the database RLS session scope before opening a transaction.",
-      );
-    }
-
-    const scopedEm = baseEm.fork({
-      session: {
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": input.userId,
-          "app.auth.workspace.id": input.workspaceId,
-          "app.auth.workspace_member.id": "",
-          "app.selected.workspace.id": input.workspaceId,
-        },
-      },
-    });
-
-    await RequestContext.run(async (ctx) => {
-      ctx.set(EntityManager, scopedEm);
-
-      await scopedEm.transactional(async () => {
-        const report = await this.reportRepository.findOneOrFail({
-          id: input.reportId,
-        });
-        report.markCompleted();
-        this.logger.log("Workspace report generated", { reportId: report.id });
-      });
-    });
-  }
+@Job(ReportQueue)
+@RunAsSubmitter()
+export class GenerateReportJob extends BaseJob {
+  readonly payloadSchema = z.strictObject({ reportId: z.string() });
 }
 ```
+
+在已认证的工作区成员请求中调用 `generateReportJob.add({ reportId })`。框架在 `headers.auth` 中只记录 `userId`、`workspaceId`、`workspaceMemberId` 和适用的 `apiKeyId` 或 `oauthAccessTokenId`。`addBulk()` 在异步校验前只捕获一次提交者身份，整批任务共用该快照。所有数据通过校验后才写入 Redis。队列只允许可信生产端写入。每次执行都重新校验成员、凭据和当前权限。会话提交的任务可在退出登录后继续执行。凭据过期或被撤销时，任务直接失败。数据库临时故障仍按任务配置重试。
+
+Auth 中间件在执行前恢复工作区、操作人、受限的[权限](/docs/auth/authorization)和[数据库](/docs/database)会话。继续调用原有业务服务，保留 `@PreAuthorize` 和逐条资源检查。Worker 没有登录会话。使用 `updateProgress()` 更新进度。授权任务禁止 `updateData()`、周期任务模板和从 Worker 再次提交授权任务。更改输入时需要重新提交。

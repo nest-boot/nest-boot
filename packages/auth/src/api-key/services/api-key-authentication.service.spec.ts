@@ -89,6 +89,21 @@ function fixture(
 }
 
 describe("API-key authentication", () => {
+  it("restores a job's key by ID without recording a login and observes revocation", async () => {
+    const { service, key, user, em } = fixture();
+    await expect(service.restore(key.id)).resolves.toMatchObject({ user });
+    expect(em.findOne).toHaveBeenCalledWith(
+      ApiKey,
+      { id: key.id },
+      { refresh: true },
+    );
+    expect(em.nativeUpdate).not.toHaveBeenCalled();
+    key.revokedAt = new Date();
+    await expect(service.restore(key.id)).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+
   it.each(["user", "service-account"])(
     "resolves the member identity of a %s key and rejects disabled members",
     async (kind) => {

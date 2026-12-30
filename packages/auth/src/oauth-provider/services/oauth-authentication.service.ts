@@ -1,30 +1,31 @@
 import { createResourceServerChallenge } from "@better-auth/oauth-provider";
-import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resource-client";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Auth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
 import {
   createDpopReplayStore,
   DPOP_SIGNING_ALGORITHMS,
+  enforceDpopBinding,
+  isDpopBindingError,
+  parseAccessTokenAuthorization,
 } from "better-auth/oauth2";
 import type { Request, Response } from "express";
 
+import { hashApiKey } from "../../api-key/utils/hash-api-key.util.js";
 import { AUTH_TOKEN } from "../../core/constants/auth.constants.js";
 import type { AuthContextPatch } from "../../core/interfaces/auth-context-patch.interface.js";
+import { OAUTH_TOKEN_PREFIX } from "../constants/oauth-provider.constants.js";
 import type { OAuthResourceOptions } from "../interfaces/oauth-resource-options.interface.js";
 import { OAuthGrantService } from "./oauth-grant.service.js";
 
 /** Adapts Better Auth's Fetch challenge to a Nest request without consuming the request body. */
 @Injectable()
 export class OAuthAuthenticationService {
-  private readonly resourceClient;
-
   constructor(
     @Inject(AUTH_TOKEN) private readonly auth: Auth,
     private readonly oAuthGrantService: OAuthGrantService,
-  ) {
-    this.resourceClient = oauthProviderResourceClient(auth).getActions();
-  }
+  ) {}
 
   /**
    * Verifies an OAuth credential and returns its membership or sends the OAuth challenge.
@@ -49,17 +50,45 @@ export class OAuthAuthenticationService {
       method: req.method,
       headers: fromNodeHeaders(req.headers),
     });
-    let claims;
+    let identity;
     try {
-      claims = await this.resourceClient.verifyAccessTokenRequest(request, {
-        verifyOptions: {
-          audience: resource.identifier,
-          typ: "at+jwt",
-          requiredClaims: ["azp", "exp"],
-        },
-        dpop: { replayStore: createDpopReplayStore(await this.auth.$context) },
+      const authorization = parseAccessTokenAuthorization(
+        req.headers.authorization,
+      );
+      if (!authorization?.token || authorization.scheme === "Unknown") {
+        throw new APIError("UNAUTHORIZED", {
+          message: "Missing OAuth access token",
+        });
+      }
+      const prefix = OAUTH_TOKEN_PREFIX.opaqueAccessToken;
+      const verified = authorization.token.startsWith(prefix)
+        ? await this.oAuthGrantService.resolve({
+            token: hashApiKey(authorization.token.slice(prefix.length)),
+            resource: resource.identifier,
+          })
+        : null;
+      if (!verified) {
+        throw new APIError("UNAUTHORIZED", {
+          error: "invalid_token",
+          message: "Invalid OAuth access token",
+        });
+      }
+      await enforceDpopBinding({
+        authorization,
+        payload: { cnf: verified.confirmation ?? undefined },
+        proofJwt: request.headers.get("dpop") ?? undefined,
+        method: request.method,
+        url: request.url,
+        replayStore: createDpopReplayStore(await this.auth.$context),
       });
-    } catch (error) {
+      identity = verified.identity;
+    } catch (cause) {
+      const error = isDpopBindingError(cause)
+        ? new APIError("UNAUTHORIZED", {
+            error: cause.code,
+            message: cause.message,
+          })
+        : cause;
       const challenge = createResourceServerChallenge(
         error,
         resource.identifier,
@@ -86,7 +115,6 @@ export class OAuthAuthenticationService {
       });
       return null;
     }
-    const identity = await this.oAuthGrantService.resolve(claims, resource);
     if (!identity) {
       res.status(403).end();
     }

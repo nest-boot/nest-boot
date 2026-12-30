@@ -5,7 +5,7 @@ import { ReportsQueue } from "../reports.queue.js";
 
 @Job(ReportsQueue, "report")
 export class ReportJob extends BaseJob {
-  readonly dataSchema = z.object({
+  readonly payloadSchema = z.object({
     delay: z.number().optional(),
     userId: z.string().optional(),
   });

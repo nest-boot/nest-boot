@@ -16,7 +16,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 pnpm add -D vite@^8.3.8
 ```
 
-`@nest-boot/queue` installs BullMQ and exports `UnrecoverableError` and the `JobProgress`, `JobState` and `JobSchedulerTemplateOptions` types. Add `bullmq` to your application only if you import it directly.
+`@nest-boot/queue` installs BullMQ and exports `UnrecoverableError` and the `JobProgress`, `JobState`, `JobScheduleOptions` and `JobSchedulerTemplateOptions` types. Add `bullmq` to your application only if you import it directly.
 
 ## Root Module Configuration
 
@@ -123,7 +123,7 @@ import { EmailQueue } from "../queues/email.queue.js";
 
 @Job(EmailQueue)
 export class SendEmailJob extends BaseJob {
-  readonly dataSchema = z.object({ to: z.email() });
+  readonly payloadSchema = z.object({ to: z.email() });
 
   constructor(configService: ConfigService) {
     super({ attempts: configService.getNumber("EMAIL_ATTEMPTS", 3) });
@@ -132,7 +132,7 @@ export class SendEmailJob extends BaseJob {
 ```
 
 ```ts title="src/app/notification/processors/send-email.processor.ts"
-import { type JobExecution, Processor } from "@nest-boot/queue";
+import { type JobContext, Processor } from "@nest-boot/queue";
 
 import { SendEmailJob } from "../jobs/send-email.job.js";
 import { NotificationService } from "../services/notification.service.js";
@@ -141,8 +141,8 @@ import { NotificationService } from "../services/notification.service.js";
 export class SendEmailProcessor {
   constructor(private readonly notificationService: NotificationService) {}
 
-  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
-    await this.notificationService.deliverEmail(job.data.to);
+  async process(job: JobContext<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.payload.to);
   }
 }
 ```
@@ -172,19 +172,37 @@ export class EmailSubmissionService {
 
   sendBatch(recipients: string[]) {
     return this.sendEmailJob.addBulk(
-      recipients.map((to) => ({ data: { to } })),
+      recipients.map((to) => ({ payload: { to } })),
     );
   }
 }
 ```
 
-For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBulk([{ data, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
+For ordinary jobs, options passed to `add(payload, opts)` or to each item in `addBulk([{ payload, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
 
 Unless you supply a `jobId`, `add` and `addBulk` generate a distinct UUID v7 for each job. BullMQ manages the execution IDs of scheduled jobs.
 
-Declare recurring work with `@Cron` or `@Interval` from `@nest-boot/schedule`. A scheduler can call `job.add(data)` when it fires. See [Schedule](/docs/schedule).
+### Manage a recurring job by ID
 
-Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`.
+For a fixed recipient, call `job.schedule(id, options, payload)` on the `email` queue. This example runs daily at 09:00 UTC and only needs the `email` worker. Reusing a schedule ID on the same queue updates the rule. Each execution gets its own job ID.
+
+```ts
+await this.sendEmailJob.schedule(
+  "daily-digest",
+  { type: "cron", value: "0 9 * * *" },
+  { to: "team@example.com" },
+);
+```
+
+`JobScheduleOptions` defaults to UTC for cron rules. For a fixed interval, use milliseconds, for example `{ type: "interval", value: 60_000 }`. List IDs with `job.queue.getJobSchedulerIds()` and cancel future runs with `job.queue.removeJobScheduler("daily-digest")`.
+
+Use plain jobs for recurring work. Queue rejects schedules for `@RunAsSubmitter()` jobs. To look up recipients on each tick, decorate a method with [`@Cron` or `@Interval`](/docs/schedule) and call `job.add(payload)` from it. Run both the `schedule` and `email` consumers in that case.
+
+### Processor context and results
+
+Declare `resultSchema` for jobs that return a value. The processor receives one `JobContext<typeof SendEmailJob>` per attempt. The worker parses the original JSON on each attempt. The processor reads the `z.output` of `payloadSchema` from `job.payload`, including defaults and transforms, and the verified submission metadata from `job.headers`. The worker validates the processor's return value against `resultSchema` and stores the original return value.
+
+Use `job.updateProgress()`, `job.attemptsMade`, `job.maxAttempts` and `job.signal` inside the processor. The context also exposes `id`, `name` and `queueName`. During processing, `RequestContext.get(JobContext)` and `RequestContext.get(JOB_REF)` return the same instance. Before parsing, middleware can read the three identifiers from `JOB_REF`. Use the queue for management operations such as `getJob` and `getDelayed`.
 
 ## Running Workers with `nb queue start`
 
@@ -215,66 +233,26 @@ NODE_ENV=production node dist/cli.js queue start --queue email
 
 `QueueStartCommand` fails fast if an unknown `--queue` name is supplied or if zero `@Processor` providers match the selection. On `SIGINT` or `SIGTERM`, `QueueManager` stops accepting new jobs and drains in-flight handlers gracefully before closing connections.
 
-## Security & Row-Level Security in Workers
+## Request context and authorized jobs
 
-A `"queue"` `RequestContext` does **not** inherit the originating HTTP request's `User`, `Workspace`, `WorkspaceMember`, or CASL [`AuthAbility`](/docs/auth/authorization), nor does it inherit the HTTP request's PostgreSQL RLS session variables.
+`add()` and `addBulk()` capture the language and timezone at call time, then validate a JSON snapshot of the input. The worker restores them in a fresh `RequestContext` for each attempt. Read them through `RequestContext.getLanguage()` and `RequestContext.getTimezone()`. Producer results, queue reads and Redis use `job.data = { payload, headers }`. The payload holds the original JSON input. Queue supplies the headers independently, so a business field named `headers` stays inside the payload. Plain `BaseJob` tasks run without the submitter’s authorization.
 
-When a background job reads or mutates tenant-scoped [database](/docs/database) tables protected by Row-Level Security:
+Enable workspaces and import `AuthModule` in the feature module. Apply `@RunAsSubmitter()` from `@nest-boot/auth/queue` to the `BaseJob` subclass. Authorize the operation in the submitting service and keep the service checks in the worker.
 
-1. Validate permissions in the HTTP/GraphQL Service before enqueueing the job, and pass explicit verified identifiers (`userId`, `workspaceId`) in `job.data`.
-2. Inside the domain Service called by your processor, fork a tenant-scoped `EntityManager` with `role: "authenticated"` and explicit `app.auth.*` session variables **before** opening a transaction, and bind that `EntityManager` inside a child `RequestContext.run(...)` block:
+```ts title="src/app/report/jobs/generate-report.job.ts"
+import { RunAsSubmitter } from "@nest-boot/auth/queue";
+import { BaseJob, Job } from "@nest-boot/queue";
+import { z } from "zod";
 
-```ts title="src/app/report/services/report-generation.service.ts"
-import { EntityManager } from "@mikro-orm/core";
-import { Logger } from "@nest-boot/logger";
-import { RequestContext } from "@nest-boot/request-context";
-import { Injectable } from "@nestjs/common";
+import { ReportQueue } from "../queues/report.queue.js";
 
-import { ReportRepository } from "../repositories/report.repository.js";
-
-@Injectable()
-export class ReportGenerationService {
-  constructor(
-    private readonly em: EntityManager,
-    private readonly reportRepository: ReportRepository,
-    private readonly logger: Logger,
-  ) {}
-
-  async generateWorkspaceReport(input: {
-    workspaceId: string;
-    userId: string;
-    reportId: string;
-  }): Promise<void> {
-    const baseEm = this.em.getContext(false);
-    if (baseEm.isInTransaction()) {
-      throw new Error(
-        "Establish the database RLS session scope before opening a transaction.",
-      );
-    }
-
-    const scopedEm = baseEm.fork({
-      session: {
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": input.userId,
-          "app.auth.workspace.id": input.workspaceId,
-          "app.auth.workspace_member.id": "",
-          "app.selected.workspace.id": input.workspaceId,
-        },
-      },
-    });
-
-    await RequestContext.run(async (ctx) => {
-      ctx.set(EntityManager, scopedEm);
-
-      await scopedEm.transactional(async () => {
-        const report = await this.reportRepository.findOneOrFail({
-          id: input.reportId,
-        });
-        report.markCompleted();
-        this.logger.log("Workspace report generated", { reportId: report.id });
-      });
-    });
-  }
+@Job(ReportQueue)
+@RunAsSubmitter()
+export class GenerateReportJob extends BaseJob {
+  readonly payloadSchema = z.strictObject({ reportId: z.string() });
 }
 ```
+
+Submit `generateReportJob.add({ reportId })` from a request with an authenticated workspace member. The framework stores only `userId`, `workspaceId`, `workspaceMemberId` and, when applicable, either `apiKeyId` or `oauthAccessTokenId` under `headers.auth`. `addBulk()` captures the submitter once for the entire batch, before asynchronous validation. The queue receives the batch only if every item passes validation. Restrict queue writes to trusted producers. Every attempt rechecks membership, credential validity and current permissions. A session job can outlive sign-out. A revoked or expired credential fails the job without retrying. Temporary database failures follow the configured retry policy.
+
+The Auth middleware restores the workspace, actor, restricted [ability](/docs/auth/authorization) and [database](/docs/database) session before processing. Call the usual service methods with their `@PreAuthorize` and per-record checks. There is no login session. Use `updateProgress()` for progress. Authorized jobs reject `updateData()`, scheduled templates and submitting another authorized job from a worker. Submit changed input as a new request.

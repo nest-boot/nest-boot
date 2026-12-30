@@ -1,5 +1,12 @@
-import { createLocalJWKSet, jwtVerify } from 'jose';
+import { createHash } from 'node:crypto';
+
+import { authorize, getCurrentAccessCredential } from '@nest-boot/auth';
+import { JobAuthService } from '@nest-boot/auth/queue';
+import { RequestContext } from '@nest-boot/request-context';
+import { ModuleRef } from '@nestjs/core';
 import request from 'supertest';
+
+import { Issue } from '@/app/issue/entities/issue.entity.js';
 
 import {
   createPostgresE2eContext,
@@ -108,6 +115,53 @@ describe('Workspace OAuth provider', () => {
     );
   });
 
+  it('restores only live OAuth credentials in a queue context', async () => {
+    const owner = await createAuthenticatedUser('OAuth worker');
+    const workspace = await createWorkspace(owner, 'OAuth worker');
+    const { client_id } = await createWorkspaceOAuthGrant(
+      ctx,
+      owner,
+      workspace,
+    );
+    const em = ctx.migrationOrm.em;
+    const [token] = await em.execute<{ id: string; reference_id: string }[]>(
+      'select id,reference_id from oauth_access_token where client_id=?',
+      [client_id],
+    );
+    const worker = await ctx.startWorker(['bulk']);
+    const restore = (action: string, workspaceId = workspace.id) => {
+      const context = new RequestContext({
+        type: 'queue',
+        moduleRef: worker.get(ModuleRef),
+      });
+      return RequestContext.run(async () => {
+        await worker.get(JobAuthService).restore({
+          userId: owner.user.id,
+          workspaceId,
+          workspaceMemberId: token.reference_id,
+          oauthAccessTokenId: token.id,
+        });
+        authorize(action, Issue);
+        return getCurrentAccessCredential();
+      }, context);
+    };
+    await expect(restore('read')).resolves.toMatchObject({
+      accessTokenId: token.id,
+      permissions: ['issue:read'],
+    });
+    await expect(restore('update')).rejects.toThrow();
+    await expect(restore('read', crypto.randomUUID())).rejects.toThrow(
+      'Invalid workspace job identity',
+    );
+    await em.execute(
+      "update oauth_access_token set expires_at=now() - interval '1 minute' where id=?",
+      [token.id],
+    );
+    await expect(restore('read')).rejects.toThrow(
+      'Invalid workspace job identity',
+    );
+  });
+
   it('binds PKCE, consent and refresh to one live membership', async () => {
     const owner = await createAuthenticatedUser('OAuth owner');
     const workspace = await createWorkspace(owner, 'OAuth');
@@ -127,33 +181,24 @@ describe('Workspace OAuth provider', () => {
       .get('/.well-known/oauth-authorization-server/api/auth')
       .expect(200);
     expect(discovery.body.issuer).toBe(issuer);
-    const jwksUri = ctx.baseUrl + '/.well-known/jwks.json';
-    expect(discovery.body.jwks_uri).toBe(jwksUri);
-    const localDiscovery = await request(ctx.baseUrl)
-      .get('/api/auth/.well-known/oauth-authorization-server')
-      .expect(200);
-    expect(localDiscovery.body.jwks_uri).toBe(jwksUri);
-    await request(ctx.baseUrl).get('/api/auth/jwks').expect(404);
-    const appKeys = await request(ctx.baseUrl)
-      .get(new URL(jwksUri).pathname)
-      .expect(200);
-    const keys = createLocalJWKSet(appKeys.body);
-    const verification = { issuer, audience: resource, typ: 'at+jwt' };
-    const { payload: claims } = await jwtVerify(
-      accessToken,
-      keys,
-      verification,
-    );
+    expect(discovery.body).not.toHaveProperty('jwks_uri');
+    expect(accessToken.startsWith('oat_')).toBe(true);
+    expect(refreshToken?.startsWith('ort_')).toBe(true);
+    const digest = (token: string) =>
+      createHash('sha256').update(token.slice(4)).digest('base64url');
     const [member] = await em.execute<{ id: string }[]>(
       'select id from workspace_member where user_id=? and workspace_id=?',
       [owner.user.id, workspace.id],
     );
-    expect(claims).toMatchObject({
-      sub: owner.user.id,
-      member_id: member.id,
-      aud: resource,
+    const [stored] = await em.execute(
+      'select user_id, reference_id, resources, client_id from oauth_access_token where token=?',
+      [digest(accessToken)],
+    );
+    expect(stored).toMatchObject({
+      user_id: owner.user.id,
+      reference_id: member.id,
+      resources: [resource],
       client_id,
-      azp: client_id,
     });
     const bearer = 'Bearer ' + accessToken;
     // An owner session must not widen the read-only MCP grant.
@@ -178,11 +223,27 @@ describe('Workspace OAuth provider', () => {
       });
     expect(refresh.body, refresh.text).toHaveProperty('access_token');
     const refreshedToken = String(refresh.body.access_token);
-    const rotated = await jwtVerify(refreshedToken, keys, verification);
-    expect(rotated.payload.member_id).toBe(member.id);
+    expect(refreshedToken.startsWith('oat_')).toBe(true);
+    expect(String(refresh.body.refresh_token).startsWith('ort_')).toBe(true);
+    expect(refresh.body.refresh_token === refreshToken).toBe(false);
     await listTools()
       .set('Authorization', 'Bearer ' + refreshedToken)
       .expect(200);
+    await em.execute(
+      'update oauth_access_token set revoked=now() where token=?',
+      [digest(refreshedToken)],
+    );
+    await listTools()
+      .set('Cookie', cookie)
+      .set('Authorization', 'Bearer ' + refreshedToken)
+      .expect(401);
+    await listTools()
+      .set('Cookie', cookie)
+      .set('Authorization', 'Bearer ' + String(refreshToken))
+      .expect(401);
+    await listTools()
+      .set('Authorization', 'DPoP ' + accessToken)
+      .expect(401);
     // Reconnect with the same client and workspace but withdraw offline access.
     const reconnect = await startAuthorization();
     await request(ctx.baseUrl)
