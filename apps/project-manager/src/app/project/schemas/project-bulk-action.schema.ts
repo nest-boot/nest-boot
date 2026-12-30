@@ -3,6 +3,10 @@ import { z } from 'zod';
 
 import { ProjectBulkUpdateInput } from '../dtos/project-bulk-update.input.js';
 
+export const projectBulkInputSchema = toZodSchema(
+  ProjectBulkUpdateInput,
+).strict();
+
 export const projectBulkActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal([
@@ -13,6 +17,6 @@ export const projectBulkActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('projectBulkUpdate'),
-    input: toZodSchema(ProjectBulkUpdateInput).strict(),
+    input: projectBulkInputSchema,
   }),
 ]);

@@ -20,7 +20,15 @@ import { Project } from './entities/project.entity.js';
 import { ProjectDescriptionFile } from './entities/project-description-file.entity.js';
 import { ProjectHistory } from './entities/project-history.entity.js';
 import { ProjectBulkJob } from './jobs/project-bulk.job.js';
+import { ProjectBulkArchiveJob } from './jobs/project-bulk-archive.job.js';
+import { ProjectBulkDeleteJob } from './jobs/project-bulk-delete.job.js';
+import { ProjectBulkUnarchiveJob } from './jobs/project-bulk-unarchive.job.js';
+import { ProjectBulkUpdateJob } from './jobs/project-bulk-update.job.js';
 import { ProjectBulkProcessor } from './processors/project-bulk.processor.js';
+import { ProjectBulkArchiveProcessor } from './processors/project-bulk-archive.processor.js';
+import { ProjectBulkDeleteProcessor } from './processors/project-bulk-delete.processor.js';
+import { ProjectBulkUnarchiveProcessor } from './processors/project-bulk-unarchive.processor.js';
+import { ProjectBulkUpdateProcessor } from './processors/project-bulk-update.processor.js';
 import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
 import { ProjectBulkResolver } from './resolvers/project-bulk.resolver.js';
@@ -53,10 +61,18 @@ const tools = [
   UpdateProjectTool,
 ];
 
+const projectBulkJobs = [
+  ProjectBulkJob,
+  ProjectBulkArchiveJob,
+  ProjectBulkUnarchiveJob,
+  ProjectBulkUpdateJob,
+  ProjectBulkDeleteJob,
+];
+
 @Module({
   imports: [
     CommonModule,
-    JobHistoryModule.forFeature([ProjectBulkJob]),
+    JobHistoryModule.forFeature(projectBulkJobs),
     DatabaseModule,
     IssueLifecycleModule,
     GraphQLConnectionModule,
@@ -71,10 +87,14 @@ const tools = [
     ScheduleModule,
   ],
   providers: [
-    ProjectBulkJob,
+    ...projectBulkJobs,
     ProjectBulkService,
     ProjectBulkResolver,
     ProjectBulkProcessor,
+    ProjectBulkArchiveProcessor,
+    ProjectBulkUnarchiveProcessor,
+    ProjectBulkUpdateProcessor,
+    ProjectBulkDeleteProcessor,
     ProjectRepository,
     ProjectService,
     ProjectMemberService,

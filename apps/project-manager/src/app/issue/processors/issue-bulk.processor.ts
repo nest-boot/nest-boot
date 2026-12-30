@@ -7,6 +7,6 @@ import { IssueBulkService } from '../services/issue-bulk.service.js';
 export class IssueBulkProcessor {
   constructor(private readonly issueBulkService: IssueBulkService) {}
   async process(job: JobExecution<typeof IssueBulkJob>) {
-    await this.issueBulkService.execute(job);
+    await this.issueBulkService.execute(job, job.data.action);
   }
 }

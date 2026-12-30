@@ -10,14 +10,14 @@ import {
 import { AgentSkillConnection } from '../dtos/agent-skill.connection.js';
 import type { AgentSkillBulkArgs } from '../dtos/agent-skill-bulk.args.js';
 import { AgentSkill } from '../entities/agent-skill.entity.js';
-import { AgentSkillBulkJob } from '../jobs/agent-skill-bulk.job.js';
+import { AgentSkillBulkDeleteJob } from '../jobs/agent-skill-bulk-delete.job.js';
 import { AgentSkillService } from './agent-skill.service.js';
 
 @Injectable()
 export class AgentSkillBulkService {
   constructor(
     private readonly bulkService: BulkService,
-    private readonly agentSkillBulkJob: AgentSkillBulkJob,
+    private readonly agentSkillBulkDeleteJob: AgentSkillBulkDeleteJob,
     private readonly agentSkillService: AgentSkillService,
   ) {}
 
@@ -30,7 +30,7 @@ export class AgentSkillBulkService {
       permissions.push([AgentSkill, 'manage']);
     }
     return await this.bulkService.submit(
-      this.agentSkillBulkJob,
+      this.agentSkillBulkDeleteJob,
       workspace,
       args,
       {
@@ -40,7 +40,7 @@ export class AgentSkillBulkService {
     );
   }
 
-  async execute(job: JobExecution<typeof AgentSkillBulkJob>) {
+  async execute(job: JobExecution<typeof AgentSkillBulkDeleteJob>) {
     const shared = job.data.grants.some(
       ({ operation }) => operation === 'manage',
     );

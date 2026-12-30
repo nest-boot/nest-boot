@@ -1,9 +1,9 @@
 import type { Workspace } from '@nest-boot/auth';
-import type { JobExecution } from '@nest-boot/queue';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 
 import {
+  type BulkExecution,
   type BulkPermission,
   BulkService,
 } from '@/app/common/services/bulk.service.js';
@@ -16,7 +16,10 @@ import { IssueConnection } from '../dtos/issue.connection.js';
 import type { IssueBulkArgs } from '../dtos/issue-bulk.args.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { Issue } from '../entities/issue.entity.js';
-import { IssueBulkJob } from '../jobs/issue-bulk.job.js';
+import { IssueBulkArchiveJob } from '../jobs/issue-bulk-archive.job.js';
+import { IssueBulkDeleteJob } from '../jobs/issue-bulk-delete.job.js';
+import { IssueBulkUnarchiveJob } from '../jobs/issue-bulk-unarchive.job.js';
+import { IssueBulkUpdateJob } from '../jobs/issue-bulk-update.job.js';
 import { issueBulkActionSchema } from '../schemas/issue-bulk-action.schema.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { IssueService } from './issue.service.js';
@@ -26,7 +29,10 @@ import { IssueLifecycleService } from './issue-lifecycle.service.js';
 export class IssueBulkService {
   constructor(
     private readonly bulkService: BulkService,
-    private readonly issueBulkJob: IssueBulkJob,
+    private readonly issueBulkArchiveJob: IssueBulkArchiveJob,
+    private readonly issueBulkUnarchiveJob: IssueBulkUnarchiveJob,
+    private readonly issueBulkUpdateJob: IssueBulkUpdateJob,
+    private readonly issueBulkDeleteJob: IssueBulkDeleteJob,
     private readonly issueService: IssueService,
     private readonly issueLifecycleService: IssueLifecycleService,
   ) {}
@@ -54,16 +60,25 @@ export class IssueBulkService {
     ) {
       permissions.push([Cycle, 'read']);
     }
-    return await this.bulkService.submit(this.issueBulkJob, workspace, args, {
+    const producer = {
+      issueBulkArchive: this.issueBulkArchiveJob,
+      issueBulkUnarchive: this.issueBulkUnarchiveJob,
+      issueBulkUpdate: this.issueBulkUpdateJob,
+      issueBulkDelete: this.issueBulkDeleteJob,
+    }[action.type];
+    return await this.bulkService.submit(producer, workspace, args, {
       connection: IssueConnection,
-      action,
+      input,
       permissions,
       validate: () => prepareIssueArgs(args).query,
     });
   }
 
-  async execute(job: JobExecution<typeof IssueBulkJob>) {
-    const action = issueBulkActionSchema.parse(job.data.action);
+  async execute(
+    job: BulkExecution,
+    operation: z.input<typeof issueBulkActionSchema>,
+  ) {
+    const action = issueBulkActionSchema.parse(operation);
     const scope = bulkLifecycleScope(job.data, action.type);
     await this.bulkService.execute(
       job,

@@ -37,6 +37,11 @@ import { requireWorkspace } from '../utils/require-workspace.util.js';
 
 export type BulkPermission = [Type, BulkData['grants'][number]['operation']];
 
+export interface BulkExecution {
+  data: BulkData;
+  updateProgress: (value: number) => Promise<void>;
+}
+
 interface Page {
   first: number;
   after?: string;
@@ -65,7 +70,7 @@ export class BulkService {
     options: {
       connection: ConnectionClass<T>;
       permissions: BulkPermission[];
-      action?: { type: string; input?: object };
+      input?: object;
       validate?: () => string | null | undefined;
     },
   ) {
@@ -83,16 +88,13 @@ export class BulkService {
       }
       return { subject: subject.name, operation };
     });
-    const { action } = options;
+    const { input } = options;
     if (!args.query?.trim() && !Object.keys(args.filter ?? {}).length) {
       throw new BadRequestException(
         'Supply a selection before starting a bulk operation',
       );
     }
-    if (
-      action?.input &&
-      !Object.values(action.input).some((value) => value !== undefined)
-    ) {
+    if (input && !Object.values(input).some((value) => value !== undefined)) {
       throw new BadRequestException('Supply at least one change');
     }
     // Validate the effective selection without fetching or counting its rows.
@@ -106,7 +108,7 @@ export class BulkService {
       workspaceId: current.id,
       memberId: RequestContext.get(WorkspaceMember)?.id,
       grants,
-      action,
+      input,
       query: args.query ?? undefined,
       filter: getConnectionFilterInput(args.filter) ?? undefined,
       timezoneOffset: getTimezoneOffset(),
@@ -134,7 +136,7 @@ export class BulkService {
   }
 
   async execute<T extends { id: string }>(
-    job: { data: BulkData; updateProgress: (value: number) => Promise<void> },
+    job: BulkExecution,
     connection: ConnectionClass<T>,
     subjects: Type[],
     prepare: (

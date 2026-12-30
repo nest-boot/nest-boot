@@ -7,6 +7,6 @@ import { ProjectBulkService } from '../services/project-bulk.service.js';
 export class ProjectBulkProcessor {
   constructor(private readonly projectBulkService: ProjectBulkService) {}
   async process(job: JobExecution<typeof ProjectBulkJob>) {
-    await this.projectBulkService.execute(job);
+    await this.projectBulkService.execute(job, job.data.action);
   }
 }

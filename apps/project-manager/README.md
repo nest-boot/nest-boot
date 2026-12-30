@@ -828,8 +828,11 @@ Removing an acting member clears their references and retains the timestamps.
 ### Bulk operations and workers
 
 The issue, project, workspace file and agent skill modules each register their own
-mutation resolver, job, processor and service. They share one `BulkQueue` in
-`src/app/common/queues`. The shared `BulkService` handles submission, workspace
+mutation resolver, jobs, processors and service. They share one `BulkQueue` in
+`src/app/common/queues`. Each mutation uses its own job name, for example
+`issue-bulk-archive` or `project-bulk-update`. Only updates carry a top-level
+`input`. Deploy workers before servers so they can consume both old and new names.
+The shared `BulkService` handles submission, workspace
 context, cursor pagination and progress. Each module defines its own permissions,
 selection rules and writes.
 
@@ -868,6 +871,12 @@ The worker uses the connection's existing bounded count once. When the count is
 a lower bound, it estimates one count window of remaining work. Progress reaches
 100 only after the last page. An operation can finish processing all rows and still
 have status `FAILED` if any resource was rejected. Successful writes are retained.
+
+Submission releases the resource list as soon as the server accepts the job.
+The toast links to **Workspace settings → Background jobs**. The list checks the
+submitted job for up to 15 seconds and refreshes the resources. The shared jobs
+page shows all visible workspace queues and refreshes every three seconds while
+the tab is visible and the current page contains unfinished work.
 
 Filter `workspaceJobs` with `{ "queue": { "$eq": "bulk" }, "status": { "$eq": "failed" } }`.
 Job History retains the standard queue input snapshot. The worker reports numeric

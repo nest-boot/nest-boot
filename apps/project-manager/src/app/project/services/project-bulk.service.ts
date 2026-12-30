@@ -3,11 +3,11 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import type { JobExecution } from '@nest-boot/queue';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 
 import {
+  type BulkExecution,
   type BulkPermission,
   BulkService,
 } from '@/app/common/services/bulk.service.js';
@@ -19,7 +19,10 @@ import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.
 import { ProjectConnection } from '../dtos/project.connection.js';
 import type { ProjectBulkArgs } from '../dtos/project-bulk.args.js';
 import { Project } from '../entities/project.entity.js';
-import { ProjectBulkJob } from '../jobs/project-bulk.job.js';
+import { ProjectBulkArchiveJob } from '../jobs/project-bulk-archive.job.js';
+import { ProjectBulkDeleteJob } from '../jobs/project-bulk-delete.job.js';
+import { ProjectBulkUnarchiveJob } from '../jobs/project-bulk-unarchive.job.js';
+import { ProjectBulkUpdateJob } from '../jobs/project-bulk-update.job.js';
 import { projectBulkActionSchema } from '../schemas/project-bulk-action.schema.js';
 import { ProjectService } from './project.service.js';
 
@@ -27,7 +30,10 @@ import { ProjectService } from './project.service.js';
 export class ProjectBulkService {
   constructor(
     private readonly bulkService: BulkService,
-    private readonly projectBulkJob: ProjectBulkJob,
+    private readonly projectBulkArchiveJob: ProjectBulkArchiveJob,
+    private readonly projectBulkUnarchiveJob: ProjectBulkUnarchiveJob,
+    private readonly projectBulkUpdateJob: ProjectBulkUpdateJob,
+    private readonly projectBulkDeleteJob: ProjectBulkDeleteJob,
     private readonly projectService: ProjectService,
   ) {}
 
@@ -65,9 +71,15 @@ export class ProjectBulkService {
     ) {
       permissions.push([WorkspaceMember, 'read']);
     }
-    return await this.bulkService.submit(this.projectBulkJob, workspace, args, {
+    const producer = {
+      projectBulkArchive: this.projectBulkArchiveJob,
+      projectBulkUnarchive: this.projectBulkUnarchiveJob,
+      projectBulkUpdate: this.projectBulkUpdateJob,
+      projectBulkDelete: this.projectBulkDeleteJob,
+    }[action.type];
+    return await this.bulkService.submit(producer, workspace, args, {
       connection: ProjectConnection,
-      action,
+      input,
       permissions,
       validate: () => {
         this.projectService.validateFilters(args);
@@ -76,8 +88,11 @@ export class ProjectBulkService {
     });
   }
 
-  async execute(job: JobExecution<typeof ProjectBulkJob>) {
-    const action = projectBulkActionSchema.parse(job.data.action);
+  async execute(
+    job: BulkExecution,
+    operation: z.input<typeof projectBulkActionSchema>,
+  ) {
+    const action = projectBulkActionSchema.parse(operation);
     const scope = bulkLifecycleScope(job.data, action.type);
     await this.bulkService.execute(
       job,

@@ -11,19 +11,19 @@ import { Injectable } from '@nestjs/common';
 
 import { BulkService } from '@/app/common/services/bulk.service.js';
 
-import { WorkspaceFileBulkJob } from '../jobs/workspace-file-bulk.job.js';
+import { WorkspaceFileBulkDeleteJob } from '../jobs/workspace-file-bulk-delete.job.js';
 
 @Injectable()
 export class WorkspaceFileBulkService {
   constructor(
     private readonly bulkService: BulkService,
-    private readonly workspaceFileBulkJob: WorkspaceFileBulkJob,
+    private readonly workspaceFileBulkDeleteJob: WorkspaceFileBulkDeleteJob,
     private readonly workspaceFileService: WorkspaceFileService,
   ) {}
 
   async submit(workspace: Workspace | null, args: WorkspaceFileBulkArgs) {
     return await this.bulkService.submit(
-      this.workspaceFileBulkJob,
+      this.workspaceFileBulkDeleteJob,
       workspace,
       args,
       {
@@ -36,7 +36,7 @@ export class WorkspaceFileBulkService {
     );
   }
 
-  async execute(job: JobExecution<typeof WorkspaceFileBulkJob>) {
+  async execute(job: JobExecution<typeof WorkspaceFileBulkDeleteJob>) {
     await this.bulkService.execute(
       job,
       WorkspaceFileConnection,

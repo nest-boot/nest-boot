@@ -32,7 +32,15 @@ import { IssueSuggestionType } from './enums/issue-suggestion-type.enum.js';
 import { IssueTriageAction } from './enums/issue-triage-action.enum.js';
 import { IssueTriageView } from './enums/issue-triage-view.enum.js';
 import { IssueBulkJob } from './jobs/issue-bulk.job.js';
+import { IssueBulkArchiveJob } from './jobs/issue-bulk-archive.job.js';
+import { IssueBulkDeleteJob } from './jobs/issue-bulk-delete.job.js';
+import { IssueBulkUnarchiveJob } from './jobs/issue-bulk-unarchive.job.js';
+import { IssueBulkUpdateJob } from './jobs/issue-bulk-update.job.js';
 import { IssueBulkProcessor } from './processors/issue-bulk.processor.js';
+import { IssueBulkArchiveProcessor } from './processors/issue-bulk-archive.processor.js';
+import { IssueBulkDeleteProcessor } from './processors/issue-bulk-delete.processor.js';
+import { IssueBulkUnarchiveProcessor } from './processors/issue-bulk-unarchive.processor.js';
+import { IssueBulkUpdateProcessor } from './processors/issue-bulk-update.processor.js';
 import { CycleRepository } from './repositories/cycle.repository.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
@@ -105,10 +113,18 @@ const tools = [
   UpdateIssueRelationTool,
 ];
 
+const issueBulkJobs = [
+  IssueBulkJob,
+  IssueBulkArchiveJob,
+  IssueBulkUnarchiveJob,
+  IssueBulkUpdateJob,
+  IssueBulkDeleteJob,
+];
+
 @Module({
   imports: [
     CommonModule,
-    JobHistoryModule.forFeature([IssueBulkJob]),
+    JobHistoryModule.forFeature(issueBulkJobs),
     GraphQLModule.forFeature({
       enums: [
         IssueEstimationType,
@@ -136,10 +152,14 @@ const tools = [
     IssueStatusModule,
   ],
   providers: [
-    IssueBulkJob,
+    ...issueBulkJobs,
     IssueBulkService,
     IssueBulkResolver,
     IssueBulkProcessor,
+    IssueBulkArchiveProcessor,
+    IssueBulkUnarchiveProcessor,
+    IssueBulkUpdateProcessor,
+    IssueBulkDeleteProcessor,
     CycleResolver,
     CycleReportResolver,
     CycleReportService,

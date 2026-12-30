@@ -28,6 +28,46 @@ describe('Workspace bulk operations (e2e)', () => {
     expect(queue.worker.opts.maxStalledCount).toBe(0);
   });
 
+  it('consumes queued jobs from before the operation-specific names and keeps their history visible', async () => {
+    const owner = await createAuthenticatedUser('Legacy bulk owner');
+    const workspace = await createWorkspace(owner, 'Legacy jobs');
+    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
+    const created = await ctx.gql(
+      'mutation { issueCreate(input:{title:"Legacy"}){id} }',
+      scope,
+    );
+    const id = created.body.data.issueCreate.id;
+    const worker = await ctx.startWorker(['bulk', 'job']);
+    const legacy = await worker.get(IssueBulkJob).add({
+      workspaceId: workspace.id,
+      grants: [
+        { subject: 'Issue', operation: 'read' },
+        { subject: 'Issue', operation: 'update' },
+      ],
+      filter: { id: { $in: [id] } },
+      timezoneOffset: 0,
+      action: { type: 'issueBulkUpdate', input: { priority: 2 } },
+    });
+    expect(legacy.name).toBe('issue-bulk');
+    await expect
+      .poll(
+        async () => {
+          const result = await ctx.gql(
+            'query($id:ID!){issue(id:$id){priority} workspaceJobs(first:1){edges{node{name status}}}}',
+            { ...scope, variables: { id } },
+          );
+          return result.body.data;
+        },
+        { timeout: 10000 },
+      )
+      .toMatchObject({
+        issue: { priority: 2 },
+        workspaceJobs: {
+          edges: [{ node: { name: 'issue-bulk', status: 'COMPLETED' } }],
+        },
+      });
+  }, 20000);
+
   it('records failed jobs and isolates history by workspace', async () => {
     const owner = await createAuthenticatedUser('Bulk owner');
     const workspace = await createWorkspace(owner, 'Bulk operations');
@@ -51,15 +91,22 @@ describe('Workspace bulk operations (e2e)', () => {
       'mutation { issueCreate(input:{title:"Release"}){id} }',
     );
     const variables = { filter: { id: { $in: [issue.id] } } };
+    const statusId = crypto.randomUUID();
     const {
       issueBulkUpdate: { job },
     } = await execute(
-      'mutation($filter:IssueFilter,$status:ID!){issueBulkUpdate(filter:$filter,input:{statusId:$status}){job{id status progress}}}',
-      { ...variables, status: crypto.randomUUID() },
+      'mutation($filter:IssueFilter,$status:ID!){issueBulkUpdate(filter:$filter,input:{statusId:$status}){job{id name queue status progress}}}',
+      { ...variables, status: statusId },
     );
-    expect(job).toMatchObject({ status: 'WAITING', progress: 0 });
-    await ctx.startWorker(['bulk', 'job']);
-    const status = 'query($id:ID!){workspaceJob(id:$id){id status progress}}';
+    expect(job).toMatchObject({
+      name: 'issue-bulk-update',
+      queue: 'bulk',
+      status: 'WAITING',
+      progress: 0,
+    });
+    const worker = await ctx.startWorker(['bulk', 'job']);
+    const status =
+      'query($id:ID!){workspaceJob(id:$id){id name queue status progress}}';
     await expect
       .poll(async () => (await execute(status, { id: job.id })).workspaceJob, {
         timeout: 10000,
@@ -79,13 +126,17 @@ describe('Workspace bulk operations (e2e)', () => {
       'get',
     );
     expect(z.uuidv7().safeParse(snapshot.job_id).success).toBe(true);
+    const queued = await worker.get(BulkQueue).getJob(snapshot.job_id);
+    expect(queued?.name).toBe('issue-bulk-update');
+    expect(queued?.data).toMatchObject({ input: { statusId } });
+    expect(queued?.data).not.toHaveProperty('action');
     expect(snapshot).toMatchObject({
       progress: 100,
       return_value: null,
       failed_reason: 'Some resources could not be processed',
     });
     const history =
-      'query($filter:JobFilter){workspaceJobs(first:10,filter:$filter){edges{node{id status progress}}}}';
+      'query($filter:JobFilter){workspaceJobs(first:10,filter:$filter){edges{node{id name queue status progress}}}}';
     const failed = { filter: { status: { $eq: 'failed' } } };
     await expect
       .poll(async () => (await execute(history, failed)).workspaceJobs.edges, {
@@ -94,6 +145,8 @@ describe('Workspace bulk operations (e2e)', () => {
       .toMatchObject([
         {
           node: {
+            name: 'issue-bulk-update',
+            queue: 'bulk',
             status: 'FAILED',
             id: job.id,
           },
@@ -110,6 +163,8 @@ describe('Workspace bulk operations (e2e)', () => {
         { timeout: 10000 },
       )
       .toMatchObject({
+        name: 'issue-bulk-archive',
+        queue: 'bulk',
         status: 'COMPLETED',
         progress: 100,
       });
@@ -139,7 +194,7 @@ describe('Workspace bulk operations (e2e)', () => {
     expect(created.body.errors, created.text).toBeUndefined();
     const { a, b, c, view } = created.body.data;
     const result = await ctx.gql(
-      'mutation($view:ID!,$filter:ProjectFilter){projectBulkUpdate(customViewId:$view,query:"priority:1 OR priority:2",filter:$filter,input:{priority:0,targetDate:"2027-02-01"}){job{id status progress}}}',
+      'mutation($view:ID!,$filter:ProjectFilter){projectBulkUpdate(customViewId:$view,query:"priority:1 OR priority:2",filter:$filter,input:{priority:0,targetDate:"2027-02-01"}){job{id name status progress}}}',
       {
         ...scope,
         variables: {
@@ -148,9 +203,10 @@ describe('Workspace bulk operations (e2e)', () => {
         },
       },
     );
-    expect(result.body.data?.projectBulkUpdate.job.status, result.text).toBe(
-      'WAITING',
-    );
+    expect(result.body.data?.projectBulkUpdate.job, result.text).toMatchObject({
+      name: 'project-bulk-update',
+      status: 'WAITING',
+    });
     await ctx.startWorker(['bulk', 'job']);
     await expect
       .poll(
@@ -196,7 +252,7 @@ describe('Workspace bulk operations (e2e)', () => {
     );
     expect(skill.body.errors, skill.text).toBeUndefined();
     const batch = await ctx.gql(
-      'mutation($files:WorkspaceFileFilter,$skills:AgentSkillFilter){ files:workspaceFileBulkDelete(filter:$files){job{id status progress}} skills:agentSkillBulkDelete(filter:$skills){job{id status progress}}}',
+      'mutation($files:WorkspaceFileFilter,$skills:AgentSkillFilter){ files:workspaceFileBulkDelete(filter:$files){job{id name status progress}} skills:agentSkillBulkDelete(filter:$skills){job{id name status progress}}}',
       {
         ...scope,
         variables: {
@@ -206,6 +262,8 @@ describe('Workspace bulk operations (e2e)', () => {
       },
     );
     expect(batch.body.errors, batch.text).toBeUndefined();
+    expect(batch.body.data.files.job.name).toBe('workspace-file-bulk-delete');
+    expect(batch.body.data.skills.job.name).toBe('agent-skill-bulk-delete');
     await ctx.startWorker(['bulk', 'job']);
     for (const { job } of [batch.body.data.files, batch.body.data.skills]) {
       expect(job).toMatchObject({ status: 'WAITING', progress: 0 });
@@ -484,9 +542,10 @@ describe('Workspace bulk operations (e2e)', () => {
           { node: { id: a.id } },
         ]);
         const { bulk } = await run(
-          `mutation($filter:${type}){bulk:${resource}BulkUnarchive(filter:$filter){job{id}}}`,
+          `mutation($filter:${type}){bulk:${resource}BulkUnarchive(filter:$filter){job{id name}}}`,
           archive,
         );
+        expect(bulk.job.name).toBe(`${resource}-bulk-unarchive`);
         await ctx.startWorker(['bulk', 'job']);
         await expect
           .poll(
