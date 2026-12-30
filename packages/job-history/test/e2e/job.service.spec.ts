@@ -1,9 +1,15 @@
 import { MikroORM, TransactionContext } from "@mikro-orm/core";
-import { AuthGuard, AuthModule, User } from "@nest-boot/auth";
+import {
+  AuthGuard,
+  AuthModule,
+  User,
+  Workspace,
+  WorkspaceMember,
+} from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { BaseJob, BaseQueue, Job, Queue, QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
-import { ConflictException, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 import { Queue as BullmqQueue } from "bullmq";
@@ -46,7 +52,7 @@ async function createProducer(
 ) {
   return await Test.createTestingModule({
     imports: [
-      JobHistoryModule,
+      JobHistoryModule.forFeature([ReportJob]),
       DatabaseModule.forRoot(fixture.databaseOptions),
     ],
     providers: [
@@ -125,7 +131,7 @@ it("forwards new events in producer-only applications without replaying retained
 });
 
 it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
-  "keeps the accepted job's owner when a duplicate registers first with %j",
+  "keeps the retained job's owner when a duplicate is queried first with %j",
   async (options) => {
     const fixture = await createRedisFixture();
     let app: TestingModule | undefined;
@@ -135,14 +141,24 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
       const reports = app.get(ReportJob);
       const history = app.get(JobService);
       const em = app.get(MikroORM).em;
-      const submit = (id: string, report: string) =>
+      const asUser = <T>(id: string, work: () => Promise<T>) =>
         RequestContext.run(
           () => {
             RequestContext.set(User, Object.assign(new User(), { id }));
-            return reports.add({ report }, options);
+            RequestContext.set(
+              Workspace,
+              Object.assign(new Workspace(), { id: "team" }),
+            );
+            RequestContext.set(
+              WorkspaceMember,
+              Object.assign(new WorkspaceMember(), { id: id + "-member" }),
+            );
+            return TransactionContext.create(em.fork(), work);
           },
           { type: "http" },
         );
+      const submit = (id: string, report: string) =>
+        asUser(id, () => reports.add({ report }, options));
       const original = await submit("alice", "accepted");
       const duplicate = await submit("bob", "ignored");
       assert.isDefined(original.id);
@@ -151,17 +167,15 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
         report: "accepted",
       });
 
-      // Hold back both Alice's register call and the history worker until Bob finishes.
-      const register = (job: typeof original) =>
-        TransactionContext.create(em.fork(), () => history.register(job));
+      // The history worker has not run. Bob cannot create a row from the ignored input.
       const key = { queue: "producer", jobId: original.id };
-      await expect(register(duplicate)).rejects.toThrow(ConflictException);
+      expect(await asUser("bob", () => history.getJob(duplicate))).toBeNull();
+      expect(await asUser("bob", () => history.getJob(original))).toBeNull();
       expect(await em.fork().findOne(JobEntity, key)).toBeNull();
 
-      // A retry by the same owner must register the retained payload.
       const retry = await submit("alice", "also ignored");
-      const registered = await register(retry);
-      expect(registered.data).toEqual({
+      const row = await asUser("alice", () => history.getJobOrThrow(retry));
+      expect(row.data).toEqual({
         report: "accepted",
         __REQUEST_CONTEXT__: {
           auth: {
@@ -171,11 +185,22 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
           },
         },
       });
-      expect((await register(original)).id).toBe(registered.id);
+      expect((await asUser("alice", () => history.getJob(row.id)))?.id).toBe(
+        row.id,
+      );
+      await expect(
+        asUser("bob", () => history.getJobOrThrow(row.id)),
+      ).rejects.toThrow(NotFoundException);
 
       await original.remove();
-      expect((await register(original)).id).toBe(registered.id);
-      await expect(register(duplicate)).rejects.toThrow(NotFoundException);
+      const read = vi.spyOn(reports.queue, "getJob");
+      expect((await asUser("alice", () => history.getJob(original)))?.id).toBe(
+        row.id,
+      );
+      expect(read).not.toHaveBeenCalled();
+      await expect(
+        asUser("bob", () => history.getJobOrThrow(duplicate)),
+      ).rejects.toThrow(NotFoundException);
     } finally {
       await app?.close();
       await fixture.close();
@@ -183,7 +208,7 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
   },
 );
 
-it("registers a workspace service account without a user ID", async () => {
+it("resolves a workspace service account without a user ID", async () => {
   const fixture = await createRedisFixture();
   let app: TestingModule | undefined;
   try {
@@ -192,16 +217,32 @@ it("registers a workspace service account without a user ID", async () => {
     const reports = app.get(ReportJob);
     const history = app.get(JobService);
     const em = app.get(MikroORM).em;
-    const job = await RequestContext.run(
-      () => reports.add({ report: "service" }),
+    await RequestContext.run(
+      async () => {
+        const job = await reports.add({ report: "service" });
+        const read = () =>
+          TransactionContext.create(em.fork(), () => history.getJob(job));
+        RequestContext.set(
+          Workspace,
+          Object.assign(new Workspace(), { id: "team" }),
+        );
+        RequestContext.set(
+          WorkspaceMember,
+          Object.assign(new WorkspaceMember(), { id: "other-member" }),
+        );
+        expect(await read()).toBeNull();
+        RequestContext.set(
+          WorkspaceMember,
+          Object.assign(new WorkspaceMember(), { id: "service-member" }),
+        );
+        const row = await read();
+        assert.isNotNull(row);
+        expect(row.data.__REQUEST_CONTEXT__).toEqual({
+          auth: { workspaceId: "team", workspaceMemberId: "service-member" },
+        });
+      },
       { type: "http" },
     );
-    const row = await TransactionContext.create(em.fork(), () =>
-      history.register(job),
-    );
-    expect(row.data.__REQUEST_CONTEXT__).toEqual({
-      auth: { workspaceId: "team", workspaceMemberId: "service-member" },
-    });
   } finally {
     await app?.close();
     await fixture.close();

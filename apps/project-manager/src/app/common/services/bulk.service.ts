@@ -78,7 +78,7 @@ export class BulkService {
       query: args.query ?? undefined,
       filter: getConnectionFilterInput(args.filter) ?? undefined,
     });
-    return { job: await this.jobService.register(execution) };
+    return { job: await this.jobService.getJobOrThrow(execution) };
   }
 
   async execute<T extends { id: string }>(

@@ -88,19 +88,20 @@ describe("Job history persistence in PostgreSQL", () => {
     const data = { __REQUEST_CONTEXT__: { auth: { userId: "actor" } } };
     const input = { ...key, name: "export", data, createdAt: new Date(1000) };
     await TransactionContext.create(orm.em.fork(), async () => {
-      const row = await repository.register(input);
+      const row = await repository.saveSnapshot(input);
+      assert.isNotNull(row);
       expect(row).toMatchObject({
         ...input,
         status: JobStatus.COMPLETED,
         progress: 100,
       });
-      expect((await repository.register(input)).id).toBe(row.id);
+      expect((await repository.saveSnapshot(input))?.id).toBe(row.id);
       await expect(
-        repository.register({
+        repository.saveSnapshot({
           ...input,
           data: { __REQUEST_CONTEXT__: { auth: { userId: "other" } } },
         }),
-      ).rejects.toThrow();
+      ).resolves.toBeNull();
     });
   });
 

@@ -9,9 +9,9 @@ import type { JobEventData } from "../types/job-event-data.type.js";
 export class JobRepository extends EntityRepository<Job> {
   /**
    * @param snapshot - Verified job snapshot from Redis.
-   * @returns The existing or newly registered history record.
+   * @returns The matching record, or null if another submission owns the row.
    */
-  async register(
+  async saveSnapshot(
     snapshot: Pick<Job, "queue" | "jobId" | "name" | "data" | "createdAt">,
   ) {
     // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Concurrent queue events can already own this identity.
@@ -25,12 +25,12 @@ export class JobRepository extends EntityRepository<Job> {
 
   /**
    * @param snapshot - Queue identity and submitter expected by the caller.
-   * @returns Only a matching history record, even if the Redis job has been removed.
+   * @returns The matching history record, or null if the snapshot is missing or belongs to another submitter.
    */
   async findRegistered(
     snapshot: Pick<Job, "queue" | "jobId" | "name" | "data">,
   ) {
-    return await this.findOneOrFail(
+    return await this.findOne(
       {
         queue: snapshot.queue,
         jobId: snapshot.jobId,

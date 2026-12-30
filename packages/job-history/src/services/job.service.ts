@@ -3,7 +3,8 @@ import {
   Session,
   User,
   UserService,
-  type Workspace,
+  Workspace,
+  WorkspaceMember,
   WorkspaceService,
 } from "@nest-boot/auth";
 import {
@@ -21,11 +22,11 @@ import {
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
@@ -63,61 +64,45 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   /**
-   * Registers an accepted job immediately without overwriting a newer event.
-   * @param job - Job returned by the producer.
-   * @returns Persistent history record.
-   * @throws {ConflictException} If BullMQ kept a different job name or submitter.
+   * Reads visible history by its persisted ID without contacting Redis.
+   * @param id - Persisted history ID.
+   * @returns The matching record, or null if missing or inaccessible.
    */
-  async register(job: QueueJob) {
-    if (!job.id) {
-      throw new Error("The queue returned no job ID");
-    }
-    // On deduplication BullMQ returns the retained ID with the caller's input.
-    const submitted = {
-      queue: job.queueName,
-      name: job.name,
-      jobId: job.id,
-      data: this.queueManager.historyData(job),
-    };
-    const source = this.queueManager
-      .getQueues()
-      .find((queue) => queue.qualifiedName === job.queueQualifiedName);
-    const stored = await source?.getJob(submitted.jobId);
-    if (!stored) {
-      // A fast worker may already have removed the job. Never guess its owner.
-      return await this.jobRepository.findRegistered(submitted);
-    }
-    const data = this.queueManager.historyData(stored);
-    const context = JSON.stringify(data.__REQUEST_CONTEXT__);
-    if (
-      stored.name !== submitted.name ||
-      context !== JSON.stringify(submitted.data.__REQUEST_CONTEXT__)
-    ) {
-      throw new ConflictException(
-        "Job registration conflicts with the retained job",
-      );
-    }
-    return await this.jobRepository.register({
-      queue: stored.queueName,
-      name: stored.name,
-      jobId: submitted.jobId,
-      createdAt: new Date(stored.timestamp),
-      // Match Redis JSON semantics. MikroORM otherwise writes absent actor IDs as null.
-      data: { ...data, __REQUEST_CONTEXT__: JSON.parse(context) as unknown },
-    });
+  getJob(id: string): Promise<JobEntity | null>;
+  /**
+   * Reads visible history for a producer result, filling missing metadata from Redis.
+   * @param job - Job returned by the local producer.
+   * @returns The matching record, or null if unavailable or owned by a different submitter.
+   */
+  // eslint-disable-next-line @typescript-eslint/unified-signatures -- Only the producer overload can persist a missing snapshot.
+  getJob(job: QueueJob): Promise<JobEntity | null>;
+  getJob(input: string | QueueJob): Promise<JobEntity | null> {
+    return this.findJob(input);
   }
 
   /**
-   * Reads one visible task across the caller’s authorized scopes.
-   * @param id - Persisted Job ID.
-   * @returns Matching record in the authorized scope, or null.
+   * Requires a visible record, resolving a producer result the same way as getJob.
+   * @param input - Persisted history ID or local producer result.
+   * @returns The matching history record.
+   * @throws {NotFoundException} If the record is missing or inaccessible.
    */
-  async getJob(id: string): Promise<JobEntity | null> {
-    const scopes: ObjectQuery<JobEntity>[] = [];
+  async getJobOrThrow(input: string | QueueJob): Promise<JobEntity> {
+    const job = await this.findJob(input);
+    if (!job) {
+      throw new NotFoundException("Job not found");
+    }
+    return job;
+  }
+
+  private async findJob(input: string | QueueJob): Promise<JobEntity | null> {
     const user = RequestContext.isActive()
       ? RequestContext.get(User)
       : undefined;
+    if (typeof input !== "string") {
+      return await this.getSubmittedJob(input, user);
+    }
     const workspace = this.workspaceService?.getCurrentWorkspace();
+    const scopes: ObjectQuery<JobEntity>[] = [];
     if (user?.id) {
       scopes.push(this.userFilter(user.id));
       if (this.isAdminSession(user)) {
@@ -132,13 +117,88 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
         "A user or authorized workspace is required.",
       );
     }
-    if (typeof id !== "string") {
-      return null;
-    }
     return await this.jobRepository.findOne(
-      { $and: [{ id }, this.visibleFilter({ $or: scopes })] },
+      { $and: [{ id: input }, this.visibleFilter({ $or: scopes })] },
       { refresh: true },
     );
+  }
+
+  private async getSubmittedJob(
+    job: QueueJob,
+    user: User | undefined,
+  ): Promise<JobEntity | null> {
+    if (
+      !job?.id ||
+      !this.jobVisibilityService.pairs.some(
+        ({ queue, name }) => queue === job.queueName && name === job.name,
+      )
+    ) {
+      return null;
+    }
+    const data = this.queueManager.historyData(job);
+    const { auth } = data.__REQUEST_CONTEXT__;
+    // A submission receipt belongs to the actor that enqueued the job. A write-only
+    // credential can receive its own receipt without gaining workspace history access.
+    if (!auth) {
+      if (!user || !this.isAdminSession(user)) {
+        return null;
+      }
+    } else if (auth.workspaceMemberId) {
+      if (
+        !RequestContext.isActive() ||
+        !auth.workspaceId ||
+        auth.workspaceId !== RequestContext.get(Workspace)?.id ||
+        auth.workspaceMemberId !== RequestContext.get(WorkspaceMember)?.id ||
+        auth.userId !== user?.id
+      ) {
+        return null;
+      }
+    } else if (
+      auth.userId
+        ? auth.userId !== user?.id
+        : !auth.workspaceId ||
+          auth.workspaceId !== this.workspaceService?.getCurrentWorkspace()?.id
+    ) {
+      return null;
+    }
+
+    const submitted = {
+      queue: job.queueName,
+      name: job.name,
+      jobId: job.id,
+      data,
+    };
+    const existing = await this.jobRepository.findRegistered(submitted);
+    if (existing) {
+      return existing;
+    }
+
+    // BullMQ can return the retained ID together with a duplicate producer's input.
+    const source = this.queueManager
+      .getQueues()
+      .find((queue) => queue.qualifiedName === job.queueQualifiedName);
+    const stored = await source?.getJob(submitted.jobId);
+    if (!stored) {
+      // A worker may have persisted the snapshot and removed the job during the lookup.
+      return await this.jobRepository.findRegistered(submitted);
+    }
+    if (stored.name !== submitted.name) {
+      return null;
+    }
+    const retained = this.queueManager.historyData(stored);
+    const context = JSON.stringify(retained.__REQUEST_CONTEXT__);
+    if (context !== JSON.stringify(data.__REQUEST_CONTEXT__)) {
+      return null;
+    }
+    return await this.jobRepository.saveSnapshot({
+      ...submitted,
+      createdAt: new Date(stored.timestamp),
+      // Match Redis JSON semantics. MikroORM otherwise writes absent actor IDs as null.
+      data: {
+        ...retained,
+        __REQUEST_CONTEXT__: JSON.parse(context) as unknown,
+      },
+    });
   }
 
   /**

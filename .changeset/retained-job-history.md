@@ -1,5 +1,5 @@
 ---
-"@nest-boot/job-history": patch
+"@nest-boot/job-history": minor
 ---
 
-Use the job retained in Redis for immediate history registration when BullMQ deduplicates submissions. Once Redis removes the job, registration requires an existing matching history record.
+Pass a producer result to `JobService.getJob(job)` to read visible history immediately. If the snapshot is missing, the service verifies the job retained by BullMQ before saving it. History ID lookups remain database-only. Use `getJobOrThrow` with either input when a missing or inaccessible record should raise `NotFoundException`.

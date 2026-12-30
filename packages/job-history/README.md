@@ -61,7 +61,7 @@ their owner's administrator access. Empty strings count as present owner values.
 User and workspace scopes can overlap when a task carries both IDs. Missing
 identity or unauthorized workspace access is rejected.
 
-JobService exposes `getJob`, `getUserJobConnection`, `getWorkspaceJobConnection`
+`JobService` exposes `getJob`, `getJobOrThrow`, `getUserJobConnection`, `getWorkspaceJobConnection`
 and `getSystemJobConnection`. Scoped reads combine ownership and the registered job identities in the database query. Job history has no database RLS; direct ORM access
 is a trusted internal operation, so request handlers use the scoped methods.
 
@@ -75,12 +75,18 @@ support these scoped cursor reads.
 
 ## Synchronization and retention
 
-Call `JobService.register(job)` when a producer needs a history ID immediately.
-Registration reads the job retained in Redis because BullMQ can reuse an existing
-ID when submissions collide. The job name and submitter identity must match.
-A matching retry gets the same history ID and keeps the retained payload.
-After Redis removes the job, registration can only return an existing matching
-history record. Retain jobs through registration when the producer needs this guarantee.
+Use `jobService.getJob(id)` for a database-only lookup by history ID.
+When the producer needs a history ID immediately, pass the job returned by
+`add()` to `jobService.getJob(job)`. Both forms require a visible job type.
+A workspace member can receive their own submission result with write-only
+credentials. Reading history by ID still requires the usual read permissions.
+Use `getJobOrThrow` with either input to throw `NotFoundException` when `getJob` would return `null`.
+
+The producer lookup first checks the database for the queue, job ID, name and
+submitter. If no matching record exists, it reads the job retained in Redis
+and fills missing history only when the name and submitter match. BullMQ can
+reuse a job ID on deduplication, so the retained payload and creation time win.
+Keep jobs in Redis until their first snapshot is persisted.
 
 JobService subscribes to registered queues before their event readers start,
 including producer-only instances. It forwards snapshots to the built-in `job`

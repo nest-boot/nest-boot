@@ -111,6 +111,8 @@ query WorkspaceReports {
 
 单条查询 `job(id: …)` 使用列表返回的 `node.id`（历史记录 ID）。`add()` 返回的 BullMQ Job ID 只用于 Redis。
 
+生产者需要立即获取历史记录时，可将 `add()` 返回的任务传给 `jobService.getJob(job)`。数据库未命中时，服务会读取 Redis 实际保留的任务，只有任务名称和提交者匹配时才补全历史快照。传入历史记录 ID 的 `jobService.getJob(id)` 只查数据库。两种方式都要求任务类型可见。只有写权限的工作区凭据也能获取本次提交的回执。按历史记录 ID 查询仍需读取权限。若希望在结果为 `null` 时抛出 `NotFoundException`，可使用 `jobService.getJobOrThrow(job)` 或 `jobService.getJobOrThrow(id)`。
+
 ## 查询权限
 
 `job(id: ID!)` 按历史记录 ID 查询。只要任务类型已注册，且调用者在以下任一作用域有权读取，便可返回记录。记录不存在或超出可见范围时返回 `null`。嵌套列表还会校验父对象 ID 是否与当前用户或已授权的当前工作区一致。根字段 `jobs` 只列出系统任务。

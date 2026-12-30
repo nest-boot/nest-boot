@@ -111,6 +111,8 @@ query WorkspaceReports {
 
 Pass the returned `node.id` (the history ID) to `job(id: …)` for a subsequent read. The BullMQ job ID returned by `add()` identifies the Redis job.
 
+In a producer, pass the job returned by `add()` to `jobService.getJob(job)` to obtain the history record immediately. On a database miss, the service checks the retained Redis job and saves its snapshot only if the job name and submitter match. Passing a history ID instead queries only the database. Both forms require a visible job type. A write-only workspace credential can receive its own submission result. Reading by history ID still requires read access. Use `jobService.getJobOrThrow(job)` or `jobService.getJobOrThrow(id)` to throw `NotFoundException` when the result would be `null`.
+
 ## Query scopes
 
 `job(id: ID!)` returns a registered job if the caller can read it through at least one of the scopes below. Missing or inaccessible records return `null`. The nested lists also check that the parent ID matches the current user or authorized workspace. Root `jobs` lists system jobs only.
