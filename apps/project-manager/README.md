@@ -827,14 +827,11 @@ Removing an acting member clears their references and retains the timestamps.
 
 ### Bulk operations and workers
 
-The issue, project, workspace file and agent skill modules each register their own
-mutation resolver, jobs, processors and service. They share one `BulkQueue` in
-`src/app/common/queues`. Each mutation uses its own job name, for example
-`issue-bulk-archive` or `project-bulk-update`. Only updates carry a top-level
-`input`. Deploy workers before servers so they can consume both old and new names.
-The shared `BulkService` handles submission, workspace
-context, cursor pagination and progress. Each module defines its own permissions,
-selection rules and writes.
+The account, issue, project, workspace file and agent skill modules register
+their own resolvers, jobs, processors and services. All share one `BulkQueue`
+and `BulkService` for selection validation, cursor pagination and progress.
+Each service supplies its authorized connection and applies the change to
+each matching resource. The workspace services require a current workspace.
 
 Run the workers alongside the API with the same `REDIS_URL` and `QUEUE_PREFIX`.
 The `bulk` worker processes selected resources and the `job` worker persists Job History.
@@ -850,38 +847,62 @@ value for each deployment that shares the same Redis database.
 
 #### User and administrator examples
 
-The `account-bulk` mutations work without a selected workspace. Use an
-administrator with `admin.user:ban` for `BanUsers` and `UnbanUsers`, and a user
-with workspace creation permission for `CreateWorkspaces`. Pass a list of user
-IDs as `ids`. Including your own ID in a ban rejects the entire batch.
+The `account-bulk` mutations use `UserBulkArgs`, `WorkspaceInvitationBulkArgs`
+and `UserApiKeyBulkArgs` from Auth. Each accepts `query` and `filter`. Supply
+at least one criterion. When both are present, the records must match both.
+The worker evaluates the selection at execution time. These operations work
+without a selected workspace.
+
+- `userBulkBan` and `userBulkUnban` require `admin.user:read` and `admin.user:ban`.
+  The worker skips the submitting user. A ban revokes active sessions. Pass
+  `input` such as `{ "reason": "Account review", "expiresIn": 3600 }` or omit
+  `expiresIn` for an indefinite ban. Unbanning clears the reason and expiry.
+  The user must sign in again.
+- `workspaceInvitationBulkAccept` and `workspaceInvitationBulkReject` require
+  a signed-in user at submission. Only pending, unexpired invitations addressed
+  to that user are visible. Use a filter on the invitation ID to limit acceptance
+  to explicitly selected invitations.
+- `userApiKeyBulkRevoke` requires `user-api-key:read` and `user-api-key:write`.
+  The worker skips revoked keys and the submitting key. The owner's scope and
+  the credential's permission ceiling apply to the selection and individual writes.
 
 ```graphql
-mutation BanUsers($ids: [ID!]!, $input: UserBanInput) {
-  userBulkBan(ids: $ids, input: $input) {
+mutation BanUsers($filter: UserFilter!, $input: UserBanInput) {
+  userBulkBan(filter: $filter, input: $input) {
     job {
       id
-      status
-      progress
     }
   }
 }
 
-mutation UnbanUsers($ids: [ID!]!) {
-  userBulkUnban(ids: $ids) {
+mutation UnbanUsers($filter: UserFilter!) {
+  userBulkUnban(filter: $filter) {
     job {
       id
-      status
-      progress
     }
   }
 }
 
-mutation CreateWorkspaces {
-  workspaceBulkCreate(items: [{ name: "North" }, { name: "South" }]) {
+mutation AcceptInvitations($filter: WorkspaceInvitationFilter!) {
+  workspaceInvitationBulkAccept(filter: $filter) {
     job {
       id
-      status
-      progress
+    }
+  }
+}
+
+mutation RejectInvitations($filter: WorkspaceInvitationFilter!) {
+  workspaceInvitationBulkReject(filter: $filter) {
+    job {
+      id
+    }
+  }
+}
+
+mutation RevokePersonalKeys($query: String!, $filter: UserApiKeyFilter) {
+  userApiKeyBulkRevoke(query: $query, filter: $filter) {
+    job {
+      id
     }
   }
 }
@@ -894,16 +915,8 @@ query BatchStatus($id: ID!) {
 }
 ```
 
-`BanUsers` accepts a shared `input` such as `{ "reason": "Account review", "expiresIn": 3600 }`.
-Omit `expiresIn` to ban indefinitely. Each ban revokes the user's active sessions.
-Unbanning clears the reason and expiry. The user must sign in again.
-
-All three jobs use `@RunAsSubmitter()`. The worker checks current permissions
-through `AdminUserService.banUser`, `AdminUserService.unbanUser` or
-`WorkspaceService.createWorkspace` for each item.
-The submitting user owns each new workspace. Each batch accepts 1–100 items,
-processes them in order and stops at the first failure. Earlier writes remain
-committed. Poll `BatchStatus` with the returned history ID.
+For example, use `{ "query": "name:Retire", "filter": { "revoked_at": null } }`
+with `RevokePersonalKeys`. Poll `BatchStatus` with the returned history ID.
 
 #### Workspace selections
 
@@ -920,6 +933,8 @@ reflects current data, so changes to records ahead of the cursor can affect the
 result. An archive-only restore excludes trashed records, even if they were
 archived before deletion. Editing the saved view does not change the submitted criteria. The
 worker retains workspace isolation, audit attribution and domain validation.
+
+#### Progress and results
 
 Bulk mutations return `job { id status progress }`. Use this same history ID to poll
 `job(id: …) { id status progress }`. Workspace history requires workspace read access (`WORKSPACE__READ` for API keys). A user-backed submission also appears in the submitting user’s personal history. Either scope permits the single-record lookup. Progress is an estimated

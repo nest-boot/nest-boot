@@ -180,6 +180,8 @@ keep their distinct meanings. GraphQL exposes them as `workspaceMemberRemove`, `
 
 ## Connection query services
 
+Use `UserBulkArgs`, `WorkspaceInvitationBulkArgs` and `UserApiKeyBulkArgs` with `@Args()` on application-defined bulk mutations. Each exposes the same `query` and `filter` as its connection. To estimate progress, use `UserService.getUserCount(args)`, `WorkspaceInvitationService.getWorkspaceInvitationCountByUser(user, args)` or `UserApiKeyService.getUserApiKeyCount(user, args)`. These counts follow the corresponding list scopes.
+
 Pass the parent first and pagination arguments second. Use
 `WorkspaceService.getWorkspaceConnectionByUser(user, args)` and
 `WorkspaceMemberService.getWorkspaceMemberConnectionByWorkspace(workspace, args)`

@@ -1,6 +1,6 @@
 import { EntityManager, type ObjectQuery } from '@mikro-orm/core';
-import { Workspace } from '@nest-boot/auth';
 import {
+  type BulkArgsInterface,
   type ConnectionClass,
   type ConnectionResult,
   type Count,
@@ -11,14 +11,12 @@ import {
 } from '@nest-boot/graphql-connection';
 import { JobService } from '@nest-boot/job-history';
 import type { BaseJob } from '@nest-boot/queue';
-import { RequestContext } from '@nest-boot/request-context';
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 
 import type { BulkPayload } from '../schemas/bulk-payload.schema.js';
 import { assertValidFilterUuids } from '../utils/assert-valid-filter-uuids.util.js';
 import { estimateBulkProgress } from '../utils/estimate-bulk-progress.util.js';
-import { requireWorkspace } from '../utils/require-workspace.util.js';
 
 export interface BulkExecution {
   payload: BulkPayload;
@@ -47,15 +45,13 @@ export class BulkService {
 
   async submit<T extends object>(
     producer: BaseJob,
-    workspace: Workspace | null,
-    args: { query?: string | null; filter?: object | null },
+    args: BulkArgsInterface<T>,
     options: {
       connection: ConnectionClass<T>;
       input?: object;
       validate?: () => string | null | undefined;
     },
   ) {
-    requireWorkspace(workspace);
     const { input } = options;
     if (!args.query?.trim() && !Object.keys(args.filter ?? {}).length) {
       throw new BadRequestException(
@@ -80,17 +76,16 @@ export class BulkService {
     return { job: await this.jobService.getJobOrThrow(execution) };
   }
 
-  async execute<T extends { id: string }>(
+  async execute<T extends object, Row extends { id: string }>(
     job: BulkExecution,
     connection: ConnectionClass<T>,
-    prepare: (
-      workspace: Workspace,
-      criteria: { query?: string; filter?: ObjectQuery<T> },
-    ) => BulkPlan<T>,
+    prepare: (criteria: {
+      query?: string;
+      filter?: ObjectQuery<T>;
+    }) => BulkPlan<Row>,
   ) {
-    const workspace = RequestContext.getOrThrow(Workspace);
     const { query, filter } = job.payload;
-    const load = prepare(workspace, {
+    const load = prepare({
       query,
       filter:
         filter &&

@@ -1,23 +1,31 @@
-import { UserBanInput, WorkspaceCreateInput } from '@nest-boot/auth';
-import { Args, ID, Mutation, Resolver } from '@nest-boot/graphql';
+import {
+  UserApiKeyBulkArgs,
+  UserBanInput,
+  UserBulkArgs,
+  WorkspaceInvitationBulkArgs,
+} from '@nest-boot/auth';
+import { Args, Mutation, Resolver } from '@nest-boot/graphql';
 
 import { BulkMutationPayload } from '@/app/common/dtos/bulk-mutation-payload.object.js';
 
-import { AccountBulkService } from '../services/account-bulk.service.js';
+import { UserApiKeyBulkService } from '../services/user-api-key-bulk.service.js';
+import { UserBulkService } from '../services/user-bulk.service.js';
+import { WorkspaceInvitationBulkService } from '../services/workspace-invitation-bulk.service.js';
 
 @Resolver()
 export class AccountBulkResolver {
-  constructor(private readonly accountBulkService: AccountBulkService) {}
+  constructor(
+    private readonly userBulkService: UserBulkService,
+    private readonly workspaceInvitationBulkService: WorkspaceInvitationBulkService,
+    private readonly userApiKeyBulkService: UserApiKeyBulkService,
+  ) {}
 
   @Mutation(() => BulkMutationPayload, {
-    description: 'Ban platform users and revoke their active sessions.',
+    description:
+      'Ban matching users except the submitter and revoke their active sessions.',
   })
   userBulkBan(
-    @Args('ids', {
-      type: () => [ID],
-      description: 'One to 100 user IDs to ban, excluding the submitter.',
-    })
-    ids: string[],
+    @Args() args: UserBulkArgs,
     @Args('input', {
       type: () => UserBanInput,
       nullable: true,
@@ -26,33 +34,37 @@ export class AccountBulkResolver {
     })
     input: UserBanInput,
   ) {
-    return this.accountBulkService.submitBan(ids, input);
+    return this.userBulkService.submit(args, 'ban', input);
   }
 
   @Mutation(() => BulkMutationPayload, {
     description: 'Lift bans on platform users. Users must sign in again.',
   })
-  userBulkUnban(
-    @Args('ids', {
-      type: () => [ID],
-      description: 'One to 100 user IDs to unban.',
-    })
-    ids: string[],
-  ) {
-    return this.accountBulkService.submitUnban(ids);
+  userBulkUnban(@Args() args: UserBulkArgs) {
+    return this.userBulkService.submit(args, 'unban');
   }
 
   @Mutation(() => BulkMutationPayload, {
     description:
-      'Create workspaces in order with the submitting user as owner.',
+      'Accept matching pending invitations addressed to the current user.',
   })
-  workspaceBulkCreate(
-    @Args('items', {
-      type: () => [WorkspaceCreateInput],
-      description: 'One to 100 workspaces to create.',
-    })
-    items: WorkspaceCreateInput[],
-  ) {
-    return this.accountBulkService.submitCreate(items);
+  workspaceInvitationBulkAccept(@Args() args: WorkspaceInvitationBulkArgs) {
+    return this.workspaceInvitationBulkService.submit(args, 'accept');
+  }
+
+  @Mutation(() => BulkMutationPayload, {
+    description:
+      'Reject matching pending invitations addressed to the current user.',
+  })
+  workspaceInvitationBulkReject(@Args() args: WorkspaceInvitationBulkArgs) {
+    return this.workspaceInvitationBulkService.submit(args, 'reject');
+  }
+
+  @Mutation(() => BulkMutationPayload, {
+    description:
+      'Revoke matching personal API keys except the key submitting this job.',
+  })
+  userApiKeyBulkRevoke(@Args() args: UserApiKeyBulkArgs) {
+    return this.userApiKeyBulkService.submit(args);
   }
 }

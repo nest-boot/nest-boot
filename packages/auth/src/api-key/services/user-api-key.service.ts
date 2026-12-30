@@ -4,7 +4,11 @@ import {
   ref,
   Reference,
 } from "@mikro-orm/core";
-import { type ConnectionResult } from "@nest-boot/graphql-connection";
+import type {
+  ConnectionResult,
+  Count,
+  CountArgsInterface,
+} from "@nest-boot/graphql-connection";
 import {
   BadRequestException,
   ForbiddenException,
@@ -120,14 +124,32 @@ export class UserApiKeyService {
     user: User,
     args: UserApiKeyConnectionArgs,
   ): Promise<ConnectionResult<ApiKeyRecord<UserApiKey>>> {
+    const connection = await UserApiKeyConnection.find(args, {
+      where: this.readableKeys(user),
+    });
+    return authorizeApiKeyConnection(connection, UserApiKey);
+  }
+
+  /**
+   * Counts keys visible to the current user and credential.
+   * @param user - Current owner.
+   * @param args - Search and filter criteria.
+   * @returns Bounded count of matching keys.
+   */
+  async getUserApiKeyCount(
+    user: User,
+    args: CountArgsInterface<ApiKey>,
+  ): Promise<Count> {
+    return await UserApiKeyConnection.count(args, {
+      where: this.readableKeys(user),
+    });
+  }
+
+  private readableKeys(user: User) {
     assertApiKeyFeature(this.authOptions, "userApiKey");
     assertCurrentUser(user);
     authorize("read", UserApiKey);
-    const where = this.getOwnedListFilter(user);
-    const connection = await UserApiKeyConnection.find(args, {
-      where,
-    });
-    return authorizeApiKeyConnection(connection, UserApiKey);
+    return this.getOwnedListFilter(user);
   }
 
   /**

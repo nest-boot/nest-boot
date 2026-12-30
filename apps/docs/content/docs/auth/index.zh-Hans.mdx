@@ -156,6 +156,8 @@ pnpm exec nb database migration up
 | `WorkspaceApiKeyService`     | `features.workspace.enabled` 且 `features.apiKey.workspace.enabled`（禁用时注入 `null`） | 工作区 `wak_` API Key 的创建（支持原子自动创建 `SERVICE_ACCOUNT`）、查询、更新与永久吊销。                                                     |
 | `SystemApiKeyService`        | `features.admin.enabled`、`features.apiKey.system.enabled`（禁用时注入 `null`）          | 管理员对平台 `sak_` API Key 的签发、查询、更新与永久吊销。                                                                                     |
 
+应用自定义批处理操作时，可在 `@Args()` 上使用 `UserBulkArgs`、`WorkspaceInvitationBulkArgs` 和 `UserApiKeyBulkArgs`。它们复用对应连接的 `query` 和 `filter`。估算进度时可调用 `UserService.getUserCount(args)`、`WorkspaceInvitationService.getWorkspaceInvitationCountByUser(user, args)` 或 `UserApiKeyService.getUserApiKeyCount(user, args)`，计数范围与对应列表保持一致。
+
 ## 章节导航
 
 - **[模块配置（Configuration）](/docs/auth/configuration)** —— `AuthModule.forRoot` / `forRootAsync`、功能开关、会话与邮箱密码配置、OAuth 提供商、角色合并规则，以及全部 35 项内置权限参考表。

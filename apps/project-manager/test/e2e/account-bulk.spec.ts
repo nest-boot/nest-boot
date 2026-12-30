@@ -10,20 +10,30 @@ import {
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
-const ban = `mutation($ids: [ID!]!, $input: UserBanInput) {
-  userBulkBan(ids: $ids, input: $input) { job { id } }
+const ban = `mutation($filter: UserFilter, $query: String, $input: UserBanInput) {
+  userBulkBan(filter: $filter, query: $query, input: $input) { job { id } }
 }`;
-const unban = `mutation($ids: [ID!]!) {
-  userBulkUnban(ids: $ids) { job { id } }
+const unban = `mutation($filter: UserFilter) {
+  userBulkUnban(filter: $filter) { job { id } }
 }`;
-const create = `mutation($items: [WorkspaceCreateInput!]!) {
-  workspaceBulkCreate(items: $items) { job { id } }
+const revoke = `mutation($filter: UserApiKeyFilter, $query: String) {
+  userApiKeyBulkRevoke(filter: $filter, query: $query) { job { id } }
+}`;
+const accept = `mutation($filter: WorkspaceInvitationFilter) {
+  workspaceInvitationBulkAccept(filter: $filter) { job { id } }
+}`;
+const reject = `mutation($filter: WorkspaceInvitationFilter) {
+  workspaceInvitationBulkReject(filter: $filter) { job { id } }
 }`;
 
 describe('Account batches without a current workspace', () => {
   const ctx = createPostgresE2eContext();
-  const { createAuthenticatedUser, createUserApiKey, createWorkspace } =
-    createWorkspaceAuthHelpers(ctx);
+  const {
+    createAuthenticatedUser,
+    createUserApiKey,
+    createWorkspace,
+    createWorkspaceInvitation,
+  } = createWorkspaceAuthHelpers(ctx);
 
   /** @returns An administrator with no selected workspace. */
   async function createAdmin() {
@@ -71,6 +81,7 @@ describe('Account batches without a current workspace', () => {
     const first = await createAuthenticatedUser('First user');
     const second = await createAuthenticatedUser('Second user');
     const ids = [first.user.id, second.user.id];
+    const filter = { id: { $in: ids } };
     const input = { reason: 'Suspicious sign-ins', expiresIn: 3600 };
     const sessions = () =>
       ctx.migrationOrm.em.execute(
@@ -80,7 +91,7 @@ describe('Account batches without a current workspace', () => {
     expect(await sessions()).toHaveLength(2);
     const submitted = await ctx.gql(ban, {
       cookies: admin.cookies,
-      variables: { ids, input },
+      variables: { filter, input },
     });
     expectNoGraphQLErrors(submitted);
     const id = submitted.body.data.userBulkBan.job.id;
@@ -107,10 +118,10 @@ describe('Account batches without a current workspace', () => {
       timezone: expect.any(String),
       'auth-user-id': admin.user.id,
     });
-    expect(row.payload).toEqual({ ids, input });
+    expect(row.payload).toEqual({ filter, input });
     const restored = await ctx.gql(unban, {
       cookies: admin.cookies,
-      variables: { ids },
+      variables: { filter },
     });
     expectNoGraphQLErrors(restored);
     await waitForJob(admin.cookies, restored.body.data.userBulkUnban.job.id);
@@ -124,101 +135,163 @@ describe('Account batches without a current workspace', () => {
     expect(await sessions()).toHaveLength(0);
   }, 40000);
 
-  it('rejects a self-ban before starting the batch', async () => {
+  it('refuses empty selections and skips the submitting administrator', async () => {
     const admin = await createAdmin();
     const target = await createAuthenticatedUser('Target');
-    const rejected = await ctx.gql(ban, {
+    const empty = await ctx.gql(ban, { cookies: admin.cookies });
+    expectGraphQLError(empty);
+    expect(empty.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    const submitted = await ctx.gql(ban, {
       cookies: admin.cookies,
-      variables: { ids: [target.user.id, admin.user.id.toUpperCase()] },
-    });
-    expectGraphQLError(rejected);
-    expect(rejected.body.errors[0].extensions.code).toBe('BAD_REQUEST');
-  });
-
-  it('creates workspaces for their submitting user without inheriting an unrelated workspace', async () => {
-    const user = await createAuthenticatedUser('Workspace batch creator');
-    const other = await createAuthenticatedUser('Unrelated owner');
-    const unrelated = await createWorkspace(other, 'Unrelated');
-    const items = [{ name: 'Batch north' }, { name: 'Batch south' }];
-    const submitted = await ctx.gql(create, {
-      cookies: user.cookies,
-      workspaceId: unrelated.id,
-      variables: { items },
+      variables: { filter: { id: { $in: [admin.user.id, target.user.id] } } },
     });
     expectNoGraphQLErrors(submitted);
-    const id = submitted.body.data.workspaceBulkCreate.job.id;
-    await waitForJob(user.cookies, id);
+    await waitForJob(admin.cookies, submitted.body.data.userBulkBan.job.id);
     expect(
       await ctx.migrationOrm.em.execute(
-        `select w.name, m.user_id, m.roles from workspace w join workspace_member m on m.workspace_id=w.id where m.user_id=? order by w.name`,
-        [user.user.id],
+        'select id from "user" where banned=true and id in (?, ?)',
+        [admin.user.id, target.user.id],
       ),
-    ).toEqual(
-      items.map(({ name }) => ({
-        name,
-        user_id: user.user.id,
-        roles: ['owner'],
-      })),
-    );
-    const hidden = await ctx.gql('query($id:ID!){job(id:$id){id}}', {
-      cookies: other.cookies,
-      workspaceId: unrelated.id,
-      variables: { id },
-    });
-    expect(hidden.body.data.job).toBeNull();
+    ).toEqual([{ id: target.user.id }]);
   }, 40000);
 
-  it('rejects invalid batches before enqueueing any work', async () => {
-    const user = await createAuthenticatedUser('Invalid batch');
-    for (const items of [
-      [],
-      [{ name: 'Valid' }, { name: '   ' }],
-      Array.from({ length: 101 }, () => ({ name: 'Extra' })),
-    ]) {
-      const result = await ctx.gql(create, {
-        cookies: user.cookies,
-        variables: { items },
-      });
-      expectGraphQLError(result);
-      expect(result.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
-    }
-  });
-
-  it('runs a personal key batch in order and stops at the first conflict', async () => {
-    const user = await createAuthenticatedUser('Personal key owner');
-    const key = await createUserApiKey(user, {
-      name: 'Create workspaces',
-      permissions: ['WORKSPACE__CREATE'],
+  it('responds only to pending invitations for the submitting user across workspaces', async () => {
+    const owner = await createAuthenticatedUser('Owner');
+    const recipient = await createAuthenticatedUser('Recipient');
+    const other = await createAuthenticatedUser('Other');
+    const north = await createWorkspace(owner, 'North');
+    const south = await createWorkspace(owner, 'South');
+    const invite = (workspace: string, email: string) =>
+      createWorkspaceInvitation(owner, workspace, { email, roles: ['MEMBER'] });
+    const first = await invite(north.id, recipient.email);
+    const second = await invite(south.id, recipient.email);
+    const foreign = await invite(north.id, other.email);
+    const selection = { filter: { id: { $in: [first.id, foreign.id] } } };
+    const key = await createUserApiKey(recipient, {
+      name: 'Personal',
+      permissions: [],
     });
-    const items = [
-      { name: 'Created', slug: 'batch-north' },
-      { name: 'Conflict', slug: 'batch-north' },
-      { name: 'Skipped', slug: 'batch-south' },
-    ];
-    const submitted = await ctx.gql(create, {
+    const denied = await ctx.gql(accept, {
       bearerToken: key.apiKey,
-      variables: { items },
+      variables: selection,
+    });
+    expectGraphQLError(denied);
+    expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    const accepted = await ctx.gql(accept, {
+      cookies: recipient.cookies,
+      variables: selection,
+    });
+    expectNoGraphQLErrors(accepted);
+    await waitForJob(
+      recipient.cookies,
+      accepted.body.data.workspaceInvitationBulkAccept.job.id,
+    );
+    const rejected = await ctx.gql(reject, {
+      cookies: recipient.cookies,
+      variables: { filter: { status: 'PENDING' } },
+    });
+    expectNoGraphQLErrors(rejected);
+    await waitForJob(
+      recipient.cookies,
+      rejected.body.data.workspaceInvitationBulkReject.job.id,
+    );
+    expect(
+      await ctx.migrationOrm.em.execute(
+        'select id, status from workspace_invitation where id in (?, ?, ?) order by status',
+        [first.id, second.id, foreign.id],
+      ),
+    ).toEqual([
+      { id: first.id, status: 'ACCEPTED' },
+      { id: foreign.id, status: 'PENDING' },
+      { id: second.id, status: 'REJECTED' },
+    ]);
+    expect(
+      await ctx.migrationOrm.em.execute(
+        'select workspace_id from workspace_member where user_id=?',
+        [recipient.user.id],
+      ),
+    ).toEqual([{ workspace_id: north.id }]);
+  }, 40000);
+
+  it('continues through pending invitations as earlier pages leave the selection', async () => {
+    const owner = await createAuthenticatedUser('Inviter');
+    const user = await createAuthenticatedUser('Many invitations');
+    await ctx.migrationOrm.em.execute(
+      `with workspaces as (
+        insert into workspace (id, name, slug)
+        select gen_random_uuid(), 'Team ' || n, 'team-' || n from generate_series(1, 101) as n
+        returning id
+      )
+      insert into workspace_invitation (id, workspace_id, email, inviter_id, expires_at)
+      select gen_random_uuid(), id, ?, ?, now() + interval '1 day' from workspaces`,
+      [user.email, owner.user.id],
+    );
+    const result = await ctx.gql(reject, {
+      cookies: user.cookies,
+      variables: { filter: { status: 'PENDING' } },
+    });
+    expectNoGraphQLErrors(result);
+    await waitForJob(
+      user.cookies,
+      result.body.data.workspaceInvitationBulkReject.job.id,
+    );
+    expect(
+      await ctx.migrationOrm.em.execute(
+        `select count(*)::int as rejected from workspace_invitation where email=? and status='REJECTED'`,
+        [user.email],
+      ),
+    ).toEqual([{ rejected: 101 }]);
+  }, 40000);
+
+  it('uses the personal key ceiling, owner and live selection without revoking the submitting key', async () => {
+    const user = await createAuthenticatedUser('Key owner');
+    const other = await createAuthenticatedUser('Other key owner');
+    const manager = await createUserApiKey(user, {
+      name: 'Retire',
+      permissions: ['USER_API_KEY__READ', 'USER_API_KEY__WRITE'],
+    });
+    const create = (
+      owner = user,
+      name = 'Retire',
+      permissions = ['USER_API_KEY__READ'],
+    ) => createUserApiKey(owner, { name, permissions });
+    const narrow = await create();
+    const foreign = await create(other);
+    const broader = await create(user, 'Retire', ['WORKSPACE__CREATE']);
+    const unrelated = await create(user, 'Keep');
+    const variables = { query: 'name:Retire', filter: { revoked_at: null } };
+    const denied = await ctx.gql(revoke, {
+      bearerToken: narrow.apiKey,
+      variables,
+    });
+    expectGraphQLError(denied);
+    expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
+    const submitted = await ctx.gql(revoke, {
+      bearerToken: manager.apiKey,
+      variables,
     });
     expectNoGraphQLErrors(submitted);
-    const id = submitted.body.data.workspaceBulkCreate.job.id;
-    await waitForJob(user.cookies, id, 'FAILED');
+    const id = submitted.body.data.userApiKeyBulkRevoke.job.id;
+    const late = await create();
+    await waitForJob(user.cookies, id);
     const [row] = await ctx.migrationOrm.em.execute(
-      'select headers, progress from job where id=?',
+      'select headers, payload from job where id=?',
       [id],
     );
     expect(row.headers).toEqual({
       language: expect.any(String),
       timezone: expect.any(String),
       'auth-user-id': user.user.id,
-      'auth-api-key-id': key.entity.id,
+      'auth-api-key-id': manager.entity.id,
     });
-    expect(row.progress).toBe(33);
+    expect(row.payload).toEqual(variables);
+    const keys = [manager, narrow, foreign, broader, unrelated, late];
     expect(
       await ctx.migrationOrm.em.execute(
-        'select name from workspace where slug in (?, ?)',
-        ['batch-north', 'batch-south'],
+        'select id from api_key where revoked_at is not null and id in (?, ?, ?, ?, ?, ?) order by id',
+        keys.map((key) => key.entity.id),
       ),
-    ).toEqual([{ name: 'Created' }]);
+    ).toEqual([{ id: narrow.entity.id }, { id: late.entity.id }]);
   }, 40000);
 
   it('denies moderation to ordinary users and system keys with profile update access', async () => {
@@ -239,7 +312,7 @@ describe('Account batches without a current workspace', () => {
       for (const mutation of [ban, unban]) {
         const denied = await ctx.gql(mutation, {
           ...auth,
-          variables: { ids: [admin.user.id] },
+          variables: { filter: { id: admin.user.id } },
         });
         expectGraphQLError(denied);
         expect(denied.body.errors[0].extensions.code).toBe('FORBIDDEN');
@@ -267,7 +340,7 @@ describe('Account batches without a current workspace', () => {
     const target = await createAuthenticatedUser('Unchanged');
     const submitted = await ctx.gql(ban, {
       cookies: admin.cookies,
-      variables: { ids: [target.user.id] },
+      variables: { filter: { id: target.user.id } },
     });
     expectNoGraphQLErrors(submitted);
     await ctx.migrationOrm.em.execute(

@@ -1,4 +1,5 @@
 import { ref } from "@mikro-orm/core";
+import { Count } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -334,6 +335,22 @@ describe("WorkspaceInvitationService", () => {
     expect(find).toHaveBeenNthCalledWith(1, args, {
       where: { workspace },
     });
+    const count = vi
+      .spyOn(WorkspaceInvitationConnection, "count")
+      .mockResolvedValue(Count.from(0));
+    await workspaceInvitationService.getWorkspaceInvitationCountByUser(user, {
+      query: "pending",
+    });
+    expect(count).toHaveBeenCalledWith(
+      { query: "pending" },
+      {
+        where: {
+          email: "alice@example.com",
+          expiresAt: { $gt: expect.any(Date) },
+          status: "PENDING",
+        },
+      },
+    );
     expect(find).toHaveBeenNthCalledWith(2, args, {
       where: {
         email: "alice@example.com",

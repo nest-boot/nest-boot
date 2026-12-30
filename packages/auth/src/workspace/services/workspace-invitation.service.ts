@@ -1,5 +1,9 @@
 import { EntityManager, Reference } from "@mikro-orm/core";
-import { type ConnectionResult } from "@nest-boot/graphql-connection";
+import type {
+  ConnectionResult,
+  Count,
+  CountArgsInterface,
+} from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   ForbiddenException,
@@ -261,15 +265,33 @@ export class WorkspaceInvitationService {
     user: User,
     args: WorkspaceInvitationConnectionArgs,
   ): Promise<ConnectionResult<WorkspaceInvitation>> {
-    assertUserSession(user);
-    const now = new Date();
     return await WorkspaceInvitationConnection.find(args, {
-      where: {
-        email: user.email.toLowerCase(),
-        expiresAt: { $gt: now },
-        status: WorkspaceInvitationStatus.PENDING,
-      },
+      where: this.pendingForUser(user),
     });
+  }
+
+  /**
+   * Counts pending invitations visible to their recipient.
+   * @param user - Current recipient.
+   * @param args - Search and filter criteria.
+   * @returns Bounded count of matching invitations.
+   */
+  async getWorkspaceInvitationCountByUser(
+    user: User,
+    args: CountArgsInterface<WorkspaceInvitation>,
+  ): Promise<Count> {
+    return await WorkspaceInvitationConnection.count(args, {
+      where: this.pendingForUser(user),
+    });
+  }
+
+  private pendingForUser(user: User) {
+    assertUserSession(user);
+    return {
+      email: user.email.toLowerCase(),
+      expiresAt: { $gt: new Date() },
+      status: WorkspaceInvitationStatus.PENDING,
+    };
   }
 
   /**

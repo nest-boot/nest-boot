@@ -200,6 +200,7 @@ export function createService(
       getUserApiKey: userService.getUserApiKey.bind(userService),
       getWorkspaceApiKey:
         workspaceService.getWorkspaceApiKey.bind(workspaceService),
+      getUserApiKeyCount: userService.getUserApiKeyCount.bind(userService),
       getUserApiKeyConnection:
         userService.getUserApiKeyConnection.bind(userService),
       getWorkspaceApiKeyConnection:

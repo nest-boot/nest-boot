@@ -156,6 +156,8 @@ Import static `AuthModule` in feature modules to inject these services. Optional
 | `WorkspaceApiKeyService`     | `features.workspace.enabled` & `features.apiKey.workspace.enabled` (`null` when disabled) | Creating (including atomic `SERVICE_ACCOUNT` creation), listing, updating, and revoking `wak_` API keys.                                         |
 | `SystemApiKeyService`        | `features.admin.enabled`, `features.apiKey.system.enabled` (`null` when disabled)         | Administrative issuance, listing, updating, and permanent revocation of `sak_` API keys.                                                         |
 
+Use `UserBulkArgs`, `WorkspaceInvitationBulkArgs` and `UserApiKeyBulkArgs` with `@Args()` on application-defined bulk mutations. Each exposes the same `query` and `filter` as its connection. To estimate progress, use `UserService.getUserCount(args)`, `WorkspaceInvitationService.getWorkspaceInvitationCountByUser(user, args)` or `UserApiKeyService.getUserApiKeyCount(user, args)`. These counts follow the corresponding list scopes.
+
 ## Section Guide
 
 - **[Configuration](/docs/auth/configuration)** — `AuthModule.forRoot` / `forRootAsync`, feature flags, sessions, email/password, OAuth providers, role merging, and all 35 built-in permissions.
