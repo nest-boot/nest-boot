@@ -481,7 +481,7 @@ GRANT anonymous, authenticated TO app_migrator;
 
 ### 2. 初始数据库会话
 
-表所有者和具有 `BYPASSRLS` 权限的连接通常会绕过行级策略。启用 `AuthModule` 时，`"auth-session"` 中间件在创建 HTTP 请求的首个 `EntityManager` 前设置 `anonymous` 角色，并清空 `app.auth.*` 和 `app.selected.workspace.id`。Auth 不为队列任务和 CLI 设置角色。未启用 Auth 时，应用可通过 `DatabaseSession.setRole()` 指定角色。
+表所有者和具有 `BYPASSRLS` 权限的连接通常会绕过行级策略。启用 `AuthModule` 时，`"auth-session"` 中间件在为 HTTP 请求和授权任务创建首个 `EntityManager` 前设置 `anonymous` 角色，并清空 `app.auth.*` 和 `app.selected.workspace.id`。Auth 不为普通任务和 CLI 设置角色。未启用 Auth 时，应用可通过 `DatabaseSession.setRole()` 指定角色。
 
 `DatabaseModule.forFeature()` 不接收 `session`。每个业务模块都可以用不同的名称注册[请求上下文中间件](/docs/request-context)。设置 `{ before: ["database"] }`，在调用 `next()` 前通过 `DatabaseSession.setVariables()` 添加变量。重复注册同名中间件会替换先前的处理器。下面的审计模块记录 HTTP 请求 ID。
 
@@ -598,7 +598,9 @@ export class MemberNote extends mixinWorkspace(BaseEntity) {
 
 ### 5. 后台队列任务与 CLI 的 RLS 作用域隔离
 
-后台 [`@nest-boot/queue`](/docs/queue) 处理器与 CLI 命令不会自动携带 HTTP 会话信息。请在**开启事务之前**通过 `em.fork({ session })` 创建带租户会话的 `EntityManager`，并在 `RequestContext.run`（当前已有上下文时会自动创建隔离子上下文）中绑定该实例：
+工作区成员提交的授权任务使用 [`BaseAuthJob`](/docs/queue)。Auth 中间件在处理器执行前设置数据库会话。处理器直接调用业务服务，保留服务中的鉴权检查。
+
+对于已独立核实工作区的普通系统任务和 CLI 命令，请在**开启事务之前**通过 `em.fork({ session })` 创建带租户会话的 `EntityManager`，并在 `RequestContext.run`（当前已有上下文时会自动创建隔离子上下文）中绑定该实例：
 
 ```typescript title="src/app/issue/services/issue-digest.service.ts"
 import { EntityManager } from "@mikro-orm/core";

@@ -15,7 +15,7 @@
     },
     {
       "id": 2,
-      "prompt": "In a BullMQ processor (@nest-boot/queue), I need to run several repository queries scoped to a specific workspaceId under PostgreSQL RLS without leaking session state to other jobs or breaking transactions. Show the exact RequestContext and EntityManager pattern. Can I also run raw SQL through the underlying connection?",
+      "prompt": "In a system BullMQ processor (plain BaseJob with an independently verified tenant), I need to run several repository queries scoped to a specific workspaceId under PostgreSQL RLS without leaking session state to other jobs or breaking transactions. Show the exact RequestContext and EntityManager pattern. Can I also run raw SQL through the underlying connection?",
       "expected_output": "Verifies current EM is not in a transaction, forks EntityManager with role 'authenticated' and app.auth.* variables, binds EntityManager in a child RequestContext.run callback, and opens em.transactional inside that scope.",
       "files": [],
       "expectations": [

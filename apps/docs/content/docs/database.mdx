@@ -481,7 +481,7 @@ GRANT anonymous, authenticated TO app_migrator;
 
 ### 2. Initial database session
 
-Table owners and connections with `BYPASSRLS` normally bypass row policies. With `AuthModule`, the `"auth-session"` middleware sets the role to `anonymous` and clears `app.auth.*` and `app.selected.workspace.id` before the first HTTP `EntityManager` fork. Auth leaves queue and CLI roles alone. Applications without Auth can set a role with `DatabaseSession.setRole()`.
+Table owners and connections with `BYPASSRLS` normally bypass row policies. With `AuthModule`, the `"auth-session"` middleware sets the role to `anonymous` and clears `app.auth.*` and `app.selected.workspace.id` before the first `EntityManager` fork for HTTP requests and authorized jobs. Auth leaves plain jobs and CLI roles alone. Applications without Auth can set a role with `DatabaseSession.setRole()`.
 
 `DatabaseModule.forFeature()` has no `session` option. Each feature can register [request-context middleware](/docs/request-context) under a distinct name. Use `{ before: ["database"] }` and call `DatabaseSession.setVariables()` before `next()`. Reusing a middleware name replaces the previous handler. This audit module records the HTTP request ID.
 
@@ -598,7 +598,9 @@ export class MemberNote extends mixinWorkspace(BaseEntity) {
 
 ### 5. Scoping Background Workers & Queue Processors
 
-Background [`@nest-boot/queue`](/docs/queue) processors and CLI tasks do not inherit HTTP session state. Fork the contextual `EntityManager` with an explicit `session` **before** opening a transaction, and bind the fork inside `RequestContext.run` (which automatically creates an isolated child context when a parent context is active):
+Use [`BaseAuthJob`](/docs/queue) for a workspace member’s task. Auth middleware sets up the database session before the processor runs. Call the service directly and keep its authorization checks.
+
+For a plain system job or CLI command with an independently verified workspace, fork the contextual `EntityManager` with an explicit `session` **before** opening a transaction. Bind the fork inside `RequestContext.run` to isolate the child context.
 
 ```typescript title="src/app/issue/services/issue-digest.service.ts"
 import { EntityManager } from "@mikro-orm/core";
