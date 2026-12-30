@@ -75,6 +75,13 @@ support these scoped cursor reads.
 
 ## Synchronization and retention
 
+Call `JobService.register(job)` when a producer needs a history ID immediately.
+Registration reads the job retained in Redis because BullMQ can reuse an existing
+ID when submissions collide. The job name and submitter identity must match.
+A matching retry gets the same history ID and keeps the retained payload.
+After Redis removes the job, registration can only return an existing matching
+history record. Retain jobs through registration when the producer needs this guarantee.
+
 JobService subscribes to registered queues before their event readers start,
 including producer-only instances. It forwards snapshots to the built-in `job`
 queue, deduplicating qualified source names and Redis Stream IDs for 24 hours.
