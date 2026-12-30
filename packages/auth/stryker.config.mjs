@@ -3,6 +3,7 @@ import { mutationSuite } from "../../stryker.config.mjs";
 export default mutationSuite(
   [
     "src/queue/services/job-auth.service.ts",
+    "src/queue/utils/job-authorization-headers.util.ts",
     "src/queue/utils/current-job-submitter.util.ts",
     "src/queue/utils/is-job-submitter.util.ts",
     "src/core/services/auth-context.service.ts",

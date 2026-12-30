@@ -103,6 +103,7 @@ export abstract class BaseJob {
     const item = await this.prepare(payload, headers, opts);
     return protectJob(
       await this.queue[QUEUE_REF].add(item.name, item.data, item.opts),
+      !!this.authorization,
     );
   }
 
@@ -128,7 +129,9 @@ export abstract class BaseJob {
     ) {
       throw new TypeError("Duplicate authorized job ID");
     }
-    return (await this.queue[QUEUE_REF].addBulk(items)).map(protectJob);
+    return (await this.queue[QUEUE_REF].addBulk(items)).map((job) =>
+      protectJob(job, !!this.authorization),
+    );
   }
 
   /**

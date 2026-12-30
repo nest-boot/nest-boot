@@ -3,7 +3,6 @@ import { RequestContext } from "@nest-boot/request-context";
 import type { JobAuthorization } from "../interfaces/job-authorization.interface.js";
 import { jobHeadersSchema } from "../schemas/job-headers.schema.js";
 import type { JobHeaders } from "../types/job-headers.type.js";
-import { jobAuthorizationHeaders } from "./job-authorization-headers.util.js";
 
 /**
  * Captures the submitting request before any asynchronous validation.
@@ -20,8 +19,8 @@ export function captureJobHeaders(
     language: RequestContext.getLanguage(),
     timezone: RequestContext.getTimezone(),
   });
-  if (authorization && !jobAuthorizationHeaders(headers)) {
-    throw new TypeError("Missing auth- headers for authorized job");
+  if (authorization && !authorization.select(headers)) {
+    throw new TypeError("Missing identity headers for authorized job");
   }
   return headers;
 }

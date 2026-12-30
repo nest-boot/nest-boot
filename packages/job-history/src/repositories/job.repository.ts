@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 
+import { jobAuthorizationHeaders } from "@nest-boot/auth/queue";
 import { EntityRepository, Repository } from "@nest-boot/database";
-import { jobAuthorizationHeaders, type JobData } from "@nest-boot/queue";
+import type { JobData } from "@nest-boot/queue";
 
 import { Job } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";

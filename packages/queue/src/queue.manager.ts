@@ -16,10 +16,12 @@ import {
   Worker as BullmqWorker,
 } from "bullmq";
 
+import type { JobAuthorization } from "./interfaces/job-authorization.interface.js";
 import type { JobData } from "./interfaces/job-data.interface.js";
 import { JobContext } from "./job-context.js";
 import { BaseJob } from "./jobs/base.job.js";
 import {
+  HAS_JOB_AUTHORIZATION,
   JOB_NAME,
   PROCESSOR_JOB,
   QUEUE_EVENTS_REF,
@@ -28,6 +30,7 @@ import {
   WORKER_REF,
 } from "./queue.constants.js";
 import { BaseQueue } from "./queues/base.queue.js";
+import type { JobHeaders } from "./types/job-headers.type.js";
 import { runInQueueContext } from "./utils/run-in-queue-context.util.js";
 import { verifyJob } from "./utils/verify-job.util.js";
 
@@ -100,7 +103,11 @@ export class QueueManager
     }
     return {
       payload: job.data.payload,
-      headers: verifyJob(job, definition.authorization).headers,
+      headers: verifyJob(
+        job,
+        definition.authorization,
+        queue[HAS_JOB_AUTHORIZATION],
+      ).headers,
     };
   }
 
@@ -124,6 +131,7 @@ export class QueueManager
     }
     const jobs = new Map<InjectionToken, JobBinding>();
     const bindings = new Map<BaseQueue, QueueBinding>();
+    const providers = new Set<JobAuthorization>();
     const handlers: { token: Type<BaseJob>; handler: Handler }[] = [];
     for (const provider of this.discoveryService.getProviders()) {
       if (provider.isAlias && !(provider.instance instanceof BaseJob)) {
@@ -164,6 +172,9 @@ export class QueueManager
         }
         this.queues.set(instance.name, instance);
       } else if (instance instanceof BaseJob) {
+        if (instance.authorization) {
+          providers.add(instance.authorization);
+        }
         const queue = instance.queue;
         if (!queue) {
           throw new Error(
@@ -217,7 +228,12 @@ export class QueueManager
     this.bindings = [...bindings.values()].filter(({ jobs }) =>
       [...jobs.values()].some((job) => job.handler),
     );
+    // Recognize unexpected identity on plain jobs without interpreting provider-specific fields.
+    const policies = [...providers];
+    const hasAuthorization = (headers: JobHeaders) =>
+      policies.some((provider) => provider.select(headers));
     for (const queue of this.queues.values()) {
+      queue[HAS_JOB_AUTHORIZATION] = hasAuthorization;
       queue[QUEUE_REF].on("error", (error) => {
         this.logger.error(error);
       });
@@ -315,6 +331,7 @@ export class QueueManager
                 return result;
               },
               definition.authorization,
+              queue[HAS_JOB_AUTHORIZATION],
             );
           },
           { ...queue.opts, autorun: false },

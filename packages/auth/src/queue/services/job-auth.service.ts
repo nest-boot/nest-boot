@@ -20,6 +20,7 @@ import { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.ser
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { currentJobSubmitter } from "../utils/current-job-submitter.util.js";
+import { jobAuthorizationHeaders } from "../utils/job-authorization-headers.util.js";
 
 const id = z.string().min(1);
 const jobAuthSchema = z
@@ -41,6 +42,8 @@ const JOB_ACTOR = Symbol("JobActor");
 /** Captures workspace identity and revalidates the original credential on every attempt. */
 @Injectable()
 export class JobAuthService implements JobAuthorization {
+  readonly select = jobAuthorizationHeaders;
+
   constructor(
     @Inject(WorkspaceMemberRepository)
     private readonly workspaceMemberRepository: WorkspaceMemberRepository | null,

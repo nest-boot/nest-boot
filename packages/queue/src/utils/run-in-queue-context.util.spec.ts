@@ -12,7 +12,7 @@ import { registerJobAuthorization } from "./register-job-authorization.util.js";
 import { runInQueueContext } from "./run-in-queue-context.util.js";
 import { verifyJob } from "./verify-job.util.js";
 
-const auth = { "auth-subject": "u1" };
+const auth = { subject: "u1" };
 
 const locale = { language: "fr", timezone: "+08:00" };
 const business = { file: "report" };
@@ -32,7 +32,13 @@ describe("worker context", () => {
   let manager: RequestContextMiddlewareManager;
   const restore = vi.fn();
   const prepareSession = vi.fn();
-  const authorization = { capture: () => auth, prepareSession, restore };
+  const authorization = {
+    capture: () => auth,
+    select: (headers: Record<string, string>) =>
+      headers.subject ? { subject: headers.subject } : undefined,
+    prepareSession,
+    restore,
+  };
   const processJob = vi.fn();
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -108,11 +114,12 @@ describe("worker context", () => {
     registerJobAuthorization(manager);
     const job = protectJob(
       nativeJob({ ...locale, ...auth, "trace-id": "req1" }),
+      true,
     );
     const history = verifyJob(job, authorization).auth;
     expect(history).toEqual(auth);
     assert.isDefined(history);
-    history["auth-subject"] = "other";
+    history.subject = "other";
     const run = () =>
       runInQueueContext(
         ref,
@@ -185,7 +192,13 @@ describe("worker context", () => {
     registerJobAuthorization(manager);
     const protectedJob = nativeJob({ ...locale, ...auth });
     await expect(
-      runInQueueContext(ref, protectedJob, processJob),
+      runInQueueContext(
+        ref,
+        protectedJob,
+        processJob,
+        undefined,
+        (headers) => !!authorization.select(headers),
+      ),
     ).rejects.toThrow(UnrecoverableError);
     protectedJob.id = undefined;
     await expect(

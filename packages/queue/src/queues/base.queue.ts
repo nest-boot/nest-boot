@@ -10,11 +10,13 @@ import {
 import type { JobData } from "../interfaces/job-data.interface.js";
 import type { QueueOptions } from "../interfaces/queue-options.interface.js";
 import {
+  HAS_JOB_AUTHORIZATION,
   QUEUE_EVENTS_REF,
   QUEUE_OPTIONS_BINDER,
   QUEUE_REF,
   WORKER_REF,
 } from "../queue.constants.js";
+import type { JobHeaders } from "../types/job-headers.type.js";
 import { getQueueName } from "../utils/get-queue-name.util.js";
 import { protectJob } from "../utils/protect-job.util.js";
 
@@ -43,6 +45,8 @@ export abstract class BaseQueue implements OnApplicationShutdown {
     }
   }
 
+  /** @internal */
+  [HAS_JOB_AUTHORIZATION]?: (headers: JobHeaders) => boolean;
   /** @internal */
   readonly [QUEUE_REF]: BullmqQueue;
   readonly opts: BullmqQueue["opts"] & QueueOptions;
@@ -120,12 +124,18 @@ export abstract class BaseQueue implements OnApplicationShutdown {
     return this[QUEUE_REF].resume();
   }
 
+  private readonly protect = <T extends Job<JobData> | undefined>(job: T) =>
+    protectJob(
+      job,
+      job && this[HAS_JOB_AUTHORIZATION]?.(job.data.headers ?? {}),
+    );
+
   /**
    * @param id - Job identifier within this queue.
    * @returns The stored job, if present.
    */
   async getJob(id: string): Promise<Job<JobData> | undefined> {
-    return protectJob(await this[QUEUE_REF].getJob(id));
+    return this.protect(await this[QUEUE_REF].getJob(id));
   }
 
   /**
@@ -142,7 +152,7 @@ export abstract class BaseQueue implements OnApplicationShutdown {
     asc?: boolean,
   ): Promise<Job<JobData>[]> {
     return (await this[QUEUE_REF].getJobs(types, start, end, asc)).map(
-      protectJob,
+      this.protect,
     );
   }
 
@@ -152,7 +162,7 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    * @returns Delayed jobs within the range.
    */
   async getDelayed(start?: number, end?: number): Promise<Job<JobData>[]> {
-    return (await this[QUEUE_REF].getDelayed(start, end)).map(protectJob);
+    return (await this[QUEUE_REF].getDelayed(start, end)).map(this.protect);
   }
 
   /**
