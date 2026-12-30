@@ -54,9 +54,7 @@ pnpm exec nb database migration up
 
 所有已注册业务队列的任务都会同步到 `job` 表。在提供该 Job 的业务模块中调用 `JobHistoryModule.forFeature`。下例中的 `ReportModule` 是应用自己的报表模块。每条记录的 Redis 队列名和任务名必须同时匹配，并根据 `headers` 中的 `auth-user-id` 和 `auth-workspace-id` 判断归属。两个 ID 同时存在时，两个列表均可见。历史记录用 `payload` 保存原始业务输入，用 `headers` 保存提交信息。完整快照到达前，这两个 JSONB 列可以为空。语言和时区变化不影响归属判断。没有这两个 ID 的任务归入系统历史，包括未关联工作区的系统账号任务。
 
-从嵌套身份字段升级时，先停止提交并处理完队列中的任务和历史事件。暂停 Worker，迁移已有记录并重建归属索引，再一起升级 Queue、Auth 和 Job History。可参考 Project Manager 的 `Migration20261230121419` 和 `Migration20261230121825`。
-
-切换前排空旧任务和历史同步事件，归档旧记录，再统一升级生产端和 Worker。新库建表时直接创建两个 JSONB 列。已有数据库应先检查生成的迁移，再替换 `data` 列并基于 `headers` 重建归属索引。保留的历史记录如果缺少两个嵌套 ID，可能出现在管理员的系统任务列表中。
+新数据库直接使用 `payload` 和 `headers` 两个 JSONB 列。旧库升级时，先停止投递，处理完队列中的任务和历史事件，再停止 Worker。归档仍使用 `data` 列的旧记录。将嵌套身份字段迁移为扁平的任务头，重建归属索引，再一起启动生产端和 Worker。索引和数据迁移可参考 Project Manager 的 `Migration20261230121419` 和 `Migration20261230121825`。核对保留记录的 `auth-user-id` 和 `auth-workspace-id` 是否正确。两个字段都没有的记录会归入系统历史。
 
 ```ts title="src/app/report/report.module.ts"
 import { AuthModule } from "@nest-boot/auth";

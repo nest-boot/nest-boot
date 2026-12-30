@@ -28,20 +28,19 @@ export class AccountBulkResolver {
     @Args() args: UserBulkArgs,
     @Args('input', {
       type: () => UserBanInput,
-      nullable: true,
       defaultValue: {},
       description: 'Optional reason and duration in seconds for all bans.',
     })
     input: UserBanInput,
   ) {
-    return this.userBulkService.submit(args, 'ban', input);
+    return this.userBulkService.submit(args, { type: 'ban', input });
   }
 
   @Mutation(() => BulkMutationPayload, {
     description: 'Lift bans on platform users. Users must sign in again.',
   })
   userBulkUnban(@Args() args: UserBulkArgs) {
-    return this.userBulkService.submit(args, 'unban');
+    return this.userBulkService.submit(args, { type: 'unban' });
   }
 
   @Mutation(() => BulkMutationPayload, {

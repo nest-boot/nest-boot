@@ -29,13 +29,20 @@ export class UserBulkService {
     private readonly userBulkUnbanJob: UserBulkUnbanJob,
   ) {}
 
-  submit(args: UserBulkArgs, action: 'ban' | 'unban', input?: UserBanInput) {
+  submit(
+    args: UserBulkArgs,
+    action: { type: 'ban'; input: UserBanInput } | { type: 'unban' },
+  ) {
     authorize('read', User);
     authorize('ban', User);
-    const job = action === 'ban' ? this.userBulkBanJob : this.userBulkUnbanJob;
-    return this.bulkService.submit(job, args, {
+    if (action.type === 'unban') {
+      return this.bulkService.submit(this.userBulkUnbanJob, args, {
+        connection: UserConnection,
+      });
+    }
+    return this.bulkService.submit(this.userBulkBanJob, args, {
       connection: UserConnection,
-      input: input && Object.keys(input).length ? input : undefined,
+      input: Object.keys(action.input).length ? action.input : undefined,
     });
   }
 

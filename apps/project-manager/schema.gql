@@ -4661,7 +4661,7 @@ type Mutation {
     filter: UserFilter
 
     """Optional reason and duration in seconds for all bans."""
-    input: UserBanInput = {  }
+    input: UserBanInput! = {  }
 
     """
     Apply one or multiple filters to the query.

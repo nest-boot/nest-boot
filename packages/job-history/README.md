@@ -19,9 +19,7 @@ History IDs use UUIDv7. `(queue, jobId)` identifies the source Redis job.
 
 All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. The `auth-user-id` and `auth-workspace-id` headers determine ownership. A job carrying both user and workspace IDs is visible in both lists. Plain jobs without either ID are system jobs.
 
-When upgrading from nested identity fields, stop submissions and drain queued jobs and history events. Stop workers, migrate existing rows and rebuild ownership indexes before starting Queue, Auth and Job History together. See `Migration20261230121419` and `Migration20261230121825` in Project Manager.
-
-Drain pending tasks and history events before switching producers and workers together. New databases create both JSONB columns directly. For existing installations, archive old records and review the generated migration before replacing `data` and rebuilding the ownership indexes. Rows missing both nested IDs can appear in administrator system history.
+New databases use the `payload` and `headers` JSONB columns directly. For older installations, stop submissions, drain jobs and history events, then stop workers. Archive records that still use `data`. Migrate nested identity fields to flat headers and rebuild the ownership indexes before restarting producers and workers together. Project Manager migrations `Migration20261230121419` and `Migration20261230121825` show the index and data changes. Check that retained jobs have the expected `auth-user-id` and `auth-workspace-id` values. Rows without either field appear in system history.
 
 ```ts
 import { AuthModule } from "@nest-boot/auth";
