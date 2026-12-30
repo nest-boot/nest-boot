@@ -92,8 +92,14 @@ describe("workspace job authorization", () => {
     expect(isJobSubmitter(owner)).toBe(false);
     await RequestContext.run(
       () => {
+        expect(isJobSubmitter(owner)).toBe(false);
+        expect(isJobSubmitter(scope, { getCurrentWorkspace: () => null })).toBe(
+          false,
+        );
+
         RequestContext.set(User, user);
         expect(isJobSubmitter(owner)).toBe(true);
+        expect(isJobSubmitter({ "auth-user-id": "another-user" })).toBe(false);
         expect(isJobSubmitter(scope)).toBe(false);
         expect(isJobSubmitter({ ...owner, "auth-api-key-id": key.id })).toBe(
           false,
