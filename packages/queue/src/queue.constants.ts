@@ -9,3 +9,4 @@ export const QUEUE_OPTIONS_BINDER = Symbol("QueueOptionsBinder");
 export const OWNED_MEMORY_REDIS_CLOSE = Symbol(
   "QUEUE_OWNED_MEMORY_REDIS_CLOSE",
 );
+export const JOB_CONTEXT_KEY = "__REQUEST_CONTEXT__";

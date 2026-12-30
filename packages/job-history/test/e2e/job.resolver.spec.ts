@@ -185,7 +185,9 @@ describe("scoped Job GraphQL API", () => {
             String(index + 1),
             fixture.name ?? "generate-report",
             JobStatus.COMPLETED,
-            JSON.stringify(fixture.data),
+            JSON.stringify({
+              __REQUEST_CONTEXT__: { auth: fixture.data },
+            }),
             JSON.stringify(index === 0 ? { secret: "progress" } : 20),
             JSON.stringify({ secret: "result" }),
             "private error",

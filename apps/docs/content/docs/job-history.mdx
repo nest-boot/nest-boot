@@ -52,9 +52,12 @@ pnpm exec nb database migration up
 
 ## Registering queryable job histories
 
-All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. History reads identity fields from `data.__REQUEST_CONTEXT__.auth`. A job carrying both IDs is visible in both lists. History keeps only the actor IDs from the authorization snapshot. Plain jobs without either ID are system jobs.
+
+Drain pending tasks and history events before switching producers and workers together. Apply the new JSONB indexes. Queries ignore top-level owner fields. Retained rows missing both nested IDs can appear in administrator system history.
 
 ```ts title="src/app/report/report.module.ts"
+import { AuthModule } from "@nest-boot/auth";
 import { JobHistoryModule } from "@nest-boot/job-history";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
@@ -64,7 +67,11 @@ import { GenerateReportProcessor } from "./processors/generate-report.processor.
 import { ReportQueue } from "./queues/report.queue.js";
 
 @Module({
-  imports: [QueueModule, JobHistoryModule.forFeature([GenerateReportJob])],
+  imports: [
+    AuthModule,
+    QueueModule,
+    JobHistoryModule.forFeature([GenerateReportJob]),
+  ],
   providers: [ReportQueue, GenerateReportJob, GenerateReportProcessor],
 })
 export class ReportModule {}
@@ -78,10 +85,10 @@ Start consumers for both the report queue and the internal history queue.
 pnpm exec nb queue start --queue report --queue job
 ```
 
-Declare `workspaceId` in the data schema of `GenerateReportJob` and take its value from the authorized workspace when submitting. The example uses the default queue name `report` and job name `generate-report`.
+Use the [authorized job](/docs/queue) from the queue guide. The framework captures the current identity when submitting. The example uses the default queue name `report` and job name `generate-report`.
 
 ```ts
-await this.generateReportJob.add({ workspaceId: workspace.id });
+await this.generateReportJob.add({ reportId });
 ```
 
 After submitting the job through the application, run this query as a member with read access to that workspace. The first read may be empty while the snapshot is being persisted.
@@ -89,10 +96,7 @@ After submitting the job through the application, run this query as a member wit
 ```graphql
 query WorkspaceReports {
   currentWorkspace {
-    jobs(
-      first: 10
-      filter: { queue: "report", name: "generate-report" }
-    ) {
+    jobs(first: 10, filter: { queue: "report", name: "generate-report" }) {
       edges {
         node {
           id
@@ -111,9 +115,9 @@ Pass the returned `node.id` (the history ID) to `job(id: …)` for a subsequent 
 
 `job(id: ID!)` returns a registered job if the caller can read it through at least one of the scopes below. Missing or inaccessible records return `null`. The nested lists also check that the parent ID matches the current user or authorized workspace. Root `jobs` lists system jobs only.
 
-- **User scope (`currentUser.jobs`)**: Requires an authenticated `User` and matches rows where `job.data.userId === currentUser.id`.
-- **Workspace scope (`currentWorkspace.jobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.data.workspaceId === currentWorkspace.id`.
-- **System scope (`Query.jobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.userId` and `job.data.workspaceId` are absent or `null`.
+- **User scope (`currentUser.jobs`)**: Requires an authenticated `User` and matches rows where `job.data.__REQUEST_CONTEXT__.auth.userId === currentUser.id`.
+- **Workspace scope (`currentWorkspace.jobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.data.__REQUEST_CONTEXT__.auth.workspaceId === currentWorkspace.id`.
+- **System scope (`Query.jobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.__REQUEST_CONTEXT__.auth.userId` and `job.data.__REQUEST_CONTEXT__.auth.workspaceId` are absent or `null`.
 - **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `updatedAt`, `startedAt`, and `finishedAt`. Raw `data`, `returnValue`, `failedReason`, and internal BullMQ `jobId` values are never exposed.
 
 Connections support cursor pagination and filtering by `queue`, `name`, `status`, and `created_at`. Rows are ordered by creation time, newest first by default.

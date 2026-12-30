@@ -1,3 +1,4 @@
+import { raw } from "@mikro-orm/core";
 import { EntityRepository, Repository } from "@nest-boot/database";
 
 import { Job } from "../entities/job.entity.js";
@@ -6,6 +7,45 @@ import type { JobEventData } from "../types/job-event-data.type.js";
 
 @Repository(Job)
 export class JobRepository extends EntityRepository<Job> {
+  /**
+   * @param snapshot - Verified job snapshot from the producer.
+   * @returns The existing or newly registered history record.
+   */
+  async register(
+    snapshot: Pick<Job, "queue" | "jobId" | "name" | "data" | "createdAt">,
+  ) {
+    const { queue, jobId } = snapshot;
+    // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Concurrent queue events can already own this identity.
+    await this.upsert(
+      { ...snapshot, status: JobStatus.WAITING, progress: 0 },
+      { onConflictFields: ["queue", "jobId"], onConflictAction: "ignore" },
+    );
+    await this.completeSnapshot(snapshot);
+    // Redis may deduplicate a custom job ID submitted by another actor.
+    return await this.findOneOrFail(
+      {
+        queue,
+        jobId,
+        name: snapshot.name,
+        [raw((alias) => `${alias}."data"->'__REQUEST_CONTEXT__'`)]:
+          JSON.stringify(snapshot.data.__REQUEST_CONTEXT__),
+      },
+      { refresh: true },
+    );
+  }
+
+  private async completeSnapshot(
+    snapshot: Pick<Job, "queue" | "jobId" | "name" | "data" | "createdAt">,
+  ) {
+    const { queue, jobId, data, name, createdAt } = snapshot;
+    // Late metadata must not roll back an already received progress or terminal event.
+    // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Apply metadata atomically only while the first snapshot is missing.
+    await this.nativeUpdate(
+      { queue, jobId, name: "" },
+      { data, name, createdAt },
+    );
+  }
+
   /**
    * Inserts a missing job or applies a newer event without replacing omitted fields.
    * @param event - Partial snapshot with both Redis stream ID components.
@@ -37,5 +77,14 @@ export class JobRepository extends EntityRepository<Job> {
         ],
       })
       .execute("run");
+    if (event.data && event.name && event.createdAt) {
+      await this.completeSnapshot({
+        queue: event.queue,
+        jobId: event.jobId,
+        name: event.name,
+        data: event.data,
+        createdAt: event.createdAt,
+      });
+    }
   }
 }

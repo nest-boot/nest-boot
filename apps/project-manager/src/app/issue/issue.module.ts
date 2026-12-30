@@ -31,12 +31,10 @@ import { IssueSuggestionStatus } from './enums/issue-suggestion-status.enum.js';
 import { IssueSuggestionType } from './enums/issue-suggestion-type.enum.js';
 import { IssueTriageAction } from './enums/issue-triage-action.enum.js';
 import { IssueTriageView } from './enums/issue-triage-view.enum.js';
-import { IssueBulkJob } from './jobs/issue-bulk.job.js';
 import { IssueBulkArchiveJob } from './jobs/issue-bulk-archive.job.js';
 import { IssueBulkDeleteJob } from './jobs/issue-bulk-delete.job.js';
 import { IssueBulkUnarchiveJob } from './jobs/issue-bulk-unarchive.job.js';
 import { IssueBulkUpdateJob } from './jobs/issue-bulk-update.job.js';
-import { IssueBulkProcessor } from './processors/issue-bulk.processor.js';
 import { IssueBulkArchiveProcessor } from './processors/issue-bulk-archive.processor.js';
 import { IssueBulkDeleteProcessor } from './processors/issue-bulk-delete.processor.js';
 import { IssueBulkUnarchiveProcessor } from './processors/issue-bulk-unarchive.processor.js';
@@ -114,7 +112,6 @@ const tools = [
 ];
 
 const issueBulkJobs = [
-  IssueBulkJob,
   IssueBulkArchiveJob,
   IssueBulkUnarchiveJob,
   IssueBulkUpdateJob,
@@ -155,7 +152,6 @@ const issueBulkJobs = [
     ...issueBulkJobs,
     IssueBulkService,
     IssueBulkResolver,
-    IssueBulkProcessor,
     IssueBulkArchiveProcessor,
     IssueBulkUnarchiveProcessor,
     IssueBulkUpdateProcessor,

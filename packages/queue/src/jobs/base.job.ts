@@ -7,9 +7,13 @@ import type {
 import { v7 as uuidv7 } from "uuid";
 import type { input, ZodObject, ZodType } from "zod";
 
+import type { JobAuthorization } from "../interfaces/job-authorization.interface.js";
 import { JOB_NAME, QUEUE_REF } from "../queue.constants.js";
 import type { BaseQueue } from "../queues/base.queue.js";
 import type { JobExecution } from "../types/job-execution.type.js";
+import { encodeJob } from "../utils/encode-job.util.js";
+import { exposeJob } from "../utils/expose-job.util.js";
+import { rejectReserved } from "../utils/reject-reserved.util.js";
 
 interface BulkItem<D> {
   data: D;
@@ -20,6 +24,7 @@ interface BulkItem<D> {
 export abstract class BaseJob {
   abstract readonly dataSchema: ZodObject;
   readonly resultSchema?: ZodType;
+  readonly authorization?: JobAuthorization;
   readonly queue!: BaseQueue;
 
   /**
@@ -39,11 +44,29 @@ export abstract class BaseJob {
     return name;
   }
 
-  private submissionOptions(opts?: JobsOptions): JobsOptions {
+  private submissionOptions(opts?: JobsOptions) {
     return {
       ...this.defaultJobOptions,
       ...opts,
       jobId: opts?.jobId ?? this.defaultJobOptions?.jobId ?? uuidv7(),
+    };
+  }
+
+  private async prepare(data: Record<string, unknown>, options?: JobsOptions) {
+    rejectReserved(data);
+    const opts = this.submissionOptions(options);
+    if (this.authorization && ("repeat" in opts || opts.repeatJobKey)) {
+      throw new TypeError("Cannot repeat an authorized job");
+    }
+    const input = this.authorization
+      ? (JSON.parse(JSON.stringify(data)) as Record<string, unknown>)
+      : data;
+    rejectReserved(input);
+    await this.dataSchema.parseAsync(input);
+    return {
+      name: this.name,
+      opts,
+      data: encodeJob(input, this.authorization),
     };
   }
 
@@ -58,11 +81,9 @@ export abstract class BaseJob {
     data: input<J["dataSchema"]>,
     opts?: JobsOptions,
   ): Promise<JobExecution<Type<J>>> {
-    await this.dataSchema.parseAsync(data);
-    return await this.queue[QUEUE_REF].add(
-      this.name,
-      data,
-      this.submissionOptions(opts),
+    const item = await this.prepare(data, opts);
+    return exposeJob(
+      await this.queue[QUEUE_REF].add(item.name, item.data, item.opts),
     );
   }
 
@@ -75,14 +96,16 @@ export abstract class BaseJob {
     this: J,
     jobs: readonly BulkItem<input<J["dataSchema"]>>[],
   ): Promise<JobExecution<Type<J>>[]> {
-    await Promise.all(jobs.map(({ data }) => this.dataSchema.parseAsync(data)));
-    return await this.queue[QUEUE_REF].addBulk(
-      jobs.map(({ data, opts }) => ({
-        name: this.name,
-        data,
-        opts: this.submissionOptions(opts),
-      })),
+    const items = await Promise.all(
+      jobs.map(({ data, opts }) => this.prepare(data, opts)),
     );
+    if (
+      this.authorization &&
+      new Set(items.map(({ opts }) => opts.jobId)).size !== items.length
+    ) {
+      throw new TypeError("Duplicate authorized job ID");
+    }
+    return (await this.queue[QUEUE_REF].addBulk(items)).map(exposeJob);
   }
 
   /**
@@ -100,6 +123,10 @@ export abstract class BaseJob {
     data: input<J["dataSchema"]>,
     opts?: JobSchedulerTemplateOptions,
   ): Promise<JobExecution<Type<J>> | undefined> {
+    rejectReserved(data);
+    if (this.authorization) {
+      throw new TypeError("Cannot schedule an authorized job");
+    }
     await this.dataSchema.parseAsync(data);
     return await this.queue[QUEUE_REF].upsertJobScheduler(id, repeat, {
       name: this.name,

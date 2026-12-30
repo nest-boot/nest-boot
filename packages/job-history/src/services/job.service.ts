@@ -15,6 +15,7 @@ import {
   type JobExecution,
   type JobProgress,
   type JobState,
+  type QueueJob,
   QueueManager,
 } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
@@ -59,6 +60,24 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     private readonly workspaceService: WorkspaceService | null,
     private readonly jobVisibilityService: JobVisibilityService,
   ) {}
+
+  /**
+   * Registers an accepted job immediately without overwriting a newer event.
+   * @param job - Job returned by the producer.
+   * @returns Persistent history record.
+   */
+  async register(job: QueueJob) {
+    if (!job.id) {
+      throw new Error("The queue returned no job ID");
+    }
+    return await this.jobRepository.register({
+      queue: job.queueName,
+      name: job.name,
+      jobId: job.id,
+      createdAt: new Date(job.timestamp),
+      data: this.queueManager.historyData(job),
+    });
+  }
 
   /**
    * Reads one visible task across the caller’s authorized scopes.
@@ -165,20 +184,30 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   private userFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'userId'`)]: id,
+      [raw(
+        (alias) => `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'userId'`,
+      )]: id,
     };
   }
 
   private workspaceFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'workspaceId'`)]: id,
+      [raw(
+        (alias) =>
+          `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId'`,
+      )]: id,
     };
   }
 
   private systemFilter(): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'userId'`)]: null,
-      [raw((alias) => `${alias}."data"->>'workspaceId'`)]: null,
+      [raw(
+        (alias) => `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'userId'`,
+      )]: null,
+      [raw(
+        (alias) =>
+          `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId'`,
+      )]: null,
     };
   }
 
@@ -281,7 +310,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
       ...(job
         ? {
             name: job.name,
-            data: job.data ?? {},
+            data: this.queueManager.historyData(job),
             progress: job.progress,
             returnValue: job.returnvalue ?? null,
             failedReason: job.failedReason ?? null,

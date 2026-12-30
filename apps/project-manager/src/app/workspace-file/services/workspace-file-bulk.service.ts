@@ -1,7 +1,6 @@
 import type { Workspace } from '@nest-boot/auth';
 import {
   FileStatus,
-  WorkspaceFile,
   type WorkspaceFileBulkArgs,
   WorkspaceFileConnection,
   WorkspaceFileService,
@@ -28,10 +27,6 @@ export class WorkspaceFileBulkService {
       args,
       {
         connection: WorkspaceFileConnection,
-        permissions: [
-          [WorkspaceFile, 'read'],
-          [WorkspaceFile, 'delete'],
-        ],
       },
     );
   }
@@ -40,7 +35,6 @@ export class WorkspaceFileBulkService {
     await this.bulkService.execute(
       job,
       WorkspaceFileConnection,
-      [WorkspaceFile],
       (workspace, criteria) => ({
         count: () =>
           WorkspaceFileConnection.count(criteria, {

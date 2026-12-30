@@ -864,8 +864,7 @@ archived before deletion. Editing the saved view does not change the submitted c
 worker retains workspace isolation, audit attribution and domain validation.
 
 Bulk mutations return `job { id status progress }`. Use this same history ID to poll
-`job(id: …) { id status progress }`. Polling and listing history require
-workspace read access (`WORKSPACE__READ` for API keys). Progress is an estimated
+`job(id: …) { id status progress }`. Workspace history requires workspace read access (`WORKSPACE__READ` for API keys). A user-backed submission also appears in the submitting user’s personal history. Either scope permits the single-record lookup. Progress is an estimated
 percentage. Only multi-page selections need a count.
 The worker uses the connection's existing bounded count once. When the count is
 a lower bound, it estimates one count window of remaining work. Progress reaches
@@ -879,7 +878,7 @@ page shows all visible workspace queues and refreshes every three seconds while
 the tab is visible and the current page contains unfinished work.
 
 Filter `currentWorkspace.jobs` with `{ "queue": { "$eq": "bulk" }, "status": { "$eq": "failed" } }`.
-Job History retains the standard queue input snapshot. The worker reports numeric
+Bulk jobs extend `BaseAuthJob`. Job History retains the business input and actor IDs under `__REQUEST_CONTEXT__.auth`, excluding permissions. Drain old jobs and history events before switching both processes and migrating indexes. Retained rows missing both nested IDs can appear in administrator system history. The worker reports numeric
 progress and a generic failure for rejected resources without collecting per-item errors. A stalled job
 fails without replaying the selection. Progress reflects the last recorded
 checkpoint and some later writes may already have committed. The UI never resubmits a job.

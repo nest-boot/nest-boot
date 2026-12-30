@@ -52,6 +52,10 @@ import { UserResolver } from "./core/resolvers/user.resolver.js";
 import { AccountService } from "./core/services/account.service.js";
 import { AuthService } from "./core/services/auth.service.js";
 import { AuthContextService } from "./core/services/auth-context.service.js";
+import {
+  JOB_SESSION,
+  JobAuthService,
+} from "./core/services/job-auth.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
@@ -138,6 +142,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     ...adminProviders,
     ...apiKeyProviders,
     AuthContextService,
+    JobAuthService,
     ApiKeyService,
     AccountService,
     AuthService,
@@ -166,6 +171,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     },
   ],
   exports: [
+    JobAuthService,
     WorkspaceMemberRepository,
     WorkspaceInvitationRepository,
     WorkspaceRepository,
@@ -209,12 +215,29 @@ export class AuthCoreModule {
     requestContextMiddlewareManager.use(
       "auth-session",
       (ctx, next) => {
-        if (ctx.type === "http") {
+        if (
+          ctx.type === "http" ||
+          (ctx.type === "queue" && ctx.get(JOB_SESSION))
+        ) {
           DatabaseSession.add(createAuthDatabaseSession());
         }
         return next();
       },
       { before: ["database"] },
+    );
+    requestContextMiddlewareManager.use(
+      "auth-job",
+      async (ctx, next) => {
+        if (ctx.type === "queue") {
+          const restore = ctx.get<() => Promise<void>>(JOB_SESSION);
+          if (restore) {
+            ctx.delete(JOB_SESSION);
+            await restore();
+          }
+        }
+        return await next();
+      },
+      { after: ["database"] },
     );
     const routes = [options.basePath];
     if (options.features?.oauthProvider?.enabled) {

@@ -95,7 +95,7 @@ describe("JobEntity PostgreSQL DDL and indexes", () => {
       ).toEqual([]);
       await client.query(`insert into job (id, queue, job_id, name, status, data, created_at)
         select gen_random_uuid(), 'queue-' || (i % 10), i::text, 'send', 'waiting',
-          jsonb_build_object('userId', 'user-' || (i % 100), 'workspaceId', 'workspace-' || (i % 200)), to_timestamp(i)
+          jsonb_build_object('__REQUEST_CONTEXT__',jsonb_build_object('auth',jsonb_build_object('userId', 'user-' || (i % 100), 'workspaceId', 'workspace-' || (i % 200)))), to_timestamp(i)
         from generate_series(1, 20000) as i`);
       await client.query(`insert into job (id, queue, job_id, name, status, data, created_at)
         select gen_random_uuid(), 'maintenance', 'system-' || i, 'cleanup', 'waiting', '{}'::jsonb, to_timestamp(i * 20)
@@ -103,18 +103,19 @@ describe("JobEntity PostgreSQL DDL and indexes", () => {
       await client.query("analyze job");
       for (const scope of [
         {
-          index: "job_data_userId_created_at_id_index",
-          where: "data->>'userId' = $1",
+          index: "job_auth_user_created_id",
+          where: "data->'__REQUEST_CONTEXT__'->'auth'->>'userId' = $1",
           values: ["user-1"],
         },
         {
-          index: "job_data_workspaceId_created_at_id_index",
-          where: "data->>'workspaceId' = $1",
+          index: "job_auth_workspace_created_id",
+          where: "data->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId' = $1",
           values: ["workspace-1"],
         },
         {
-          index: "job_created_at_id_index",
-          where: "data->>'userId' is null and data->>'workspaceId' is null",
+          index: "job_system_created_id",
+          where:
+            "data->'__REQUEST_CONTEXT__'->'auth'->>'userId' is null and data->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId' is null",
           values: [],
         },
       ]) {

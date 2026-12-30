@@ -135,3 +135,35 @@ registering queue health indicators.
 
 See the [queue guide](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/queue.mdx)
 for configuration, request context and typed API examples.
+
+## Request context and authorized jobs
+
+`add()` and `addBulk()` capture the current language and timezone. The worker restores them in a fresh `RequestContext` for each attempt. Read them through `RequestContext.getLanguage()` and `RequestContext.getTimezone()`. The framework reserves `__REQUEST_CONTEXT__` on the Redis payload and hides it from producers, queue reads and processors. Plain `BaseJob` tasks run without the submitter’s authorization.
+
+For workspace jobs, enable workspaces and import `AuthModule` in the feature module. Extend `BaseAuthJob<JobPermission>` and inject `JobAuthService`. Declare the smallest set of actions needed for the input.
+
+```ts
+import { JobAuthService, type JobPermission } from "@nest-boot/auth";
+import { BaseAuthJob, Job } from "@nest-boot/queue";
+import { Inject } from "@nestjs/common";
+import { z } from "zod";
+
+import { Report } from "../entities/report.entity.js";
+import { ReportQueue } from "../queues/report.queue.js";
+
+@Job(ReportQueue)
+export class GenerateReportJob extends BaseAuthJob<JobPermission> {
+  @Inject(JobAuthService)
+  protected readonly jobAuthService!: JobAuthService;
+
+  readonly dataSchema = z.strictObject({ reportId: z.string() });
+
+  permissions(): JobPermission[] {
+    return [[Report, "read"]];
+  }
+}
+```
+
+Submit `generateReportJob.add({ reportId })` from a request with an authenticated workspace member. The framework stores actor IDs and approved actions under `__REQUEST_CONTEXT__.auth`. All items must pass authorization before a bulk submission writes to Redis. The worker trusts this snapshot, so restrict queue writes to trusted producers. Signing out or revoking a key does not cancel accepted work.
+
+The Auth middleware restores the workspace, actor, restricted [ability](../auth/README.md) and [database](../database/README.md) session before processing. Call the usual service methods with their `@PreAuthorize` and per-record checks. There is no login session. Use `updateProgress()` for progress. Authorized jobs reject `updateData()`, scheduled templates and submitting another authorized job from a worker. Submit changed input as a new request.

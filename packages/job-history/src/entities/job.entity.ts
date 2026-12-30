@@ -20,18 +20,25 @@ import { JobStatus } from "../enums/job-status.enum.js";
 @Entity()
 @Unique({ properties: ["queue", "jobId"] })
 @Index({
-  columns: [{ name: "data.userId" }, { name: "createdAt" }, { name: "id" }],
-})
-@Index({
+  name: "job_auth_user_created_id",
   columns: [
-    { name: "data.workspaceId" },
+    { name: "data.__REQUEST_CONTEXT__.auth.userId" },
     { name: "createdAt" },
     { name: "id" },
   ],
 })
 @Index({
+  name: "job_auth_workspace_created_id",
+  columns: [
+    { name: "data.__REQUEST_CONTEXT__.auth.workspaceId" },
+    { name: "createdAt" },
+    { name: "id" },
+  ],
+})
+@Index({
+  name: "job_system_created_id",
   properties: ["createdAt", "id"],
-  where: `"data"->>'userId' is null and "data"->>'workspaceId' is null`,
+  where: `"data"->'__REQUEST_CONTEXT__'->'auth'->>'userId' is null and "data"->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId' is null`,
 })
 export class Job extends BaseEntity {
   /** Application-generated ID, stable across synchronization events. */

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-import { AgentSkillBulkJob } from '@/app/agent-skill/jobs/agent-skill-bulk.job.js';
+import { AgentSkillBulkDeleteJob } from '@/app/agent-skill/jobs/agent-skill-bulk-delete.job.js';
 import { BulkQueue } from '@/app/common/queues/bulk.queue.js';
-import { IssueBulkJob } from '@/app/issue/jobs/issue-bulk.job.js';
-import { ProjectBulkJob } from '@/app/project/jobs/project-bulk.job.js';
-import { WorkspaceFileBulkJob } from '@/app/workspace-file/jobs/workspace-file-bulk.job.js';
+import { IssueBulkArchiveJob } from '@/app/issue/jobs/issue-bulk-archive.job.js';
+import { ProjectBulkArchiveJob } from '@/app/project/jobs/project-bulk-archive.job.js';
+import { WorkspaceFileBulkDeleteJob } from '@/app/workspace-file/jobs/workspace-file-bulk-delete.job.js';
 
 import {
   collectSetCookies,
@@ -20,55 +20,20 @@ describe('Workspace bulk operations (e2e)', () => {
   it('shares one worker without stalled-job redelivery across resource jobs', async () => {
     const app = await ctx.startWorker(['bulk']);
     const queue = app.get(BulkQueue);
-    expect(app.get(IssueBulkJob).queue).toBe(queue);
-    expect(app.get(ProjectBulkJob).queue).toBe(queue);
-    expect(app.get(WorkspaceFileBulkJob).queue).toBe(queue);
-    expect(app.get(AgentSkillBulkJob).queue).toBe(queue);
+    expect(app.get(IssueBulkArchiveJob).queue).toBe(queue);
+    expect(app.get(ProjectBulkArchiveJob).queue).toBe(queue);
+    expect(app.get(WorkspaceFileBulkDeleteJob).queue).toBe(queue);
+    expect(app.get(AgentSkillBulkDeleteJob).queue).toBe(queue);
     // BullMQ handles lock loss separately from ordinary job attempts.
     expect(queue.worker.opts.maxStalledCount).toBe(0);
   });
 
-  it('consumes queued jobs from before the operation-specific names and keeps their history visible', async () => {
-    const owner = await createAuthenticatedUser('Legacy bulk owner');
-    const workspace = await createWorkspace(owner, 'Legacy jobs');
-    const scope = { workspaceId: workspace.id, cookies: owner.cookies };
-    const created = await ctx.gql(
-      'mutation { issueCreate(input:{title:"Legacy"}){id} }',
-      scope,
-    );
-    const id = created.body.data.issueCreate.id;
-    const worker = await ctx.startWorker(['bulk', 'job']);
-    const legacy = await worker.get(IssueBulkJob).add({
-      workspaceId: workspace.id,
-      grants: [
-        { subject: 'Issue', operation: 'read' },
-        { subject: 'Issue', operation: 'update' },
-      ],
-      filter: { id: { $in: [id] } },
-      timezoneOffset: 0,
-      action: { type: 'issueBulkUpdate', input: { priority: 2 } },
-    });
-    expect(legacy.name).toBe('issue-bulk');
-    await expect
-      .poll(
-        async () => {
-          const result = await ctx.gql(
-            'query($id:ID!){issue(id:$id){priority} currentWorkspace{jobs(first:1){edges{node{name status}}}}}',
-            { ...scope, variables: { id } },
-          );
-          return result.body.data;
-        },
-        { timeout: 10000 },
-      )
-      .toMatchObject({
-        issue: { priority: 2 },
-        currentWorkspace: {
-          jobs: {
-            edges: [{ node: { name: 'issue-bulk', status: 'COMPLETED' } }],
-          },
-        },
-      });
-  }, 20000);
+  it('rejects direct submissions without an authorized request', async () => {
+    const app = await ctx.startWorker(['bulk']);
+    await expect(
+      app.get(IssueBulkArchiveJob).add({ query: 'priority:1' }),
+    ).rejects.toThrow();
+  });
 
   it('restores a fixed HTTP timezone when evaluating a queued date filter', async () => {
     const owner = await createAuthenticatedUser('Bulk timezone');
@@ -157,11 +122,12 @@ describe('Workspace bulk operations (e2e)', () => {
       });
     const snapshot = await ctx.migrationOrm.em.execute<{
       job_id: string;
+      data: Record<string, unknown>;
       progress: number;
       return_value: unknown;
       failed_reason: string | null;
     }>(
-      'select job_id, progress, return_value, failed_reason from job where id = ?',
+      'select job_id, data, progress, return_value, failed_reason from job where id = ?',
       [job.id],
       'get',
     );
@@ -169,7 +135,30 @@ describe('Workspace bulk operations (e2e)', () => {
     const queued = await worker.get(BulkQueue).getJob(snapshot.job_id);
     expect(queued?.name).toBe('issue-bulk-update');
     expect(queued?.data).toMatchObject({ input: { statusId } });
-    expect(queued?.data).not.toHaveProperty('action');
+    for (const key of [
+      'action',
+      'userId',
+      'workspaceId',
+      'memberId',
+      'grants',
+      'timezone',
+      '__REQUEST_CONTEXT__',
+    ]) {
+      expect(queued?.data).not.toHaveProperty(key);
+    }
+    expect(snapshot.data).toEqual({
+      ...queued?.data,
+      __REQUEST_CONTEXT__: {
+        auth: {
+          userId: expect.any(String),
+          workspaceId: workspace.id,
+          workspaceMemberId: expect.any(String),
+        },
+      },
+    });
+    await expect(queued?.updateData(queued.data)).rejects.toThrow(
+      'Cannot modify an authorized job',
+    );
     expect(snapshot).toMatchObject({
       progress: 100,
       return_value: null,
@@ -229,7 +218,16 @@ describe('Workspace bulk operations (e2e)', () => {
     expect(
       (await execute(history, failed)).currentWorkspace.jobs.edges,
     ).toEqual([]);
-    expect((await execute(status, { id: job.id })).job).toBeNull();
+    // Personal visibility is independent of the currently selected workspace.
+    expect((await execute(status, { id: job.id })).job).toMatchObject({
+      id: job.id,
+    });
+    const personal = await ctx.gql(status, {
+      cookies: colleague.cookies,
+      variables: { id: job.id },
+    });
+    expect(personal.body.errors, personal.text).toBeUndefined();
+    expect(personal.body.data?.job).toBeNull();
   }, 40000);
 
   it('intersects the saved view, query and filter at execution and records partial failures', async () => {

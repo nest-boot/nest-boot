@@ -57,6 +57,7 @@ async function createService(
   const upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
   const internal = source("job");
   const manager = {
+    historyData: (job: { data: unknown }) => job.data,
     getQueues: () => [...sources, internal],
     stop: vi
       .fn<(...args: unknown[]) => Promise<void>>()

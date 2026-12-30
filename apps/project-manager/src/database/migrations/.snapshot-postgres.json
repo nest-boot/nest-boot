@@ -7210,24 +7210,19 @@
       },
       "indexes": [
         {
-          "columnNames": ["created_at", "id"],
+          "columnNames": [
+            "data.__REQUEST_CONTEXT__.auth.userId",
+            "created_at",
+            "id"
+          ],
           "composite": true,
           "constraint": false,
-          "keyName": "job_created_at_id_index",
-          "primary": false,
-          "unique": false,
-          "where": "\"data\"->>'userId' is null and \"data\"->>'workspaceId' is null"
-        },
-        {
-          "columnNames": ["data.userId", "created_at", "id"],
-          "composite": true,
-          "constraint": false,
-          "keyName": "job_data_userId_created_at_id_index",
+          "keyName": "job_auth_user_created_id",
           "primary": false,
           "unique": false,
           "columns": [
             {
-              "name": "data.userId"
+              "name": "data.__REQUEST_CONTEXT__.auth.userId"
             },
             {
               "name": "created_at"
@@ -7238,15 +7233,19 @@
           ]
         },
         {
-          "columnNames": ["data.workspaceId", "created_at", "id"],
+          "columnNames": [
+            "data.__REQUEST_CONTEXT__.auth.workspaceId",
+            "created_at",
+            "id"
+          ],
           "composite": true,
           "constraint": false,
-          "keyName": "job_data_workspaceId_created_at_id_index",
+          "keyName": "job_auth_workspace_created_id",
           "primary": false,
           "unique": false,
           "columns": [
             {
-              "name": "data.workspaceId"
+              "name": "data.__REQUEST_CONTEXT__.auth.workspaceId"
             },
             {
               "name": "created_at"
@@ -7271,6 +7270,15 @@
           "keyName": "job_queue_job_id_unique",
           "primary": false,
           "unique": true
+        },
+        {
+          "columnNames": ["created_at", "id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "job_system_created_id",
+          "primary": false,
+          "unique": false,
+          "where": "\"data\"->'__REQUEST_CONTEXT__'->'auth'->>'userId' is null and \"data\"->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId' is null"
         }
       ],
       "checks": [

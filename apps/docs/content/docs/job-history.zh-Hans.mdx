@@ -52,9 +52,12 @@ pnpm exec nb database migration up
 
 ## 注册可查询的任务历史
 
-所有已注册业务队列的任务都会同步到 `job` 表。在提供该 Job 的业务模块中调用 `JobHistoryModule.forFeature`。下例中的 `ReportModule` 是应用自己的报表模块。每条记录的 Redis 队列名和任务名必须同时匹配，并按任务数据中的 `userId` 或 `workspaceId` 校验归属。
+所有已注册业务队列的任务都会同步到 `job` 表。在提供该 Job 的业务模块中调用 `JobHistoryModule.forFeature`。下例中的 `ReportModule` 是应用自己的报表模块。每条记录的 Redis 队列名和任务名必须同时匹配，并根据 `data.__REQUEST_CONTEXT__.auth` 中的身份判断归属。两个 ID 同时存在时，两个列表均可见。历史只保留授权快照中的身份字段。没有这两个 ID 的普通任务归入系统历史。
+
+切换前排空旧任务和历史同步事件，统一升级生产端和 Worker，并应用新的 JSONB 索引。查询忽略顶层归属字段。保留的历史记录如果缺少两个嵌套 ID，可能出现在管理员的系统任务列表中。
 
 ```ts title="src/app/report/report.module.ts"
+import { AuthModule } from "@nest-boot/auth";
 import { JobHistoryModule } from "@nest-boot/job-history";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
@@ -64,7 +67,11 @@ import { GenerateReportProcessor } from "./processors/generate-report.processor.
 import { ReportQueue } from "./queues/report.queue.js";
 
 @Module({
-  imports: [QueueModule, JobHistoryModule.forFeature([GenerateReportJob])],
+  imports: [
+    AuthModule,
+    QueueModule,
+    JobHistoryModule.forFeature([GenerateReportJob]),
+  ],
   providers: [ReportQueue, GenerateReportJob, GenerateReportProcessor],
 })
 export class ReportModule {}
@@ -78,10 +85,10 @@ export class ReportModule {}
 pnpm exec nb queue start --queue report --queue job
 ```
 
-在 `GenerateReportJob.dataSchema` 中声明 `workspaceId`，投递时从已授权的当前工作区取值。以下示例使用默认队列名 `report` 和任务名 `generate-report`。
+使用[队列指南](/docs/queue)中的授权任务，提交时框架自动获取当前身份。以下示例使用默认队列名 `report` 和任务名 `generate-report`。
 
 ```ts
-await this.generateReportJob.add({ workspaceId: workspace.id });
+await this.generateReportJob.add({ reportId });
 ```
 
 通过应用投递任务后，以该工作区有读取权限的成员身份执行以下查询。历史异步写入，首次读取可能为空。
@@ -89,10 +96,7 @@ await this.generateReportJob.add({ workspaceId: workspace.id });
 ```graphql
 query WorkspaceReports {
   currentWorkspace {
-    jobs(
-      first: 10
-      filter: { queue: "report", name: "generate-report" }
-    ) {
+    jobs(first: 10, filter: { queue: "report", name: "generate-report" }) {
       edges {
         node {
           id
@@ -111,9 +115,9 @@ query WorkspaceReports {
 
 `job(id: ID!)` 按历史记录 ID 查询。只要任务类型已注册，且调用者在以下任一作用域有权读取，便可返回记录。记录不存在或超出可见范围时返回 `null`。嵌套列表还会校验父对象 ID 是否与当前用户或已授权的当前工作区一致。根字段 `jobs` 只列出系统任务。
 
-- **用户作用域（`currentUser.jobs`）**：要求已认证的 `User` 身份，仅匹配 `job.data.userId === currentUser.id` 的可见任务记录。
-- **工作区作用域（`currentWorkspace.jobs`）**：要求当前请求处于有效且已授权的 `Workspace` 中，仅匹配 `job.data.workspaceId === currentWorkspace.id` 的可见任务记录。
-- **系统作用域（`Query.jobs`）**：要求已认证的平台管理员**用户会话**（通过 `AuthModule` 的 `features.user.adminRoles` 配置；API Key 凭证绝不继承管理员权限），且仅返回 `job.data.userId` 与 `job.data.workspaceId` 均不存在或为 `null` 的无归属系统任务。
+- **用户作用域（`currentUser.jobs`）**：要求已认证的 `User` 身份，仅匹配 `job.data.__REQUEST_CONTEXT__.auth.userId === currentUser.id` 的可见任务记录。
+- **工作区作用域（`currentWorkspace.jobs`）**：要求当前请求处于有效且已授权的 `Workspace` 中，仅匹配 `job.data.__REQUEST_CONTEXT__.auth.workspaceId === currentWorkspace.id` 的可见任务记录。
+- **系统作用域（`Query.jobs`）**：要求已认证的平台管理员**用户会话**（通过 `AuthModule` 的 `features.user.adminRoles` 配置；API Key 凭证绝不继承管理员权限），且仅返回 `job.data.__REQUEST_CONTEXT__.auth.userId` 与 `job.data.__REQUEST_CONTEXT__.auth.workspaceId` 均不存在或为 `null` 的无归属系统任务。
 - **敏感字段脱敏**：公开的 GraphQL `Job` 类型仅暴露 `id`（UUIDv7）、`queue`、`name`、`status`、有限数值型 `progress`（`Float`；当进度为对象或非数值时返回 `null`）、`createdAt`、`updatedAt`、`startedAt` 和 `finishedAt`。原始 `data`、`returnValue`、`failedReason` 以及内部 BullMQ `jobId` 均不会暴露到 GraphQL Schema 中。
 
 列表支持游标分页，以及按 `queue`、`name`、`status`、`created_at` 筛选。默认按创建时间降序排列。

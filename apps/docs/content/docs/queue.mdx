@@ -215,66 +215,34 @@ NODE_ENV=production node dist/cli.js queue start --queue email
 
 `QueueStartCommand` fails fast if an unknown `--queue` name is supplied or if zero `@Processor` providers match the selection. On `SIGINT` or `SIGTERM`, `QueueManager` stops accepting new jobs and drains in-flight handlers gracefully before closing connections.
 
-## Security & Row-Level Security in Workers
+## Request context and authorized jobs
 
-A `"queue"` `RequestContext` does **not** inherit the originating HTTP request's `User`, `Workspace`, `WorkspaceMember`, or CASL [`AuthAbility`](/docs/auth/authorization), nor does it inherit the HTTP request's PostgreSQL RLS session variables.
+`add()` and `addBulk()` capture the current language and timezone. The worker restores them in a fresh `RequestContext` for each attempt. Read them through `RequestContext.getLanguage()` and `RequestContext.getTimezone()`. The framework reserves `__REQUEST_CONTEXT__` on the Redis payload and hides it from producers, queue reads and processors. Plain `BaseJob` tasks run without the submitter’s authorization.
 
-When a background job reads or mutates tenant-scoped [database](/docs/database) tables protected by Row-Level Security:
+For workspace jobs, enable workspaces and import `AuthModule` in the feature module. Extend `BaseAuthJob<JobPermission>` and inject `JobAuthService`. Declare the smallest set of actions needed for the input.
 
-1. Validate permissions in the HTTP/GraphQL Service before enqueueing the job, and pass explicit verified identifiers (`userId`, `workspaceId`) in `job.data`.
-2. Inside the domain Service called by your processor, fork a tenant-scoped `EntityManager` with `role: "authenticated"` and explicit `app.auth.*` session variables **before** opening a transaction, and bind that `EntityManager` inside a child `RequestContext.run(...)` block:
+```ts title="src/app/report/jobs/generate-report.job.ts"
+import { JobAuthService, type JobPermission } from "@nest-boot/auth";
+import { BaseAuthJob, Job } from "@nest-boot/queue";
+import { Inject } from "@nestjs/common";
+import { z } from "zod";
 
-```ts title="src/app/report/services/report-generation.service.ts"
-import { EntityManager } from "@mikro-orm/core";
-import { Logger } from "@nest-boot/logger";
-import { RequestContext } from "@nest-boot/request-context";
-import { Injectable } from "@nestjs/common";
+import { Report } from "../entities/report.entity.js";
+import { ReportQueue } from "../queues/report.queue.js";
 
-import { ReportRepository } from "../repositories/report.repository.js";
+@Job(ReportQueue)
+export class GenerateReportJob extends BaseAuthJob<JobPermission> {
+  @Inject(JobAuthService)
+  protected readonly jobAuthService!: JobAuthService;
 
-@Injectable()
-export class ReportGenerationService {
-  constructor(
-    private readonly em: EntityManager,
-    private readonly reportRepository: ReportRepository,
-    private readonly logger: Logger,
-  ) {}
+  readonly dataSchema = z.strictObject({ reportId: z.string() });
 
-  async generateWorkspaceReport(input: {
-    workspaceId: string;
-    userId: string;
-    reportId: string;
-  }): Promise<void> {
-    const baseEm = this.em.getContext(false);
-    if (baseEm.isInTransaction()) {
-      throw new Error(
-        "Establish the database RLS session scope before opening a transaction.",
-      );
-    }
-
-    const scopedEm = baseEm.fork({
-      session: {
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": input.userId,
-          "app.auth.workspace.id": input.workspaceId,
-          "app.auth.workspace_member.id": "",
-          "app.selected.workspace.id": input.workspaceId,
-        },
-      },
-    });
-
-    await RequestContext.run(async (ctx) => {
-      ctx.set(EntityManager, scopedEm);
-
-      await scopedEm.transactional(async () => {
-        const report = await this.reportRepository.findOneOrFail({
-          id: input.reportId,
-        });
-        report.markCompleted();
-        this.logger.log("Workspace report generated", { reportId: report.id });
-      });
-    });
+  permissions(): JobPermission[] {
+    return [[Report, "read"]];
   }
 }
 ```
+
+Submit `generateReportJob.add({ reportId })` from a request with an authenticated workspace member. The framework stores actor IDs and approved actions under `__REQUEST_CONTEXT__.auth`. All items must pass authorization before a bulk submission writes to Redis. The worker trusts this snapshot, so restrict queue writes to trusted producers. Signing out or revoking a key does not cancel accepted work.
+
+The Auth middleware restores the workspace, actor, restricted [ability](/docs/auth/authorization) and [database](/docs/database) session before processing. Call the usual service methods with their `@PreAuthorize` and per-record checks. There is no login session. Use `updateProgress()` for progress. Authorized jobs reject `updateData()`, scheduled templates and submitting another authorized job from a worker. Submit changed input as a new request.

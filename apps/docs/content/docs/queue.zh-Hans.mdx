@@ -213,66 +213,34 @@ NODE_ENV=production node dist/cli.js queue start --queue email
 
 如果传入了未注册的 `--queue` 队列名，或所选队列没有任何匹配的 `@Processor` 提供者，`QueueStartCommand` 会立即报错退出以尽早暴露部署配置错误。收到 `SIGINT` 或 `SIGTERM` 信号时，`QueueManager` 会停止拉取新任务，并在优雅等待执行中的任务完成后关闭连接。
 
-## Worker 中的权限与行级安全 (RLS)
+## 请求上下文和授权任务
 
-`"queue"` 类型的 `RequestContext` **不会**继承发起 HTTP 请求时的 `User`、`Workspace`、`WorkspaceMember` 或 CASL [`AuthAbility`](/docs/auth/authorization)，也不会继承 HTTP 请求的 PostgreSQL RLS 会话变量。
+`add()` 和 `addBulk()` 自动捕获当前语言和时区，每次执行或重试都在独立的 `RequestContext` 中恢复。通过 `RequestContext.getLanguage()` 和 `RequestContext.getTimezone()` 读取。Redis 数据中的 `__REQUEST_CONTEXT__` 由框架保留，提交返回值、队列查询和处理器都只看到业务数据。普通 `BaseJob` 不继承提交者的权限。
 
-当后台任务需要读写启用了行级安全（RLS）的多租户[数据库](/docs/database)表时：
+启用工作区，在业务模块中导入 `AuthModule`。工作区任务继承 `BaseAuthJob<JobPermission>`，注入 `JobAuthService`，按输入声明任务需要的最小权限。
 
-1. 在入队前的 HTTP/GraphQL Service 中完成权限校验，并将已验证的身份标识（如 `userId`、`workspaceId`）显式写入 `job.data`。
-2. 在处理器调用的领域 Service 中，**在开启事务之前**通过 `em.fork({ session: ... })` 创建绑定了 `role: "authenticated"` 和 `app.auth.*` 会话变量的租户级 `EntityManager`，并在子级 `RequestContext.run(...)` 块中完成绑定：
+```ts title="src/app/report/jobs/generate-report.job.ts"
+import { JobAuthService, type JobPermission } from "@nest-boot/auth";
+import { BaseAuthJob, Job } from "@nest-boot/queue";
+import { Inject } from "@nestjs/common";
+import { z } from "zod";
 
-```ts title="src/app/report/services/report-generation.service.ts"
-import { EntityManager } from "@mikro-orm/core";
-import { Logger } from "@nest-boot/logger";
-import { RequestContext } from "@nest-boot/request-context";
-import { Injectable } from "@nestjs/common";
+import { Report } from "../entities/report.entity.js";
+import { ReportQueue } from "../queues/report.queue.js";
 
-import { ReportRepository } from "../repositories/report.repository.js";
+@Job(ReportQueue)
+export class GenerateReportJob extends BaseAuthJob<JobPermission> {
+  @Inject(JobAuthService)
+  protected readonly jobAuthService!: JobAuthService;
 
-@Injectable()
-export class ReportGenerationService {
-  constructor(
-    private readonly em: EntityManager,
-    private readonly reportRepository: ReportRepository,
-    private readonly logger: Logger,
-  ) {}
+  readonly dataSchema = z.strictObject({ reportId: z.string() });
 
-  async generateWorkspaceReport(input: {
-    workspaceId: string;
-    userId: string;
-    reportId: string;
-  }): Promise<void> {
-    const baseEm = this.em.getContext(false);
-    if (baseEm.isInTransaction()) {
-      throw new Error(
-        "Establish the database RLS session scope before opening a transaction.",
-      );
-    }
-
-    const scopedEm = baseEm.fork({
-      session: {
-        role: "authenticated",
-        variables: {
-          "app.auth.user.id": input.userId,
-          "app.auth.workspace.id": input.workspaceId,
-          "app.auth.workspace_member.id": "",
-          "app.selected.workspace.id": input.workspaceId,
-        },
-      },
-    });
-
-    await RequestContext.run(async (ctx) => {
-      ctx.set(EntityManager, scopedEm);
-
-      await scopedEm.transactional(async () => {
-        const report = await this.reportRepository.findOneOrFail({
-          id: input.reportId,
-        });
-        report.markCompleted();
-        this.logger.log("Workspace report generated", { reportId: report.id });
-      });
-    });
+  permissions(): JobPermission[] {
+    return [[Report, "read"]];
   }
 }
 ```
+
+在已认证的工作区成员请求中调用 `generateReportJob.add({ reportId })`。框架将身份 ID 和已批准的操作写入 `__REQUEST_CONTEXT__.auth`。批量提交时全部通过授权后才写入 Redis。Worker 信任该快照，队列只允许可信生产端写入。退出登录或撤销密钥不会取消已受理的操作。
+
+Auth 中间件在执行前恢复工作区、操作人、受限的[权限](/docs/auth/authorization)和[数据库](/docs/database)会话。继续调用原有业务服务，保留 `@PreAuthorize` 和逐条资源检查。Worker 没有登录会话。使用 `updateProgress()` 更新进度。授权任务禁止 `updateData()`、周期任务模板和从 Worker 再次提交授权任务。更改输入时需要重新提交。

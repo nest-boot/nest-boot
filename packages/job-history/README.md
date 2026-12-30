@@ -17,9 +17,12 @@ application migrations, and import `JobHistoryModule` directly in any feature mo
 injects `JobService`.
 History IDs use UUIDv7. `(queue, jobId)` identifies the source Redis job.
 
-All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. History reads identity fields from `data.__REQUEST_CONTEXT__.auth`. A job carrying both IDs is visible in both lists. History keeps only the actor IDs from the authorization snapshot. Plain jobs without either ID are system jobs.
+
+Drain pending tasks and history events before switching producers and workers together. Apply the new JSONB indexes. Queries ignore top-level owner fields. Retained rows missing both nested IDs can appear in administrator system history.
 
 ```ts
+import { AuthModule } from "@nest-boot/auth";
 import { JobHistoryModule } from "@nest-boot/job-history";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
@@ -29,7 +32,11 @@ import { GenerateReportProcessor } from "./processors/generate-report.processor.
 import { ReportQueue } from "./queues/report.queue.js";
 
 @Module({
-  imports: [QueueModule, JobHistoryModule.forFeature([GenerateReportJob])],
+  imports: [
+    AuthModule,
+    QueueModule,
+    JobHistoryModule.forFeature([GenerateReportJob]),
+  ],
   providers: [ReportQueue, GenerateReportJob, GenerateReportProcessor],
 })
 export class ReportModule {}
@@ -43,11 +50,11 @@ Use `job(id: ID!)` with the history ID. A registered job is visible if it matche
 any scope available to the caller. Missing or inaccessible jobs return `null`.
 Nested lists require the parent ID to match the current user or authorized workspace.
 
-| Query                   | Access scope                                                                              |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| `currentUser.jobs`      | `data.userId` matches the current user                                                    |
-| `currentWorkspace.jobs` | `data.workspaceId` matches the selected workspace after membership and read authorization |
-| `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization               |
+| Query                   | Access scope                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `currentUser.jobs`      | `data.__REQUEST_CONTEXT__.auth.userId` matches the current user                                                    |
+| `currentWorkspace.jobs` | `data.__REQUEST_CONTEXT__.auth.workspaceId` matches the selected workspace after membership and read authorization |
+| `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization                                        |
 
 System reads use AuthModule's configured `features.user.adminRoles`. API keys do not inherit
 their owner's administrator access. Empty strings count as present owner values.

@@ -4,18 +4,12 @@ import type { z } from 'zod';
 
 import {
   type BulkExecution,
-  type BulkPermission,
   BulkService,
 } from '@/app/common/services/bulk.service.js';
 import { bulkLifecycleScope } from '@/app/common/utils/bulk-lifecycle-scope.util.js';
-import { hasLabelAssignmentFilter } from '@/app/common/utils/has-label-assignment-filter.util.js';
-import { hasRelationFilter } from '@/app/common/utils/has-relation-filter.util.js';
-import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 
 import { IssueConnection } from '../dtos/issue.connection.js';
 import type { IssueBulkArgs } from '../dtos/issue-bulk.args.js';
-import { Cycle } from '../entities/cycle.entity.js';
-import { Issue } from '../entities/issue.entity.js';
 import { IssueBulkArchiveJob } from '../jobs/issue-bulk-archive.job.js';
 import { IssueBulkDeleteJob } from '../jobs/issue-bulk-delete.job.js';
 import { IssueBulkUnarchiveJob } from '../jobs/issue-bulk-unarchive.job.js';
@@ -42,24 +36,7 @@ export class IssueBulkService {
     args: IssueBulkArgs,
     action: z.output<typeof issueBulkActionSchema>,
   ) {
-    const permissions: BulkPermission[] = [
-      [Issue, 'read'],
-      [Issue, action.type === 'issueBulkDelete' ? 'delete' : 'update'],
-    ];
     const input = action.type === 'issueBulkUpdate' ? action.input : undefined;
-    if (
-      hasLabelAssignmentFilter(args.filter, args.query) ||
-      input?.labelIdsToAdd?.length ||
-      input?.labelIdsToRemove?.length
-    ) {
-      permissions.push([IssueLabel, 'read']);
-    }
-    if (
-      hasRelationFilter(args.filter, args.query, 'cycle', 'cycle_id') ||
-      input?.cycleId !== undefined
-    ) {
-      permissions.push([Cycle, 'read']);
-    }
     const producer = {
       issueBulkArchive: this.issueBulkArchiveJob,
       issueBulkUnarchive: this.issueBulkUnarchiveJob,
@@ -69,7 +46,6 @@ export class IssueBulkService {
     return await this.bulkService.submit(producer, workspace, args, {
       connection: IssueConnection,
       input,
-      permissions,
       validate: () => prepareIssueArgs(args).query,
     });
   }
@@ -83,7 +59,6 @@ export class IssueBulkService {
     await this.bulkService.execute(
       job,
       IssueConnection,
-      [Issue, IssueLabel, Cycle],
       (workspace, criteria) => ({
         count: () =>
           this.issueService.countIssues(workspace, { ...criteria, ...scope }),

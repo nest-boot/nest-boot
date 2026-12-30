@@ -3,7 +3,7 @@ import { AuthGuard, AuthModule, User } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import {
-  BaseJob,
+  BaseAuthJob,
   BaseQueue,
   Job,
   type JobExecution,
@@ -40,9 +40,19 @@ describe("Job queries", () => {
   }
 
   @Job(ReportsQueue, "report")
-  class ReportJob extends BaseJob {
+  class ReportJob extends BaseAuthJob<string> {
+    permissions() {
+      return ["read"];
+    }
+    protected readonly jobAuthService = {
+      capture() {
+        return { userId: "alice", permissions: [] as [string, string][] };
+      },
+      restore() {
+        return;
+      },
+    };
     readonly dataSchema = z.object({
-      userId: z.string(),
       detailedProgress: z.boolean().optional(),
     });
     readonly resultSchema = z.object({ saved: z.boolean() });
@@ -135,13 +145,10 @@ describe("Job queries", () => {
     await app.get(QueueManager).start();
     const jobs = await app
       .get(ReportJob)
-      .addBulk([
-        { data: { userId: "alice" } },
-        { data: { userId: "alice", detailedProgress: true } },
-      ]);
-    const exportJob = await app.get(ExportsJob).add({ userId: "alice" });
-    const privateJob = await app.get(PrivateReportJob).add({ userId: "alice" });
-    const hiddenJob = await app.get(HiddenReportsJob).add({ userId: "alice" });
+      .addBulk([{ data: {} }, { data: { detailedProgress: true } }]);
+    const exportJob = await app.get(ExportsJob).add({});
+    const privateJob = await app.get(PrivateReportJob).add({});
+    const hiddenJob = await app.get(HiddenReportsJob).add({});
     const em = app.get(MikroORM).em;
     await vi.waitFor(async () => {
       const rows = await em

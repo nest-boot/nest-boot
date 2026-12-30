@@ -111,7 +111,7 @@ describe("Redis job schema contracts", () => {
       handled(job.name, job.data);
       if (job.attemptsMade === 0) {
         expect(job).toBeInstanceOf(BullmqJob);
-        expect(Object.hasOwn(job, "updateData")).toBe(false);
+        expect(job.data).not.toHaveProperty("__REQUEST_CONTEXT__");
         await job.updateData(job.data);
         updated(job.data);
         throw new Error("Retry after updating the raw input");

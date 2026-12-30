@@ -77,6 +77,33 @@ describe("Job history persistence in PostgreSQL", () => {
     status: JobStatus.WAITING,
     createdAt: 1000,
   });
+  it("registers ownership after a terminal event without resetting progress", async () => {
+    assert(moduleRef);
+    const repository = moduleRef.get(JobRepository);
+    const key = { queue: "reports", jobId: "finished" };
+    await apply({
+      eventId: "2000-1",
+      data: { ...key, status: JobStatus.COMPLETED, progress: 100 },
+    });
+    const data = { __REQUEST_CONTEXT__: { auth: { userId: "actor" } } };
+    const input = { ...key, name: "export", data, createdAt: new Date(1000) };
+    await TransactionContext.create(orm.em.fork(), async () => {
+      const row = await repository.register(input);
+      expect(row).toMatchObject({
+        ...input,
+        status: JobStatus.COMPLETED,
+        progress: 100,
+      });
+      expect((await repository.register(input)).id).toBe(row.id);
+      await expect(
+        repository.register({
+          ...input,
+          data: { __REQUEST_CONTEXT__: { auth: { userId: "other" } } },
+        }),
+      ).rejects.toThrow();
+    });
+  });
+
   it("syncs and prunes history independently of a restricted caller that rolls back", async () => {
     assert(fixture);
     await apply({ eventId: "1000-0", data: snapshot("expired", "old") });

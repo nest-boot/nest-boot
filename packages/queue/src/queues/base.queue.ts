@@ -13,6 +13,7 @@ import {
   QUEUE_REF,
   WORKER_REF,
 } from "../queue.constants.js";
+import { exposeJob } from "../utils/expose-job.util.js";
 import { getQueueName } from "../utils/get-queue-name.util.js";
 
 /** Redis queue with shared producer and Worker options and managed shutdown. */
@@ -121,8 +122,8 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    * @param id - Job identifier within this queue.
    * @returns The stored job, if present.
    */
-  getJob(id: string) {
-    return this[QUEUE_REF].getJob(id);
+  async getJob(id: string) {
+    return exposeJob(await this[QUEUE_REF].getJob(id));
   }
 
   /**
@@ -132,13 +133,15 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    * @param asc - Return jobs in ascending order.
    * @returns Jobs matching the requested states and range.
    */
-  getJobs(
+  async getJobs(
     types?: JobType | JobType[],
     start?: number,
     end?: number,
     asc?: boolean,
   ) {
-    return this[QUEUE_REF].getJobs(types, start, end, asc);
+    return (await this[QUEUE_REF].getJobs(types, start, end, asc)).map(
+      exposeJob,
+    );
   }
 
   /**
@@ -146,8 +149,8 @@ export abstract class BaseQueue implements OnApplicationShutdown {
    * @param end - Last result index.
    * @returns Delayed jobs within the range.
    */
-  getDelayed(start?: number, end?: number) {
-    return this[QUEUE_REF].getDelayed(start, end);
+  async getDelayed(start?: number, end?: number) {
+    return (await this[QUEUE_REF].getDelayed(start, end)).map(exposeJob);
   }
 
   /**
