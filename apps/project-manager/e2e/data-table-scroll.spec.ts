@@ -193,9 +193,11 @@ test("keeps counts on pagination, edits columns locally and refreshes after arch
     await expect(total).toBeVisible();
     expect(operations.filter(({ name }) => name === count)).toHaveLength(1);
     const footer = await expectListFooter(page, `2 ${resource}`);
+    await expect(footer).toHaveCSS("border-top-width", "0px");
     const table = (await page.getByRole("table").boundingBox())!;
-    expect((await footer.boundingBox())!.y).toBeGreaterThanOrEqual(
+    expect((await footer.boundingBox())!.y).toBeCloseTo(
       table.y + table.height,
+      0,
     );
     await footer.getByRole("button", { name: "Next page" }).click();
     const previous = footer.getByRole("button", { name: "Previous page" });
@@ -226,7 +228,7 @@ test("keeps counts on pagination, edits columns locally and refreshes after arch
   ]) {
     await page.goto(`/workspaces/${workspace.slug}/${resource}`);
     await expect(page.getByText(countLabel, { exact: true })).toBeVisible();
-    await page.setViewportSize({ width: 320, height: 360 });
+    await page.setViewportSize({ width: 320, height: 320 });
     await expect(page.locator('[data-slot="data-table-list"]')).toBeVisible();
     const viewport = page.locator('[data-slot="layout-content-viewport"]');
     await viewport.evaluate((el) => (el.scrollTop = el.scrollHeight));

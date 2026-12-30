@@ -309,7 +309,7 @@ export function DataTable<TData extends object, TValue = unknown>({
   return (
     <div
       className={twMerge(
-        "flex min-w-0 flex-col gap-2",
+        "flex min-w-0 flex-col",
         isListLayout && showSelectionBar && "pb-16",
       )}
     >

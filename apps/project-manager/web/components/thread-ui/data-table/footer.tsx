@@ -15,8 +15,8 @@ const footerStyles = tv({
   },
   variants: {
     hasSummary: {
-      true: { root: "mt-1 justify-end border-t px-3 pt-3 md:px-2" },
-      false: { root: "justify-center" },
+      true: { root: "justify-end px-3 pt-3 md:px-2" },
+      false: { root: "mt-2 justify-center" },
     },
   },
 });
