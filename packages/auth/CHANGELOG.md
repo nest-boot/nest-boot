@@ -1,3 +1,16 @@
+## 8.21.0
+
+### Minor Changes
+
+- d8ff19c: Use `Record<string, string>` for job headers. Queue transports string metadata. Auth selects `auth-` headers and restores the submitter on every attempt. Job History matches the same IDs independently of locale and other metadata.
+  
+  Upgrade these packages together. Drain pending jobs and history events before upgrading. Migrate stored `headers.auth` fields and rebuild the history indexes using the Project Manager migrations as a reference. Custom authorization providers must capture flat string headers and implement `select(headers)` to identify their fields.
+
+### Patch Changes
+
+- Updated dependencies [d8ff19c]
+  - @nest-boot/queue@8.11.0
+
 ## 8.20.0
 
 ### Minor Changes
