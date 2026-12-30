@@ -35,8 +35,11 @@ import {
 import { CleanupJob } from "../../src/jobs/cleanup.job.js";
 import { SyncJob } from "../../src/jobs/sync.job.js";
 import { JobRepository } from "../../src/repositories/job.repository.js";
+import { UserJobResolver } from "../../src/resolvers/user-job.resolver.js";
+import { WorkspaceJobResolver } from "../../src/resolvers/workspace-job.resolver.js";
 import { JobVisibilityService } from "../../src/services/job-visibility.service.js";
 import { MockAuthModule } from "../auth.fixture.js";
+import { JobParentModule } from "../job-parent.fixture.js";
 import { createPostgresFixture } from "../postgres.fixture.js";
 
 const id = (value: number) =>
@@ -81,12 +84,15 @@ describe("scoped Job GraphQL API", () => {
           GraphQLModule.forFeature({
             enums: [JobStatus, CountPrecision, OrderDirection],
           }),
+          JobParentModule,
           GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
         ],
         providers: [
           JobRepository,
           JobService,
           JobResolver,
+          UserJobResolver,
+          WorkspaceJobResolver,
           {
             provide: SyncJob,
             useValue: {
@@ -291,69 +297,49 @@ describe("scoped Job GraphQL API", () => {
   }
 
   it.each([
-    { field: "userJob", visible: [1, 3, 5, 6] },
-    { field: "workspaceJob", visible: [2, 3, 5, 7] },
-    { field: "systemJob", visible: [8, 9] },
-  ])("scopes every ID lookup through $field", async ({ field, visible }) => {
-    for (let value = 1; value <= 15; value++) {
-      const { body } = await query(
-        `query($id: ID!) { ${field}(id: $id) { id queue progress } }`,
-        { id: id(value) },
-      ).set("x-test-role", "operator");
-      expect(body.errors).toBeUndefined();
-      if (visible.includes(value)) {
-        expect(body.data[field].id).toBe(id(value));
-      } else {
-        expect(body.data[field]).toBeNull();
+    { role: "user", workspace: "", visible: [1, 3, 5, 6] },
+    { role: "user", workspace: "201", visible: [1, 2, 3, 5, 6, 7] },
+    { role: "operator", workspace: "", visible: [1, 3, 5, 6, 8, 9] },
+    { role: "operator", workspace: "201", visible: [1, 2, 3, 5, 6, 7, 8, 9] },
+  ])(
+    "returns the union of visible jobs for $role with workspace '$workspace'",
+    async ({ role, workspace, visible }) => {
+      for (const value of [
+        ...Array.from({ length: 15 }, (_, i) => i + 1),
+        999,
+      ]) {
+        const { body } = await query(
+          "query($id: ID!) { job(id: $id) { id } }",
+          { id: id(value) },
+        )
+          .set("x-test-role", role)
+          .set("x-test-workspace", workspace);
+        expect(body.errors).toBeUndefined();
+        expect(body.data.job).toEqual(
+          visible.includes(value) ? { id: id(value) } : null,
+        );
       }
-    }
-  });
+    },
+  );
 
-  it("returns null for missing IDs and jobs outside the registered pairs across all scopes", async () => {
-    const { body } = await query(`{
-      missingUser: userJob(id: "${id(999)}") { id }
-      missingWorkspace: workspaceJob(id: "${id(999)}") { id }
-      missingSystem: systemJob(id: "${id(999)}") { id }
-      hiddenUser: userJob(id: "${id(11)}") { id }
-      hiddenWorkspace: workspaceJob(id: "${id(11)}") { id }
-      hiddenSystem: systemJob(id: "${id(12)}") { id }
-      unregisteredUser: userJob(id: "${id(13)}") { id }
-      unregisteredWorkspace: workspaceJob(id: "${id(13)}") { id }
-    }`).set("x-test-role", "operator");
-    expect(body.errors).toBeUndefined();
-    expect(body.data).toEqual({
-      missingUser: null,
-      missingWorkspace: null,
-      missingSystem: null,
-      hiddenUser: null,
-      hiddenWorkspace: null,
-      hiddenSystem: null,
-      unregisteredUser: null,
-      unregisteredWorkspace: null,
-    });
-  });
-
-  it.each(["userJobs", "workspaceJobs", "systemJobs"])(
+  it.each(["user", "workspace", "system"])(
     "excludes hidden job identities from %s nodes and pagination even with explicit filters",
     async (field) => {
-      const { body } = await query(
-        `query($filter:JobFilter){
-          ${field}(first:10,filter:$filter) {
-            edges{node{id}} pageInfo{hasNextPage hasPreviousPage}
-          }
-        }`,
-        {
-          filter: {
-            $or: [
-              { queue: "hidden" },
-              { queue: "unregistered" },
-              { name: "private-job" },
-            ],
-          },
+      const connection =
+        "jobs(first:10,filter:$filter){edges{node{id}} pageInfo{hasNextPage hasPreviousPage}}";
+      const selection =
+        field === "system" ? connection : `${field} { ${connection} }`;
+      const { body } = await query(`query($filter:JobFilter){ ${selection} }`, {
+        filter: {
+          $or: [
+            { queue: "hidden" },
+            { queue: "unregistered" },
+            { name: "private-job" },
+          ],
         },
-      ).set("x-test-role", "operator");
+      }).set("x-test-role", "operator");
       expect(body.errors).toBeUndefined();
-      expect(body.data[field]).toEqual({
+      expect((field === "system" ? body.data : body.data[field]).jobs).toEqual({
         edges: [],
         pageInfo: { hasNextPage: false, hasPreviousPage: false },
       });
@@ -365,35 +351,24 @@ describe("scoped Job GraphQL API", () => {
     visibility.pairs = [];
     try {
       const { body } = await query(`{
-        userJob(id:"${id(1)}"){id}
-        workspaceJob(id:"${id(2)}"){id}
-        systemJob(id:"${id(8)}"){id}
-        userJobs(first:10){edges{node{id}}}
-        workspaceJobs(first:10){edges{node{id}}}
-        systemJobs(first:10){edges{node{id}}}
+        job(id:"${id(1)}"){id}
+        user { jobs(first:10){edges{node{id}}} }
+        workspace { jobs(first:10){edges{node{id}}} }
+        jobs(first:10){edges{node{id}}}
       }`).set("x-test-role", "operator");
       expect(body.errors).toBeUndefined();
-      for (const field of ["userJob", "workspaceJob", "systemJob"]) {
-        expect(body.data[field]).toBeNull();
-      }
-      for (const field of ["userJobs", "workspaceJobs", "systemJobs"]) {
-        expect(body.data[field]).toEqual({ edges: [] });
+      expect(body.data.job).toBeNull();
+      for (const parent of [body.data, body.data.user, body.data.workspace]) {
+        expect(parent.jobs).toEqual({ edges: [] });
       }
     } finally {
       visibility.pairs = pairs;
     }
   });
 
-  it.each([
-    "userJob",
-    "workspaceJob",
-    "systemJob",
-    "userJobs",
-    "workspaceJobs",
-    "systemJobs",
-  ])("requires authentication for %s", async (field) => {
-    const args = field.endsWith("Jobs") ? "first: 10" : `id: "${id(8)}"`;
-    const selection = field.endsWith("Jobs") ? "edges { node { id } }" : "id";
+  it.each(["job", "jobs"])("requires authentication for %s", async (field) => {
+    const args = field === "jobs" ? "first: 10" : `id: "${id(8)}"`;
+    const selection = field === "jobs" ? "edges { node { id } }" : "id";
     const { body } = await query(
       `{ ${field}(${args}) { ${selection} } }`,
       {},
@@ -405,20 +380,19 @@ describe("scoped Job GraphQL API", () => {
   it.each(["user", "admin"])(
     "denies system queries to a role not configured as administrator: %s",
     async (role) => {
-      for (const source of [
-        `{systemJob(id: "${id(8)}") {id}}`,
-        "{systemJobs(first: 10) { edges { node { id } } }}",
-      ]) {
-        const { body } = await query(source).set("x-test-role", role);
-        expect(body.errors[0].extensions.code).toBe("FORBIDDEN");
-      }
+      const { body } = await query(
+        "{jobs(first: 10) { edges { node { id } } }}",
+      ).set("x-test-role", role);
+      expect(body.errors[0].extensions.code).toBe("FORBIDDEN");
     },
   );
 
   it("does not give an API key its owner's administrator access", async () => {
-    const { body } = await query(
-      "{systemJobs(first: 10) { edges { node { id } } }}",
-    )
+    const lookup = await query(`{job(id: "${id(8)}") {id}}`)
+      .set("x-test-role", "operator")
+      .set("x-test-api-key", "true");
+    expect(lookup.body).toEqual({ data: { job: null } });
+    const { body } = await query("{jobs(first: 10) { edges { node { id } } }}")
       .set("x-test-role", "operator")
       .set("x-test-api-key", "true");
     expect(body.errors[0].extensions.code).toBe("FORBIDDEN");
@@ -431,8 +405,17 @@ describe("scoped Job GraphQL API", () => {
   ])(
     "denies workspace reads for invalid membership: $header=$value",
     async ({ header, value }) => {
+      const lookup = await query(`{ job(id: "${id(7)}") {id} }`).set(
+        header,
+        value,
+      );
+      if (value === "") {
+        expect(lookup.body).toEqual({ data: { job: null } });
+      } else {
+        expect(lookup.body.errors[0].extensions.code).toBe("FORBIDDEN");
+      }
       const { body } = await query(
-        "{workspaceJobs(first: 10) { edges { node { id } } }}",
+        "{workspace { jobs(first: 10) { edges { node { id } } } }}",
       ).set(header, value);
       expect(body.errors[0].extensions.code).toBe("FORBIDDEN");
     },
@@ -440,47 +423,49 @@ describe("scoped Job GraphQL API", () => {
 
   it("denies user reads without a user identity", async () => {
     const { body } = await query(
-      "{userJobs(first: 10) { edges { node { id } } }}",
+      "{user { jobs(first: 10) { edges { node { id } } } }}",
     )
       .set("x-test-user", "")
       .set("x-test-workspace", "");
     expect(body.errors[0].extensions.code).toBe("FORBIDDEN");
   });
 
+  it.each([
+    ["user", "102"],
+    ["workspace", "202"],
+  ])(
+    "rejects another %s's jobs even when its parent is readable",
+    async (field, other) => {
+      const { body } = await query(
+        `{ ${field}(id:"${other}") { jobs(first: 1) { edges {node{id}} } } }`,
+      ).set("x-test-role", "operator");
+      expect(body.errors[0]).toMatchObject({
+        path: [field, "jobs"],
+        extensions: { code: "FORBIDDEN" },
+      });
+    },
+  );
+
   it("keeps all three scopes isolated within one concurrent GraphQL operation", async () => {
     const { body } = await query(`{
-      userJobs(first: 20) {edges {node {id}}}
-      workspaceJobs(first: 20) {edges {node {id}}}
-      systemJobs(first: 20) {edges {node {id}}}
+      user { jobs(first: 20) {edges {node {id}}} }
+      workspace { jobs(first: 20) {edges {node {id}}} }
+      jobs(first: 20) {edges {node {id}}}
     }`).set("x-test-role", "operator");
     expect(body.errors).toBeUndefined();
-    expect(body.data.userJobs.edges.length).toBe(4);
-    expect(body.data.workspaceJobs.edges.length).toBe(4);
-    expect(body.data.systemJobs.edges.length).toBe(2);
-    expect(nodeIds(body.data.userJobs.edges)).toEqual([5, 6, 3, 1].map(id));
-    expect(nodeIds(body.data.workspaceJobs.edges)).toEqual(
+    expect(body.data.user.jobs.edges.length).toBe(4);
+    expect(body.data.workspace.jobs.edges.length).toBe(4);
+    expect(body.data.jobs.edges.length).toBe(2);
+    expect(nodeIds(body.data.user.jobs.edges)).toEqual([5, 6, 3, 1].map(id));
+    expect(nodeIds(body.data.workspace.jobs.edges)).toEqual(
       [7, 5, 3, 2].map(id),
     );
-    expect(nodeIds(body.data.systemJobs.edges)).toEqual([9, 8].map(id));
-  });
-
-  it("keeps scoped ID lookups isolated even when another field loads the same entity", async () => {
-    const { body } = await query(`{
-      workspaceJob(id: "${id(2)}") {id}
-      userJob(id: "${id(2)}") {id}
-      systemJob(id: "${id(2)}") {id}
-    }`).set("x-test-role", "operator");
-    expect(body.errors).toBeUndefined();
-    expect(body.data.workspaceJob.id).toBe(id(2));
-    expect(body.data.userJob).toBeNull();
-    expect(body.data.systemJob).toBeNull();
+    expect(nodeIds(body.data.jobs.edges)).toEqual([9, 8].map(id));
   });
 
   it("rejects direct scoped service calls without authentication context", async () => {
     for (const read of [
-      () => jobs.getUserJob(id(1)),
-      () => jobs.getWorkspaceJob(id(1)),
-      () => jobs.getSystemJob(id(8)),
+      () => jobs.getJob(id(1)),
       () => jobs.getUserJobConnection({ first: 10 }),
       () => jobs.getWorkspaceJobConnection({ first: 10 }),
       () => jobs.getSystemJobConnection({ first: 10 }),
@@ -490,39 +475,43 @@ describe("scoped Job GraphQL API", () => {
   });
 
   it.each([
-    { field: "userJobs", direction: "ASC", ids: [1, 3, 6, 5] },
-    { field: "userJobs", direction: "DESC", ids: [5, 6, 3, 1] },
-    { field: "workspaceJobs", direction: "ASC", ids: [2, 3, 5, 7] },
-    { field: "workspaceJobs", direction: "DESC", ids: [7, 5, 3, 2] },
+    { field: "user", direction: "ASC", ids: [1, 3, 6, 5] },
+    { field: "user", direction: "DESC", ids: [5, 6, 3, 1] },
+    { field: "workspace", direction: "ASC", ids: [2, 3, 5, 7] },
+    { field: "workspace", direction: "DESC", ids: [7, 5, 3, 2] },
   ])(
     "paginates $field $direction with stable ties in both directions",
     async ({ field, direction, ids }) => {
       const source = `query($after: String, $before: String, $first: Int, $last: Int) {
-      ${field}(first:$first, last:$last, after:$after, before:$before, orderBy:{field:CREATED_AT, direction:${direction}}) {
+      ${field} { jobs(first:$first, last:$last, after:$after, before:$before, orderBy:{field:CREATED_AT, direction:${direction}}) {
         edges {node{id}} pageInfo{startCursor endCursor hasNextPage}
-      }
+      } }
     }`;
       const first = (await query(source, { first: 2 })).body;
       expect(first.errors).toBeUndefined();
-      expect(first.data[field].pageInfo.hasNextPage).toBe(true);
-      expect(nodeIds(first.data[field].edges)).toEqual(ids.slice(0, 2).map(id));
+      expect(first.data[field].jobs.pageInfo.hasNextPage).toBe(true);
+      expect(nodeIds(first.data[field].jobs.edges)).toEqual(
+        ids.slice(0, 2).map(id),
+      );
       const second = (
         await query(source, {
           first: 2,
-          after: first.data[field].pageInfo.endCursor,
+          after: first.data[field].jobs.pageInfo.endCursor,
         })
       ).body;
       expect(second.errors).toBeUndefined();
-      expect(nodeIds(second.data[field].edges)).toEqual(ids.slice(2).map(id));
-      expect(second.data[field].pageInfo.hasNextPage).toBe(false);
+      expect(nodeIds(second.data[field].jobs.edges)).toEqual(
+        ids.slice(2).map(id),
+      );
+      expect(second.data[field].jobs.pageInfo.hasNextPage).toBe(false);
       const previous = (
         await query(source, {
           last: 2,
-          before: second.data[field].pageInfo.startCursor,
+          before: second.data[field].jobs.pageInfo.startCursor,
         })
       ).body;
       expect(previous.errors).toBeUndefined();
-      expect(nodeIds(previous.data[field].edges)).toEqual(
+      expect(nodeIds(previous.data[field].jobs.edges)).toEqual(
         ids.slice(0, 2).map(id),
       );
     },
@@ -531,13 +520,13 @@ describe("scoped Job GraphQL API", () => {
   it.each([undefined, null])(
     "defaults missing or null ordering (%s) to newest-first compound cursors",
     async (orderBy) => {
-      const source = `query($orderBy:JobOrder,$after:String){userJobs(first:2,after:$after,orderBy:$orderBy){edges{node{id}} pageInfo{endCursor}}}`;
+      const source = `query($orderBy:JobOrder,$after:String){user { jobs(first:2,after:$after,orderBy:$orderBy){edges{node{id}} pageInfo{endCursor}} }}`;
       const first = (await query(source, { orderBy })).body;
       expect(first.errors).toBeUndefined();
-      expect(nodeIds(first.data.userJobs.edges)).toEqual([5, 6].map(id));
+      expect(nodeIds(first.data.user.jobs.edges)).toEqual([5, 6].map(id));
       const cursor = JSON.parse(
         Buffer.from(
-          first.data.userJobs.pageInfo.endCursor,
+          first.data.user.jobs.pageInfo.endCursor,
           "base64",
         ).toString(),
       );
@@ -545,17 +534,17 @@ describe("scoped Job GraphQL API", () => {
       const second = (
         await query(source, {
           orderBy,
-          after: first.data.userJobs.pageInfo.endCursor,
+          after: first.data.user.jobs.pageInfo.endCursor,
         })
       ).body;
       expect(second.errors).toBeUndefined();
-      expect(nodeIds(second.data.userJobs.edges)).toEqual([3, 1].map(id));
+      expect(nodeIds(second.data.user.jobs.edges)).toEqual([3, 1].map(id));
     },
   );
 
   it("intersects the authorized records with client filters and search", async () => {
     const { body } = await query(
-      `query($filter:JobFilter){userJobs(first:20,filter:$filter,query:"name:generate-report"){edges{node{id}}}}`,
+      `query($filter:JobFilter){user { jobs(first:20,filter:$filter,query:"name:generate-report"){edges{node{id}}} }}`,
       {
         filter: {
           $or: [{ queue: "reports" }, { queue: "exports" }],
@@ -565,13 +554,13 @@ describe("scoped Job GraphQL API", () => {
       },
     );
     expect(body.errors).toBeUndefined();
-    expect(body.data.userJobs.edges.length).toBe(3);
-    expect(nodeIds(body.data.userJobs.edges)).toEqual([6, 3, 1].map(id));
+    expect(body.data.user.jobs.edges.length).toBe(3);
+    expect(nodeIds(body.data.user.jobs.edges)).toEqual([6, 3, 1].map(id));
   });
 
   it("rejects identity filtering outside the declared fields", async () => {
     const { body } = await query(
-      "query($filter:JobFilter){userJobs(first:10,filter:$filter){ edges { node { id } } }}",
+      "query($filter:JobFilter){user { jobs(first:10,filter:$filter){ edges { node { id } } } }}",
       { filter: { data: { userId: "102" } } },
     );
     expect(body.errors).toBeDefined();
@@ -579,16 +568,16 @@ describe("scoped Job GraphQL API", () => {
   });
 
   it("isolates identities between parallel HTTP requests", async () => {
-    const source = "{userJobs(first:10){edges{node{id}}}}";
+    const source = "{user { jobs(first:10){edges{node{id}}} }}";
     const [first, second] = await Promise.all([
       query(source),
       query(source).set("x-test-user", "102").set("x-test-workspace", ""),
     ]);
     expect(first.body.errors).toBeUndefined();
     expect(second.body.errors).toBeUndefined();
-    expect(first.body.data.userJobs.edges.length).toBe(4);
-    expect(second.body.data.userJobs.edges.length).toBe(2);
-    expect(nodeIds(second.body.data.userJobs.edges)).toEqual([4, 2].map(id));
+    expect(first.body.data.user.jobs.edges.length).toBe(4);
+    expect(second.body.data.user.jobs.edges.length).toBe(2);
+    expect(nodeIds(second.body.data.user.jobs.edges)).toEqual([4, 2].map(id));
   });
 
   it("keeps payloads, results, errors and internal identifiers private", async () => {
@@ -604,7 +593,7 @@ describe("scoped Job GraphQL API", () => {
     ]) {
       expect(fields).not.toContain(field);
     }
-    const result = (await query(`{userJob(id:"${id(1)}"){progress}}`)).body;
-    expect(result.data.userJob.progress).toBeNull();
+    const result = (await query(`{job(id:"${id(1)}"){progress}}`)).body;
+    expect(result.data.job.progress).toBeNull();
   });
 });

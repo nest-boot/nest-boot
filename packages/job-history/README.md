@@ -39,26 +39,27 @@ Each listed class must already be a Nest provider. With no feature registrations
 
 ## Queries and authorization
 
-Every query uses AuthGuard. JobService reads trusted request identity and applies
-the same visibility and ownership constraints to single records, page nodes and pagination metadata:
+Use `job(id: ID!)` with the history ID. A registered job is visible if it matches
+any scope available to the caller. Missing or inaccessible jobs return `null`.
+Nested lists require the parent ID to match the current user or authorized workspace.
 
-| Query                            | Access scope                                                                              |
-| -------------------------------- | ----------------------------------------------------------------------------------------- |
-| `userJob` / `userJobs`           | `data.userId` matches the current user                                                    |
-| `workspaceJob` / `workspaceJobs` | `data.workspaceId` matches the selected workspace after membership and read authorization |
-| `systemJob` / `systemJobs`       | Both owner fields are absent or JSON null, with administrator authorization               |
+| Query                   | Access scope                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `currentUser.jobs`      | `data.userId` matches the current user                                                    |
+| `currentWorkspace.jobs` | `data.workspaceId` matches the selected workspace after membership and read authorization |
+| `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization               |
 
 System reads use AuthModule's configured `features.user.adminRoles`. API keys do not inherit
 their owner's administrator access. Empty strings count as present owner values.
 User and workspace scopes can overlap when a task carries both IDs. Missing
 identity or unauthorized workspace access is rejected.
 
-JobService exposes `getUserJob`, `getWorkspaceJob`, `getSystemJob` and their
-`get*JobConnection` variants. Scoped reads combine ownership and the registered job identities in the database query. Job history has no database RLS; direct ORM access
+JobService exposes `getJob`, `getUserJobConnection`, `getWorkspaceJobConnection`
+and `getSystemJobConnection`. Scoped reads combine ownership and the registered job identities in the database query. Job history has no database RLS; direct ORM access
 is a trusted internal operation, so request handlers use the scoped methods.
 
 GraphQL exposes `id`, `queue`, `name`, `status`, finite numeric `progress`,
-`createdAt`, `startedAt` and `finishedAt`. Other progress values return null.
+`createdAt`, `updatedAt`, `startedAt` and `finishedAt`. Other progress values return null.
 Payloads, results, errors, native job IDs and event versions remain private.
 Connections support queue, name, status and creation-time filters. CREATED_AT is
 the only selectable sort key and defaults to descending. The history ID breaks timestamp

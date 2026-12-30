@@ -90,7 +90,7 @@ For a new Nest Express build, follow the [Vite guide](/docs/vite). When migratin
 
 - Declare jobs with `@Job(QueueClass)` and implement `process(job)` in `@Processor(JobClass)` providers.
 - **Module wiring & CLI**: Register `QueueModule.forRoot()` in `AppModule` and import `QueueModule` in every feature module providing a `@Queue()` class; pass queue options to `super(options)` if overriding root defaults. Start workers via `pnpm exec nb queue start` (`queue:migrate` is removed).
-- **Persisted job history (`@nest-boot/job-history`)**: Install `@nest-boot/job-history`, import `JobHistoryModule.forRoot()`, and register queryable job classes with `JobHistoryModule.forFeature([GenerateReportJob])`. Replace `job` / `jobs` GraphQL queries with scoped `userJob` / `userJobs`, `workspaceJob` / `workspaceJobs`, and `systemJob` / `systemJobs`.
+- **Persisted job history (`@nest-boot/job-history`)**: Install `@nest-boot/job-history`, import `JobHistoryModule.forRoot()`, and register queryable job classes with `JobHistoryModule.forFeature([GenerateReportJob])`. Use `job(id: …)` for a single record across authorized scopes. Read personal jobs through `currentUser.jobs`, workspace jobs through `currentWorkspace.jobs`, and system jobs through the administrator-only root `jobs` connection.
 
 ## 7. GraphQL & ESLint Rule IDs
 

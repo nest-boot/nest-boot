@@ -39,95 +39,23 @@ export class JobResolver {
   }
 
   /**
-   * Reads a task belonging to the current user.
+   * Reads a task visible in any authorized scope.
    * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
   @Query(() => JobEntity, {
     nullable: true,
     description:
-      "Finds a visible background job owned by the current authenticated user by ID, or returns null if not found.",
+      "Finds a background job by history ID within the authorized user, workspace or system scopes. Returns null for missing or inaccessible jobs.",
   })
-  async userJob(
+  async job(
     @Args("id", {
       type: () => ID,
-      description: "The ID of the user-scoped job to fetch.",
+      description: "The persisted job history ID.",
     })
     id: string,
   ): Promise<JobEntity | null> {
-    return await this.jobService.getUserJob(id);
-  }
-
-  /**
-   * Paginates tasks belonging to the current user.
-   * @param args - Cursor pagination, filters and creation-time ordering.
-   * @returns A page of jobs in the authorized scope.
-   */
-  @Query(() => JobConnection, {
-    description:
-      "Lists visible background jobs owned by the current authenticated user, with cursor pagination and filters.",
-  })
-  async userJobs(
-    @Args({ type: () => JobConnectionArgs })
-    args: JobConnectionArgs,
-  ): Promise<ConnectionResult<JobEntity>> {
-    return await this.jobService.getUserJobConnection(args);
-  }
-
-  /**
-   * Reads a task in the authorized current workspace.
-   * @param id - Persisted Job ID.
-   * @returns Matching record in the authorized scope, or null.
-   */
-  @Query(() => JobEntity, {
-    nullable: true,
-    description:
-      "Finds a visible background job belonging to the current workspace by ID, or returns null if not found.",
-  })
-  async workspaceJob(
-    @Args("id", {
-      type: () => ID,
-      description: "The ID of the workspace-scoped job to fetch.",
-    })
-    id: string,
-  ): Promise<JobEntity | null> {
-    return await this.jobService.getWorkspaceJob(id);
-  }
-
-  /**
-   * Paginates tasks in the authorized current workspace.
-   * @param args - Cursor pagination, filters and creation-time ordering.
-   * @returns A page of jobs in the authorized scope.
-   */
-  @Query(() => JobConnection, {
-    description:
-      "Lists visible background jobs belonging to the current workspace, with cursor pagination and filters.",
-  })
-  async workspaceJobs(
-    @Args({ type: () => JobConnectionArgs })
-    args: JobConnectionArgs,
-  ): Promise<ConnectionResult<JobEntity>> {
-    return await this.jobService.getWorkspaceJobConnection(args);
-  }
-
-  /**
-   * Reads an unowned task after administrator authorization.
-   * @param id - Persisted Job ID.
-   * @returns Matching record in the authorized scope, or null.
-   */
-  @Query(() => JobEntity, {
-    nullable: true,
-    description:
-      "Finds a visible system-scoped background job (unassociated with a user or workspace) by ID. Requires platform administrator authorization.",
-  })
-  async systemJob(
-    @Args("id", {
-      type: () => ID,
-      description: "The ID of the system-scoped job to fetch.",
-    })
-    id: string,
-  ): Promise<JobEntity | null> {
-    return await this.jobService.getSystemJob(id);
+    return await this.jobService.getJob(id);
   }
 
   /**
@@ -139,7 +67,7 @@ export class JobResolver {
     description:
       "Lists visible system-scoped background jobs with cursor pagination and filters. Requires platform administrator authorization.",
   })
-  async systemJobs(
+  async jobs(
     @Args({ type: () => JobConnectionArgs })
     args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {

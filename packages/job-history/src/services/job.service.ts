@@ -1,5 +1,11 @@
 import { type ObjectQuery, raw } from "@mikro-orm/core";
-import { Session, User, UserService, WorkspaceService } from "@nest-boot/auth";
+import {
+  Session,
+  User,
+  UserService,
+  type Workspace,
+  WorkspaceService,
+} from "@nest-boot/auth";
 import {
   type ConnectionResult,
   OrderDirection,
@@ -55,52 +61,78 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   /**
-   * Reads one task belonging to the current user.
+   * Reads one visible task across the caller’s authorized scopes.
    * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
-  async getUserJob(id: string): Promise<JobEntity | null> {
-    return await this.getScopedJob(id, this.userFilter());
+  async getJob(id: string): Promise<JobEntity | null> {
+    const scopes: ObjectQuery<JobEntity>[] = [];
+    const user = RequestContext.isActive()
+      ? RequestContext.get(User)
+      : undefined;
+    const workspace = this.workspaceService?.getCurrentWorkspace();
+    if (user?.id) {
+      scopes.push(this.userFilter(user.id));
+      if (this.isAdminSession(user)) {
+        scopes.push(this.systemFilter());
+      }
+    }
+    if (workspace?.id) {
+      scopes.push(this.workspaceFilter(workspace.id));
+    }
+    if (!scopes.length) {
+      throw new ForbiddenException(
+        "A user or authorized workspace is required.",
+      );
+    }
+    if (typeof id !== "string") {
+      return null;
+    }
+    return await this.jobRepository.findOne(
+      { $and: [{ id }, this.visibleFilter({ $or: scopes })] },
+      { refresh: true },
+    );
   }
 
   /**
    * Paginates tasks belonging to the current user.
    * @param args - Cursor pagination, filters and creation-time ordering.
+   * @param parent - Optional parent user whose jobs were requested.
    * @returns A page of jobs in the authorized scope.
    */
   async getUserJobConnection(
     args: JobConnectionArgs,
+    parent?: User,
   ): Promise<ConnectionResult<JobEntity>> {
-    return await this.getScopedJobConnection(this.userFilter(), args);
-  }
-
-  /**
-   * Reads one task in the authenticated, selected workspace.
-   * @param id - Persisted Job ID.
-   * @returns Matching record in the authorized scope, or null.
-   */
-  async getWorkspaceJob(id: string): Promise<JobEntity | null> {
-    return await this.getScopedJob(id, this.workspaceFilter());
+    const user = this.currentUser();
+    if (parent && parent.id !== user.id) {
+      throw new ForbiddenException(
+        "Only the current user's jobs are accessible.",
+      );
+    }
+    return await this.getScopedJobConnection(this.userFilter(user.id), args);
   }
 
   /**
    * Paginates tasks in the authenticated, selected workspace.
    * @param args - Cursor pagination, filters and creation-time ordering.
+   * @param parent - Optional parent workspace whose jobs were requested.
    * @returns A page of jobs in the authorized scope.
    */
   async getWorkspaceJobConnection(
     args: JobConnectionArgs,
+    parent?: Workspace,
   ): Promise<ConnectionResult<JobEntity>> {
-    return await this.getScopedJobConnection(this.workspaceFilter(), args);
-  }
-
-  /**
-   * Reads an unowned task after checking the current administrator session.
-   * @param id - Persisted Job ID.
-   * @returns Matching record in the authorized scope, or null.
-   */
-  async getSystemJob(id: string): Promise<JobEntity | null> {
-    return await this.getScopedJob(id, this.systemFilter());
+    const workspace = this.workspaceService?.getCurrentWorkspace();
+    if (!workspace?.id || (parent && parent.id !== workspace.id)) {
+      throw new ForbiddenException(
+        "An authorized current workspace is required.",
+      );
+    }
+    return await this.getScopedJobConnection(
+      this.workspaceFilter(workspace.id),
+      args,
+    );
   }
 
   /**
@@ -111,6 +143,9 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   async getSystemJobConnection(
     args: JobConnectionArgs,
   ): Promise<ConnectionResult<JobEntity>> {
+    if (!this.isAdminSession(this.currentUser())) {
+      throw new ForbiddenException("An administrator session is required.");
+    }
     return await this.getScopedJobConnection(this.systemFilter(), args);
   }
 
@@ -124,46 +159,27 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     return user;
   }
 
-  private userFilter(): ObjectQuery<JobEntity> {
+  private isAdminSession(user: User): boolean {
+    return !!RequestContext.get(Session) && this.userService.isAdmin(user);
+  }
+
+  private userFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'userId'`)]: this.currentUser().id,
+      [raw((alias) => `${alias}."data"->>'userId'`)]: id,
     };
   }
 
-  private workspaceFilter(): ObjectQuery<JobEntity> {
-    const workspace = this.workspaceService?.getCurrentWorkspace();
-    if (!workspace?.id) {
-      throw new ForbiddenException(
-        "An authorized current workspace is required.",
-      );
-    }
+  private workspaceFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw((alias) => `${alias}."data"->>'workspaceId'`)]: workspace.id,
+      [raw((alias) => `${alias}."data"->>'workspaceId'`)]: id,
     };
   }
 
   private systemFilter(): ObjectQuery<JobEntity> {
-    const user = this.currentUser();
-    if (!RequestContext.get(Session) || !this.userService.isAdmin(user)) {
-      throw new ForbiddenException("An administrator session is required.");
-    }
     return {
       [raw((alias) => `${alias}."data"->>'userId'`)]: null,
       [raw((alias) => `${alias}."data"->>'workspaceId'`)]: null,
     };
-  }
-
-  private async getScopedJob(
-    id: string,
-    where: ObjectQuery<JobEntity>,
-  ): Promise<JobEntity | null> {
-    if (typeof id !== "string") {
-      return null;
-    }
-    return await this.jobRepository.findOne(
-      { $and: [{ id }, this.visibleFilter(where)] },
-      { refresh: true },
-    );
   }
 
   private async getScopedJobConnection(
