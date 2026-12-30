@@ -864,7 +864,7 @@ archived before deletion. Editing the saved view does not change the submitted c
 worker retains workspace isolation, audit attribution and domain validation.
 
 Bulk mutations return `job { id status progress }`. Use this same history ID to poll
-`workspaceJob(id: …) { id status progress }`. Polling and listing history require
+`job(id: …) { id status progress }`. Polling and listing history require
 workspace read access (`WORKSPACE__READ` for API keys). Progress is an estimated
 percentage. Only multi-page selections need a count.
 The worker uses the connection's existing bounded count once. When the count is
@@ -873,12 +873,12 @@ a lower bound, it estimates one count window of remaining work. Progress reaches
 have status `FAILED` if any resource was rejected. Successful writes are retained.
 
 Submission releases the resource list as soon as the server accepts the job.
-The toast links to **Workspace settings → Background jobs**. The list checks the
+A toast reports the outcome without a navigation action. The list checks the
 submitted job for up to 15 seconds and refreshes the resources. The shared jobs
 page shows all visible workspace queues and refreshes every three seconds while
 the tab is visible and the current page contains unfinished work.
 
-Filter `workspaceJobs` with `{ "queue": { "$eq": "bulk" }, "status": { "$eq": "failed" } }`.
+Filter `currentWorkspace.jobs` with `{ "queue": { "$eq": "bulk" }, "status": { "$eq": "failed" } }`.
 Job History retains the standard queue input snapshot. The worker reports numeric
 progress and a generic failure for rejected resources without collecting per-item errors. A stalled job
 fails without replaying the selection. Progress reflects the last recorded

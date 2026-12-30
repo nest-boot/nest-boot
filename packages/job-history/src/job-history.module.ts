@@ -9,7 +9,7 @@ import { JobHistoryFeatureModule } from "./job-history-feature.module.js";
 /**
  * Authenticated Job APIs using the application's database and auth configuration.
  * Call `JobHistoryModule.forRoot()` (or `forRootAsync()`) in the root module to mount
- * `JobResolver` with optional class decorators.
+ * the job history resolvers with optional class decorators.
  */
 @Module({
   imports: [JobHistoryCoreModule],

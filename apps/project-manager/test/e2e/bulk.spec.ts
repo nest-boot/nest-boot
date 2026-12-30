@@ -53,7 +53,7 @@ describe('Workspace bulk operations (e2e)', () => {
       .poll(
         async () => {
           const result = await ctx.gql(
-            'query($id:ID!){issue(id:$id){priority} workspaceJobs(first:1){edges{node{name status}}}}',
+            'query($id:ID!){issue(id:$id){priority} currentWorkspace{jobs(first:1){edges{node{name status}}}}}',
             { ...scope, variables: { id } },
           );
           return result.body.data;
@@ -62,8 +62,10 @@ describe('Workspace bulk operations (e2e)', () => {
       )
       .toMatchObject({
         issue: { priority: 2 },
-        workspaceJobs: {
-          edges: [{ node: { name: 'issue-bulk', status: 'COMPLETED' } }],
+        currentWorkspace: {
+          jobs: {
+            edges: [{ node: { name: 'issue-bulk', status: 'COMPLETED' } }],
+          },
         },
       });
   }, 20000);
@@ -105,10 +107,9 @@ describe('Workspace bulk operations (e2e)', () => {
       progress: 0,
     });
     const worker = await ctx.startWorker(['bulk', 'job']);
-    const status =
-      'query($id:ID!){workspaceJob(id:$id){id name queue status progress}}';
+    const status = 'query($id:ID!){job(id:$id){id name queue status progress}}';
     await expect
-      .poll(async () => (await execute(status, { id: job.id })).workspaceJob, {
+      .poll(async () => (await execute(status, { id: job.id })).job, {
         timeout: 10000,
       })
       .toMatchObject({
@@ -136,12 +137,16 @@ describe('Workspace bulk operations (e2e)', () => {
       failed_reason: 'Some resources could not be processed',
     });
     const history =
-      'query($filter:JobFilter){workspaceJobs(first:10,filter:$filter){edges{node{id name queue status progress}}}}';
+      'query($filter:JobFilter){currentWorkspace{jobs(first:10,filter:$filter){edges{node{id name queue status progress}}}}}';
     const failed = { filter: { status: { $eq: 'failed' } } };
     await expect
-      .poll(async () => (await execute(history, failed)).workspaceJobs.edges, {
-        timeout: 10000,
-      })
+      .poll(
+        async () =>
+          (await execute(history, failed)).currentWorkspace.jobs.edges,
+        {
+          timeout: 10000,
+        },
+      )
       .toMatchObject([
         {
           node: {
@@ -159,7 +164,7 @@ describe('Workspace bulk operations (e2e)', () => {
     await expect
       .poll(
         async () =>
-          (await execute(status, { id: issueBulkArchive.job.id })).workspaceJob,
+          (await execute(status, { id: issueBulkArchive.job.id })).job,
         { timeout: 10000 },
       )
       .toMatchObject({
@@ -175,12 +180,17 @@ describe('Workspace bulk operations (e2e)', () => {
       cookies: colleague.cookies,
       variables: failed,
     });
-    expect(visible.body.data?.workspaceJobs.edges, visible.text).toMatchObject([
+    expect(
+      visible.body.data?.currentWorkspace.jobs.edges,
+      visible.text,
+    ).toMatchObject([
       { node: { status: 'FAILED', id: job.id, progress: 100 } },
     ]);
     scope.workspaceId = other.id;
-    expect((await execute(history, failed)).workspaceJobs.edges).toEqual([]);
-    expect((await execute(status, { id: job.id })).workspaceJob).toBeNull();
+    expect(
+      (await execute(history, failed)).currentWorkspace.jobs.edges,
+    ).toEqual([]);
+    expect((await execute(status, { id: job.id })).job).toBeNull();
   }, 40000);
 
   it('intersects the saved view, query and filter at execution and records partial failures', async () => {
@@ -212,14 +222,11 @@ describe('Workspace bulk operations (e2e)', () => {
       .poll(
         async () =>
           (
-            await ctx.gql(
-              'query($id:ID!){workspaceJob(id:$id){status progress}}',
-              {
-                ...scope,
-                variables: { id: result.body.data.projectBulkUpdate.job.id },
-              },
-            )
-          ).body.data?.workspaceJob,
+            await ctx.gql('query($id:ID!){job(id:$id){status progress}}', {
+              ...scope,
+              variables: { id: result.body.data.projectBulkUpdate.job.id },
+            })
+          ).body.data?.job,
         { timeout: 10000 },
       )
       .toMatchObject({
@@ -271,11 +278,11 @@ describe('Workspace bulk operations (e2e)', () => {
         .poll(
           async () =>
             (
-              await ctx.gql(
-                'query($id:ID!){workspaceJob(id:$id){status progress}}',
-                { ...scope, variables: { id: job.id } },
-              )
-            ).body.data?.workspaceJob,
+              await ctx.gql('query($id:ID!){job(id:$id){status progress}}', {
+                ...scope,
+                variables: { id: job.id },
+              })
+            ).body.data?.job,
           { timeout: 10000 },
         )
         .toEqual({ status: 'COMPLETED', progress: 100 });
@@ -327,10 +334,10 @@ describe('Workspace bulk operations (e2e)', () => {
         async () =>
           (
             await ctx.gql(
-              'query{workspaceJobs(first:5){edges{node{id status progress}}}}',
+              'query{currentWorkspace{jobs(first:5){edges{node{id status progress}}}}}',
               fresh,
             )
-          ).body.data?.workspaceJobs.edges,
+          ).body.data?.currentWorkspace.jobs.edges,
         { timeout: 10000 },
       )
       .toMatchObject([
@@ -384,14 +391,14 @@ describe('Workspace bulk operations (e2e)', () => {
     expect(result.body.errors, result.text).toBeUndefined();
     const job = result.body.data.issueBulkArchive.job;
     expect(job).toMatchObject({ status: 'WAITING', progress: 0 });
-    const status = 'query($id:ID!){workspaceJob(id:$id){id status progress}}';
+    const status = 'query($id:ID!){job(id:$id){id status progress}}';
     const variables = { id: job.id };
     const pending = await ctx.gql(status, { ...keyScope, variables });
     expect(pending.body.errors?.[0].extensions.code, pending.text).toBe(
       'FORBIDDEN',
     );
     const visible = await ctx.gql(status, { ...scope, variables });
-    expect(visible.body.data?.workspaceJob, visible.text).toMatchObject({
+    expect(visible.body.data?.job, visible.text).toMatchObject({
       id: job.id,
       status: 'WAITING',
       progress: 0,
@@ -420,10 +427,10 @@ describe('Workspace bulk operations (e2e)', () => {
         async () =>
           (
             await ctx.gql(
-              'query{workspaceJobs(first:5){edges{node{status progress}}}}',
+              'query{currentWorkspace{jobs(first:5){edges{node{status progress}}}}}',
               scope,
             )
-          ).body.data?.workspaceJobs.edges,
+          ).body.data?.currentWorkspace.jobs.edges,
         { timeout: 20000 },
       )
       .toEqual([{ node: { status: 'COMPLETED', progress: 100 } }]);
@@ -471,11 +478,11 @@ describe('Workspace bulk operations (e2e)', () => {
       .poll(
         async () =>
           (
-            await ctx.gql(
-              'query($id:ID!){workspaceJob(id:$id){status progress}}',
-              { ...keyScope, variables: { id } },
-            )
-          ).body.data?.workspaceJob,
+            await ctx.gql('query($id:ID!){job(id:$id){status progress}}', {
+              ...keyScope,
+              variables: { id },
+            })
+          ).body.data?.job,
         { timeout: 10000 },
       )
       .toEqual({ status: 'COMPLETED', progress: 100 });
@@ -494,7 +501,7 @@ describe('Workspace bulk operations (e2e)', () => {
       permissions: ['ISSUE__WRITE'],
     });
     const hidden = await ctx.gql(
-      'query($id:ID!){workspaceJob(id:$id){id status progress}}',
+      'query($id:ID!){job(id:$id){id status progress}}',
       {
         workspaceId,
         bearerToken: otherKey.apiKey,
@@ -551,10 +558,10 @@ describe('Workspace bulk operations (e2e)', () => {
           .poll(
             async () =>
               (
-                await run('query($id:ID!){workspaceJob(id:$id){status}}', {
+                await run('query($id:ID!){job(id:$id){status}}', {
                   id: bulk.job.id,
                 })
-              ).workspaceJob.status,
+              ).job.status,
             { timeout: 10000 },
           )
           .toBe('COMPLETED');

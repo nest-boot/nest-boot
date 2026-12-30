@@ -21,6 +21,7 @@ import { z } from "zod";
 import { JobEntity, JobHistoryModule, JobStatus } from "../../src/index.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
 import { MockAuthModule } from "../auth.fixture.js";
+import { JobParentModule } from "../job-parent.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 describe("Job queries", () => {
@@ -106,6 +107,7 @@ describe("Job queries", () => {
         ReportModule,
         ExportModule,
         DatabaseModule.forRoot(fixture.databaseOptions),
+        JobParentModule,
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
     })
@@ -203,17 +205,19 @@ describe("Job queries", () => {
   }
   it("persists unregistered pairs and excludes them from scoped lookups and filtered pages", async () => {
     const result = await graphql(`{
-      userJob(id:"${hiddenId}"){id}
-      privateReport: userJob(id:"${privateId}"){id}
-      crossedPair: userJobs(first:1,filter:{queue:"reports", name:"export-report"}){edges{node{id}} pageInfo{hasNextPage}}
-      userJobs(first:10,filter:{queue:"hidden-reports"}){edges{node{id}}}
+      job(id:"${hiddenId}"){id}
+      privateReport: job(id:"${privateId}"){id}
+      user { crossedPair: jobs(first:1,filter:{queue:"reports", name:"export-report"}){edges{node{id}} pageInfo{hasNextPage}}
+      jobs(first:10,filter:{queue:"hidden-reports"}){edges{node{id}}} }
     }`);
     expect(result.errors).toBeUndefined();
     expect(result.data).toEqual({
-      userJob: null,
+      job: null,
       privateReport: null,
-      crossedPair: { edges: [], pageInfo: { hasNextPage: false } },
-      userJobs: { edges: [] },
+      user: {
+        crossedPair: { edges: [], pageInfo: { hasNextPage: false } },
+        jobs: { edges: [] },
+      },
     });
   });
   it("reads synchronized history across queues and returns null for missing identifiers", async () => {
@@ -252,38 +256,38 @@ describe("Job queries", () => {
       [crypto.randomUUID(), null],
     ] as const) {
       const result = await graphql(
-        "query($id: ID!) { userJob(id: $id) { id queue name status progress } }",
+        "query($id: ID!) { job(id: $id) { id queue name status progress } }",
         { id },
       );
       expect(result.errors).toBeUndefined();
-      expect(result.data.userJob).toEqual(expected);
+      expect(result.data.job).toEqual(expected);
     }
   });
   it("propagates a database error when the ID cannot be stored in the column", async () => {
-    const result = await graphql('{ userJob(id: "invalid") { id } }');
-    expect(result.errors).toMatchObject([{ path: ["userJob"] }]);
+    const result = await graphql('{ job(id: "invalid") { id } }');
+    expect(result.errors).toMatchObject([{ path: ["job"] }]);
   });
   it("paginates history across queues using stable ID cursors", async () => {
     const query =
-      "query($after: String) { userJobs(first: 1, after: $after) { pageInfo { endCursor hasNextPage } edges { node { id } } } }";
+      "query($after: String) { user { jobs(first: 1, after: $after) { pageInfo { endCursor hasNextPage } edges { node { id } } } } }";
     const first = await graphql(query);
     expect(first.errors).toBeUndefined();
-    expect(first.data.userJobs.pageInfo.hasNextPage).toBe(true);
+    expect(first.data.user.jobs.pageInfo.hasNextPage).toBe(true);
     const second = await graphql(query, {
-      after: first.data.userJobs.pageInfo.endCursor,
+      after: first.data.user.jobs.pageInfo.endCursor,
     });
     expect(second.errors).toBeUndefined();
-    expect(second.data.userJobs.pageInfo.hasNextPage).toBe(true);
+    expect(second.data.user.jobs.pageInfo.hasNextPage).toBe(true);
     const third = await graphql(query, {
-      after: second.data.userJobs.pageInfo.endCursor,
+      after: second.data.user.jobs.pageInfo.endCursor,
     });
     expect(third.errors).toBeUndefined();
-    expect(third.data.userJobs.pageInfo.hasNextPage).toBe(false);
+    expect(third.data.user.jobs.pageInfo.hasNextPage).toBe(false);
     expect(
       new Set([
-        first.data.userJobs.edges[0].node.id,
-        second.data.userJobs.edges[0].node.id,
-        third.data.userJobs.edges[0].node.id,
+        first.data.user.jobs.edges[0].node.id,
+        second.data.user.jobs.edges[0].node.id,
+        third.data.user.jobs.edges[0].node.id,
       ]),
     ).toEqual(new Set([...reportIds, exportId]));
   });

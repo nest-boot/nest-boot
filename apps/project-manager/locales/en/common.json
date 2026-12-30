@@ -39,7 +39,7 @@
     "permanent": "This cannot be undone.",
     "failed": "Bulk operation failed.",
     "all": "{{action}} · All matching items?",
-    "unconfirmed": "Could not confirm the result. Check background jobs.",
+    "unconfirmed": "Could not confirm the result.",
     "update_other": "Set priority for {{count}} items?",
     "update_one": "Set priority for {{count}} item?",
     "completed": "Bulk operation completed.",
@@ -148,7 +148,6 @@
   "jobs": {
     "title": "Background jobs",
     "description": "View progress and results for jobs in this workspace.",
-    "view": "View jobs",
     "refresh": "Refresh",
     "empty": "No background jobs",
     "search": "Search job names",

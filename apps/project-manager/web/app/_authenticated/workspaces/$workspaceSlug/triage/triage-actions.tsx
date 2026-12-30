@@ -11,7 +11,7 @@ import { graphql } from "@/gql/index.js";
 import {
   unsetPriority,
   usePriorityOptions,
-} from "../hooks/use-priority-options.js";
+} from "@/hooks/use-priority-options.js";
 import { workspaceRequest } from "../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import { IssueRelationForm } from "../issues/$issueId/components/issue-relation-form.js";

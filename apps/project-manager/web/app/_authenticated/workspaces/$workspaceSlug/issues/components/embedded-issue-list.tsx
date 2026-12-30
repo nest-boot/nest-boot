@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ResourceTable } from "@/components/resource-table.js";
 import { ResourceCard } from "@/components/resource-card.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { createDataTableColumnHelper } from "@/components/thread-ui/data-table/index.js";
@@ -85,15 +86,24 @@ export function EmbeddedIssueList(props: Props) {
             </Button>
           )
         }
-        view={list}
-        hideWhenEmpty
-        Filter={EmbeddedIssueFilter}
-        empty={t("empty")}
-        feedback={
-          actions.failed && <p role="alert">{t("sub_issue.save_failed")}</p>
+        collapsed={
+          !list.filtered &&
+          !list.data.length &&
+          !list.pagination &&
+          !list.error &&
+          !actions.failed
         }
-        {...actions.tableProps}
-      />
+      >
+        <ResourceTable
+          view={list}
+          Filter={EmbeddedIssueFilter}
+          empty={t("empty")}
+          feedback={
+            actions.failed && <p role="alert">{t("sub_issue.save_failed")}</p>
+          }
+          {...actions.tableProps}
+        />
+      </ResourceCard>
       {sub?.createOptions && creating && (
         <IssueEditor
           {...sub.createOptions}

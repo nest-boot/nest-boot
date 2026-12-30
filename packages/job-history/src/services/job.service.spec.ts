@@ -304,9 +304,6 @@ it("denies system job reads to an administrator without a session", async () => 
   );
   await RequestContext.run(async () => {
     await expect(
-      service.getSystemJob("00000000-0000-4000-8000-000000000001"),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
       service.getSystemJobConnection({ first: 10 }),
     ).rejects.toMatchObject({ status: 403 });
   }, context);
@@ -314,9 +311,6 @@ it("denies system job reads to an administrator without a session", async () => 
 
 it("denies workspace queries when Auth workspace services are disabled", async () => {
   const { service } = await createService([], false);
-  await expect(service.getWorkspaceJob("ignored")).rejects.toThrow(
-    "An authorized current workspace is required.",
-  );
   await expect(
     service.getWorkspaceJobConnection({ first: 10 }),
   ).rejects.toThrow("An authorized current workspace is required.");

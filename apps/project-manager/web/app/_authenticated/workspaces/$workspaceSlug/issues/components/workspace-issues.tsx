@@ -1,13 +1,20 @@
 import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ResourcePage } from "@/components/resource-page.js";
+import { ResourceCard } from "@/components/resource-card.js";
+import { ResourceTable } from "@/components/resource-table.js";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
+import { Page } from "@/components/thread-ui/page/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { toast } from "@/components/thread-ui/toast/index.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import { alertDialog } from "@/components/thread-ui/alert-dialog/index.js";
 import { Button } from "@/components/thread-ui/button/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
+import { useWorkspaceBulkActions } from "../../hooks/use-workspace-bulk-actions.js";
 import { useWorkspaceDataView } from "../../hooks/use-workspace-data-view.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { useIssueListFilters } from "./use-issue-list-filters.js";
@@ -54,6 +61,8 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
   const fields = useIssueListFilters(statusOptions);
   const withCycles = ability.can("read", "Cycle");
   const busy = editing !== undefined || actionPending;
+  const bulk = useWorkspaceBulkActions();
+  const [bulkPending, setBulkPending] = useState(false);
   const list = useWorkspaceDataView({
     resource: "ISSUE",
     route,
@@ -155,26 +164,10 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
   }
 
   return (
-    <ResourcePage
-      view={list}
-      bulk={{
-        disabled: busy,
-        actions: {
-          update:
-            canUpdate && scope === "active" ? "issueBulkUpdate" : undefined,
-          archive:
-            canUpdate && scope === "active" ? "issueBulkArchive" : undefined,
-          restore:
-            canUpdate && scope !== "active" ? "issueBulkUnarchive" : undefined,
-          trash: scope !== "trash" && canDelete ? "issueBulkDelete" : undefined,
-        },
-        description: (action) =>
-          action === "trash"
-            ? t("bulk.trash")
-            : action === "archive"
-              ? t("bulk.archive")
-              : t("bulk.restore"),
-      }}
+    <Page
+      variant="full"
+      inert={bulkPending}
+      aria-busy={bulkPending}
       title={t("title")}
       primaryAction={
         scope === "active" &&
@@ -187,31 +180,74 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
             }
           : undefined
       }
-      empty={t("empty")}
-      resourceActions={
-        canUpdate || (scope !== "trash" && canDelete) ? actions : undefined
-      }
-      feedback={
-        <>
-          {fields.feedback}
-          {list.labelError && <p role="alert">{list.labelError}</p>}
-          {workspaceIssueStatuses.error && (
-            <div role="alert" className="space-y-2">
-              <p>{t("load_failed")}</p>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  void workspaceIssueStatuses.refetch().catch(() => undefined)
-                }
-              >
-                {t("common:action.retry")}
-              </Button>
-            </div>
-          )}
-          {actionFailed && <p role="alert">{t("action_failed")}</p>}
-        </>
-      }
     >
+      <PageLayout>
+        <PageLayoutSection>
+          <ResourceCard>
+            <ResourceTable
+              label={t("title")}
+              view={list}
+              bulkActions={{
+                getJob: bulk.getJob,
+                onPendingChange: setBulkPending,
+                disabled: busy,
+                actions: {
+                  update:
+                    canUpdate && scope === "active"
+                      ? bulk.action("issueBulkUpdate")
+                      : undefined,
+                  archive:
+                    canUpdate && scope === "active"
+                      ? bulk.action("issueBulkArchive")
+                      : undefined,
+                  restore:
+                    canUpdate && scope !== "active"
+                      ? bulk.action("issueBulkUnarchive")
+                      : undefined,
+                  trash:
+                    scope !== "trash" && canDelete
+                      ? bulk.action("issueBulkDelete")
+                      : undefined,
+                },
+                description: (action) =>
+                  action === "trash"
+                    ? t("bulk.trash")
+                    : action === "archive"
+                      ? t("bulk.archive")
+                      : t("bulk.restore"),
+              }}
+              empty={t("empty")}
+              resourceActions={
+                canUpdate || (scope !== "trash" && canDelete)
+                  ? actions
+                  : undefined
+              }
+              feedback={
+                <>
+                  {fields.feedback}
+                  {list.labelError && <p role="alert">{list.labelError}</p>}
+                  {workspaceIssueStatuses.error && (
+                    <div role="alert" className="space-y-2">
+                      <p>{t("load_failed")}</p>
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          void workspaceIssueStatuses
+                            .refetch()
+                            .catch(() => undefined)
+                        }
+                      >
+                        {t("common:action.retry")}
+                      </Button>
+                    </div>
+                  )}
+                  {actionFailed && <p role="alert">{t("action_failed")}</p>}
+                </>
+              }
+            />
+          </ResourceCard>
+        </PageLayoutSection>
+      </PageLayout>
       {editing !== undefined && (
         <IssueEditor
           key={editing?.id ?? "new"}
@@ -245,6 +281,6 @@ export function WorkspaceIssues({ route }: { route: typeof Route }) {
           }}
         />
       )}
-    </ResourcePage>
+    </Page>
   );
 }

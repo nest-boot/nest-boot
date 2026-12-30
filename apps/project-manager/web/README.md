@@ -466,7 +466,7 @@ at the end of the title line. Other columns default to `field`, with the
 header beside the value across the full width. Keep one column model,
 one request and one pagination state. Place sort controls in `DataFilter`.
 
-`ResourceTable`, `ResourceCard` and `ResourcePage` use each resource's stable
+`ResourceTable` uses each resource's stable
 `id` for rendering and selection. IDs must remain unique after conversion to
 strings, including across pages. Use `DataTable` directly with `getRowId` for
 data that needs a custom row key.
@@ -475,7 +475,7 @@ Use `resourceActions(resource, index)` and `onResourceClick(resource)` for
 resource interactions. Drag handlers receive the event and resource.
 For `bulkActions`, `DataTable` supplies the current page's `selectedRows`
 and a separate `allRowsSelected` flag for cross-page selection.
-`ResourceTable` exposes these as `selectedResources` and `allResourcesSelected`.
+A custom `ResourceTable` renderer receives `selectedResources` and `allResourcesSelected`.
 Both callbacks expose `isListLayout` for the rendered layout and
 `clearSelection` to reset the selection. Column renderers still use the
 standard `DataTable` cell context.
@@ -543,39 +543,60 @@ such as the counts for individual queues.
 
 ### Resource components
 
-[ResourcePage](components/resource-page.tsx) wraps Thread UI `Page` and renders
-a single [ResourceCard](components/resource-card.tsx) inside a page layout.
-It forwards page actions, breadcrumbs and descriptions and defaults to full
-width. Pass a dialog as a child to preserve its draft
-while reloading or retrying. Tasks, projects, files and agent skills use this
-composition. Triage keeps its own queue layout.
+Use Thread UI `Page` for the title, breadcrumbs and page actions. Put a
+[ResourceTable](components/resource-table.tsx) inside a
+[ResourceCard](components/resource-card.tsx) in a full-width section.
+Keep dialogs alongside the layout so refreshing or retrying the list
+preserves drafts. A picker or dialog can render the table directly.
 
 ```tsx
-<ResourcePage
-  title={t("title")}
-  view={list}
-  primaryAction={createAction}
-  resourceActions={resourceActions}
-  empty={t("empty")}
->
+<Page title={t("title")} variant="full" primaryAction={createAction}>
+  <PageLayout>
+    <PageLayoutSection>
+      <ResourceCard>
+        <ResourceTable
+          label={t("title")}
+          view={list}
+          resourceActions={resourceActions}
+          bulkActions={bulkActions}
+          empty={t("empty")}
+        />
+      </ResourceCard>
+    </PageLayoutSection>
+  </PageLayout>
   {dialog}
-</ResourcePage>
+</Page>
 ```
 
-With `bulk` enabled, `ResourcePage` submits one mutation using selected IDs or
-the current matching criteria. Saved views send `customViewId` while their query
+For bulk operations, supply permitted callbacks in `bulkActions.actions`.
+Each callback receives `{ criteria, signal, priority }` and returns a job
+with `id` and `status`. Pass `bulkActions.getJob(id, signal)` to track
+pending jobs. Without it, the table reports submission and refreshes once.
+Workspace pages use `useWorkspaceBulkActions` for mutations and status reads.
+Other pages can supply their own callbacks without a workspace or jobs route.
+The table uses [useResourceBulkActions](components/resource-bulk-actions.tsx)
+to confirm the action, submit one mutation, track its job and refresh the list.
+It locks its controls during submission. Use `bulkActions.onPendingChange`
+when page actions also need to be locked. For custom actions pass a render
+function as `bulkActions` instead.
+
+Explicit selections submit `filter.id.$in`. Selecting all matches uses
+`view.matching` across cursor changes. Changing the scope, filters, query or
+sort clears that selection. Saved views send `customViewId` while their query
 and filters are unchanged. Unchecking a row after selecting all matches limits
 the selection to the current page. Once the server accepts the job, the list
-becomes interactive again. Use **View jobs** in the toast or open **Workspace
-settings → Background jobs** to check progress after a reload. Search by the full job name
+becomes interactive again. Toasts report the outcome without a navigation action.
+
+Workspace users can check progress after a reload in **Workspace settings →
+Background jobs**. Search by the full job name
 (such as `issue-bulk-update`) and filter by queue or status. Hover over, focus,
 or tap a bulk job’s status badge to see its percentage. The badge shows a
 progress ring only when a percentage is available.
 
 For an embedded collection, pass a local `useDataView` result to
-`ResourceCard`. Use `actions` for header controls and `hideWhenEmpty` to
-leave only the heading and actions when there are no records. An active
-search keeps its filters and no-results message visible. The internal
+`ResourceTable`. Use `ResourceCard` with `title` and `actions` for the header.
+Set `collapsed` only for an empty, unfiltered collection. Keep the content
+visible for active filters, pagination, errors and other feedback.
 `ResourceTable` uses the same filter, rows, pagination and retry behavior
 in both layouts and in the picker. Pass a string to `empty` for the standard
 empty state or a React element for custom content.

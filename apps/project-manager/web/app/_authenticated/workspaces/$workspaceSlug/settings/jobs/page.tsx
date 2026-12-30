@@ -3,7 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { map, filter as where } from "rxjs";
-import { ResourcePage } from "@/components/resource-page.js";
+import { ResourceCard } from "@/components/resource-card.js";
+import { ResourceTable } from "@/components/resource-table.js";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
+import { Page } from "@/components/thread-ui/page/index.js";
 import { createDataTableColumnHelper } from "@/components/thread-ui/data-table/index.js";
 import { StatusBadge } from "@/components/thread-ui/status-badge/index.js";
 import { graphql } from "@/gql/index.js";
@@ -19,26 +25,28 @@ const jobs = graphql(`
     $filter: JobFilter
     $query: String
   ) {
-    workspaceJobs(
-      first: $first
-      after: $after
-      filter: $filter
-      query: $query
-      orderBy: { field: CREATED_AT, direction: DESC }
-    ) {
-      edges {
-        node {
-          id
-          name
-          queue
-          createdAt
-          status
-          progress
+    currentWorkspace {
+      jobs(
+        first: $first
+        after: $after
+        filter: $filter
+        query: $query
+        orderBy: { field: CREATED_AT, direction: DESC }
+      ) {
+        edges {
+          node {
+            id
+            name
+            queue
+            createdAt
+            status
+            progress
+          }
         }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
       }
     }
   }
@@ -51,7 +59,9 @@ export const Route = createFileRoute(
   component: JobsPage,
 });
 
-type Job = WorkspaceJobsQuery["workspaceJobs"]["edges"][number]["node"];
+type Job = NonNullable<
+  WorkspaceJobsQuery["currentWorkspace"]
+>["jobs"]["edges"][number]["node"];
 const columns = createDataTableColumnHelper<Job>();
 
 function jobColor(status: JobStatus) {
@@ -170,22 +180,27 @@ function JobsPage() {
         .pipe(
           where((result) => !result.loading),
           map(({ data, dataState, error }) => {
-            if (error || dataState !== "complete")
+            if (error || dataState !== "complete" || !data.currentWorkspace)
               throw error ?? new Error("Missing jobs response");
-            const rows = data.workspaceJobs.edges.map((edge) => edge.node);
+            const rows = data.currentWorkspace.jobs.edges.map(
+              (edge) => edge.node,
+            );
             pending = rows.some(
               (job) =>
                 job.status !== "COMPLETED" &&
                 job.status !== "FAILED" &&
                 job.status !== "UNKNOWN",
             );
-            return { data: rows, pageInfo: data.workspaceJobs.pageInfo };
+            return {
+              data: rows,
+              pageInfo: data.currentWorkspace.jobs.pageInfo,
+            };
           }),
         );
     },
   });
   return (
-    <ResourcePage
+    <Page
       title={t("jobs.title")}
       variant="default"
       breadcrumbActions={breadcrumbs}
@@ -196,8 +211,18 @@ function JobsPage() {
           onAction: () => void view.retry().catch(() => undefined),
         },
       ]}
-      view={view}
-      empty={t("jobs.empty")}
-    />
+    >
+      <PageLayout>
+        <PageLayoutSection>
+          <ResourceCard>
+            <ResourceTable
+              label={t("jobs.title")}
+              view={view}
+              empty={t("jobs.empty")}
+            />
+          </ResourceCard>
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
   );
 }

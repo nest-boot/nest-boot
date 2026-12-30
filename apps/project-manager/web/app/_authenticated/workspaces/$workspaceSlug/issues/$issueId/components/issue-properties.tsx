@@ -7,6 +7,10 @@ import {
   PropertyRow,
   PropertySelect,
 } from "@/components/property-list/index.js";
+import {
+  priorityFromSelection,
+  unsetPriority,
+} from "@/hooks/use-priority-options.js";
 import { IssueStatusLabel } from "../../components/issue-status-label.js";
 import { issueStatusOption } from "../../../components/status-icon.js";
 import {
@@ -17,10 +21,6 @@ import { WorkspaceDate } from "../../../components/workspace-date.js";
 import { WorkspaceDateChip } from "../../../components/workspace-date-field.js";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context.js";
 import { CycleSelect } from "../../../cycles/cycle-select.js";
-import {
-  priorityFromSelection,
-  unsetPriority,
-} from "../../../hooks/use-priority-options.js";
 import { useWorkspaceToday } from "../../../hooks/use-workspace-today.js";
 import {
   WorkspaceMemberName,

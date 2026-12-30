@@ -2,6 +2,11 @@ import { useTranslation } from "react-i18next";
 import { DataFilter } from "./thread-ui/data-filter/index.js";
 import { DataTable } from "./thread-ui/data-table/index.js";
 import { ListEmpty, ListReadError, QueryLoading } from "./query-feedback.js";
+import { useResourceBulkActions } from "./resource-bulk-actions.js";
+import type {
+  MatchingTargets,
+  ResourceBulkActions,
+} from "./resource-bulk-actions.js";
 import type { useDataView } from "@/hooks/use-data-view.js";
 import type { DataFilterProps } from "./thread-ui/data-filter/index.js";
 import type { DataTableProps } from "./thread-ui/data-table/index.js";
@@ -50,7 +55,14 @@ type ResourceDragHandler<Resource> = (
   resource: Resource,
 ) => void;
 
-export interface ResourceTableProps<Resource extends IdentifiableResource> {
+interface TableOptions<Resource extends IdentifiableResource> {
+  label?: string;
+  empty: ReactNode;
+  feedback?: ReactNode;
+  Filter?: ComponentType<{ filterProps: DataFilterProps }>;
+  filterSize?: DataFilterProps["size"];
+  renderBody?: (body: ReactNode) => ReactNode;
+  getResourceSelectionLabel?: (resource: Resource) => string;
   resourceActions?: (
     resource: Resource,
     index: number,
@@ -58,23 +70,89 @@ export interface ResourceTableProps<Resource extends IdentifiableResource> {
   onResourceClick?: (resource: Resource) => void;
   onResourceDragOver?: ResourceDragHandler<Resource>;
   onResourceDrop?: ResourceDragHandler<Resource>;
+}
+
+interface TableContentProps<
+  Resource extends IdentifiableResource,
+> extends TableOptions<Resource> {
+  view: ResourceView<Resource>;
+  pending?: boolean;
   selectedResourceIds?: ReadonlyArray<Resource["id"]>;
   onResourceSelectionChange?: (selectedResources: Array<Resource>) => void;
-  getResourceSelectionLabel?: (resource: Resource) => string;
   isResourceSelectable?: (resource: Resource) => boolean;
   allResourcesSelected?: boolean;
   onAllResourcesSelectedChange?: (selected: boolean) => void;
   bulkActions?:
     | ReactNode
     | ((selection: ResourceSelection<Resource>) => ReactNode);
-  view: ResourceView<Resource>;
-  empty: ReactNode;
-  feedback?: ReactNode;
-  Filter?: ComponentType<{ filterProps: DataFilterProps }>;
+}
+
+interface BulkTableProps<
+  Resource extends IdentifiableResource,
+> extends TableOptions<Resource> {
+  view: ResourceView<Resource> & { matching?: MatchingTargets };
+  bulkActions: ResourceBulkActions<Resource>;
+}
+
+export type ResourceTableProps<Resource extends IdentifiableResource> =
+  | TableContentProps<Resource>
+  | BulkTableProps<Resource>;
+
+function hasBulkConfig<Resource extends IdentifiableResource>(
+  props: ResourceTableProps<Resource>,
+): props is BulkTableProps<Resource> {
+  const { bulkActions } = props;
+  return (
+    !!bulkActions && typeof bulkActions === "object" && "actions" in bulkActions
+  );
+}
+
+export function ResourceTable<Resource extends IdentifiableResource>(
+  props: ResourceTableProps<Resource>,
+) {
+  return hasBulkConfig(props) ? (
+    <BulkResourceTable {...props} />
+  ) : (
+    <ResourceTableContent {...props} />
+  );
+}
+
+function BulkResourceTable<Resource extends IdentifiableResource>({
+  view,
+  bulkActions,
+  ...props
+}: BulkTableProps<Resource>) {
+  const { pending, render, allResourcesSelected, setAllResourcesSelected } =
+    useResourceBulkActions(
+      bulkActions,
+      view.refresh,
+      view.matching?.key ?? view.selectionKey,
+      view.matching,
+    );
+  const { data, pagination } = view.tableProps;
+  const { canSelect } = bulkActions;
+  const selectable = allResourcesSelected || !canSelect || data.some(canSelect);
+  return (
+    <ResourceTableContent
+      {...props}
+      view={view}
+      pending={pending}
+      bulkActions={selectable ? render : undefined}
+      isResourceSelectable={canSelect}
+      allResourcesSelected={allResourcesSelected}
+      onAllResourcesSelectedChange={
+        view.matching && (pagination || allResourcesSelected)
+          ? setAllResourcesSelected
+          : undefined
+      }
+    />
+  );
 }
 
 /** Keep the filter mounted during reloads so it retains focus and pending input. */
-export function ResourceTable<Resource extends IdentifiableResource>({
+function ResourceTableContent<Resource extends IdentifiableResource>({
+  label,
+  pending,
   view,
   empty,
   feedback,
@@ -92,10 +170,7 @@ export function ResourceTable<Resource extends IdentifiableResource>({
   allResourcesSelected,
   onAllResourcesSelectedChange,
   bulkActions,
-}: ResourceTableProps<Resource> & {
-  filterSize?: DataFilterProps["size"];
-  renderBody?: (body: ReactNode) => ReactNode;
-}) {
+}: TableContentProps<Resource>) {
   const { i18n } = useTranslation();
   const { data, columns, pagination, summary } = view.tableProps;
   const body = view.error ? (
@@ -159,7 +234,12 @@ export function ResourceTable<Resource extends IdentifiableResource>({
     </div>
   );
   return (
-    <>
+    <section
+      aria-label={label}
+      aria-busy={pending || view.initialLoading}
+      inert={pending}
+      className="min-w-0 space-y-3"
+    >
       {Filter ? (
         <Filter filterProps={view.filterProps} />
       ) : (
@@ -168,6 +248,6 @@ export function ResourceTable<Resource extends IdentifiableResource>({
       {view.feedback}
       {feedback}
       {renderBody ? renderBody(body) : body}
-    </>
+    </section>
   );
 }

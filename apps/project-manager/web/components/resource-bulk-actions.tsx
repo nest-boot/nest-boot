@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import {
   Archive,
   ArchiveRestore,
@@ -8,12 +7,10 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { bulkMutations, bulkStatus } from "@/graphql/bulk.js";
-import { workspaceRequest } from "@/app/_authenticated/workspaces/$workspaceSlug/components/workspace-form.js";
 import {
   priorityFromSelection,
   usePriorityOptions,
-} from "@/app/_authenticated/workspaces/$workspaceSlug/hooks/use-priority-options.js";
+} from "@/hooks/use-priority-options.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { alertDialog } from "./thread-ui/alert-dialog/index.js";
 import { Button } from "./thread-ui/button/index.js";
@@ -27,8 +24,11 @@ import {
   DropdownMenuTrigger,
 } from "./thread-ui/dropdown-menu/index.js";
 import { toast } from "./thread-ui/toast/index.js";
-import type { ApolloClient } from "@apollo/client";
-import type { ResourceSelection } from "./resource-table.js";
+import type { JobStatus } from "@/gql/graphql.js";
+import type {
+  IdentifiableResource,
+  ResourceSelection,
+} from "./resource-table.js";
 
 const icons = {
   archive: Archive,
@@ -39,9 +39,22 @@ const icons = {
 };
 type Action = keyof typeof icons;
 
+export interface ResourceJob {
+  id: string;
+  status: JobStatus;
+}
+
+export type ResourceBulkAction = (options: {
+  criteria: MatchingTargets["variables"];
+  signal: AbortSignal;
+  priority?: number | null;
+}) => Promise<ResourceJob>;
+
 export interface ResourceBulkActions<Resource> {
-  actions: Partial<Record<Action, keyof typeof bulkMutations>>;
+  actions: Partial<Record<Action, ResourceBulkAction>>;
+  getJob?: (id: string, signal: AbortSignal) => Promise<ResourceJob>;
   disabled?: boolean;
+  onPendingChange?: (pending: boolean) => void;
   canSelect?: (resource: Resource) => boolean;
   description?: (
     action: Action,
@@ -52,23 +65,27 @@ export interface ResourceBulkActions<Resource> {
 
 export interface MatchingTargets {
   key: string;
-  client: ApolloClient;
-  workspace: string;
   variables: { query?: string | null; filter?: unknown; customViewId?: string };
 }
 
-export function useResourceBulkActions<Resource extends { id: string }>(
-  bulk: ResourceBulkActions<Resource> | undefined,
+export function useResourceBulkActions<Resource extends IdentifiableResource>(
+  bulk: ResourceBulkActions<Resource>,
   refresh: (options?: { firstPage?: boolean }) => Promise<void>,
-  matching: MatchingTargets | undefined,
+  scope: string,
+  matching?: MatchingTargets,
 ) {
   const { t } = useTranslation("common");
-  const navigate = useNavigate();
   const [pending, setPending] = useState(false);
+  const { onPendingChange } = bulk;
+  useEffect(() => {
+    if (!pending || !onPendingChange) return;
+    onPendingChange(true);
+    return () => onPendingChange(false);
+  }, [pending, onPendingChange]);
+
   // A cursor change keeps the scope. Changing the view or criteria invalidates it.
-  const scope = matching?.key;
   const [selectedScope, setSelectedScope] = useState<string>();
-  const allResourcesSelected = !!scope && selectedScope === scope;
+  const allResourcesSelected = !!matching && selectedScope === scope;
   if (selectedScope && !allResourcesSelected) setSelectedScope(undefined);
   const request = useRef<AbortController | null>(null);
   const watches = useRef(new Set<AbortController>());
@@ -85,7 +102,7 @@ export function useResourceBulkActions<Resource extends { id: string }>(
   }, [scope]);
 
   const actions = (Object.keys(icons) as Array<Action>).filter(
-    (key) => bulk?.actions[key],
+    (key) => bulk.actions[key],
   );
   const labels = {
     archive: t("action.archive"),
@@ -100,22 +117,13 @@ export function useResourceBulkActions<Resource extends { id: string }>(
     selection: ResourceSelection<Resource>,
     choice?: string,
   ) {
-    const operation = bulk?.actions[key];
-    if (!matching || !operation || bulk.disabled || request.current) return;
+    const operation = bulk.actions[key];
+    if (!operation || bulk.disabled || request.current) return;
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
     const { allResourcesSelected: all, selectedResources: resources } =
       selection;
-    const { client, workspace } = matching;
-    const actionProps = {
-      children: t("jobs.view"),
-      onClick: () =>
-        void navigate({
-          to: "/workspaces/$workspaceSlug/settings/jobs",
-          params: { workspaceSlug: workspace },
-        }),
-    };
     let submitted: string | undefined;
     const count = resources.length;
     const title = all
@@ -144,30 +152,13 @@ export function useResourceBulkActions<Resource extends { id: string }>(
       });
       if (!confirmed || signal.aborted) return;
       setPending(true);
-      const context = {
-        ...workspaceRequest(workspace),
-        fetchOptions: { signal },
-      };
-      const criteria = all
-        ? matching.variables
-        : { filter: { id: { $in: resources.map(({ id }) => id) } } };
-      const options = { context, fetchPolicy: "no-cache" as const };
-      const result =
-        operation === "issueBulkUpdate" || operation === "projectBulkUpdate"
-          ? await client.mutate({
-              ...options,
-              mutation: bulkMutations[operation],
-              variables: { ...criteria, input: { priority: value } },
-            })
-          : await client.mutate({
-              ...options,
-              mutation: bulkMutations[operation],
-              variables: criteria,
-            });
-      if (!result.data?.bulk) throw new Error("Missing bulk job");
+      const criteria =
+        all && matching
+          ? matching.variables
+          : { filter: { id: { $in: resources.map(({ id }) => id) } } };
+      let job = await operation({ criteria, signal, priority: value });
       if (signal.aborted) return;
       selection.clearSelection();
-      let job = result.data.bulk.job;
       // Once accepted, only the status read is in flight. The list is usable again.
       request.current = null;
       setPending(false);
@@ -176,25 +167,19 @@ export function useResourceBulkActions<Resource extends { id: string }>(
         submitted = toast.add({
           type: "info",
           title: t("bulk.submitted"),
-          actionProps,
         });
       }
       const deadline = Date.now() + 15000;
       while (
+        bulk.getJob &&
         job.status !== "COMPLETED" &&
         job.status !== "FAILED" &&
         Date.now() < deadline
       ) {
         await new Promise((resolve) => setTimeout(resolve, 600));
         if (signal.aborted) return;
-        const { data } = await client.query({
-          query: bulkStatus,
-          variables: { id: job.id },
-          ...options,
-        });
+        job = await bulk.getJob(job.id, signal);
         if (signal.aborted) return;
-        if (!data?.workspaceJob) throw new Error("Missing job status");
-        job = data.workspaceJob;
       }
       if (job.status === "COMPLETED" || job.status === "FAILED") {
         const failed = job.status === "FAILED";
@@ -202,7 +187,6 @@ export function useResourceBulkActions<Resource extends { id: string }>(
           id: submitted,
           type: failed ? "error" : "success",
           title: failed ? t("bulk.failed") : t("bulk.completed"),
-          actionProps,
         });
       }
     } catch {
@@ -211,7 +195,6 @@ export function useResourceBulkActions<Resource extends { id: string }>(
           id: submitted,
           type: "error",
           title: t("bulk.unconfirmed"),
-          actionProps,
         });
       }
     } finally {
@@ -231,7 +214,7 @@ export function useResourceBulkActions<Resource extends { id: string }>(
     const { isListLayout } = selection;
     const first = actions[0] === "update" ? undefined : actions[0];
     const menu = isListLayout || !first ? actions : actions.slice(1);
-    const disabled = pending || bulk?.disabled;
+    const disabled = pending || bulk.disabled;
     return (
       <>
         {!isListLayout && first && (

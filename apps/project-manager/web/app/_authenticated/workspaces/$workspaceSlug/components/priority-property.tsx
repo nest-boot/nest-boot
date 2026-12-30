@@ -5,7 +5,7 @@ import {
 import {
   unsetPriority,
   usePriorityOptions,
-} from "../hooks/use-priority-options.js";
+} from "@/hooks/use-priority-options.js";
 
 function PriorityIcon({ value }: { value: string }) {
   return (

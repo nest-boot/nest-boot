@@ -138,39 +138,21 @@ it.each([true, false])(
       expect(module.get(SyncProcessor)).toBeInstanceOf(SyncProcessor);
       if (!workspaceEnabled) {
         expect(module.get(WorkspaceService)).toBeNull();
-        const response = await request(app.getHttpServer())
-          .post("/graphql")
-          .send({
-            query:
-              '{ workspaceJob(id: "ignored") { id } workspaceJobs(first: 1) { edges { node { id } } } }',
-          });
-        expect(response.status).toBe(200);
-        expect(response.body.errors).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              extensions: expect.objectContaining({ code: "FORBIDDEN" }),
-            }),
-          ]),
-        );
-        expect(
-          response.body.errors.every(
-            (error: { message: string }) =>
-              error.message === "An authorized current workspace is required.",
-          ),
-        ).toBe(true);
       }
       const schema = module.get(GraphQLSchemaHost).schema;
       expect(Object.keys(schema.getQueryType()?.getFields() ?? {})).toEqual(
-        expect.arrayContaining([
-          "userJob",
-          "userJobs",
-          "workspaceJob",
-          "workspaceJobs",
-          "systemJob",
-          "systemJobs",
-        ]),
+        expect.arrayContaining(["job", "jobs"]),
       );
-      for (const forbiddenField of ["job", "jobs", "adminJob", "adminJobs"]) {
+      for (const forbiddenField of [
+        "userJob",
+        "workspaceJob",
+        "systemJob",
+        "userJobs",
+        "workspaceJobs",
+        "systemJobs",
+        "adminJob",
+        "adminJobs",
+      ]) {
         expect(schema.getQueryType()?.getFields()).not.toHaveProperty(
           forbiddenField,
         );
@@ -301,20 +283,20 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
     await decoratedApp.init();
     expect(
       decoratedModule.get(GraphQLSchemaHost).schema.getQueryType()?.getFields()
-        .userJob,
+        .job,
     ).toBeDefined();
-    const getUserJobSpy = vi
-      .spyOn(decoratedModule.get(JobService), "getUserJob")
+    const getJobSpy = vi
+      .spyOn(decoratedModule.get(JobService), "getJob")
       .mockResolvedValueOnce(null);
     const jobRes = await request(decoratedApp.getHttpServer())
       .post("/graphql")
       .send({
-        query: '{ userJob(id: "00000000-0000-0000-0000-000000000001") { id } }',
+        query: '{ job(id: "00000000-0000-0000-0000-000000000001") { id } }',
       });
     expect(jobRes.status).toBe(200);
-    expect(jobRes.body).toEqual({ data: { userJob: null } });
+    expect(jobRes.body).toEqual({ data: { job: null } });
     expect(observedTag).toBe("configured-queue-tag");
-    expect(getUserJobSpy).toHaveBeenCalledWith(
+    expect(getJobSpy).toHaveBeenCalledWith(
       "00000000-0000-0000-0000-000000000001",
     );
   } finally {
@@ -361,15 +343,15 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
     await overriddenDynamicGuardApp.init();
     vi.spyOn(
       overriddenDynamicGuardModule.get(JobService),
-      "getUserJob",
+      "getJob",
     ).mockResolvedValueOnce(null);
     const res = await request(overriddenDynamicGuardApp.getHttpServer())
       .post("/graphql")
       .send({
-        query: '{ userJob(id: "00000000-0000-0000-0000-000000000002") { id } }',
+        query: '{ job(id: "00000000-0000-0000-0000-000000000002") { id } }',
       });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ data: { userJob: null } });
+    expect(res.body).toEqual({ data: { job: null } });
     expect(dynamicQueueGuardOverridden).toBe(true);
   } finally {
     await overriddenDynamicGuardApp.close();

@@ -88,31 +88,33 @@ After submitting the job through the application, run this query as a member wit
 
 ```graphql
 query WorkspaceReports {
-  workspaceJobs(
-    first: 10
-    filter: { queue: "report", name: "generate-report" }
-  ) {
-    edges {
-      node {
-        id
-        status
-        progress
+  currentWorkspace {
+    jobs(
+      first: 10
+      filter: { queue: "report", name: "generate-report" }
+    ) {
+      edges {
+        node {
+          id
+          status
+          progress
+        }
       }
     }
   }
 }
 ```
 
-Pass the returned `node.id` (the history ID) to `workspaceJob(id: …)` for a subsequent read. The BullMQ job ID returned by `add()` identifies the Redis job.
+Pass the returned `node.id` (the history ID) to `job(id: …)` for a subsequent read. The BullMQ job ID returned by `add()` identifies the Redis job.
 
 ## Query scopes
 
-`JobService` enforces scope isolation and privacy boundaries on every read:
+`job(id: ID!)` returns a registered job if the caller can read it through at least one of the scopes below. Missing or inaccessible records return `null`. The nested lists also check that the parent ID matches the current user or authorized workspace. Root `jobs` lists system jobs only.
 
-- **User scope (`userJob` / `userJobs`)**: Requires an authenticated `User` and matches rows where `job.data.userId === currentUser.id`.
-- **Workspace scope (`workspaceJob` / `workspaceJobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.data.workspaceId === currentWorkspace.id`.
-- **System scope (`systemJob` / `systemJobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.userId` and `job.data.workspaceId` are absent or `null`.
-- **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `startedAt`, and `finishedAt`. Raw `data`, `returnValue`, `failedReason`, and internal BullMQ `jobId` values are never exposed.
+- **User scope (`currentUser.jobs`)**: Requires an authenticated `User` and matches rows where `job.data.userId === currentUser.id`.
+- **Workspace scope (`currentWorkspace.jobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.data.workspaceId === currentWorkspace.id`.
+- **System scope (`Query.jobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.userId` and `job.data.workspaceId` are absent or `null`.
+- **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `updatedAt`, `startedAt`, and `finishedAt`. Raw `data`, `returnValue`, `failedReason`, and internal BullMQ `jobId` values are never exposed.
 
 Connections support cursor pagination and filtering by `queue`, `name`, `status`, and `created_at`. Rows are ordered by creation time, newest first by default.
 

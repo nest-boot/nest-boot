@@ -7,6 +7,10 @@ import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 
 import {
+  unsetPriority,
+  usePriorityOptions,
+} from "@/hooks/use-priority-options.js";
+import {
   cycleOption,
   issueLabelOption,
   memberOption,
@@ -17,10 +21,6 @@ import {
 import { workspaceRequest } from "../../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { useCycleOptions } from "../../cycles/use-cycle-options.js";
-import {
-  unsetPriority,
-  usePriorityOptions,
-} from "../../hooks/use-priority-options.js";
 import type {
   DataFilterField,
   DataFilterSelectOption,

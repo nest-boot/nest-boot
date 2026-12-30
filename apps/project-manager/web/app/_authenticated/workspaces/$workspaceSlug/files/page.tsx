@@ -12,7 +12,12 @@ import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { alertDialog } from "@/components/thread-ui/alert-dialog/index.js";
 import { Input } from "@/components/thread-ui/input/index.js";
 import { Page } from "@/components/thread-ui/page/index.js";
-import { ResourcePage } from "@/components/resource-page.js";
+import { ResourceCard } from "@/components/resource-card.js";
+import { ResourceTable } from "@/components/resource-table.js";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import {
   filePresetFilters,
@@ -22,6 +27,7 @@ import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
 import { createDataTableColumnHelper } from "@/components/thread-ui/data-table/index.js";
+import { useWorkspaceBulkActions } from "../hooks/use-workspace-bulk-actions.js";
 import { useWorkspaceDataView } from "../hooks/use-workspace-data-view.js";
 import { FilePicker } from "../components/file-picker.js";
 import { useWorkspaceFileCreate } from "../components/use-workspace-file-create.js";
@@ -127,6 +133,8 @@ function WorkspaceFiles() {
     maximumFractionDigits: 1,
   });
 
+  const bulk = useWorkspaceBulkActions();
+  const [bulkPending, setBulkPending] = useState(false);
   const list = useWorkspaceDataView({
     resource: "WORKSPACE_FILE",
     route: Route,
@@ -237,18 +245,10 @@ function WorkspaceFiles() {
   }
 
   return (
-    <ResourcePage
-      view={list}
-      bulk={{
-        disabled: busy,
-        actions: {
-          delete: canDelete ? "workspaceFileBulkDelete" : undefined,
-        },
-        description: (_, files, all) =>
-          all || files.some((file) => file.used)
-            ? t("bulk_delete_in_use")
-            : t("common:bulk.permanent"),
-      }}
+    <Page
+      variant="full"
+      inert={bulkPending}
+      aria-busy={bulkPending}
       title={t("title")}
       primaryAction={
         ability.can("create", "WorkspaceFile")
@@ -259,33 +259,59 @@ function WorkspaceFiles() {
             }
           : undefined
       }
-      empty={t("empty")}
-      feedback={removeFailed && <p role="alert">{t("delete_failed")}</p>}
-      resourceActions={
-        canEdit || canDelete
-          ? (file) => [
-              ...(canEdit
-                ? [
-                    {
-                      label: t("common:action.edit"),
-                      disabled: busy,
-                      onClick: () => setEditing(file),
-                    },
-                  ]
-                : []),
-              ...(canDelete
-                ? [
-                    {
-                      label: t("common:action.delete"),
-                      disabled: busy,
-                      onClick: () => removeFile(file),
-                    },
-                  ]
-                : []),
-            ]
-          : undefined
-      }
     >
+      <PageLayout>
+        <PageLayoutSection>
+          <ResourceCard>
+            <ResourceTable
+              label={t("title")}
+              view={list}
+              bulkActions={{
+                getJob: bulk.getJob,
+                onPendingChange: setBulkPending,
+                disabled: busy,
+                actions: {
+                  delete: canDelete
+                    ? bulk.action("workspaceFileBulkDelete")
+                    : undefined,
+                },
+                description: (_, files, all) =>
+                  all || files.some((file) => file.used)
+                    ? t("bulk_delete_in_use")
+                    : t("common:bulk.permanent"),
+              }}
+              empty={t("empty")}
+              feedback={
+                removeFailed && <p role="alert">{t("delete_failed")}</p>
+              }
+              resourceActions={
+                canEdit || canDelete
+                  ? (file) => [
+                      ...(canEdit
+                        ? [
+                            {
+                              label: t("common:action.edit"),
+                              disabled: busy,
+                              onClick: () => setEditing(file),
+                            },
+                          ]
+                        : []),
+                      ...(canDelete
+                        ? [
+                            {
+                              label: t("common:action.delete"),
+                              disabled: busy,
+                              onClick: () => removeFile(file),
+                            },
+                          ]
+                        : []),
+                    ]
+                  : undefined
+              }
+            />
+          </ResourceCard>
+        </PageLayoutSection>
+      </PageLayout>
       {editing !== undefined && (
         <FileForm
           key={editing?.id ?? "new"}
@@ -297,7 +323,7 @@ function WorkspaceFiles() {
           }}
         />
       )}
-    </ResourcePage>
+    </Page>
   );
 }
 

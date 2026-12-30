@@ -14,16 +14,16 @@ import {
 import { FieldSet } from "@/components/thread-ui/field/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
+import {
+  priorityFromSelection,
+  unsetPriority,
+} from "@/hooks/use-priority-options.js";
 import { issueStatusOption } from "../../components/status-icon.js";
 import { PrioritySelect } from "../../components/priority-property.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { WorkspaceDateChip } from "../../components/workspace-date-field.js";
 import { CustomFieldInputs } from "../../components/custom-field-inputs.js";
 import { useCustomFieldForm } from "../../hooks/use-custom-field-form.js";
-import {
-  priorityFromSelection,
-  unsetPriority,
-} from "../../hooks/use-priority-options.js";
 import { markdownMaxLength } from "../../components/markdown-image-upload.js";
 import { DescriptionFields } from "../../components/description-fields.js";
 import {

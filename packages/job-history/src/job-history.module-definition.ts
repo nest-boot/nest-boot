@@ -3,6 +3,8 @@ import { createDynamicResolver } from "@nest-boot/graphql";
 
 import type { JobHistoryModuleExtrasOptions } from "./interfaces/job-history-module-extras-options.interface.js";
 import { JobResolver } from "./resolvers/job.resolver.js";
+import { UserJobResolver } from "./resolvers/user-job.resolver.js";
+import { WorkspaceJobResolver } from "./resolvers/workspace-job.resolver.js";
 
 export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<object>()
@@ -13,10 +15,12 @@ export const { ConfigurableModuleClass } =
         ...definition,
         providers: [
           ...(definition.providers ?? []),
-          {
-            provide: JobResolver,
-            useClass: createDynamicResolver(JobResolver, decorators),
-          },
+          ...[JobResolver, UserJobResolver, WorkspaceJobResolver].map(
+            (resolver) => ({
+              provide: resolver,
+              useClass: createDynamicResolver<object>(resolver, decorators),
+            }),
+          ),
         ],
         exports: [...(definition.exports ?? []), JobResolver],
       }),
