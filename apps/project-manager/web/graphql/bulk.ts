@@ -198,7 +198,7 @@ export const bulkMutations = {
 } as const;
 export const bulkStatus = graphql(`
   query BulkStatus($id: ID!) {
-    workspaceJob(id: $id) {
+    job(id: $id) {
       id
       status
       progress

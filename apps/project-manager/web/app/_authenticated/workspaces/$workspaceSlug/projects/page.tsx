@@ -5,7 +5,12 @@ import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { viewScope } from "@/schemas/list-view-search.js";
-import { ResourcePage } from "@/components/resource-page.js";
+import { ResourceCard } from "@/components/resource-card.js";
+import { ResourceTable } from "@/components/resource-table.js";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 import { projectSearchSchema } from "@/schemas/project-search-schema.js";
 
@@ -13,6 +18,7 @@ import { alertDialog } from "@/components/thread-ui/alert-dialog/index.js";
 import { Page } from "@/components/thread-ui/page/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { graphql } from "@/gql/index.js";
+import { useWorkspaceBulkActions } from "../hooks/use-workspace-bulk-actions.js";
 import { useWorkspaceDataView } from "../hooks/use-workspace-data-view.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import { useProjectListFilters } from "./components/use-project-list-filters.js";
@@ -136,6 +142,8 @@ function WorkspaceProjects() {
   const context = { headers: { "x-workspace": workspace.slug } };
   const fields = useProjectListFilters(includeArchived);
   const busy = actionPending || creating;
+  const bulk = useWorkspaceBulkActions();
+  const [bulkPending, setBulkPending] = useState(false);
   const list = useWorkspaceDataView({
     resource: "PROJECT",
     route: Route,
@@ -234,30 +242,10 @@ function WorkspaceProjects() {
   }
 
   return (
-    <ResourcePage
-      view={list}
-      bulk={{
-        disabled: busy,
-        actions: {
-          update:
-            canUpdate && scope === "active" ? "projectBulkUpdate" : undefined,
-          archive:
-            canChangeArchive && scope === "active"
-              ? "projectBulkArchive"
-              : undefined,
-          restore:
-            canChangeArchive && scope !== "active"
-              ? "projectBulkUnarchive"
-              : undefined,
-          trash: canMoveToTrash ? "projectBulkDelete" : undefined,
-        },
-        description: (action) =>
-          action === "trash"
-            ? t("bulk.trash")
-            : action === "archive"
-              ? t("bulk.archive")
-              : t("bulk.restore"),
-      }}
+    <Page
+      variant="full"
+      inert={bulkPending}
+      aria-busy={bulkPending}
       title={t("title")}
       primaryAction={
         scope === "active" && ability.can("create", "Project") && !creating
@@ -268,22 +256,62 @@ function WorkspaceProjects() {
             }
           : undefined
       }
-      empty={
-        trashOpen
-          ? t("trash.empty")
-          : archiveOpen
-            ? t("list.empty_archived")
-            : t("empty")
-      }
-      resourceActions={canChangeArchive || canMoveToTrash ? actions : undefined}
-      feedback={
-        <>
-          {fields.feedback}
-          {list.labelError && <p role="alert">{list.labelError}</p>}
-          {actionFailed && <p role="alert">{actionFailed}</p>}
-        </>
-      }
     >
+      <PageLayout>
+        <PageLayoutSection>
+          <ResourceCard>
+            <ResourceTable
+              label={t("title")}
+              view={list}
+              bulkActions={{
+                getJob: bulk.getJob,
+                onPendingChange: setBulkPending,
+                disabled: busy,
+                actions: {
+                  update:
+                    canUpdate && scope === "active"
+                      ? bulk.action("projectBulkUpdate")
+                      : undefined,
+                  archive:
+                    canChangeArchive && scope === "active"
+                      ? bulk.action("projectBulkArchive")
+                      : undefined,
+                  restore:
+                    canChangeArchive && scope !== "active"
+                      ? bulk.action("projectBulkUnarchive")
+                      : undefined,
+                  trash: canMoveToTrash
+                    ? bulk.action("projectBulkDelete")
+                    : undefined,
+                },
+                description: (action) =>
+                  action === "trash"
+                    ? t("bulk.trash")
+                    : action === "archive"
+                      ? t("bulk.archive")
+                      : t("bulk.restore"),
+              }}
+              empty={
+                trashOpen
+                  ? t("trash.empty")
+                  : archiveOpen
+                    ? t("list.empty_archived")
+                    : t("empty")
+              }
+              resourceActions={
+                canChangeArchive || canMoveToTrash ? actions : undefined
+              }
+              feedback={
+                <>
+                  {fields.feedback}
+                  {list.labelError && <p role="alert">{list.labelError}</p>}
+                  {actionFailed && <p role="alert">{actionFailed}</p>}
+                </>
+              }
+            />
+          </ResourceCard>
+        </PageLayoutSection>
+      </PageLayout>
       {creating && (
         <ProjectForm
           onCancel={() => setCreating(false)}
@@ -296,6 +324,6 @@ function WorkspaceProjects() {
           }
         />
       )}
-    </ResourcePage>
+    </Page>
   );
 }

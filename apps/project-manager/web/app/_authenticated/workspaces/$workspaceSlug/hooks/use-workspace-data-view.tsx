@@ -224,8 +224,6 @@ export function useWorkspaceDataView<
   // Never send a preset id or apply the stored criteria over an edited view.
   const matching = {
     key: JSON.stringify([key, search.viewId, query, filter, orderBy]),
-    client,
-    workspace: workspace.slug,
     variables: {
       ...(sameView ? { customViewId: saved.id } : { query, filter }),
       ...(!query && !Object.keys(filter).length

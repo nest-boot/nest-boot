@@ -2,7 +2,6 @@ import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { ResourceCard } from "@/components/resource-card.js";
-import { ResourcePage } from "@/components/resource-page.js";
 import { ResourcePicker } from "@/components/resource-picker.js";
 import { ResourceTable } from "@/components/resource-table.js";
 import { DataTable } from "@/components/thread-ui/data-table/index.js";
@@ -64,6 +63,50 @@ it("keeps the same resource selected after reordering", async () => {
   expect(open).toHaveBeenLastCalledWith(data[1]);
 });
 
+it("submits a bulk action from a standalone table using only selectable resources", async () => {
+  const submit = vi.fn(() =>
+    Promise.resolve({ id: "job", status: "WAITING" as const }),
+  );
+  const request = vi.fn(() =>
+    Promise.resolve({
+      ...result,
+      data: [row, { id: "2", name: "Protected" }],
+    }),
+  );
+  function Screen() {
+    const view = useDataView({ columns, request });
+    return (
+      <ResourceTable
+        view={view}
+        empty="No issues"
+        bulkActions={{
+          actions: { archive: submit },
+          canSelect: (issue) => issue.id === row.id,
+        }}
+      />
+    );
+  }
+  await renderWithRouter(() => <Screen />);
+  await page.getByRole("checkbox", { name: "Select all rows" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Archive 1 item?" })
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  await expect
+    .element(page.getByText("Bulk operation submitted."))
+    .toBeVisible();
+  expect(submit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      criteria: { filter: { id: { $in: ["1"] } } },
+    }),
+  );
+  await expect.poll(() => request.mock.calls.length).toBe(2);
+  await expect
+    .element(page.getByRole("group", { name: "Bulk actions" }))
+    .not.toBeInTheDocument();
+});
+
 it("allows custom row keys on a plain DataTable", async () => {
   const open = vi.fn();
   await renderWithRouter(() => (
@@ -85,9 +128,12 @@ it("retries a resource page without losing the inline editor draft", async () =>
   function Screen() {
     const view = useDataView({ columns, request });
     return (
-      <ResourcePage title="Documents" view={view} empty="No documents">
+      <>
+        <ResourceCard>
+          <ResourceTable label="Documents" view={view} empty="No documents" />
+        </ResourceCard>
         <input aria-label="Draft" />
-      </ResourcePage>
+      </>
     );
   }
   await renderWithRouter(() => <Screen />);
@@ -109,9 +155,7 @@ it("keeps resource card actions and filtered empty results available", async () 
     return (
       <ResourceCard
         title="Documents"
-        view={view}
-        empty="No documents"
-        hideWhenEmpty
+        collapsed={!view.filtered && !view.data.length}
         actions={
           <button
             type="button"
@@ -120,7 +164,9 @@ it("keeps resource card actions and filtered empty results available", async () 
             Find document
           </button>
         }
-      />
+      >
+        <ResourceTable view={view} empty="No documents" />
+      </ResourceCard>
     );
   }
   await renderWithRouter(() => <Screen />);

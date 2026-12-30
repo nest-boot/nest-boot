@@ -3,7 +3,13 @@ import { t } from "i18next";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ResourcePage } from "@/components/resource-page.js";
+import { ResourceCard } from "@/components/resource-card.js";
+import { ResourceTable } from "@/components/resource-table.js";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout/index.js";
+import { Page } from "@/components/thread-ui/page/index.js";
 import { useListSort } from "@/hooks/use-list-sort.js";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation.js";
 
@@ -17,6 +23,7 @@ import {
 import { useSettingsBreadcrumbActions } from "../settings-page.js";
 import { workspaceRequest } from "../../components/workspace-form.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
+import { useWorkspaceBulkActions } from "../../hooks/use-workspace-bulk-actions.js";
 import { useWorkspaceDataView } from "../../hooks/use-workspace-data-view.js";
 import { SkillForm } from "./skill-form.js";
 import { useSkillTable } from "./skill-table.js";
@@ -108,6 +115,8 @@ function WorkspaceSkills() {
     busy: creating || removing,
     onDelete: removeSkill,
   });
+  const bulk = useWorkspaceBulkActions();
+  const [bulkPending, setBulkPending] = useState(false);
   const list = useWorkspaceDataView({
     resource: "AGENT_SKILL",
     route: Route,
@@ -172,18 +181,10 @@ function WorkspaceSkills() {
   }
 
   return (
-    <ResourcePage
-      view={list}
-      bulk={{
-        disabled: creating || removing,
-        canSelect: canManage,
-        actions: {
-          delete: ability.can("delete", "AgentSkill")
-            ? "agentSkillBulkDelete"
-            : undefined,
-        },
-        description: () => t("common:bulk.permanent"),
-      }}
+    <Page
+      variant="full"
+      inert={bulkPending}
+      aria-busy={bulkPending}
       breadcrumbActions={breadcrumbActions}
       title={t("skills.title")}
       primaryAction={
@@ -195,13 +196,37 @@ function WorkspaceSkills() {
             }
           : undefined
       }
-      empty={t("skills.empty")}
-      onResourceClick={table.onResourceClick}
-      resourceActions={
-        list.data.some(canManage) ? table.resourceActions : undefined
-      }
-      feedback={removeFailed && <p role="alert">{t("skills.delete_failed")}</p>}
     >
+      <PageLayout>
+        <PageLayoutSection>
+          <ResourceCard>
+            <ResourceTable
+              label={t("skills.title")}
+              view={list}
+              bulkActions={{
+                getJob: bulk.getJob,
+                onPendingChange: setBulkPending,
+                disabled: creating || removing,
+                canSelect: canManage,
+                actions: {
+                  delete: ability.can("delete", "AgentSkill")
+                    ? bulk.action("agentSkillBulkDelete")
+                    : undefined,
+                },
+                description: () => t("common:bulk.permanent"),
+              }}
+              empty={t("skills.empty")}
+              onResourceClick={table.onResourceClick}
+              resourceActions={
+                list.data.some(canManage) ? table.resourceActions : undefined
+              }
+              feedback={
+                removeFailed && <p role="alert">{t("skills.delete_failed")}</p>
+              }
+            />
+          </ResourceCard>
+        </PageLayoutSection>
+      </PageLayout>
       {creating && (
         <SkillForm
           close={() => setCreating(false)}
@@ -211,6 +236,6 @@ function WorkspaceSkills() {
           }}
         />
       )}
-    </ResourcePage>
+    </Page>
   );
 }

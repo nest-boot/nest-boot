@@ -5,39 +5,23 @@ import {
   CardHeader,
   CardTitle,
 } from "./thread-ui/card/index.js";
-import { ResourceTable } from "./resource-table.js";
-import type {
-  IdentifiableResource,
-  ResourceTableProps,
-} from "./resource-table.js";
 import type { ReactNode } from "react";
 
-export type ResourceCardProps<Resource extends IdentifiableResource> =
-  ResourceTableProps<Resource> & {
-    title?: ReactNode;
-    actions?: ReactNode;
-    label?: string;
-    /** Collapse an unfiltered empty collection without hiding search results or errors. */
-    hideWhenEmpty?: boolean;
-  };
+export interface ResourceCardProps {
+  title?: ReactNode;
+  actions?: ReactNode;
+  collapsed?: boolean;
+  children: ReactNode;
+}
 
-export function ResourceCard<Resource extends IdentifiableResource>({
+export function ResourceCard({
   title,
   actions,
-  label,
-  hideWhenEmpty,
-  ...table
-}: ResourceCardProps<Resource>) {
-  const { view } = table;
-  const collapsed =
-    hideWhenEmpty &&
-    !view.filtered &&
-    !view.tableProps.data.length &&
-    !view.tableProps.pagination &&
-    !view.error &&
-    !table.feedback;
+  collapsed,
+  children,
+}: ResourceCardProps) {
   return (
-    <Card aria-busy={view.initialLoading}>
+    <Card>
       {(title || actions) && (
         <CardHeader>
           {title && (
@@ -48,13 +32,7 @@ export function ResourceCard<Resource extends IdentifiableResource>({
           {actions && <CardAction>{actions}</CardAction>}
         </CardHeader>
       )}
-      {!collapsed && (
-        <CardContent>
-          <section aria-label={label} className="space-y-3">
-            <ResourceTable {...table} />
-          </section>
-        </CardContent>
-      )}
+      {!collapsed && <CardContent>{children}</CardContent>}
     </Card>
   );
 }

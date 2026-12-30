@@ -96,7 +96,11 @@ test("shows failed jobs in history after reload without a retry action", async (
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("Bulk operation failed.")).toBeVisible();
-  await page.getByRole("button", { name: "View jobs" }).click();
+  await expect(page.locator('[data-slot="toast-action"]')).toHaveCount(0);
+  await page.goto(page.url().replace(/\/issues.*$/, "/settings"));
+  await page
+    .getByRole("link", { name: "Background jobs", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/settings\/jobs$/);
   await page.reload();
   await expect(
@@ -285,15 +289,21 @@ test("reports failure without replaying an interrupted operation", async ({
   await expect(page.getByRole("button", { name: "Bulk history" })).toHaveCount(
     0,
   );
-  let releaseStatus!: () => void;
-  const pendingStatus = new Promise<void>((resolve) => {
-    releaseStatus = resolve;
-  });
+  function holdResponse() {
+    let release!: () => void;
+    const promise = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { promise, release };
+  }
+  const submission = holdResponse();
+  const status = holdResponse();
   let writes = 0;
   await page.route("**/api/graphql", async (route) => {
     const { operationName, variables } = route.request().postDataJSON();
     if (operationName === "IssueBulkArchive") {
       writes++;
+      await submission.promise;
       return route.fulfill({
         json: {
           data: {
@@ -305,11 +315,11 @@ test("reports failure without replaying an interrupted operation", async ({
       });
     }
     if (operationName === "BulkStatus") {
-      await pendingStatus;
+      await status.promise;
       return route.fulfill({
         json: {
           data: {
-            workspaceJob: {
+            job: {
               id: variables.id,
               status: "FAILED",
               progress: 2,
@@ -329,14 +339,20 @@ test("reports failure without replaying an interrupted operation", async ({
     .getByRole("alertdialog")
     .getByRole("button", { name: "Archive", exact: true })
     .click();
+  const screen = page.locator('[data-slot="page"]');
   try {
+    await expect(screen).toHaveAttribute("inert", "");
+    await expect(screen).toHaveAttribute("aria-busy", "true");
+    submission.release();
     await expect(page.getByText("Bulk operation submitted.")).toBeVisible();
+    await expect(screen).not.toHaveAttribute("inert");
     const search = page.getByRole("combobox", { name: "Search issues" });
     await search.focus();
     await expect(search).toBeFocused();
-    await expect(page.getByRole("button", { name: "View jobs" })).toBeVisible();
+    await expect(page.locator('[data-slot="toast-action"]')).toHaveCount(0);
   } finally {
-    releaseStatus();
+    submission.release();
+    status.release();
   }
   await expect(page.getByText(/Bulk operation failed/)).toHaveText(
     "Bulk operation failed.",
@@ -385,9 +401,11 @@ test.describe("Touch", () => {
       await route.fulfill({
         json: {
           data: {
-            workspaceJobs: {
-              edges: [{ node }],
-              pageInfo: { hasNextPage: false, endCursor: null },
+            currentWorkspace: {
+              jobs: {
+                edges: [{ node }],
+                pageInfo: { hasNextPage: false, endCursor: null },
+              },
             },
           },
         },

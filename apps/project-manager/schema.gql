@@ -6958,6 +6958,48 @@ type Query {
     triage: IssueTriageView
   ): Count!
 
+  """
+  Finds a background job by history ID within the authorized user, workspace or system scopes. Returns null for missing or inaccessible jobs.
+  """
+  job(
+    """The persisted job history ID."""
+    id: ID!
+  ): Job
+
+  """
+  Lists visible system-scoped background jobs with cursor pagination and filters. Requires platform administrator authorization.
+  """
+  jobs(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter jobs using MongoDB query syntax."""
+    filter: JobFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned jobs."""
+    orderBy: JobOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `queue`, `name`, `status`, `created_at`
+    """
+    query: String
+  ): JobConnection!
+
   """Lists supported workspace OAuth scopes and their protocol values."""
   oauthScopes: [OAuthScopeOption!]!
 
@@ -7225,48 +7267,6 @@ type Query {
   ): SystemApiKeyConnection!
 
   """
-  Finds a visible system-scoped background job (unassociated with a user or workspace) by ID. Requires platform administrator authorization.
-  """
-  systemJob(
-    """The ID of the system-scoped job to fetch."""
-    id: ID!
-  ): Job
-
-  """
-  Lists visible system-scoped background jobs with cursor pagination and filters. Requires platform administrator authorization.
-  """
-  systemJobs(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter jobs using MongoDB query syntax."""
-    filter: JobFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned jobs."""
-    orderBy: JobOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `id`, `queue`, `name`, `status`, `created_at`
-    """
-    query: String
-  ): JobConnection!
-
-  """
   Finds a platform user account by ID, or returns null if not found or inaccessible.
   """
   user(
@@ -7278,48 +7278,6 @@ type Query {
   Lists permission options available for personal API keys owned by the current authenticated user.
   """
   userApiKeyPermissions: [UserApiKeyPermissionOption!]!
-
-  """
-  Finds a visible background job owned by the current authenticated user by ID, or returns null if not found.
-  """
-  userJob(
-    """The ID of the user-scoped job to fetch."""
-    id: ID!
-  ): Job
-
-  """
-  Lists visible background jobs owned by the current authenticated user, with cursor pagination and filters.
-  """
-  userJobs(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter jobs using MongoDB query syntax."""
-    filter: JobFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned jobs."""
-    orderBy: JobOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `id`, `queue`, `name`, `status`, `created_at`
-    """
-    query: String
-  ): JobConnection!
 
   """
   Lists configured platform user permissions and whether the current caller can grant each permission.
@@ -7484,48 +7442,6 @@ type Query {
     """ID of the workspace invitation to fetch."""
     id: ID!
   ): WorkspaceInvitation
-
-  """
-  Finds a visible background job belonging to the current workspace by ID, or returns null if not found.
-  """
-  workspaceJob(
-    """The ID of the workspace-scoped job to fetch."""
-    id: ID!
-  ): Job
-
-  """
-  Lists visible background jobs belonging to the current workspace, with cursor pagination and filters.
-  """
-  workspaceJobs(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter jobs using MongoDB query syntax."""
-    filter: JobFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned jobs."""
-    orderBy: JobOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `id`, `queue`, `name`, `status`, `created_at`
-    """
-    query: String
-  ): JobConnection!
 
   """
   Finds a workspace member in the selected workspace by ID, or returns null if not found.
@@ -8234,6 +8150,40 @@ type User {
     query: String
   ): WorkspaceInvitationConnection!
 
+  """
+  Lists visible background jobs for this user. Requires the current user.
+  """
+  jobs(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter jobs using MongoDB query syntax."""
+    filter: JobFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned jobs."""
+    orderBy: JobOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `queue`, `name`, `status`, `created_at`
+    """
+    query: String
+  ): JobConnection!
+
   """The user's preferred ISO 639-1 language code. Defaults to en."""
   language: String!
 
@@ -8933,6 +8883,40 @@ type Workspace {
     """
     query: String
   ): IssueStatusConnection!
+
+  """
+  Lists visible background jobs for this workspace. Requires the current workspace.
+  """
+  jobs(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter jobs using MongoDB query syntax."""
+    filter: JobFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned jobs."""
+    orderBy: JobOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `queue`, `name`, `status`, `created_at`
+    """
+    query: String
+  ): JobConnection!
 
   """The workspace's default ISO 639-1 language code. Defaults to en."""
   language: String!

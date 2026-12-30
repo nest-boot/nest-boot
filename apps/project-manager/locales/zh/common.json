@@ -35,7 +35,7 @@
     "permanent": "删除后无法恢复。",
     "failed": "批量操作失败。",
     "all": "{{action}}所有匹配项？",
-    "unconfirmed": "无法确认操作结果，请查看后台任务。",
+    "unconfirmed": "无法确认操作结果。",
     "update_other": "设置选中 {{count}} 项的优先级？",
     "completed": "批量操作已完成。",
     "submitted": "批量操作已提交。"
@@ -142,7 +142,6 @@
   "jobs": {
     "title": "后台任务",
     "description": "查看工作区内后台任务的进度和结果。",
-    "view": "查看任务",
     "refresh": "刷新",
     "empty": "暂无后台任务",
     "search": "搜索任务名称",

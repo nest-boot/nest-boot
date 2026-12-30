@@ -37,7 +37,7 @@ import { graphql } from "@/gql/index.js";
 import {
   unsetPriority,
   usePriorityOptions,
-} from "../hooks/use-priority-options.js";
+} from "@/hooks/use-priority-options.js";
 import { issueFilter } from "../components/saved-view-value.js";
 import { useWorkspaceDataView } from "../hooks/use-workspace-data-view.js";
 import { IssueTitle } from "../issues/components/issue-title.js";
