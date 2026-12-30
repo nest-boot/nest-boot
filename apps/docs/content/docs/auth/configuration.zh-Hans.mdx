@@ -188,9 +188,9 @@ AuthModule.forRoot({
 | `features.workspace.enabled`        | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation`          | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:create` 和 `admin.workspace:*` 权限。 |
 | `features.oauthProvider.enabled`    | `false`  | `jwk`, `oauth_*`                                               | 依赖 `features.workspace.enabled`，启用工作区 OAuth 授权和 CIMD。                                                                                                          |
 | `features.admin.enabled`            | `false`  | `SystemAccount`                                                | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                                          |
-| `features.apiKey.user.enabled`      | `false`  | `UserApiKey`                                                   | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                                                   |
-| `features.apiKey.workspace.enabled` | `false`  | `WorkspaceApiKey`（要求同时开启 `features.workspace.enabled`） | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                                                    |
-| `features.apiKey.system.enabled`    | `false`  | `SystemApiKey`、`SystemAccount`                                | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。                        |
+| `features.apiKey.user.enabled`      | `false`  | `UserApiKey`                                                   | 个人 `uak_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                                                    |
+| `features.apiKey.workspace.enabled` | `false`  | `WorkspaceApiKey`（要求同时开启 `features.workspace.enabled`） | 工作区 `wak_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                                                   |
+| `features.apiKey.system.enabled`    | `false`  | `SystemApiKey`、`SystemAccount`                                | 平台 `sak_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。                        |
 
 ## 工作区 OAuth 授权（`oauthProvider`）
 
@@ -203,9 +203,9 @@ AuthModule.forRoot({
 - `oauthProvider.consentPage` 默认指向 `APP_URL` 下的 `/oauth/consent`。未设置 `APP_URL` 时使用认证服务的源地址。也可以显式指定工作区授权页的完整 URL。
 - 用 `features.oauthProvider.allowedPermissions` 限定可委托的工作区权限。`features.oauthProvider.defaultPermissions` 可指定首次请求授权时建议的权限子集。
 
-在根模块注册一次 `JwtModule.forRoot()`，并为 `jwk` 和 `oauth_*` 表生成并应用迁移。如果 `APP_URL` 指向前端服务，请将 `/api/auth/*`、`/.well-known/*` 以及已启用的 `/graphql`、`/mcp` 等端点代理到后端。请根据全局前缀和认证基础路径调整这些地址。
+为 `oauth_*` 表生成并应用迁移。如果 `APP_URL` 指向前端服务，请将 `/api/auth/*`、`/.well-known/*` 以及已启用的 `/graphql`、`/mcp` 等端点代理到后端。请根据全局前缀和认证基础路径调整这些地址。
 
-Auth 的发现接口独立于全局前缀。`jwks_uri` 由签发服务的源地址和 `JwtModule` 配置的 `path`（默认 `/.well-known/jwks.json`）生成。若设置了全局前缀，请在 [`createApp()`](/docs/vite) 中将 JWKS 控制器路径加入排除列表，确保公钥地址可访问。
+OAuth 签发不透明访问令牌（`oat_`）和轮换刷新令牌（`ort_`）。服务端通过令牌摘要查询授权记录。升级后，使用旧版 JWT 或无前缀刷新令牌的客户端需要重新授权。
 
 ```typescript title="src/main.ts"
 app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });

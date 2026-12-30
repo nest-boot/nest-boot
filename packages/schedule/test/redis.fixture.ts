@@ -5,7 +5,7 @@ import {
   type ResolvedRedisConnection,
   resolveRedisUrl,
 } from "@nest-boot/redis/connection-options";
-import { type ConnectionOptions, Queue as BullmqQueue } from "bullmq";
+import { Redis } from "ioredis";
 
 export interface RedisFixtureOptions {
   /**
@@ -35,34 +35,35 @@ export async function createRedisFixture(
     serverClose = () => server.close();
   }
 
-  const resolved: ResolvedRedisConnection = await resolveRedisUrl(url);
-  const connection: ConnectionOptions = resolved;
-  const options = { connection, prefix };
-  const cleanup = new BullmqQueue("fixture", options);
-  await cleanup.waitUntilReady();
+  const connection: ResolvedRedisConnection = await resolveRedisUrl(url);
   return {
     url,
-    connection,
     prefix,
-    options,
+    options: { connection, prefix },
     async close() {
-      const client = await cleanup.getBackend().client;
-      let cursor = "0";
-      do {
-        const result = await client.scan(cursor, {
-          MATCH: `${prefix}:*`,
-          COUNT: 1000,
-        });
-        cursor = result[0];
-        if (result[1].length) {
-          await client.del(...result[1]);
+      const client = new Redis(connection);
+      try {
+        let cursor = "0";
+        do {
+          const result = await client.scan(
+            cursor,
+            "MATCH",
+            `${prefix}:*`,
+            "COUNT",
+            1000,
+          );
+          cursor = result[0];
+          if (result[1].length) {
+            await client.del(...result[1]);
+          }
+        } while (cursor !== "0");
+      } finally {
+        client.disconnect();
+        if ("close" in connection && typeof connection.close === "function") {
+          await connection.close();
         }
-      } while (cursor !== "0");
-      await cleanup.close();
-      if ("close" in resolved && typeof resolved.close === "function") {
-        await resolved.close();
+        await serverClose?.();
       }
-      await serverClose?.();
     },
   };
 }

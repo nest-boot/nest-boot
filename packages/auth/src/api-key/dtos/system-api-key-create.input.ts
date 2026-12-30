@@ -36,7 +36,7 @@ export class SystemApiKeyCreateInput {
   })
   expiresAt?: Date | null;
 
-  /** Plaintext prefix: 1–32 lowercase letters, digits, underscores, or hyphens, starting with a letter. Defaults to sys_ unless configured. */
+  /** Plaintext prefix: 1–32 lowercase letters, digits, underscores, or hyphens, starting with a letter. Defaults to sak_ unless configured. */
   @ZodField((z) =>
     z
       .string()
@@ -48,7 +48,7 @@ export class SystemApiKeyCreateInput {
   @Field(() => String, {
     nullable: true,
     description:
-      "Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise.",
+      "Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sak_` unless configured otherwise.",
   })
   prefix?: string;
 

@@ -1,9 +1,9 @@
 ---
 title: "Schedule"
-description: "Distributed BullMQ-backed cron and interval task scheduling for multi-replica Nest Boot applications."
+description: "Distributed cron and interval scheduling for multi-replica Nest Boot applications."
 ---
 
-`@nest-boot/schedule` provides distributed recurring job scheduling powered by BullMQ Job Schedulers and [`@nest-boot/queue`](/docs/queue). Instead of running in-process `setInterval` timers that fire duplicate ticks across every horizontally scaled API replica, `@nest-boot/schedule` synchronizes `@Cron`, `@Interval`, and `@Schedule` methods into Redis on an internal `schedule` queue and executes each tick through managed queue workers.
+`@nest-boot/schedule` uses [`@nest-boot/queue`](/docs/queue) to register and run recurring tasks. Application replicas synchronize methods decorated with `@Cron`, `@Interval`, and `@Schedule` on a shared `schedule` queue. A managed worker processes each tick.
 
 ## Installation
 
@@ -18,7 +18,7 @@ pnpm add -D vite@^8.3.8
 
 Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`) once in `AppModule`:
 
-- **`concurrency`**: Maximum number of scheduled ticks processed concurrently by a single `schedule` worker instance. Inherits the root queue concurrency when omitted. BullMQ defaults to `1`.
+- **`concurrency`**: Maximum number of scheduled ticks processed concurrently by a single `schedule` worker instance. Inherits the root queue concurrency when omitted. The queue defaults to `1`.
 - **`prefix`**: Redis key prefix for the internal `schedule` queue. When omitted, `ScheduleModule` checks `SCHEDULE_QUEUE_PREFIX` first and falls back to `QUEUE_PREFIX` from [`ConfigService`](/docs/config).
 - **Redis Connection & Health Check**: `ScheduleModule` imports [`QueueModule`](/docs/queue) internally, inheriting `REDIS_URL` (unless overridden in `options.connection`) and registering a `queue.schedule` health indicator automatically.
 
@@ -44,7 +44,9 @@ import { BillingModule } from "@/app/billing/billing.module.js";
 export class AppModule {}
 ```
 
-At `onApplicationBootstrap`, `ScheduleRegistry` scans all singleton providers and controllers for decorated methods, registers them in Redis under `<ClassName>.<methodName>`, and automatically removes stale BullMQ job schedulers that are no longer defined in your codebase.
+At startup, `ScheduleRegistry` discovers decorated methods on singleton providers and controllers. It uses Queue to create or update each schedule under `<ClassName>.<methodName>` and removes IDs from the internal `schedule` queue when no method matches. Renaming a class or method changes the ID.
+
+Use the decorators below to compute fresh input on each tick. For a fixed payload that you need to cancel by ID, call [`job.schedule()`](/docs/queue) on your own business queue.
 
 ## Writing `*Scheduler` Entry Classes
 
@@ -55,11 +57,11 @@ Under `@nest-boot/eslint/app`, scheduled tasks live in `src/app/<domain>/schedul
 
 ### Decorators: `@Cron`, `@Interval`, and `@Schedule`
 
-- **`@Cron(pattern, options?)`**: Schedules a method with a cron expression (for example `"0 * * * *"` or `"*/15 * * * *"`). `timezone` defaults to `"UTC"`, and `options` accepts BullMQ `JobSchedulerTemplateOptions` such as `attempts`, `backoff`, and `removeOnComplete`.
+- **`@Cron(pattern, options?)`**: Schedules a method with a cron expression (for example `"0 * * * *"` or `"*/15 * * * *"`). `timezone` defaults to `"UTC"`, and `options` accepts job options such as `attempts`, `backoff`, and `removeOnComplete`.
 - **`@Interval(ms, options?)`**: Schedules a method at a fixed millisecond interval (`number` or numeric millisecond `string`, such as `60_000` or `"60000"`).
 - **`@Schedule(options)`**: Lower-level decorator accepting `{ type: "cron" | "interval", value, timezone?, ...jobOptions }` directly.
 
-BullMQ sets each tick’s execution time and job ID from its schedule. Its template accepts options such as `attempts`, `backoff`, and `removeOnComplete`, and excludes `delay`, `jobId`, `deduplication`, and `repeat`. A separate business job submitted from the handler with `job.add(data, opts)` uses its own submission options.
+The queue sets each tick’s execution time and job ID from its schedule. Its template accepts options such as `attempts`, `backoff`, and `removeOnComplete`, and excludes `delay`, `jobId`, `deduplication`, and `repeat`. A separate business job submitted from the handler with `job.add(payload, opts)` uses its own submission options.
 
 ```ts title="src/app/billing/schedulers/invoice-settlement.scheduler.ts"
 import { Logger } from "@nest-boot/logger";
@@ -150,7 +152,9 @@ export class DailyEmailScheduler {
 
 Because `RunScheduleProcessor` is a `@nest-boot/queue` `@Processor(JobClass)` consuming the `schedule` queue, every scheduled tick automatically executes inside its own isolated [`RequestContext`](/docs/request-context):
 
-- `RequestContext.current().type` is `"queue"` and `RequestContext.current().id` matches the BullMQ job ID (`JOB_REF` is bound to the underlying `JobExecution<typeof RunScheduleJob>`).
+- Cron uses `timezone` to calculate when to fire, defaulting to UTC. `RequestContext.getTimezone()` reads `headers.timezone` captured at registration. The two timezones can differ.
+- A tick has no submitter identity. A handler can enqueue plain jobs. Submit jobs marked `@RunAsSubmitter()` from an authenticated request.
+- `RequestContext.current().type` is `"queue"` and `RequestContext.current().id` matches the job ID (`JOB_REF` is bound to the processor’s `JobContext<typeof RunScheduleJob>`).
 - Registered `RequestContext` middlewares—such as [`@nest-boot/database`](/docs/database) contextual `EntityManager` forks and [`@nest-boot/logger`](/docs/logger) request correlation—run fresh on every tick and clean up when the handler resolves.
 - Calling `this.logger.assign({ ... })` scopes structured log fields strictly to that individual tick without leaking across concurrent or subsequent runs.
 

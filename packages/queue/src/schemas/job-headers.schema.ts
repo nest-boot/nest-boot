@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const jobContextSchema = z.strictObject({
+export const jobHeadersSchema = z.strictObject({
   timezone: z.string(),
   language: z.string(),
   auth: z
@@ -8,8 +8,12 @@ export const jobContextSchema = z.strictObject({
       userId: z.string().min(1).optional(),
       workspaceId: z.string().min(1).optional(),
       workspaceMemberId: z.string().min(1).optional(),
-      permissions: z.array(z.tuple([z.string().min(1), z.string().min(1)])),
+      apiKeyId: z.string().min(1).optional(),
+      oauthAccessTokenId: z.string().min(1).optional(),
     })
     .refine(({ userId, workspaceId }) => !!(userId ?? workspaceId))
+    .refine(
+      ({ apiKeyId, oauthAccessTokenId }) => !(apiKeyId && oauthAccessTokenId),
+    )
     .optional(),
 });

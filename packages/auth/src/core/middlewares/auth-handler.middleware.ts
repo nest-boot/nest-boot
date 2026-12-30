@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { DEFAULT_JWKS_PATH, JWKS_PATH } from "@nest-boot/jwt";
 import {
   Inject,
   Injectable,
@@ -32,17 +31,15 @@ export class AuthHandlerMiddleware implements NestMiddleware<
    * Creates the HTTP handler from the dependency-injected auth instance.
    * @param auth - Configured Better Auth instance.
    * @param options - Optional workspace OAuth configuration.
-   * @param jwksPath - Public key path registered by JwtModule.
    */
   constructor(
     @Inject(AUTH_TOKEN) auth: unknown,
     @Optional() @Inject(MODULE_OPTIONS_TOKEN) options?: AuthModuleOptions,
-    @Optional() @Inject(JWKS_PATH) jwksPath = DEFAULT_JWKS_PATH,
   ) {
     const instance = auth as Auth;
     this.handler = toNodeHandler(
       hasOAuthProvider(options)
-        ? createResourceHandler(instance, options.oauthProvider, jwksPath)
+        ? createResourceHandler(instance, options.oauthProvider)
         : instance,
     );
   }

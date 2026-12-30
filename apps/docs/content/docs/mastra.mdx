@@ -100,9 +100,9 @@ In `AuthModule`, enable `features.workspace.enabled` and `features.oauthProvider
 
 With a Nest global prefix, exclude `/.well-known/{*path}` from that prefix for discovery. The project manager uses no global prefix. See its `/oauth/consent` route in `apps/project-manager/web`. Preserve the signed query including repeated keys across login. Send it as `oauth_query` with `accept`, the chosen space-separated `scope`, and the `x-workspace` UUID header to `POST /api/auth/oauth2/consent`.
 
-Register `JwtModule.forRoot()` once in `AppModule` and keep the configured JWKS path outside the Nest global prefix. Discovery uses that path for `jwks_uri`, defaulting to `/.well-known/jwks.json`. The internal `jwt()` plugin signs `at+jwt` access tokens through `@nest-boot/jwt` and supplies verification keys in process. Set `APP_URL` or the JWT issuer and configure `CRYPT_SECRET` or `APP_SECRET` for private key encryption.
+OAuth issues opaque access tokens (`oat_`) and rotating refresh tokens (`ort_`). The server looks up credentials by digest. Clients using JWT access tokens or unprefixed refresh tokens must authorize again after upgrading.
 
-[Better Auth OAuth Provider](https://better-auth.com/docs/plugins/oauth-provider) accepts CIMD or pre-registered clients. Dynamic registration is disabled. The JWT identifies the user in `sub` and the membership in `member_id`. The server checks the client, consent and membership on each request and limits CASL permissions to the intersection of current grants and delegated scopes. API-key clients can instead supply a Bearer key and `x-workspace` UUID or slug when the relevant API-key feature is enabled.
+[Better Auth OAuth Provider](https://better-auth.com/docs/plugins/oauth-provider) accepts CIMD or pre-registered clients. Dynamic registration is disabled. The server checks the client, consent and membership on each request and limits CASL permissions to the intersection of current grants and delegated scopes. API-key clients can instead supply a Bearer key and `x-workspace` UUID or slug when the relevant API-key feature is enabled.
 
 ## Tools, DTO Schema Reuse & `@MastraAuthorize`
 

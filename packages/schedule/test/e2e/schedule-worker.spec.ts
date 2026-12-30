@@ -17,9 +17,9 @@ it("inherits the root concurrency when the schedule queue only overrides its loc
     try {
       await app.init();
       await app.get(QueueManager).start(["schedule"]);
-      const { worker } = app.get(ScheduleQueue);
-      expect(worker.concurrency).toBe(4);
-      expect(worker.opts.lockDuration).toBe(45000);
+      const { opts } = app.get(ScheduleQueue);
+      expect(opts.concurrency).toBe(4);
+      expect(opts.lockDuration).toBe(45000);
     } finally {
       await app.close();
     }

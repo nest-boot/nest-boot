@@ -42,18 +42,13 @@ describe("ScheduleRegistry", () => {
   const createRegistry = async (
     controller = new ControllerSchedules(),
     provider = new ProviderSchedules(),
-    schedulers: {
-      key: string;
-      name: string;
-      pattern?: string;
-      every?: number;
-    }[] = [],
+    schedulers: string[] = [],
   ) => {
     const queue = {
-      getJobSchedulers: vi.fn().mockResolvedValue(schedulers),
+      getJobSchedulerIds: vi.fn().mockResolvedValue(schedulers),
       removeJobScheduler: vi.fn().mockResolvedValue(undefined),
     };
-    const upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
+    const schedule = vi.fn().mockResolvedValue(undefined);
     const reflector = {
       get: vi.fn((key: string, handler: (...args: never[]) => unknown) =>
         Reflect.getMetadata(key, handler),
@@ -89,7 +84,7 @@ describe("ScheduleRegistry", () => {
         ScheduleRegistry,
         {
           provide: RunScheduleJob,
-          useValue: { queue, upsertJobScheduler },
+          useValue: { queue, schedule },
         },
         {
           provide: Reflector,
@@ -107,15 +102,13 @@ describe("ScheduleRegistry", () => {
     }).compile();
     const registry = moduleRef.get(ScheduleRegistry);
 
-    vi.spyOn((registry as any).logger, "log").mockImplementation(vi.fn());
-
     return {
       controller,
       moduleRef,
       discoveryService,
       metadataScanner,
       provider,
-      upsertJobScheduler,
+      schedule,
       queue,
       reflector,
       registry,
@@ -131,11 +124,11 @@ describe("ScheduleRegistry", () => {
   });
 
   it("registers schedules when the Nest application initializes", async () => {
-    const { queue, upsertJobScheduler, moduleRef } = await createRegistry();
+    const { queue, schedule, moduleRef } = await createRegistry();
     try {
       await moduleRef.init();
-      expect(queue.getJobSchedulers).toHaveBeenCalledOnce();
-      expect(upsertJobScheduler).toHaveBeenCalledTimes(2);
+      expect(queue.getJobSchedulerIds).toHaveBeenCalledOnce();
+      expect(schedule).toHaveBeenCalledTimes(2);
     } finally {
       await moduleRef.close();
     }
@@ -145,30 +138,18 @@ describe("ScheduleRegistry", () => {
     const { queue, registry, moduleRef } = await createRegistry();
     try {
       const failure = new Error("Redis unavailable");
-      queue.getJobSchedulers.mockRejectedValue(failure);
+      queue.getJobSchedulerIds.mockRejectedValue(failure);
       await expect(registry.onApplicationBootstrap()).rejects.toBe(failure);
     } finally {
       await moduleRef.close();
     }
   });
   it("should discover decorated methods, clean stale schedulers, and register schedules", async () => {
-    const { controller, queue, upsertJobScheduler, registry, moduleRef } =
+    const { controller, queue, schedule, registry, moduleRef } =
       await createRegistry(undefined, undefined, [
-        {
-          key: "Old.cron",
-          name: "run",
-          pattern: "0 0 * * *",
-        },
-        {
-          key: "Old.interval",
-          name: "run",
-          every: 5000,
-        },
-        {
-          key: "ControllerSchedules.syncUsers",
-          name: "run",
-          pattern: "*/5 * * * *",
-        },
+        "Old.cron",
+        "Old.interval",
+        "ControllerSchedules.syncUsers",
       ]);
 
     try {
@@ -179,23 +160,24 @@ describe("ScheduleRegistry", () => {
       expect(queue.removeJobScheduler).toHaveBeenCalledTimes(2);
       expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.cron");
       expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.interval");
-      expect(upsertJobScheduler).toHaveBeenCalledWith(
+      expect(schedule).toHaveBeenCalledWith(
         "ControllerSchedules.syncUsers",
         {
-          pattern: "*/5 * * * *",
-          tz: "Asia/Shanghai",
+          type: "cron",
+          value: "*/5 * * * *",
+          timezone: "Asia/Shanghai",
+          attempts: 2,
         },
         { name: "ControllerSchedules.syncUsers" },
-        { attempts: 2 },
       );
-      expect(upsertJobScheduler).toHaveBeenCalledWith(
+      expect(schedule).toHaveBeenCalledWith(
         "ProviderSchedules.refreshCache",
         {
-          every: 1000,
-          tz: "UTC",
+          type: "interval",
+          value: "1000",
+          removeOnComplete: true,
         },
         { name: "ProviderSchedules.refreshCache" },
-        { removeOnComplete: true },
       );
     } finally {
       await moduleRef.close();

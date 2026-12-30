@@ -1,13 +1,9 @@
-import type { RequestContext } from "@nest-boot/request-context";
-
 import type { JobAuth } from "../types/job-auth.type.js";
 
-/** Authorization hooks on a protected job definition. */
+/** Captures a submitter and restores the live identity on every attempt. */
 export interface JobAuthorization {
-  capture(data: Record<string, unknown>): JobAuth;
-  restore(
-    data: Record<string, unknown>,
-    auth: JobAuth,
-    context: RequestContext,
-  ): void;
+  capture(): JobAuth;
+  /** Sets the initial database scope before the worker's manager is created. */
+  prepareSession?(): void;
+  restore(auth: JobAuth): Promise<void>;
 }

@@ -1,20 +1,27 @@
-import type { Workspace } from '@nest-boot/auth';
+import { getAuthAbility, type Workspace } from '@nest-boot/auth';
+import type { JobContext } from '@nest-boot/queue';
 import { Injectable } from '@nestjs/common';
-import type { z } from 'zod';
 
+import type {
+  BulkAction,
+  BulkOperation,
+} from '@/app/common/schemas/bulk-payload.schema.js';
 import {
   type BulkExecution,
   BulkService,
 } from '@/app/common/services/bulk.service.js';
 import { bulkLifecycleScope } from '@/app/common/utils/bulk-lifecycle-scope.util.js';
+import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 
 import { IssueConnection } from '../dtos/issue.connection.js';
 import type { IssueBulkArgs } from '../dtos/issue-bulk.args.js';
+import type { IssueBulkUpdateInput } from '../dtos/issue-bulk-update.input.js';
+import { Cycle } from '../entities/cycle.entity.js';
+import { Issue } from '../entities/issue.entity.js';
 import { IssueBulkArchiveJob } from '../jobs/issue-bulk-archive.job.js';
 import { IssueBulkDeleteJob } from '../jobs/issue-bulk-delete.job.js';
 import { IssueBulkUnarchiveJob } from '../jobs/issue-bulk-unarchive.job.js';
 import { IssueBulkUpdateJob } from '../jobs/issue-bulk-update.job.js';
-import { issueBulkActionSchema } from '../schemas/issue-bulk-action.schema.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { IssueService } from './issue.service.js';
 import { IssueLifecycleService } from './issue-lifecycle.service.js';
@@ -34,14 +41,22 @@ export class IssueBulkService {
   async submit(
     workspace: Workspace | null,
     args: IssueBulkArgs,
-    action: z.output<typeof issueBulkActionSchema>,
+    action: BulkAction<IssueBulkUpdateInput>,
   ) {
-    const input = action.type === 'issueBulkUpdate' ? action.input : undefined;
+    const input = action.type === 'update' ? action.input : undefined;
+    const ability = getAuthAbility();
+    ability.authorizeUnrestricted('write', Issue);
+    if (input?.labelIdsToAdd?.length || input?.labelIdsToRemove?.length) {
+      ability.authorizeUnrestricted('read', IssueLabel);
+    }
+    if (input?.cycleId !== undefined) {
+      ability.authorizeUnrestricted('read', Cycle);
+    }
     const producer = {
-      issueBulkArchive: this.issueBulkArchiveJob,
-      issueBulkUnarchive: this.issueBulkUnarchiveJob,
-      issueBulkUpdate: this.issueBulkUpdateJob,
-      issueBulkDelete: this.issueBulkDeleteJob,
+      archive: this.issueBulkArchiveJob,
+      unarchive: this.issueBulkUnarchiveJob,
+      update: this.issueBulkUpdateJob,
+      delete: this.issueBulkDeleteJob,
     }[action.type];
     return await this.bulkService.submit(producer, workspace, args, {
       connection: IssueConnection,
@@ -50,12 +65,36 @@ export class IssueBulkService {
     });
   }
 
-  async execute(
+  archive(job: JobContext<typeof IssueBulkArchiveJob>) {
+    return this.execute(job, 'archive', (workspace, id) =>
+      this.issueLifecycleService.archiveIssue(workspace, id),
+    );
+  }
+
+  unarchive(job: JobContext<typeof IssueBulkUnarchiveJob>) {
+    return this.execute(job, 'unarchive', (workspace, id) =>
+      this.issueLifecycleService.unarchiveIssue(workspace, id),
+    );
+  }
+
+  delete(job: JobContext<typeof IssueBulkDeleteJob>) {
+    return this.execute(job, 'delete', (workspace, id) =>
+      this.issueLifecycleService.deleteIssue(workspace, id, false),
+    );
+  }
+
+  update(job: JobContext<typeof IssueBulkUpdateJob>) {
+    return this.execute(job, 'update', (workspace, id) =>
+      this.issueService.updateIssue(workspace, id, job.payload.input),
+    );
+  }
+
+  private async execute(
     job: BulkExecution,
-    operation: z.input<typeof issueBulkActionSchema>,
+    action: BulkOperation,
+    apply: (workspace: Workspace, id: string) => Promise<unknown>,
   ) {
-    const action = issueBulkActionSchema.parse(operation);
-    const scope = bulkLifecycleScope(job.data, action.type);
+    const scope = bulkLifecycleScope(job.payload, action);
     await this.bulkService.execute(
       job,
       IssueConnection,
@@ -69,24 +108,8 @@ export class IssueBulkService {
             ...scope,
           }),
         eligible: (row) =>
-          action.type !== 'issueBulkUnarchive' ||
-          !!(row.archivedAt ?? row.trashedAt),
-        apply: (id) => {
-          switch (action.type) {
-            case 'issueBulkArchive':
-              return this.issueLifecycleService.archiveIssue(workspace, id);
-            case 'issueBulkUnarchive':
-              return this.issueLifecycleService.unarchiveIssue(workspace, id);
-            case 'issueBulkDelete':
-              return this.issueLifecycleService.deleteIssue(
-                workspace,
-                id,
-                false,
-              );
-            case 'issueBulkUpdate':
-              return this.issueService.updateIssue(workspace, id, action.input);
-          }
-        },
+          action !== 'unarchive' || !!(row.archivedAt ?? row.trashedAt),
+        apply: (id) => apply(workspace, id),
       }),
     );
   }

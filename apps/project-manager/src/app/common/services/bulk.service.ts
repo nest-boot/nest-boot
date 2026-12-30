@@ -10,18 +10,18 @@ import {
   parseConnectionQuery,
 } from '@nest-boot/graphql-connection';
 import { JobService } from '@nest-boot/job-history';
+import type { BaseJob } from '@nest-boot/queue';
 import { RequestContext } from '@nest-boot/request-context';
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { GraphQLError } from 'graphql';
 
-import type { BaseBulkJob } from '../base-bulk-job.js';
-import type { BulkData } from '../schemas/bulk-data.schema.js';
+import type { BulkPayload } from '../schemas/bulk-payload.schema.js';
 import { assertValidFilterUuids } from '../utils/assert-valid-filter-uuids.util.js';
 import { estimateBulkProgress } from '../utils/estimate-bulk-progress.util.js';
 import { requireWorkspace } from '../utils/require-workspace.util.js';
 
 export interface BulkExecution {
-  data: BulkData;
+  payload: BulkPayload;
   updateProgress: (value: number) => Promise<void>;
 }
 
@@ -46,12 +46,11 @@ export class BulkService {
   ) {}
 
   async submit<T extends object>(
-    producer: BaseBulkJob,
+    producer: BaseJob,
     workspace: Workspace | null,
     args: { query?: string | null; filter?: object | null },
     options: {
       connection: ConnectionClass<T>;
-
       input?: object;
       validate?: () => string | null | undefined;
     },
@@ -90,7 +89,7 @@ export class BulkService {
     ) => BulkPlan<T>,
   ) {
     const workspace = RequestContext.getOrThrow(Workspace);
-    const { query, filter } = job.data;
+    const { query, filter } = job.payload;
     const load = prepare(workspace, {
       query,
       filter:

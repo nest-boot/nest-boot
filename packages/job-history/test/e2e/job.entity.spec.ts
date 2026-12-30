@@ -34,14 +34,15 @@ describe("JobEntity PostgreSQL DDL and indexes", () => {
     );
     expect(columns.map((column) => column.column_name).sort()).toEqual([
       "created_at",
-      "data",
       "failed_reason",
       "finished_at",
+      "headers",
       "id",
       "job_id",
       "last_event_ms",
       "last_event_seq",
       "name",
+      "payload",
       "progress",
       "queue",
       "return_value",
@@ -93,29 +94,29 @@ describe("JobEntity PostgreSQL DDL and indexes", () => {
           )
         ).rows,
       ).toEqual([]);
-      await client.query(`insert into job (id, queue, job_id, name, status, data, created_at)
+      await client.query(`insert into job (id, queue, job_id, name, status, headers, created_at)
         select gen_random_uuid(), 'queue-' || (i % 10), i::text, 'send', 'waiting',
-          jsonb_build_object('__REQUEST_CONTEXT__',jsonb_build_object('auth',jsonb_build_object('userId', 'user-' || (i % 100), 'workspaceId', 'workspace-' || (i % 200)))), to_timestamp(i)
+          jsonb_build_object('auth',jsonb_build_object('userId', 'user-' || (i % 100), 'workspaceId', 'workspace-' || (i % 200))), to_timestamp(i)
         from generate_series(1, 20000) as i`);
-      await client.query(`insert into job (id, queue, job_id, name, status, data, created_at)
+      await client.query(`insert into job (id, queue, job_id, name, status, headers, created_at)
         select gen_random_uuid(), 'maintenance', 'system-' || i, 'cleanup', 'waiting', '{}'::jsonb, to_timestamp(i * 20)
         from generate_series(1, 500) as i`);
       await client.query("analyze job");
       for (const scope of [
         {
           index: "job_auth_user_created_id",
-          where: "data->'__REQUEST_CONTEXT__'->'auth'->>'userId' = $1",
+          where: "headers->'auth'->>'userId' = $1",
           values: ["user-1"],
         },
         {
           index: "job_auth_workspace_created_id",
-          where: "data->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId' = $1",
+          where: "headers->'auth'->>'workspaceId' = $1",
           values: ["workspace-1"],
         },
         {
           index: "job_system_created_id",
           where:
-            "data->'__REQUEST_CONTEXT__'->'auth'->>'userId' is null and data->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId' is null",
+            "headers->'auth'->>'userId' is null and headers->'auth'->>'workspaceId' is null",
           values: [],
         },
       ]) {

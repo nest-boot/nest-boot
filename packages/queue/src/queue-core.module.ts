@@ -3,7 +3,10 @@ import {
   HealthCheckModule,
   HealthCheckRegistry,
 } from "@nest-boot/health-check";
-import { RequestContextModule } from "@nest-boot/request-context";
+import {
+  RequestContextMiddlewareManager,
+  RequestContextModule,
+} from "@nest-boot/request-context";
 import {
   Inject,
   Module,
@@ -25,6 +28,7 @@ import { QueueManager } from "./queue.manager.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./queue.module-definition.js";
 import { BaseQueue } from "./queues/base.queue.js";
 import type { QueueModuleOptions } from "./types/queue-module-options.type.js";
+import { registerJobAuthorization } from "./utils/register-job-authorization.util.js";
 import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
 
 interface OwnedQueueOptions extends QueueOptions {
@@ -93,13 +97,17 @@ export class QueueCoreModule implements OnApplicationShutdown {
   /**
    * Creates a new QueueCoreModule instance.
    * @param queueManager - Singleton queue manager tracking registered queues.
+   * @param requestContextMiddlewareManager - Application request context middleware registry.
    * @param moduleOptions - Resolved root queue options.
    */
   constructor(
     private readonly queueManager: QueueManager,
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly moduleOptions: OwnedQueueOptions,
-  ) {}
+  ) {
+    registerJobAuthorization(requestContextMiddlewareManager);
+  }
 
   /** Closes registered queues before releasing any module-owned in-memory Redis handle. */
   async onApplicationShutdown(): Promise<void> {

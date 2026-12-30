@@ -1,4 +1,4 @@
-import { type JobExecution, Processor } from '@nest-boot/queue';
+import { type JobContext, Processor } from '@nest-boot/queue';
 
 import { WorkspaceFileBulkDeleteJob } from '../jobs/workspace-file-bulk-delete.job.js';
 import { WorkspaceFileBulkService } from '../services/workspace-file-bulk.service.js';
@@ -8,7 +8,7 @@ export class WorkspaceFileBulkDeleteProcessor {
   constructor(
     private readonly workspaceFileBulkService: WorkspaceFileBulkService,
   ) {}
-  async process(job: JobExecution<typeof WorkspaceFileBulkDeleteJob>) {
+  async process(job: JobContext<typeof WorkspaceFileBulkDeleteJob>) {
     await this.workspaceFileBulkService.execute(job);
   }
 }

@@ -1107,7 +1107,7 @@ export type SystemApiKeyCreateInput = {
   name: string;
   /** Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations. */
   permissions?: Array<Permission> | null | undefined;
-  /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise. */
+  /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sak_` unless configured otherwise. */
   prefix?: string | null | undefined;
   /** ID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically. */
   systemAccountId?: string | number | null | undefined;
@@ -1164,7 +1164,7 @@ export type UserApiKeyCreateInput = {
   name: string;
   /** Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user. */
   permissions?: Array<Permission> | null | undefined;
-  /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `user_` unless configured otherwise. */
+  /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `uak_` unless configured otherwise. */
   prefix?: string | null | undefined;
 };
 
@@ -1289,7 +1289,7 @@ export type WorkspaceApiKeyCreateInput = {
   name: string;
   /** Scoped workspace permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning member. */
   permissions?: Array<Permission> | null | undefined;
-  /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `ws_` unless configured otherwise. */
+  /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `wak_` unless configured otherwise. */
   prefix?: string | null | undefined;
 };
 

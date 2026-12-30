@@ -598,7 +598,7 @@ export class MemberNote extends mixinWorkspace(BaseEntity) {
 
 ### 5. 后台队列任务与 CLI 的 RLS 作用域隔离
 
-工作区成员提交的授权任务使用 [`BaseAuthJob`](/docs/queue)。Auth 中间件在处理器执行前设置数据库会话。处理器直接调用业务服务，保留服务中的鉴权检查。
+工作区成员提交的授权任务使用 [`@RunAsSubmitter()`](/docs/queue)。Auth 中间件在处理器执行前设置数据库会话。处理器直接调用业务服务，保留服务中的鉴权检查。
 
 对于已独立核实工作区的普通系统任务和 CLI 命令，请在**开启事务之前**通过 `em.fork({ session })` 创建带租户会话的 `EntityManager`，并在 `RequestContext.run`（当前已有上下文时会自动创建隔离子上下文）中绑定该实例：
 

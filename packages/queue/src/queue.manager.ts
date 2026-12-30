@@ -1,3 +1,4 @@
+import { RequestContext } from "@nest-boot/request-context";
 import {
   type BeforeApplicationShutdown,
   Injectable,
@@ -7,7 +8,7 @@ import {
   type OnModuleInit,
   type Type,
 } from "@nestjs/common";
-import { DiscoveryService, ModuleRef } from "@nestjs/core";
+import { DiscoveryService, ModuleRef, REQUEST as JOB_REF } from "@nestjs/core";
 import {
   type Job as BullmqJob,
   QueueEvents as BullmqQueueEvents,
@@ -15,6 +16,8 @@ import {
   Worker as BullmqWorker,
 } from "bullmq";
 
+import type { JobData } from "./interfaces/job-data.interface.js";
+import { JobContext } from "./job-context.js";
 import { BaseJob } from "./jobs/base.job.js";
 import {
   JOB_NAME,
@@ -29,11 +32,7 @@ import { runInQueueContext } from "./utils/run-in-queue-context.util.js";
 import { verifyJob } from "./utils/verify-job.util.js";
 
 interface Handler {
-  process(
-    job: BullmqJob,
-    token?: string,
-    signal?: AbortSignal,
-  ): Promise<unknown>;
+  process(job: JobContext): Promise<unknown>;
 }
 interface JobBinding {
   definition: BaseJob;
@@ -88,19 +87,20 @@ export class QueueManager
 
   /**
    * @param job - A queue job returned by the local provider.
-   * @returns Business input with only verified history identity fields.
+   * @returns Original input with verified submission headers.
    */
-  historyData(job: BullmqJob) {
+  getJobData(job: BullmqJob<JobData>): JobData {
     const queue = this.queues.get(job.queueName);
     const definition =
       queue && this.definitions.get(queue)?.jobs.get(job.name)?.definition;
     if (!definition || queue?.qualifiedName !== job.queueQualifiedName) {
-      throw new UnrecoverableError("Unknown history job");
+      throw new UnrecoverableError(
+        "Job does not belong to a registered queue and job definition",
+      );
     }
-    const auth = verifyJob(job, definition.authorization);
     return {
-      ...(job.data as Record<string, unknown>),
-      __REQUEST_CONTEXT__: auth ? { auth } : {},
+      payload: job.data.payload,
+      headers: verifyJob(job, definition.authorization),
     };
   }
 
@@ -284,9 +284,9 @@ export class QueueManager
   private async startBindings(bindings: QueueBinding[]): Promise<string[]> {
     try {
       for (const { jobs, queue } of bindings) {
-        const worker = new BullmqWorker(
+        const worker = new BullmqWorker<JobData>(
           queue.name,
-          async (job, token, signal) => {
+          async (job, _token, signal) => {
             const entry = jobs.get(job.name);
             if (!entry?.handler) {
               throw new UnrecoverableError(
@@ -297,9 +297,14 @@ export class QueueManager
             return await runInQueueContext(
               this.moduleRef,
               job,
-              async () => {
-                await definition.dataSchema.parseAsync(job.data);
-                const result = await handler.process(job, token, signal);
+              async (headers) => {
+                const payload = await definition.payloadSchema.parseAsync(
+                  job.data.payload,
+                );
+                const context = new JobContext(job, payload, headers, signal);
+                RequestContext.set(JobContext, context);
+                RequestContext.set(JOB_REF, context);
+                const result = await handler.process(context);
                 if (definition.resultSchema) {
                   await definition.resultSchema.parseAsync(result);
                 } else if (result !== undefined) {

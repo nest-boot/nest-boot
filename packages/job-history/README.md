@@ -17,9 +17,9 @@ application migrations, and import `JobHistoryModule` directly in any feature mo
 injects `JobService`.
 History IDs use UUIDv7. `(queue, jobId)` identifies the source Redis job.
 
-All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. History reads identity fields from `data.__REQUEST_CONTEXT__.auth`. A job carrying both IDs is visible in both lists. History keeps only the actor IDs from the authorization snapshot. Plain jobs without either ID are system jobs.
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. The `job` table stores the original input in `payload` and submission metadata in `headers`. Both JSONB columns can be null until a full snapshot arrives. Only `headers.auth` determines ownership. A job carrying both user and workspace IDs is visible in both lists. Plain jobs without either ID are system jobs.
 
-Drain pending tasks and history events before switching producers and workers together. Apply the new JSONB indexes. Queries ignore top-level owner fields. Retained rows missing both nested IDs can appear in administrator system history.
+Drain pending tasks and history events before switching producers and workers together. New databases create both JSONB columns directly. For existing installations, archive old records and review the generated migration before replacing `data` and rebuilding the ownership indexes. Rows missing both nested IDs can appear in administrator system history.
 
 ```ts
 import { AuthModule } from "@nest-boot/auth";
@@ -50,11 +50,11 @@ Use `job(id: ID!)` with the history ID. A registered job is visible if it matche
 any scope available to the caller. Missing or inaccessible jobs return `null`.
 Nested lists require the parent ID to match the current user or authorized workspace.
 
-| Query                   | Access scope                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `currentUser.jobs`      | `data.__REQUEST_CONTEXT__.auth.userId` matches the current user                                                    |
-| `currentWorkspace.jobs` | `data.__REQUEST_CONTEXT__.auth.workspaceId` matches the selected workspace after membership and read authorization |
-| `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization                                        |
+| Query                   | Access scope                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `currentUser.jobs`      | `headers.auth.userId` matches the current user                                                    |
+| `currentWorkspace.jobs` | `headers.auth.workspaceId` matches the selected workspace after membership and read authorization |
+| `jobs`                  | Both owner fields are absent or JSON null, with administrator authorization                       |
 
 System reads use AuthModule's configured `features.user.adminRoles`. API keys do not inherit
 their owner's administrator access. Empty strings count as present owner values.
@@ -84,7 +84,7 @@ Use `getJobOrThrow` with either input to throw `NotFoundException` when `getJob`
 
 The producer lookup first checks the database for the queue, job ID, name and
 submitter. If no matching record exists, it reads the job retained in Redis
-and fills missing history only when the name and submitter match. BullMQ can
+and fills missing history only when the name and submitter match. Queue can
 reuse a job ID on deduplication, so the retained payload and creation time win.
 Keep jobs in Redis until their first snapshot is persisted.
 
@@ -95,7 +95,7 @@ The Job worker compares bigint `(lastEventMs, lastEventSeq)` pairs atomically an
 only applies newer events. Events from its own queue are excluded to prevent
 recursion. Database write failures retry up to 20 times with exponential backoff.
 
-Readers use BullMQ's default starting position without startup replay. Connection
+Queue event readers listen for new events without startup replay. Connection
 readiness does not guarantee that the first stream read has started. Retain source
 jobs long enough to capture full snapshots; when a source job is already removed,
 only metadata carried by the event remains available.
@@ -108,11 +108,11 @@ then stops the Job Worker. QueueManager closes the shared event readers. A
 completion or failure event still waiting to be read can leave history at the
 previous state after restart.
 
-The built-in JobQueue handles `sync` and `cleanup`. One shared BullMQ scheduler on
+The built-in JobQueue handles `sync` and `cleanup`. One shared schedule on
 the `job` queue runs cleanup daily at 00:00 UTC. Cleanup deletes records inactive
 for more than 30 days in guarded batches of 1000, regardless of status. Records
 without an applied event use `createdAt`. Redis jobs remain intact; later events
-recreate deleted records with a new ID. Cleanup requires the Job Worker.
+recreate deleted records with a new ID. Cleanup only requires the `job` worker. Queue registers the rule directly without `ScheduleModule`.
 
 ## Tests
 

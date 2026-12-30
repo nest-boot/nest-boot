@@ -52,10 +52,6 @@ import { UserResolver } from "./core/resolvers/user.resolver.js";
 import { AccountService } from "./core/services/account.service.js";
 import { AuthService } from "./core/services/auth.service.js";
 import { AuthContextService } from "./core/services/auth-context.service.js";
-import {
-  JOB_SESSION,
-  JobAuthService,
-} from "./core/services/job-auth.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
@@ -63,14 +59,13 @@ import type { ResolvedAuthModuleOptions } from "./core/types/resolved-auth-modul
 import { createAuthDatabaseSession } from "./core/utils/create-auth-database-session.util.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
-import {
-  OAUTH_JWT,
-  OAUTH_RESOURCES,
-} from "./oauth-provider/constants/oauth-provider.constants.js";
+import { OAUTH_RESOURCES } from "./oauth-provider/constants/oauth-provider.constants.js";
 import type { OAuthResourceOptions } from "./oauth-provider/interfaces/oauth-resource-options.interface.js";
+import { OAuthAccessTokenRepository } from "./oauth-provider/repositories/oauth-access-token.repository.js";
 import { OAuthConsentRepository } from "./oauth-provider/repositories/oauth-consent.repository.js";
 import { OAuthAuthenticationService } from "./oauth-provider/services/oauth-authentication.service.js";
 import { OAuthGrantService } from "./oauth-provider/services/oauth-grant.service.js";
+import { JobAuthService } from "./queue/services/job-auth.service.js";
 import { WorkspaceRepository } from "./workspace/repositories/workspace.repository.js";
 import { WorkspaceInvitationRepository } from "./workspace/repositories/workspace-invitation.repository.js";
 import { WorkspaceMemberRepository } from "./workspace/repositories/workspace-member.repository.js";
@@ -94,6 +89,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
   providers: [
     OAuthAuthenticationService,
     OAuthGrantService,
+    OAuthAccessTokenRepository,
     OAuthConsentRepository,
     WorkspaceMemberRepository,
     WorkspaceInvitationRepository,
@@ -165,7 +161,6 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
         AuthContextService,
         ApplicationConfig,
         OAuthGrantService,
-        { token: OAUTH_JWT, optional: true },
       ],
       useFactory: createAuthInstance,
     },
@@ -215,29 +210,12 @@ export class AuthCoreModule {
     requestContextMiddlewareManager.use(
       "auth-session",
       (ctx, next) => {
-        if (
-          ctx.type === "http" ||
-          (ctx.type === "queue" && ctx.get(JOB_SESSION))
-        ) {
+        if (ctx.type === "http") {
           DatabaseSession.add(createAuthDatabaseSession());
         }
         return next();
       },
       { before: ["database"] },
-    );
-    requestContextMiddlewareManager.use(
-      "auth-job",
-      async (ctx, next) => {
-        if (ctx.type === "queue") {
-          const restore = ctx.get<() => Promise<void>>(JOB_SESSION);
-          if (restore) {
-            ctx.delete(JOB_SESSION);
-            await restore();
-          }
-        }
-        return await next();
-      },
-      { after: ["database"] },
     );
     const routes = [options.basePath];
     if (options.features?.oauthProvider?.enabled) {

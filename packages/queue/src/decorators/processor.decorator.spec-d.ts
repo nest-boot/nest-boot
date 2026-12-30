@@ -4,7 +4,7 @@ import {
   BaseJob,
   BaseQueue,
   Job,
-  JobExecution,
+  type JobContext,
   Processor,
   Queue,
 } from "../index.js";
@@ -13,7 +13,7 @@ import {
 class FileQueue extends BaseQueue {}
 @Job(FileQueue)
 class ImportFileJob extends BaseJob {
-  readonly dataSchema = z.object({ id: z.string() });
+  readonly payloadSchema = z.object({ id: z.string() });
   readonly resultSchema = z.number();
 }
 it("checks names, producer payloads and the processor signature", () => {
@@ -33,13 +33,13 @@ it("checks names, producer payloads and the processor signature", () => {
   >().toEqualTypeOf<SubmissionMethod>();
   // @ts-expect-error id is required by the producer schema.
   void job.add({});
-  expectTypeOf<
-    JobExecution<typeof ImportFileJob>["returnvalue"]
-  >().toEqualTypeOf<number>();
-  type Execution = JobExecution<typeof ImportFileJob>;
+  expectTypeOf(job.add({ id: "file" }))
+    .resolves.toHaveProperty("returnvalue")
+    .toEqualTypeOf<number>();
+  type Execution = JobContext<typeof ImportFileJob>;
   const decorate = Processor(ImportFileJob);
   class Valid {
-    async process(_job: Execution, _token?: string, _signal?: AbortSignal) {
+    async process(_job: Execution) {
       return await Promise.resolve(1);
     }
   }
@@ -68,30 +68,15 @@ it("checks names, producer payloads and the processor signature", () => {
   }
   // @ts-expect-error The execution cannot be any.
   decorate(UncheckedInput);
-  class RequiredToken {
-    async process(_job: Execution, _token: string) {
-      return await Promise.resolve(1);
-    }
-  }
-  // @ts-expect-error The worker may omit the token.
-  decorate(RequiredToken);
-  class WrongSignal {
-    async process(_job: Execution, _token?: string, _signal?: Date) {
-      return await Promise.resolve(1);
-    }
-  }
-  // @ts-expect-error The signal must accept AbortSignal.
-  decorate(WrongSignal);
   class ExtraArgument {
-    async process(
-      _job: Execution,
-      _token: string | undefined,
-      _signal: AbortSignal | undefined,
-      _extra: string,
-    ) {
+    async process(_job: Execution, _token?: string) {
       return await Promise.resolve(1);
     }
   }
-  // @ts-expect-error The worker supplies at most three arguments.
+  // @ts-expect-error The processor receives only its JobContext.
   decorate(ExtraArgument);
+  expectTypeOf<Execution["signal"]>().toEqualTypeOf<AbortSignal | undefined>();
+  expectTypeOf<
+    Extract<keyof Execution, "updateData" | "retry" | "remove">
+  >().toBeNever();
 });

@@ -68,7 +68,7 @@ class EmailQueue extends BaseQueue {
 
 @Job(EmailQueue, "send")
 class EmailSendJob extends BaseJob {
-  readonly dataSchema = z.object({});
+  readonly payloadSchema = z.object({});
 }
 
 @Queue("reports")
@@ -76,7 +76,7 @@ class ReportsQueue extends BaseQueue {}
 
 @Job(ReportsQueue, "send")
 class ReportSendJob extends BaseJob {
-  readonly dataSchema = z.object({});
+  readonly payloadSchema = z.object({});
 }
 
 @Processor(EmailSendJob)
@@ -94,7 +94,7 @@ class JobQueue extends BaseQueue {}
 
 @Job(JobQueue, "sync")
 class SyncJob extends BaseJob {
-  readonly dataSchema = z.object({});
+  readonly payloadSchema = z.object({});
 }
 
 @Processor(SyncJob)
@@ -185,7 +185,7 @@ it.each([
     class ProducerQueue extends BaseQueue {}
     @Job(ProducerQueue)
     class OutboundJob extends BaseJob {
-      readonly dataSchema = z.object({});
+      readonly payloadSchema = z.object({});
     }
     const app = await createTestingModule({
       imports: [QueueModule],
@@ -433,7 +433,7 @@ it.each(["request", "transient", "bubbled", "factory"] as const)(
 
     @Job(TaskQueue, "task")
     class TaskJob extends BaseJob {
-      readonly dataSchema = z.object({});
+      readonly payloadSchema = z.object({});
       readonly resultSchema = z.unknown();
     }
     @Injectable({ scope: mode === "bubbled" ? Scope.REQUEST : Scope.DEFAULT })

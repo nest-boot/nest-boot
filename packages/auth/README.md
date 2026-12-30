@@ -22,6 +22,8 @@ Use absolute paths for `middleware.includeRoutes` and `middleware.excludeRoutes`
 These filters apply to request identity resolution. A string matches a subtree,
 and `{ path, method }` matches the specified method and exact path pattern.
 
+OAuth uses opaque access tokens (`oat_`) and rotating refresh tokens (`ort_`). Existing OAuth clients must reauthorize after the switch from JWT. API keys default to `uak_` (user), `wak_` (workspace) and `sak_` (system). Custom API key prefixes cannot start with `oat_` or `ort_`.
+
 Workspace OAuth starts with `oauthProvider.resources` set to `[]` by default.
 Declare resource URLs in the root module or add them through
 `AuthModule.forFeature()`. With no resources the issuer still serves discovery,
@@ -870,7 +872,7 @@ mutation {
 }
 ```
 
-Create its credential with `systemApiKeyCreate(input: { systemAccountId, name, permissions })` and send the returned plaintext as `Authorization: Bearer <key>`. The plaintext is returned once; metadata queries never return its hash or plaintext. The default prefix is `sys_`, configurable through `features.apiKey.system.defaultPrefix`. Its `allowedPermissions` and `defaultPermissions` follow the existing scoped configuration shape.
+Create its credential with `systemApiKeyCreate(input: { systemAccountId, name, permissions })` and send the returned plaintext as `Authorization: Bearer <key>`. The plaintext is returned once; metadata queries never return its hash or plaintext. The default prefix is `sak_`, configurable through `features.apiKey.system.defaultPrefix`. Its `allowedPermissions` and `defaultPermissions` follow the existing scoped configuration shape.
 
 Omitting `systemAccountId` creates an account with the key's name and normalized
 grants in the same transaction. This requires both `admin.system-account:write` and

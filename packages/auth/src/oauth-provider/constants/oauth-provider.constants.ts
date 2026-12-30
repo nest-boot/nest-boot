@@ -9,8 +9,11 @@ export const consentWorkspace = new AsyncLocalStorage<string>();
 /** Verified OAuth client, membership and permission ceiling for this resource request. */
 export const OAUTH_GRANT = Symbol("OAUTH_GRANT");
 
-/** JWT signing plugin provided only when the OAuth provider is enabled. */
-export const OAUTH_JWT = Symbol("OAUTH_JWT");
+/** Public wire prefixes. Better Auth stores hashes of the unprefixed secrets. */
+export const OAUTH_TOKEN_PREFIX = {
+  opaqueAccessToken: "oat_",
+  refreshToken: "ort_",
+} as const;
 
 /** Resource policies contributed by feature modules. */
 export const OAUTH_RESOURCES = Symbol("OAUTH_RESOURCES");

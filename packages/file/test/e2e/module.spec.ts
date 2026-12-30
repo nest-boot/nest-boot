@@ -19,7 +19,7 @@ import {
   BaseJob,
   BaseQueue,
   Job,
-  type JobExecution,
+  type JobContext,
   Processor,
   Queue,
   QueueManager,
@@ -58,16 +58,16 @@ class ServerUploadQueue extends BaseQueue {
 
 @Job(ServerUploadQueue, "upload")
 class ServerUploadJob extends BaseJob {
-  readonly dataSchema = z.object({ workspaceId: z.uuid() });
+  readonly payloadSchema = z.object({ workspaceId: z.uuid() });
   readonly resultSchema = z.uuid();
 }
 
 @Processor(ServerUploadJob)
 class ServerUploadProcessor {
   constructor(private readonly workspaceFileService: WorkspaceFileService) {}
-  async process(job: JobExecution<typeof ServerUploadJob>): Promise<string> {
+  async process(job: JobContext<typeof ServerUploadJob>): Promise<string> {
     const saved = await this.workspaceFileService.uploadWorkspaceFile(
-      job.data.workspaceId,
+      job.payload.workspaceId,
       {
         filename: "report.txt",
         data: Readable.from(["permanent report"]),

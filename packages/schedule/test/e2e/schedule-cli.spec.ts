@@ -1,15 +1,16 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 
-import { Queue as BullmqQueue } from "bullmq";
-
+import { ScheduleQueue } from "../../src/queues/schedule.queue.js";
 import { runCli } from "../cli.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
+let schedules: ScheduleQueue;
 let fixture: Awaited<ReturnType<typeof createRedisFixture>>;
 const children: ChildProcessWithoutNullStreams[] = [];
 
 beforeEach(async () => {
   fixture = await createRedisFixture({ multiProcess: true });
+  schedules = new ScheduleQueue(fixture.options);
 });
 
 afterEach(async () => {
@@ -24,6 +25,7 @@ afterEach(async () => {
       );
     }
   }
+  await schedules?.close();
   await fixture?.close();
 }, 20_000);
 
@@ -69,20 +71,7 @@ it("registers schedules without executing handlers when listing commands with qu
     },
     { timeout: 10_000 },
   );
-  const schedules = new BullmqQueue("schedule", fixture.options);
-  try {
-    expect(await schedules.getJobSchedulers()).toEqual([
-      expect.objectContaining({
-        key: "TasksService.tick",
-        name: "run",
-        template: expect.objectContaining({
-          data: { name: "TasksService.tick" },
-        }),
-      }),
-    ]);
-  } finally {
-    await schedules.close();
-  }
+  expect(await schedules.getJobSchedulerIds()).toEqual(["TasksService.tick"]);
   expect(process.output()).not.toContain("TICK");
 });
 
@@ -96,12 +85,7 @@ it("registers schedules without running them when starting another queue", async
     },
     { timeout: 10_000 },
   );
-  const schedules = new BullmqQueue("schedule", fixture.options);
-  try {
-    expect(await schedules.getJobSchedulers()).toHaveLength(1);
-  } finally {
-    await schedules.close();
-  }
+  expect(await schedules.getJobSchedulerIds()).toEqual(["TasksService.tick"]);
   expect(process.output()).not.toContain("TICK");
 }, 20_000);
 
@@ -109,12 +93,7 @@ it("runs scheduled handlers when starting all queues and exits cleanly on SIGINT
   const process = run(["queue", "start"]);
   await waitForOutput(process, "Queue workers running:");
   await waitForOutput(process, "TICK");
-  const schedules = new BullmqQueue("schedule", fixture.options);
-  try {
-    expect(await schedules.getJobSchedulers()).toHaveLength(1);
-  } finally {
-    await schedules.close();
-  }
+  expect(await schedules.getJobSchedulerIds()).toEqual(["TasksService.tick"]);
   process.child.kill("SIGINT");
   await vi.waitFor(
     () => {
@@ -129,10 +108,5 @@ it("registers schedules without invoking handlers when running an ordinary comma
   expect(await running.exited, running.output()).toBe(0);
   expect(running.output()).toContain("PONG");
   expect(running.output()).not.toContain("TICK");
-  const schedules = new BullmqQueue("schedule", fixture.options);
-  try {
-    expect(await schedules.getJobSchedulers()).toHaveLength(1);
-  } finally {
-    await schedules.close();
-  }
+  expect(await schedules.getJobSchedulerIds()).toEqual(["TasksService.tick"]);
 }, 20_000);

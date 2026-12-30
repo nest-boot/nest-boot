@@ -1,9 +1,13 @@
 import { raw } from "@mikro-orm/core";
 import { EntityRepository, Repository } from "@nest-boot/database";
+import type { JobData } from "@nest-boot/queue";
 
 import { Job } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";
 import type { JobEventData } from "../types/job-event-data.type.js";
+
+type JobSnapshot = Pick<Job, "queue" | "jobId" | "name" | "createdAt"> &
+  JobData;
 
 @Repository(Job)
 export class JobRepository extends EntityRepository<Job> {
@@ -11,9 +15,7 @@ export class JobRepository extends EntityRepository<Job> {
    * @param snapshot - Verified job snapshot from Redis.
    * @returns The matching record, or null if another submission owns the row.
    */
-  async saveSnapshot(
-    snapshot: Pick<Job, "queue" | "jobId" | "name" | "data" | "createdAt">,
-  ) {
+  async saveSnapshot(snapshot: JobSnapshot) {
     // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Concurrent queue events can already own this identity.
     await this.upsert(
       { ...snapshot, status: JobStatus.WAITING, progress: 0 },
@@ -28,29 +30,27 @@ export class JobRepository extends EntityRepository<Job> {
    * @returns The matching history record, or null if the snapshot is missing or belongs to another submitter.
    */
   async findRegistered(
-    snapshot: Pick<Job, "queue" | "jobId" | "name" | "data">,
+    snapshot: Pick<JobSnapshot, "queue" | "jobId" | "name" | "headers">,
   ) {
     return await this.findOne(
       {
         queue: snapshot.queue,
         jobId: snapshot.jobId,
         name: snapshot.name,
-        [raw((alias) => `${alias}."data"->'__REQUEST_CONTEXT__'`)]:
-          JSON.stringify(snapshot.data.__REQUEST_CONTEXT__),
+        [raw((alias) => `${alias}."headers"->'auth'`)]:
+          JSON.stringify(snapshot.headers.auth) ?? null,
       },
       { refresh: true },
     );
   }
 
-  private async completeSnapshot(
-    snapshot: Pick<Job, "queue" | "jobId" | "name" | "data" | "createdAt">,
-  ) {
-    const { queue, jobId, data, name, createdAt } = snapshot;
+  private async completeSnapshot(snapshot: JobSnapshot) {
+    const { queue, jobId, payload, headers, name, createdAt } = snapshot;
     // Late metadata must not roll back an already received progress or terminal event.
     // eslint-disable-next-line nest-boot/database-prefer-unit-of-work -- Apply metadata atomically only while the first snapshot is missing.
     await this.nativeUpdate(
       { queue, jobId, name: "" },
-      { data, name, createdAt },
+      { payload, headers, name, createdAt },
     );
   }
 
@@ -63,7 +63,8 @@ export class JobRepository extends EntityRepository<Job> {
     const values = {
       ...event,
       name: event.name ?? "",
-      data: event.data ?? {},
+      payload: event.payload ?? null,
+      headers: event.headers ?? null,
       status: event.status ?? JobStatus.UNKNOWN,
       createdAt: event.createdAt ?? new Date(Number(lastEventMs)),
       returnValue: event.returnValue ?? null,
@@ -85,12 +86,13 @@ export class JobRepository extends EntityRepository<Job> {
         ],
       })
       .execute("run");
-    if (event.data && event.name && event.createdAt) {
+    if (event.payload && event.headers && event.name && event.createdAt) {
       await this.completeSnapshot({
         queue: event.queue,
         jobId: event.jobId,
         name: event.name,
-        data: event.data,
+        payload: event.payload,
+        headers: event.headers,
         createdAt: event.createdAt,
       });
     }

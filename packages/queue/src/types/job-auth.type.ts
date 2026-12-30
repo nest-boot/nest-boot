@@ -1,5 +1,3 @@
-import type { z } from "zod";
+import type { JobHeaders } from "./job-headers.type.js";
 
-import type { jobContextSchema } from "../schemas/job-context.schema.js";
-
-export type JobAuth = NonNullable<z.infer<typeof jobContextSchema>["auth"]>;
+export type JobAuth = NonNullable<JobHeaders["auth"]>;

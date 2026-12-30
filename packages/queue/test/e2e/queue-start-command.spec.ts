@@ -8,6 +8,7 @@ import { createRedisFixture } from "../redis.fixture.js";
 let fixture: Awaited<ReturnType<typeof createRedisFixture>>;
 let reports: InstanceType<typeof BullmqQueue>;
 let emails: InstanceType<typeof BullmqQueue>;
+const headers = { language: "en", timezone: "UTC" };
 const children: ChildProcessWithoutNullStreams[] = [];
 
 beforeEach(async () => {
@@ -67,7 +68,7 @@ async function waitForOutput(
 }
 
 it("keeps consumers uninitialized when listing commands with queue --help", async () => {
-  const job = await reports.add("report", {});
+  const job = await reports.add("report", { payload: {}, headers });
   const process = run(["queue", "--help"]);
   await vi.waitFor(
     () => {
@@ -82,7 +83,7 @@ it("keeps consumers uninitialized when listing commands with queue --help", asyn
 });
 
 it("runs only selected queues and drains the active job on SIGTERM", async () => {
-  const waiting = await emails.add("email", {});
+  const waiting = await emails.add("email", { payload: {}, headers });
   const process = run([
     "queue",
     "start",
@@ -92,7 +93,7 @@ it("runs only selected queues and drains the active job on SIGTERM", async () =>
     "reports",
   ]);
   await waitForOutput(process, "Queue workers running: reports.");
-  const job = await reports.add("report", { delay: 500 });
+  const job = await reports.add("report", { payload: { delay: 500 }, headers });
   await waitForOutput(process, `ACTIVE:${String(job.id)}`);
   process.child.kill("SIGTERM");
   await vi.waitFor(
@@ -109,8 +110,8 @@ it("runs only selected queues and drains the active job on SIGTERM", async () =>
 }, 20_000);
 
 it("runs every registered queue and exits cleanly on SIGINT", async () => {
-  const first = await reports.add("report", {});
-  const second = await emails.add("email", {});
+  const first = await reports.add("report", { payload: {}, headers });
+  const second = await emails.add("email", { payload: {}, headers });
   const process = run(["queue", "start"]);
   await waitForOutput(process, "Queue workers running:");
   await vi.waitFor(async () => {
@@ -129,7 +130,7 @@ it("runs every registered queue and exits cleanly on SIGINT", async () => {
 }, 20_000);
 
 it("reports an unknown queue and exits without consuming jobs", async () => {
-  const job = await reports.add("report", {});
+  const job = await reports.add("report", { payload: {}, headers });
   const process = run(["queue", "start", "--queue", "typo"]);
   await vi.waitFor(
     () => {

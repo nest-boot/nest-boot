@@ -1,4 +1,3 @@
-import { decodeJwt } from 'jose';
 import request from 'supertest';
 
 import {
@@ -80,9 +79,8 @@ describe('Workspace MCP', () => {
     const { accessToken, client_id, resource, refreshToken } =
       await createWorkspaceOAuthGrant(ctx, owner, workspace);
     const bearer = 'Bearer ' + accessToken;
-    const claims = decodeJwt(accessToken);
-    expect(claims.aud).toBe('http://127.0.0.1/mcp');
-    expect(Number(claims.exp) - Number(claims.iat)).toBe(900);
+    expect(resource).toBe('http://127.0.0.1/mcp');
+    expect(accessToken.startsWith('oat_')).toBe(true);
     for (const path of ['/api/graphql', '/agent/chat']) {
       await request(ctx.baseUrl)
         .post(path)
@@ -102,7 +100,7 @@ describe('Workspace MCP', () => {
       });
     expect(refresh.body, refresh.text).toHaveProperty('access_token');
     const refreshed = String(refresh.body.access_token);
-    expect(decodeJwt(refreshed).aud).toBe(resource);
+    expect(refreshed.startsWith('oat_')).toBe(true);
     await rpc()
       .set('Authorization', 'Bearer ' + refreshed)
       .expect(200);
@@ -118,6 +116,17 @@ describe('Workspace MCP', () => {
       })
       .expect(400);
     expect(switched.body).toHaveProperty('error', 'invalid_target');
+    const replay = await request(ctx.baseUrl)
+      .post('/api/auth/oauth2/token')
+      .type('form')
+      .send({
+        grant_type: 'refresh_token',
+        client_id,
+        resource,
+        refresh_token: refreshToken,
+      })
+      .expect(400);
+    expect(replay.body).not.toHaveProperty('access_token');
   });
 
   it('limits OAuth tool calls to the consented workspace and permissions', async () => {

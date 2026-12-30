@@ -22,6 +22,17 @@
         "Checks the schedule provider and shared Redis connection and prefix",
         "Starts nb queue start --queue schedule"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "每天上海时间上午九点重新计算收件人并发送摘要。为什么处理器里的 RequestContext.getTimezone() 还是 UTC？需要安装队列驱动、手动装配调度规则吗？",
+      "expected_output": "Uses a decorated method for fresh input and separates the cron timezone from the request context.",
+      "files": [],
+      "expectations": [
+        "Uses @Cron(\"0 9 * * *\", { timezone: \"Asia/Shanghai\" }) and the schedule worker",
+        "Explains that the cron timezone controls firing and the job headers supply the context timezone captured at registration",
+        "Uses the Queue integration without a direct BullMQ import or native repeat options"
+      ]
     }
   ]
 }

@@ -13,7 +13,7 @@ Requires queue consumer classes decorated with `@Processor(SomeJob)` to be named
 ### Incorrect
 
 ```ts
-import { type JobExecution, Processor } from "@nest-boot/queue";
+import { type JobContext, Processor } from "@nest-boot/queue";
 
 import { SendEmailJob } from "../jobs/send-email.job.js";
 import { NotificationService } from "../services/notification.service.js";
@@ -22,8 +22,8 @@ import { NotificationService } from "../services/notification.service.js";
 export class SmsProcessor {
   constructor(private readonly notificationService: NotificationService) {}
 
-  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
-    await this.notificationService.deliverEmail(job.data.to);
+  async process(job: JobContext<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.payload.to);
   }
 }
 ```
@@ -31,7 +31,7 @@ export class SmsProcessor {
 ### Correct
 
 ```ts
-import { type JobExecution, Processor } from "@nest-boot/queue";
+import { type JobContext, Processor } from "@nest-boot/queue";
 
 import { SendEmailJob } from "../jobs/send-email.job.js";
 import { NotificationService } from "../services/notification.service.js";
@@ -40,8 +40,8 @@ import { NotificationService } from "../services/notification.service.js";
 export class SendEmailProcessor {
   constructor(private readonly notificationService: NotificationService) {}
 
-  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
-    await this.notificationService.deliverEmail(job.data.to);
+  async process(job: JobContext<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.payload.to);
   }
 }
 ```

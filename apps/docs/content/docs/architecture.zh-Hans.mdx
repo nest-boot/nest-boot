@@ -99,7 +99,7 @@ export class BillingModule {}
    - 业务实体组合 `mixinWorkspace(BaseEntity)` 与 `@WorkspaceManyToOne(...)`，自动生成原生 PostgreSQL RLS 策略及同工作区复合外键 `(workspace_id, target_id)`。
 2. **服务层 CASL `AuthAbility` 执行细粒度业务鉴权**：
    - Service 通过 `authorize(action, subject, field?)`（或 `@PreAuthorize` / `@GuardAuthorize`）校验角色授权、自定义权限以及 API Key 权限上限。
-   - 工作区成员提交的授权任务使用 [`BaseAuthJob`](/docs/queue)。Auth 中间件在处理器调用业务服务前恢复工作区数据库会话和受限权限。普通 `BaseJob` 提交时只传递语言和时区。
+   - 工作区成员提交的授权任务使用 [`@RunAsSubmitter()`](/docs/queue)。Auth 中间件在处理器调用业务服务前恢复工作区数据库会话和受限权限。普通 `BaseJob` 提交时只传递语言和时区。
 
 ## 5. 以 TypeScript 类型为唯一事实来源
 

@@ -69,7 +69,7 @@ test.describe("API keys", () => {
       await issuer.getByLabel("Name", { exact: true }).fill(`My key ${seed}`);
       await issuer.getByRole("button", { name: "Create", exact: true }).click();
       await expect(issuer.getByLabel("Key", { exact: true })).toHaveValue(
-        /^ws_[A-Za-z0-9_-]{64}$/,
+        /^wak_[A-Za-z0-9_-]{64}$/,
       );
       const id = new URL(issuer.url()).pathname.split("/").at(-1)!;
       const data = await graphqlRequest<{
@@ -188,7 +188,7 @@ test.describe("API keys", () => {
         .getByRole("button", { name: "Create", exact: true })
         .click();
       await expect(issuerPage.getByLabel("Key", { exact: true })).toHaveValue(
-        /^ws_[A-Za-z0-9_-]{64}$/,
+        /^wak_[A-Za-z0-9_-]{64}$/,
       );
     } finally {
       await issuerContext.close();
@@ -264,7 +264,7 @@ test.describe("API keys", () => {
     await page.getByLabel("Name", { exact: true }).fill(`Existing ${seed}`);
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.getByLabel("Key", { exact: true })).toHaveValue(
-      /^ws_[A-Za-z0-9_-]{64}$/,
+      /^wak_[A-Za-z0-9_-]{64}$/,
     );
     expect(creationOperations).toEqual(["workspaceApiKeyCreate"]);
     const existingId = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -288,7 +288,7 @@ test.describe("API keys", () => {
     await page.getByLabel("Name", { exact: true }).fill(name);
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.getByLabel("Key", { exact: true })).toHaveValue(
-      /^ws_[A-Za-z0-9_-]{64}$/,
+      /^wak_[A-Za-z0-9_-]{64}$/,
     );
     expect(creationOperations).toEqual([
       "workspaceApiKeyCreate",
@@ -344,7 +344,7 @@ test.describe("API keys", () => {
     await page.getByLabel("Name", { exact: true }).fill(`You ${seed}`);
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.getByLabel("Key", { exact: true })).toHaveValue(
-      /^ws_[A-Za-z0-9_-]{64}$/,
+      /^wak_[A-Za-z0-9_-]{64}$/,
     );
     const youId = new URL(page.url()).pathname.split("/").at(-1)!;
     const { currentWorkspaceMember } = await graphqlRequest<{
@@ -553,7 +553,7 @@ async function exerciseApiKeyLifecycle(
   ).toBeVisible();
   const revealedKey = page.getByLabel("Key", { exact: true });
   await expect(revealedKey).toHaveValue(
-    scope === "USER" ? /^user_[A-Za-z0-9_-]{64}$/ : /^ws_[A-Za-z0-9_-]{64}$/,
+    scope === "USER" ? /^uak_[A-Za-z0-9_-]{64}$/ : /^wak_[A-Za-z0-9_-]{64}$/,
   );
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "Copy API Key", exact: true }).click();
@@ -609,7 +609,7 @@ async function exerciseApiKeyLifecycle(
     .getByRole(scope === "USER" ? "listitem" : "row");
   const row = entries.filter({ hasText: names.name });
   await expect(row).toBeVisible();
-  await expect(row).toContainText(scope === "USER" ? "user_" : "ws_");
+  await expect(row).toContainText(scope === "USER" ? "uak_" : "wak_");
   if (scope === "WORKSPACE") {
     for (const name of ["Created at", "Last used"]) {
       await expect(

@@ -28,7 +28,7 @@ On ordinary routes, cookie sessions take precedence over API keys. Empty permiss
 For delegated OAuth access, enable workspace and `features.oauthProvider`, set `allowedPermissions` and bind consent to one active member. Use the same service authorization across REST, GraphQL and MCP. A grant carries only delegated workspace permissions and cannot replace a login session.
 
 - Register each audience explicitly via `oauthProvider.resources` or `AuthModule.forFeature({ oauthProvider: { resources } })`. The empty default yields `invalid_target`. A controller path follows the Nest prefix and exclusions. `MastraMcpModule` already registers its path. Request one resource per grant, using the full public endpoint URL for MCP.
-- Register `JwtModule.forRoot()` once. Include JWK and OAuth tables in migrations. Keep `/.well-known/` discoverable outside the global prefix and proxy it when the frontend is separate.
+- Include OAuth tables in migrations. Reserve `oat_` and `ort_` for opaque access and refresh tokens. Keep `/.well-known/` discoverable outside the global prefix and proxy it when the frontend is separate.
 - Preserve the signed query through login and consent. Select the workspace by ID on the authenticated consent request.
 
 ## References

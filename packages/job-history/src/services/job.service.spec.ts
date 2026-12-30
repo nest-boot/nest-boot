@@ -3,11 +3,10 @@ import { EventEmitter } from "node:events";
 import { EntityManager } from "@mikro-orm/core";
 import { User } from "@nest-boot/auth";
 import { OrderDirection } from "@nest-boot/graphql-connection";
-import { type BaseQueue, QueueManager } from "@nest-boot/queue";
+import { type BaseQueue, type QueueJob, QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import { Logger } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
-import type { Job as BullmqJob } from "bullmq";
 
 import { MockAuthModule } from "../../test/auth.fixture.js";
 import { CleanupJob } from "../jobs/cleanup.job.js";
@@ -54,10 +53,10 @@ async function createService(
   const add = vi
     .fn<(...args: unknown[]) => Promise<void>>()
     .mockResolvedValue(undefined);
-  const upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
+  const schedule = vi.fn().mockResolvedValue(undefined);
   const internal = source("job");
   const manager = {
-    historyData: (job: { data: unknown }) => job.data,
+    getJobData: (job: { data: unknown }) => job.data,
     getQueues: () => [...sources, internal],
     stop: vi
       .fn<(...args: unknown[]) => Promise<void>>()
@@ -79,7 +78,7 @@ async function createService(
       },
       {
         provide: CleanupJob,
-        useValue: Object.assign(new CleanupJob(), { upsertJobScheduler }),
+        useValue: Object.assign(new CleanupJob(), { schedule }),
       },
       { provide: QueueManager, useValue: manager },
       { provide: JobVisibilityService, useValue: { pairs: [] } },
@@ -88,7 +87,7 @@ async function createService(
   modules.add(moduleRef);
   return {
     add,
-    upsertJobScheduler,
+    schedule,
     service: moduleRef.get(JobService),
     manager,
     internal,
@@ -99,14 +98,11 @@ async function createService(
 it("subscribes to existing business readers and skips its own queue", async () => {
   const email = source("email");
   const reports = source("reports");
-  const { service, internal, upsertJobScheduler } = await createService([
-    email,
-    reports,
-  ]);
+  const { service, internal, schedule } = await createService([email, reports]);
   await service.onModuleInit();
-  expect(upsertJobScheduler).toHaveBeenCalledExactlyOnceWith(
+  expect(schedule).toHaveBeenCalledExactlyOnceWith(
     "cleanup",
-    { pattern: "0 0 * * *", tz: "UTC" },
+    { type: "cron", value: "0 0 * * *" },
     {},
   );
   expect(email.queueEvents.listenerCount("waiting")).toBe(1);
@@ -142,7 +138,7 @@ it.each([
         expect(add).toHaveBeenCalledExactlyOnceWith(
           {
             eventId: "2000-3",
-            data: { queue: "email", jobId: "42", ...expected },
+            snapshot: { queue: "email", jobId: "42", ...expected },
           },
           {
             deduplication: {
@@ -164,7 +160,10 @@ it.each(["waiting", "progress"])(
     const email = source("email");
     email.getJob.mockResolvedValue({
       name: "send",
-      data: { userId: "alice" },
+      data: {
+        payload: { userId: "alice" },
+        headers: { language: "en", timezone: "UTC" },
+      },
       priority: 7,
       progress: 10,
       returnvalue: null,
@@ -173,7 +172,7 @@ it.each(["waiting", "progress"])(
       processedOn: 1500,
       finishedOn: undefined,
       getState: () => Promise.resolve("active"),
-    } as unknown as BullmqJob);
+    } as unknown as QueueJob);
     const { service, add } = await createService([email]);
     await service.onModuleInit();
     try {
@@ -182,11 +181,12 @@ it.each(["waiting", "progress"])(
         expect(add).toHaveBeenCalledWith(
           {
             eventId: "2000-3",
-            data: {
+            snapshot: {
               queue: "email",
               jobId: "42",
               name: "send",
-              data: { userId: "alice" },
+              payload: { userId: "alice" },
+              headers: { language: "en", timezone: "UTC" },
               status: event === "waiting" ? "prioritized" : "active",
               progress: event === "waiting" ? 10 : 80,
               returnValue: null,
@@ -224,7 +224,7 @@ it("logs a failed snapshot submission and continues forwarding later events", as
     });
     expect(add.mock.calls[1][0]).toMatchObject({
       eventId: "2000-2",
-      data: { jobId: "2" },
+      snapshot: { jobId: "2" },
     });
   } finally {
     await service.onModuleDestroy();

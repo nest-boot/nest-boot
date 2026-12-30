@@ -22,7 +22,7 @@ export function createOAuthAuthorizationHook(
     }
     const source = ctx.method === "POST" ? "body" : "query";
     const params = ctx[source];
-    // Without a resource Better Auth issues an opaque token instead of a workspace JWT.
+    // Every workspace grant belongs to exactly one registered resource.
     const resource = resources.find(
       ({ identifier }) => identifier === params?.resource,
     );

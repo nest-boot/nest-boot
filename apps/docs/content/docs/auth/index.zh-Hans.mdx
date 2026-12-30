@@ -9,7 +9,7 @@ description: "统一封装身份认证、多租户工作区、三级 API Key、C
 
 - **会话与第三方登录认证** —— 支持邮箱密码注册、邮箱验证、密码重置、Cookie 会话、OAuth2 与 OpenID Connect 登录，同时暴露 Better Auth HTTP 回调路由（`/api/auth/*`）与完整的内置 GraphQL 查询和变更。
 - **多租户工作区（Workspaces）** —— 按需启用 `Workspace`、`WorkspaceMember`（支持 `USER` 与 `SERVICE_ACCOUNT`）及 `WorkspaceInvitation` 邀请流程，原生解析 `X-Workspace` 请求头与 `workspace` Cookie。
-- **三级 API Key 体系** —— 支持个人（`user_`）、工作区成员/服务账号（`ws_`）与平台系统账号（`sys_`）三类 Bearer 令牌，采用 SHA-256 哈希落盘、权限上限（Ceiling）交集收敛与不可逆吊销审计模型。
+- **三级 API Key 体系** —— 支持个人（`uak_`）、工作区成员/服务账号（`wak_`）与平台系统账号（`sak_`）三类 Bearer 令牌，采用 SHA-256 哈希落盘、权限上限（Ceiling）交集收敛与不可逆吊销审计模型。
 - **纵深防御授权（CASL + PostgreSQL RLS）** —— 请求级 CASL `AuthAbility`（`@GuardAuthorize`、`@PreAuthorize`、`authorize`、`can`）与 PostgreSQL RLS 会话角色（`anonymous` / `authenticated`）及 `app.auth.*` 会话变量实时同步。
 
 ## 安装
@@ -152,15 +152,15 @@ pnpm exec nb database migration up
 | `WorkspaceInvitationService` | `features.workspace.enabled`（禁用时注入 `null`）                                        | 工作区邮件邀请的创建、发送、查询、接受、拒绝与取消。                                                                                           |
 | `AdminUserService`           | `features.admin.enabled`（禁用时注入 `null`）                                            | 管理员用户增删改、`userRolesSet()`、`userPermissionsSet()`、`userPasswordSet()`、`userBan()` / `userUnban()` 与用户身份模拟（Impersonation）。 |
 | `SystemAccountService`       | `features.admin.enabled`（禁用时注入 `null`）                                            | 独立非人工 `SystemAccount` 平台系统账号及其权限上限管理。                                                                                      |
-| `UserApiKeyService`          | `features.apiKey.user.enabled`（禁用时注入 `null`）                                      | 个人 `user_` API Key 的创建、查询、更新与永久吊销。                                                                                            |
-| `WorkspaceApiKeyService`     | `features.workspace.enabled` 且 `features.apiKey.workspace.enabled`（禁用时注入 `null`） | 工作区 `ws_` API Key 的创建（支持原子自动创建 `SERVICE_ACCOUNT`）、查询、更新与永久吊销。                                                      |
-| `SystemApiKeyService`        | `features.admin.enabled`、`features.apiKey.system.enabled`（禁用时注入 `null`）          | 管理员对平台 `sys_` API Key 的签发、查询、更新与永久吊销。                                                                                     |
+| `UserApiKeyService`          | `features.apiKey.user.enabled`（禁用时注入 `null`）                                      | 个人 `uak_` API Key 的创建、查询、更新与永久吊销。                                                                                             |
+| `WorkspaceApiKeyService`     | `features.workspace.enabled` 且 `features.apiKey.workspace.enabled`（禁用时注入 `null`） | 工作区 `wak_` API Key 的创建（支持原子自动创建 `SERVICE_ACCOUNT`）、查询、更新与永久吊销。                                                     |
+| `SystemApiKeyService`        | `features.admin.enabled`、`features.apiKey.system.enabled`（禁用时注入 `null`）          | 管理员对平台 `sak_` API Key 的签发、查询、更新与永久吊销。                                                                                     |
 
 ## 章节导航
 
 - **[模块配置（Configuration）](/docs/auth/configuration)** —— `AuthModule.forRoot` / `forRootAsync`、功能开关、会话与邮箱密码配置、OAuth 提供商、角色合并规则，以及全部 35 项内置权限参考表。
 - **[身份认证（Authentication）](/docs/auth/authentication)** —— 邮箱密码注册、邮箱验证、密码重置、自助资料/邮箱/密码/注销管理、OAuth/OIDC 登录与 Cookie 会话管理。
 - **[多租户工作区（Workspaces）](/docs/auth/workspaces)** —— 工作区请求解析、`USER` 与 `SERVICE_ACCOUNT` 成员模型、邮件邀请生命周期与工作区 GraphQL/Service 参考。
-- **[API Key 管理（API Keys）](/docs/auth/api-keys)** —— 个人（`user_`）、工作区（`ws_`）与系统（`sys_`）三级 Bearer 令牌对比、权限上限收敛与吊销机制。
+- **[API Key 管理（API Keys）](/docs/auth/api-keys)** —— 个人（`uak_`）、工作区（`wak_`）与系统（`sak_`）三级 Bearer 令牌对比、权限上限收敛与吊销机制。
 - **[后台管理（Administration）](/docs/auth/admin)** —— 用户管理、封禁/解封、会话强制下线、用户身份模拟（Impersonation）与跨工作区平台管理。
 - **[权限控制与 RLS（Authorization & RLS）](/docs/auth/authorization)** —— CASL `buildAbility`、`@GuardAuthorize` / `@PreAuthorize` / `authorize`、前端规则序列化、RLS 实体 Mixin 与后台任务作用域隔离。

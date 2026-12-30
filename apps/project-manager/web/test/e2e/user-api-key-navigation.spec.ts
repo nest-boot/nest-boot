@@ -277,7 +277,7 @@ test("restores the exact list search from create/cancel and create/success, with
   await page.getByLabel("Name", { exact: true }).fill("Created sample");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const secret = page.getByLabel("Key", { exact: true });
-  await expect(secret).toHaveValue(/^user_[A-Za-z0-9_-]{64}$/);
+  await expect(secret).toHaveValue(/^uak_[A-Za-z0-9_-]{64}$/);
   const value = await secret.inputValue();
   expect(
     await page.evaluate(

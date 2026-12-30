@@ -1,16 +1,13 @@
-import { Job } from '@nest-boot/queue';
+import { RunAsSubmitter } from '@nest-boot/auth/queue';
+import { BaseJob, Job } from '@nest-boot/queue';
 
-import { BaseBulkJob } from '@/app/common/base-bulk-job.js';
 import { BulkQueue } from '@/app/common/queues/bulk.queue.js';
-import { bulkDataSchema } from '@/app/common/schemas/bulk-data.schema.js';
+import { bulkUpdatePayloadSchema } from '@/app/common/utils/bulk-update-payload-schema.util.js';
 
-import { projectBulkInputSchema } from '../schemas/project-bulk-action.schema.js';
-import { projectBulkPermissions } from '../utils/project-bulk-permissions.util.js';
+import { ProjectBulkUpdateInput } from '../dtos/project-bulk-update.input.js';
 
 @Job(BulkQueue)
-export class ProjectBulkUpdateJob extends BaseBulkJob {
-  readonly dataSchema = bulkDataSchema.extend({
-    input: projectBulkInputSchema,
-  });
-  readonly permissions = projectBulkPermissions('update');
+@RunAsSubmitter()
+export class ProjectBulkUpdateJob extends BaseJob {
+  readonly payloadSchema = bulkUpdatePayloadSchema(ProjectBulkUpdateInput);
 }

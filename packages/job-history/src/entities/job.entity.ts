@@ -8,7 +8,7 @@ import {
 } from "@mikro-orm/decorators/legacy";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, Float, HideField, ID, ObjectType } from "@nest-boot/graphql";
-import type { JobProgress } from "@nest-boot/queue";
+import type { JobHeaders, JobProgress } from "@nest-boot/queue";
 
 import { JobStatus } from "../enums/job-status.enum.js";
 
@@ -22,7 +22,7 @@ import { JobStatus } from "../enums/job-status.enum.js";
 @Index({
   name: "job_auth_user_created_id",
   columns: [
-    { name: "data.__REQUEST_CONTEXT__.auth.userId" },
+    { name: "headers.auth.userId" },
     { name: "createdAt" },
     { name: "id" },
   ],
@@ -30,7 +30,7 @@ import { JobStatus } from "../enums/job-status.enum.js";
 @Index({
   name: "job_auth_workspace_created_id",
   columns: [
-    { name: "data.__REQUEST_CONTEXT__.auth.workspaceId" },
+    { name: "headers.auth.workspaceId" },
     { name: "createdAt" },
     { name: "id" },
   ],
@@ -38,7 +38,7 @@ import { JobStatus } from "../enums/job-status.enum.js";
 @Index({
   name: "job_system_created_id",
   properties: ["createdAt", "id"],
-  where: `"data"->'__REQUEST_CONTEXT__'->'auth'->>'userId' is null and "data"->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId' is null`,
+  where: `"headers"->'auth'->>'userId' is null and "headers"->'auth'->>'workspaceId' is null`,
 })
 export class Job extends BaseEntity {
   /** Application-generated ID, stable across synchronization events. */
@@ -66,9 +66,14 @@ export class Job extends BaseEntity {
   })
   name!: string;
 
-  @Property({ type: t.json, defaultRaw: "'{}'::jsonb" })
+  /** The source job may be gone before the first queue event is read. */
+  @Property({ type: t.json, nullable: true })
   @HideField()
-  data!: Record<string, unknown>;
+  payload!: Record<string, unknown> | null;
+
+  @Property({ type: t.json, nullable: true })
+  @HideField()
+  headers!: JobHeaders | null;
 
   @Enum({ items: () => JobStatus })
   @Field(() => JobStatus, {

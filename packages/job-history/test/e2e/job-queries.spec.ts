@@ -1,12 +1,13 @@
 import { MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule, User } from "@nest-boot/auth";
+import { JobAuthService, RunAsSubmitter } from "@nest-boot/auth/queue";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import {
-  BaseAuthJob,
+  BaseJob,
   BaseQueue,
   Job,
-  type JobExecution,
+  type JobContext,
   Processor,
   Queue,
   QueueManager,
@@ -39,20 +40,18 @@ describe("Job queries", () => {
     }
   }
 
+  const submitter = {
+    provide: JobAuthService,
+    useValue: {
+      capture: () => ({ userId: "alice" }),
+      restore: vi.fn(),
+    },
+  };
+
   @Job(ReportsQueue, "report")
-  class ReportJob extends BaseAuthJob<string> {
-    permissions() {
-      return ["read"];
-    }
-    protected readonly jobAuthService = {
-      capture() {
-        return { userId: "alice", permissions: [] as [string, string][] };
-      },
-      restore() {
-        return;
-      },
-    };
-    readonly dataSchema = z.object({
+  @RunAsSubmitter()
+  class ReportJob extends BaseJob {
+    readonly payloadSchema = z.object({
       detailedProgress: z.boolean().optional(),
     });
     readonly resultSchema = z.object({ saved: z.boolean() });
@@ -63,9 +62,9 @@ describe("Job queries", () => {
   class HiddenReportsQueue extends ReportsQueue {}
   @Processor(ReportJob)
   class ReportProcessor {
-    async process(job: JobExecution<typeof ReportJob>) {
+    async process(job: JobContext<typeof ReportJob>) {
       await job.updateProgress(
-        job.data.detailedProgress ? { secret: "internal-progress" } : 80,
+        job.payload.detailedProgress ? { secret: "internal-progress" } : 80,
       );
       return { saved: true };
     }
@@ -87,6 +86,7 @@ describe("Job queries", () => {
   @Module({
     imports: [QueueModule, JobHistoryModule.forFeature([ReportJob])],
     providers: [
+      submitter,
       ReportsQueue,
       ReportJob,
       ReportProcessor,
@@ -99,6 +99,7 @@ describe("Job queries", () => {
   @Module({
     imports: [QueueModule, JobHistoryModule.forFeature([ExportsJob])],
     providers: [
+      submitter,
       ExportsQueue,
       ExportsJob,
       ExportsProcessor,
@@ -145,7 +146,7 @@ describe("Job queries", () => {
     await app.get(QueueManager).start();
     const jobs = await app
       .get(ReportJob)
-      .addBulk([{ data: {} }, { data: { detailedProgress: true } }]);
+      .addBulk([{ payload: {} }, { payload: { detailedProgress: true } }]);
     const exportJob = await app.get(ExportsJob).add({});
     const privateJob = await app.get(PrivateReportJob).add({});
     const hiddenJob = await app.get(HiddenReportsJob).add({});

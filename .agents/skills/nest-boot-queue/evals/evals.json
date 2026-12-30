@@ -9,7 +9,7 @@
       "expectations": [
         "Imports QueueModule in the feature module and registers the queue, job definitions and processors as providers",
         "Uses @Processor(DeliverEventJob) and @Processor(CleanupLogsJob) with typed process methods",
-        "Infers the original input and result types from dataSchema and resultSchema",
+        "Infers the original input and result types from payloadSchema and resultSchema",
         "Uses job.add and job.addBulk for submission and nb queue start --queue webhook-delivery to consume"
       ]
     },
@@ -21,6 +21,17 @@
       "expectations": [
         "Registers a processor bound to the email job in the feature module",
         "Uses nb queue start --queue email against the producer Redis connection and prefix"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "已有 SendEmailJob，想给固定收件人建立每天发送的提醒，修改时间时沿用同一个 ID，支持列出和取消。应该启动哪个 Worker？",
+      "expected_output": "Manages a recurring job on its business queue by stable schedule ID.",
+      "files": [],
+      "expectations": [
+        "Calls job.schedule(id, { type: \"cron\", value: ... }, payload) on a plain job and reuses the ID to update it",
+        "Lists IDs with job.queue.getJobSchedulerIds() and cancels with job.queue.removeJobScheduler(id)",
+        "Consumes the email queue and distinguishes the schedule ID from each execution ID"
       ]
     }
   ]

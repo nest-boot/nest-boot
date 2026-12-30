@@ -26,7 +26,7 @@ describe("RunScheduleProcessor", () => {
 
     await processor.process({
       name: "run",
-      data: { name: "Tasks.run" },
+      payload: { name: "Tasks.run" },
     } as never);
 
     expect(get).toHaveBeenCalledWith("Tasks.run");
@@ -40,7 +40,7 @@ describe("RunScheduleProcessor", () => {
     await expect(
       processor.process({
         name: "run",
-        data: { name: "Missing.run" },
+        payload: { name: "Missing.run" },
       } as never),
     ).rejects.toThrow('No schedule handler for job "Missing.run"');
 

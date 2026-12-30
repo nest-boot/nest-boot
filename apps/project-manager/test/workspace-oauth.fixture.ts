@@ -98,6 +98,7 @@ export async function createWorkspaceOAuthGrant(
       code_verifier,
     });
   expect(token.body, token.text).toHaveProperty('access_token');
+  expect(token.body.expires_in).toBe(900);
 
   return {
     client_id,

@@ -19,7 +19,7 @@ export class IssueBulkResolver {
     @Args() args: IssueBulkArgs,
   ) {
     return this.issueBulkService.submit(workspace, args, {
-      type: 'issueBulkArchive',
+      type: 'archive',
     });
   }
 
@@ -31,7 +31,7 @@ export class IssueBulkResolver {
     @Args() args: IssueBulkArgs,
   ) {
     return this.issueBulkService.submit(workspace, args, {
-      type: 'issueBulkUnarchive',
+      type: 'unarchive',
     });
   }
 
@@ -45,7 +45,7 @@ export class IssueBulkResolver {
     input: IssueBulkUpdateInput,
   ) {
     return this.issueBulkService.submit(workspace, args, {
-      type: 'issueBulkUpdate',
+      type: 'update',
       input,
     });
   }
@@ -58,7 +58,7 @@ export class IssueBulkResolver {
     @Args() args: IssueBulkArgs,
   ) {
     return this.issueBulkService.submit(workspace, args, {
-      type: 'issueBulkDelete',
+      type: 'delete',
     });
   }
 }

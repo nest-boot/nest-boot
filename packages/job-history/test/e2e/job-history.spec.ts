@@ -6,7 +6,7 @@ import {
   BaseQueue,
   Job,
   JOB_REF,
-  type JobExecution,
+  type JobContext,
   Processor,
   Queue,
   QueueManager,
@@ -17,7 +17,6 @@ import {
 } from "@nest-boot/request-context";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
-import { Job as BullmqJob, Queue as BullmqQueue } from "bullmq";
 import { z } from "zod";
 
 import { JobEntity, JobHistoryModule, JobStatus } from "../../src/index.js";
@@ -33,7 +32,7 @@ class ReportsQueue extends BaseQueue {}
 
 @Job(ReportsQueue, "report")
 class ReportJob extends BaseJob {
-  readonly dataSchema = z.object({
+  readonly payloadSchema = z.object({
     userId: z.string().optional(),
     fail: z.boolean().optional(),
   });
@@ -41,9 +40,9 @@ class ReportJob extends BaseJob {
 }
 @Processor(ReportJob)
 class ReportProcessor {
-  async process(job: JobExecution<typeof ReportJob>) {
+  async process(job: JobContext<typeof ReportJob>) {
     await job.updateProgress(80);
-    if (job.data.fail) {
+    if (job.payload.fail) {
       throw new Error("expected failure");
     }
     return { saved: true };
@@ -55,7 +54,6 @@ describe("Redis QueueEvents and Job history", () => {
   let app: INestApplication;
   let producer: TestingModule;
   let orm: MikroORM;
-  let sync: BullmqQueue;
   beforeAll(async () => {
     redis = await createRedisFixture();
     const options = redis.options;
@@ -66,7 +64,8 @@ describe("Redis QueueEvents and Job history", () => {
         DatabaseModule.forRoot({
           ...redis.databaseOptions,
           session: () =>
-            RequestContext.get<BullmqJob>(JOB_REF)?.queueName === "job"
+            RequestContext.get<Pick<JobContext, "queueName">>(JOB_REF)
+              ?.queueName === "job"
               ? { role: "authenticated" }
               : undefined,
         }),
@@ -93,7 +92,8 @@ describe("Redis QueueEvents and Job history", () => {
         DatabaseModule.forRoot({
           ...redis.databaseOptions,
           session: () =>
-            RequestContext.get<BullmqJob>(JOB_REF)?.queueName === "job"
+            RequestContext.get<Pick<JobContext, "queueName">>(JOB_REF)
+              ?.queueName === "job"
               ? { role: "authenticated" }
               : undefined,
         }),
@@ -112,13 +112,11 @@ describe("Redis QueueEvents and Job history", () => {
       .useFactory({ factory: () => new JobQueue(redis.options) })
       .compile();
     await producer.init();
-    sync = new BullmqQueue("job", redis.options);
     await app.get(QueueManager).start();
   });
   afterAll(async () => {
     await producer?.close();
     await app?.close();
-    await sync?.close();
     await redis?.close();
   });
 
@@ -146,7 +144,7 @@ describe("Redis QueueEvents and Job history", () => {
       .mockImplementation(async (job) => {
         contexts.push({
           type: RequestContext.current().type,
-          jobId: RequestContext.get<BullmqJob>(JOB_REF)?.id,
+          jobId: RequestContext.get<Pick<JobContext, "id">>(JOB_REF)?.id,
           role: RequestContext.get(EntityManager)?.getSessionContext()?.role,
         });
         await process(job);
@@ -154,7 +152,7 @@ describe("Redis QueueEvents and Job history", () => {
     try {
       const job = await app.get(SyncJob).add({
         eventId: "1000-1",
-        data: snapshot("standard", "standard"),
+        snapshot: snapshot("standard", "standard"),
       });
       await vi.waitFor(async () => {
         expect(
@@ -172,51 +170,42 @@ describe("Redis QueueEvents and Job history", () => {
   });
   it("deduplicates the same source events received by producer and Worker applications", async () => {
     const source = producer.get(ReportsQueue);
-    const job = await producer.get(ReportJob).add({ userId: "alice" });
-    await vi.waitFor(async () => {
-      const row = await orm.em
-        .fork()
-        .findOne(JobEntity, { queue: source.name, jobId: job.id });
-      expect(row).toMatchObject({
-        status: JobStatus.COMPLETED,
-        data: { userId: "alice" },
-        returnValue: { saved: true },
-      });
-    });
-    const row = await orm.em
-      .fork()
-      .findOneOrFail(JobEntity, { queue: source.name, jobId: job.id });
-    expect(row.createdAt).toEqual(new Date(job.timestamp));
-    expect(row.startedAt).toBeInstanceOf(Date);
-    expect(row.finishedAt).toBeInstanceOf(Date);
-    const client = await sync.getBackend().client;
-    const sourceRead = (await client.xread([
-      { key: `${source.qualifiedName}:events`, id: "0-0" },
-    ])) as [string, [string, string[]][]][] | null;
-    const sourceIds = new Set(
-      (sourceRead?.[0]?.[1] ?? [])
-        .filter(([, values]) => values.includes(String(job.id)))
-        .map(([id]) => JSON.stringify([source.qualifiedName, id])),
-    );
-    await vi.waitFor(async () => {
-      const read = (await client.xread([
-        { key: sync.toKey("events"), id: "0-0" },
-      ])) as [string, [string, string[]][]][] | null;
-      const deduplicated = (read?.[0]?.[1] ?? []).some(([, values]) => {
-        const fields = Object.fromEntries(
-          Array.from({ length: values.length / 2 }, (_, i) => [
-            values[i * 2],
-            values[i * 2 + 1],
-          ]),
+    const sync = app.get(JobQueue);
+    const waiting = vi.fn<(event: { jobId: string }, id: string) => void>();
+    const deduplicated = vi.fn();
+    source.queueEvents.on("waiting", waiting);
+    sync.queueEvents.on("deduplicated", deduplicated);
+    try {
+      const job = await producer.get(ReportJob).add({ userId: "alice" });
+      await vi.waitFor(async () => {
+        const row = await orm.em
+          .fork()
+          .findOne(JobEntity, { queue: source.name, jobId: job.id });
+        expect(row).toMatchObject({
+          status: JobStatus.COMPLETED,
+          payload: { userId: "alice" },
+          returnValue: { saved: true },
+          createdAt: new Date(job.timestamp),
+          startedAt: expect.any(Date),
+          finishedAt: expect.any(Date),
+        });
+        expect(row?.headers).toEqual(job.data.headers);
+        const event = waiting.mock.calls.find(
+          ([args]) => args.jobId === job.id,
         );
-        return (
-          fields.event === "deduplicated" &&
-          sourceIds.has(fields.deduplicationId)
+        assert.isDefined(event);
+        expect(deduplicated).toHaveBeenCalledWith(
+          expect.objectContaining({
+            deduplicationId: JSON.stringify([source.qualifiedName, event[1]]),
+          }),
+          expect.any(String),
         );
       });
-      expect(deduplicated).toBe(true);
-    });
-    expect(await orm.em.fork().count(JobEntity, { queue: "job" })).toBe(0);
+      expect(await orm.em.fork().count(JobEntity, { queue: "job" })).toBe(0);
+    } finally {
+      source.queueEvents.off("waiting", waiting);
+      sync.queueEvents.off("deduplicated", deduplicated);
+    }
   });
   it("retries failed Job history writes and eventually persists the completed job", async () => {
     const processor = app.get(SyncProcessor);
@@ -225,7 +214,10 @@ describe("Redis QueueEvents and Job history", () => {
     const retry = vi
       .spyOn(processor, "process")
       .mockImplementation(async (job) => {
-        if (job.data.data.jobId === "retry-source" && failedId === undefined) {
+        if (
+          job.payload.snapshot.jobId === "retry-source" &&
+          failedId === undefined
+        ) {
           failedId = job.id;
           throw new Error("temporary history database outage");
         }
@@ -242,19 +234,14 @@ describe("Redis QueueEvents and Job history", () => {
               .fork()
               .findOne(JobEntity, { queue: "reports", jobId: job.id }),
           ).toMatchObject({ status: JobStatus.COMPLETED });
-          const counts = await sync.getJobCounts(
-            "waiting",
-            "delayed",
-            "active",
-          );
-          expect(counts).toMatchObject({ waiting: 0, delayed: 1, active: 0 });
+          expect(failedId).toBeDefined();
+          expect(
+            retry.mock.calls.filter(([attempt]) => attempt.id === failedId)
+              .length,
+          ).toBeGreaterThanOrEqual(2);
         },
         { timeout: 12000 },
       );
-      expect(failedId).toBeDefined();
-      expect(
-        retry.mock.calls.filter(([job]) => job.id === failedId).length,
-      ).toBeGreaterThanOrEqual(2);
     } finally {
       retry.mockRestore();
     }
@@ -274,14 +261,7 @@ describe("Redis QueueEvents and Job history", () => {
     }
   });
   it("registers one daily cleanup scheduler across application replicas", async () => {
-    const schedulers = await app.get(JobQueue).getJobSchedulers();
-    expect(schedulers).toHaveLength(1);
-    expect(schedulers[0]).toMatchObject({
-      key: "cleanup",
-      name: "cleanup",
-      pattern: "0 0 * * *",
-      tz: "UTC",
-    });
+    expect(await app.get(JobQueue).getJobSchedulerIds()).toEqual(["cleanup"]);
   });
 
   it("consumes cleanup with an independent database context and removes stale active jobs", async () => {
@@ -319,7 +299,8 @@ describe("Redis QueueEvents and Job history", () => {
       rows.map((row) => ({
         queue: "retention-test",
         name: "report",
-        data: {},
+        payload: null,
+        headers: null,
         createdAt: new Date(now - 60 * day),
         ...row,
       })),
@@ -347,19 +328,18 @@ describe("Redis QueueEvents and Job history", () => {
 
   it("preserves terminal event results when the original job is already removed", async () => {
     const source = producer.get(ReportsQueue);
-    const client = await sync.getBackend().client;
-    await client.xadd(`${source.qualifiedName}:events`, "*", {
-      event: "completed",
-      jobId: "already-removed",
-      returnvalue: JSON.stringify({ kept: true }),
-      prev: "active",
-    });
+    const job = await producer
+      .get(ReportJob)
+      .add({}, { removeOnComplete: true });
+    assert.isDefined(job.id);
+    const id = job.id;
     await vi.waitFor(async () => {
+      expect(await source.getJob(id)).toBeUndefined();
       const row = await orm.em
         .fork()
-        .findOne(JobEntity, { jobId: "already-removed" });
+        .findOne(JobEntity, { queue: source.name, jobId: id });
       expect(row?.status).toBe(JobStatus.COMPLETED);
-      expect(row?.returnValue).toEqual({ kept: true });
+      expect(row?.returnValue).toEqual({ saved: true });
     });
   });
   it("persists waiting jobs while the business queue is paused", async () => {

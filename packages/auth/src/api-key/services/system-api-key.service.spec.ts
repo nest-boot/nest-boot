@@ -95,7 +95,7 @@ for (const field of ["expiresAt", "prefix"]) {
         permissions: ["admin.user:read"],
       });
       expect(created.entity.expiresAt).toBeNull();
-      expect(created.entity.prefix).toBe("sys_");
+      expect(created.entity.prefix).toBe("sak_");
     },
   );
 }

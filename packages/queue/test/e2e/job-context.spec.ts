@@ -5,13 +5,12 @@ import { Queue as NativeQueue } from "bullmq";
 import { z } from "zod";
 
 import {
-  BaseAuthJob,
   BaseJob,
   BaseQueue,
   Job,
   JOB_REF,
   type JobAuth,
-  type JobExecution,
+  JobContext,
   Processor,
   Queue,
   QueueManager,
@@ -25,6 +24,7 @@ describe("transport context", () => {
   let raw: NativeQueue;
   const actor = Symbol("actor");
   const seen = vi.fn();
+  const loadIdentity = vi.fn(() => Promise.resolve());
 
   @Queue("context")
   class TestQueue extends BaseQueue {
@@ -33,48 +33,48 @@ describe("transport context", () => {
     }
   }
   @Job(TestQueue)
-  class ProtectedJob extends BaseAuthJob<string> {
-    readonly dataSchema = z.strictObject({ id: z.string() });
-    permissions(data: Record<string, unknown>) {
-      return [String(data.id)];
-    }
-    protected readonly jobAuthService = {
-      capture([id]: readonly string[]) {
-        if (id === "denied") {
-          throw new Error("denied");
-        }
-        return {
-          userId: RequestContext.getOrThrow<string>(actor),
-          permissions: [["item", id]] as [string, string][],
-        };
-      },
-      restore(auth: JobAuth, [id]: readonly string[], ctx: RequestContext) {
-        if (!auth.userId || auth.permissions[0]?.[1] !== id) {
+  class ProtectedJob extends BaseJob {
+    readonly payloadSchema = z.strictObject({ id: z.string() });
+    override readonly authorization = {
+      async restore(auth: JobAuth) {
+        await loadIdentity();
+        if (!auth.userId || auth.apiKeyId !== "key") {
           throw new UnauthorizedException();
         }
-        ctx.set(actor, auth.userId);
+        RequestContext.set(actor, auth.userId);
+      },
+      capture() {
+        return {
+          userId: RequestContext.getOrThrow<string>(actor),
+          apiKeyId: "key",
+        };
       },
     };
   }
   @Job(TestQueue)
   class PlainJob extends BaseJob {
-    readonly dataSchema = z.strictObject({ id: z.string() });
+    readonly payloadSchema = z.strictObject({ id: z.string() });
   }
-  @Processor(ProtectedJob)
-  class ProtectedProcessor {
-    async process(job: JobExecution<typeof ProtectedJob>) {
+  class TestProcessor<J extends typeof PlainJob> {
+    async process(job: JobContext<J>) {
       await Promise.resolve();
       expect(RequestContext.get(JOB_REF)).toBe(job);
+      expect(RequestContext.get(JobContext)).toBe(job);
+      expect(job.headers.language).toBe(RequestContext.getLanguage());
+      expect(job.headers.timezone).toBe(RequestContext.getTimezone());
+      expect(job.headers.auth?.userId).toBe(RequestContext.get(actor));
       seen(
-        job.data,
+        job.payload,
         RequestContext.get(actor),
         RequestContext.getLanguage(),
         RequestContext.getTimezone(),
       );
     }
   }
+  @Processor(ProtectedJob)
+  class ProtectedProcessor extends TestProcessor<typeof ProtectedJob> {}
   @Processor(PlainJob)
-  class PlainProcessor extends ProtectedProcessor {}
+  class PlainProcessor extends TestProcessor<typeof PlainJob> {}
 
   beforeAll(async () => {
     fixture = await createRedisFixture();
@@ -98,7 +98,7 @@ describe("transport context", () => {
     await fixture?.close();
   });
 
-  it("isolates parallel submissions and strips internal data from every public view", async () => {
+  it("isolates parallel submissions and restores their own headers", async () => {
     const submit = (user: string, zone: string) =>
       RequestContext.run(
         async () => {
@@ -106,23 +106,27 @@ describe("transport context", () => {
           RequestContext.setLanguage(user);
           RequestContext.setTimezone(zone);
           const data = Object.freeze({ id: user });
-          const jobs = await app
+          const pending = app
             .get(ProtectedJob)
-            .addBulk([{ data }, { data: { id: user + "2" } }]);
+            .addBulk([{ payload: data }, { payload: { id: user + "2" } }]);
+          const plain = app.get(PlainJob).add({ id: user + "-plain" });
+          RequestContext.set(actor, "later");
+          RequestContext.setLanguage("de");
+          RequestContext.setTimezone("UTC");
+          const [jobs] = await Promise.all([pending, plain]);
           for (const job of jobs) {
-            expect(job.data).not.toHaveProperty("__REQUEST_CONTEXT__");
             const stored = await raw.getJob(String(job.id));
+            expect(stored?.data).toEqual(job.data);
             expect(stored?.data).toMatchObject({
-              __REQUEST_CONTEXT__: {
-                auth: { userId: user, permissions: [["item", job.data.id]] },
+              headers: {
+                auth: { userId: user, apiKeyId: "key" },
                 timezone: zone,
               },
             });
-            await expect(job.updateData(data)).rejects.toThrow(
+            await expect(job.updateData(job.data)).rejects.toThrow(
               "authorized job",
             );
           }
-          await app.get(PlainJob).add({ id: user + "-plain" });
         },
         { type: "http" },
       );
@@ -145,31 +149,32 @@ describe("transport context", () => {
       );
     }
     for (const job of await app.get(TestQueue).getJobs(["completed"])) {
-      expect(job.data).not.toHaveProperty("__REQUEST_CONTEXT__");
+      expect(job.data.payload).not.toHaveProperty("headers");
     }
   });
 
-  it("refuses injection, partial batches, duplicate IDs and recurring authorization", async () => {
+  it("refuses partial batches, duplicate IDs and recurring authorization", async () => {
     const producer = app.get(ProtectedJob);
     const count = await raw.count();
     await RequestContext.run(
       async () => {
         RequestContext.set(actor, "alice");
         await expect(
-          producer.add({ id: "x", __REQUEST_CONTEXT__: undefined } as never),
-        ).rejects.toThrow("Reserved");
-        await expect(
           producer.addBulk([
-            { data: { id: "ok" } },
-            { data: { id: "denied" } },
+            { payload: { id: "ok" } },
+            { payload: { id: 123 } as never },
           ]),
-        ).rejects.toThrow("denied");
-        const item = { data: { id: "x" }, opts: { jobId: "duplicate" } };
+        ).rejects.toThrow();
+        const item = { payload: { id: "x" }, opts: { jobId: "duplicate" } };
         await expect(producer.addBulk([item, item])).rejects.toThrow(
           "Duplicate",
         );
         await expect(
-          producer.upsertJobScheduler("hourly", { every: 3600000 }, item.data),
+          producer.upsertJobScheduler(
+            "hourly",
+            { every: 3600000 },
+            item.payload,
+          ),
         ).rejects.toThrow("schedule");
       },
       { type: "http" },
@@ -177,16 +182,52 @@ describe("transport context", () => {
     expect(await raw.count()).toBe(count);
   });
 
-  it("rejects missing credentials, incorrect permissions and unexpected credentials on plain jobs", async () => {
+  it("retries transient failures while loading the submitter", async () => {
+    loadIdentity.mockRejectedValueOnce(new Error("Database unavailable"));
+    const job = await raw.add(
+      "protected",
+      {
+        payload: { id: "retry" },
+        headers: {
+          language: "fr",
+          timezone: "UTC",
+          auth: { userId: "bob", apiKeyId: "key" },
+        },
+      },
+      { attempts: 2 },
+    );
+    await vi.waitFor(async () => {
+      expect(await job.getState()).toBe("completed");
+    });
+    expect((await raw.getJob(String(job.id)))?.attemptsMade).toBe(2);
+    expect(seen).toHaveBeenCalledWith({ id: "retry" }, "bob", "fr", "UTC");
+  });
+
+  it("rejects missing credentials, invalid credential IDs and unexpected credentials on plain jobs", async () => {
     const envelope = {
       language: "zh",
       timezone: "UTC",
-      auth: { userId: "alice", permissions: [["item", "other"]] },
+      auth: { userId: "alice", apiKeyId: "other" },
     };
-    const data = { id: "unauthorized", __REQUEST_CONTEXT__: envelope };
+    const data = { payload: { id: "unauthorized" }, headers: envelope };
     for (const job of [
       await raw.add("protected", { id: "unauthorized" }, { attempts: 3 }),
       await raw.add("protected", data, { attempts: 3 }),
+      await raw.add(
+        "protected",
+        {
+          ...data,
+          headers: {
+            ...envelope,
+            auth: {
+              userId: "alice",
+              apiKeyId: "key",
+              oauthAccessTokenId: "token",
+            },
+          },
+        },
+        { attempts: 3 },
+      ),
       await raw.add("plain", data, { attempts: 3 }),
     ]) {
       await vi.waitFor(async () => {

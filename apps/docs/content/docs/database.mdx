@@ -598,7 +598,7 @@ export class MemberNote extends mixinWorkspace(BaseEntity) {
 
 ### 5. Scoping Background Workers & Queue Processors
 
-Use [`BaseAuthJob`](/docs/queue) for a workspace member’s task. Auth middleware sets up the database session before the processor runs. Call the service directly and keep its authorization checks.
+Use [`@RunAsSubmitter()`](/docs/queue) for a workspace member’s task. Auth middleware sets up the database session before the processor runs. Call the service directly and keep its authorization checks.
 
 For a plain system job or CLI command with an independently verified workspace, fork the contextual `EntityManager` with an explicit `session` **before** opening a transaction. Bind the fork inside `RequestContext.run` to isolate the child context.
 

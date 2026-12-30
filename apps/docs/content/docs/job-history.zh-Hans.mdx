@@ -5,7 +5,7 @@ description: "将队列事件异步写入 PostgreSQL，通过 GraphQL 按用户�
 
 本例为已有的业务队列（参见[队列指南](/docs/queue)）接入历史查询。根模块启用 GraphQL 查询，业务模块指定公开哪些 Job，内部 `job` Worker 将状态快照写入数据库。
 
-历史记录使用 UUIDv7。BullMQ 使用队列和 `jobId` 标识任务。
+历史记录使用 UUIDv7。Queue 使用队列和 `jobId` 标识任务。
 
 ## 安装
 
@@ -52,9 +52,9 @@ pnpm exec nb database migration up
 
 ## 注册可查询的任务历史
 
-所有已注册业务队列的任务都会同步到 `job` 表。在提供该 Job 的业务模块中调用 `JobHistoryModule.forFeature`。下例中的 `ReportModule` 是应用自己的报表模块。每条记录的 Redis 队列名和任务名必须同时匹配，并根据 `data.__REQUEST_CONTEXT__.auth` 中的身份判断归属。两个 ID 同时存在时，两个列表均可见。历史只保留授权快照中的身份字段。没有这两个 ID 的普通任务归入系统历史。
+所有已注册业务队列的任务都会同步到 `job` 表。在提供该 Job 的业务模块中调用 `JobHistoryModule.forFeature`。下例中的 `ReportModule` 是应用自己的报表模块。每条记录的 Redis 队列名和任务名必须同时匹配，并根据 `headers.auth` 中的身份判断归属。两个 ID 同时存在时，两个列表均可见。历史记录用 `payload` 保存原始业务输入，用 `headers` 保存提交信息。完整快照到达前，这两个 JSONB 列可以为空。语言和时区变化不影响归属判断。没有这两个 ID 的普通任务归入系统历史。
 
-切换前排空旧任务和历史同步事件，统一升级生产端和 Worker，并应用新的 JSONB 索引。查询忽略顶层归属字段。保留的历史记录如果缺少两个嵌套 ID，可能出现在管理员的系统任务列表中。
+切换前排空旧任务和历史同步事件，归档旧记录，再统一升级生产端和 Worker。新库建表时直接创建两个 JSONB 列。已有数据库应先检查生成的迁移，再替换 `data` 列并基于 `headers` 重建归属索引。保留的历史记录如果缺少两个嵌套 ID，可能出现在管理员的系统任务列表中。
 
 ```ts title="src/app/report/report.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -109,7 +109,7 @@ query WorkspaceReports {
 }
 ```
 
-单条查询 `job(id: …)` 使用列表返回的 `node.id`（历史记录 ID）。`add()` 返回的 BullMQ Job ID 只用于 Redis。
+单条查询 `job(id: …)` 使用列表返回的 `node.id`（历史记录 ID）。`add()` 返回的 队列任务 ID 只用于 Redis。
 
 生产者需要立即获取历史记录时，可将 `add()` 返回的任务传给 `jobService.getJob(job)`。数据库未命中时，服务会读取 Redis 实际保留的任务，只有任务名称和提交者匹配时才补全历史快照。传入历史记录 ID 的 `jobService.getJob(id)` 只查数据库。两种方式都要求任务类型可见。只有写权限的工作区凭据也能获取本次提交的回执。按历史记录 ID 查询仍需读取权限。若希望在结果为 `null` 时抛出 `NotFoundException`，可使用 `jobService.getJobOrThrow(job)` 或 `jobService.getJobOrThrow(id)`。
 
@@ -117,16 +117,16 @@ query WorkspaceReports {
 
 `job(id: ID!)` 按历史记录 ID 查询。只要任务类型已注册，且调用者在以下任一作用域有权读取，便可返回记录。记录不存在或超出可见范围时返回 `null`。嵌套列表还会校验父对象 ID 是否与当前用户或已授权的当前工作区一致。根字段 `jobs` 只列出系统任务。
 
-- **用户作用域（`currentUser.jobs`）**：要求已认证的 `User` 身份，仅匹配 `job.data.__REQUEST_CONTEXT__.auth.userId === currentUser.id` 的可见任务记录。
-- **工作区作用域（`currentWorkspace.jobs`）**：要求当前请求处于有效且已授权的 `Workspace` 中，仅匹配 `job.data.__REQUEST_CONTEXT__.auth.workspaceId === currentWorkspace.id` 的可见任务记录。
-- **系统作用域（`Query.jobs`）**：要求已认证的平台管理员**用户会话**（通过 `AuthModule` 的 `features.user.adminRoles` 配置；API Key 凭证绝不继承管理员权限），且仅返回 `job.data.__REQUEST_CONTEXT__.auth.userId` 与 `job.data.__REQUEST_CONTEXT__.auth.workspaceId` 均不存在或为 `null` 的无归属系统任务。
-- **敏感字段脱敏**：公开的 GraphQL `Job` 类型仅暴露 `id`（UUIDv7）、`queue`、`name`、`status`、有限数值型 `progress`（`Float`；当进度为对象或非数值时返回 `null`）、`createdAt`、`updatedAt`、`startedAt` 和 `finishedAt`。原始 `data`、`returnValue`、`failedReason` 以及内部 BullMQ `jobId` 均不会暴露到 GraphQL Schema 中。
+- **用户作用域（`currentUser.jobs`）**：要求已认证的 `User` 身份，仅匹配 `job.headers.auth.userId === currentUser.id` 的可见任务记录。
+- **工作区作用域（`currentWorkspace.jobs`）**：要求当前请求处于有效且已授权的 `Workspace` 中，仅匹配 `job.headers.auth.workspaceId === currentWorkspace.id` 的可见任务记录。
+- **系统作用域（`Query.jobs`）**：要求已认证的平台管理员**用户会话**（通过 `AuthModule` 的 `features.user.adminRoles` 配置；API Key 凭证绝不继承管理员权限），且仅返回 `job.headers.auth.userId` 与 `job.headers.auth.workspaceId` 均不存在或为 `null` 的无归属系统任务。
+- **敏感字段脱敏**：公开的 GraphQL `Job` 类型仅暴露 `id`（UUIDv7）、`queue`、`name`、`status`、有限数值型 `progress`（`Float`；当进度为对象或非数值时返回 `null`）、`createdAt`、`updatedAt`、`startedAt` 和 `finishedAt`。原始 `payload`、`headers`、`returnValue`、`failedReason` 以及内部队列 `jobId` 均不会暴露到 GraphQL Schema 中。
 
 列表支持游标分页，以及按 `queue`、`name`、`status`、`created_at` 筛选。默认按创建时间降序排列。
 
 ### `JobStatus` 状态枚举
 
-为保留 BullMQ 的原始状态值，`JobStatus` 仅在枚举声明处禁用 `nest-boot/enum-member-naming`。例如，GraphQL 成员 `WAITING_CHILDREN` 对应的存储值是 `waiting-children`。
+为保留 队列的原始状态值，`JobStatus` 仅在枚举声明处禁用 `nest-boot/enum-member-naming`。例如，GraphQL 成员 `WAITING_CHILDREN` 对应的存储值是 `waiting-children`。
 
 | GraphQL 枚举值     | 数据库存储值         | 说明                                          |
 | ------------------ | -------------------- | --------------------------------------------- |
@@ -142,6 +142,6 @@ query WorkspaceReports {
 ## 记录缺失或状态滞后
 
 - **数据库里没有记录。** 确认已应用迁移，并且至少有一个 Worker 使用与应用相同的 Redis 连接和前缀消费 `job` 队列。
-- **数据库有记录，查询结果为空。** 检查 `forFeature` 注册的队列名与 Job 名是否同时匹配，再检查任务数据中的归属 ID 和当前请求身份。注册后，保留期内已同步的记录也可查询。
+- **数据库有记录，查询结果为空。** 检查 `forFeature` 注册的队列名与 Job 名是否同时匹配，再检查`headers.auth` 中的 `userId`、`workspaceId` 和当前请求身份。注册后，保留期内已同步的记录也可查询。
 - **状态停留在上一次更新。** 历史只消费实时事件。关停时仍未读取的完成或失败事件，在重启后不会补录。
-- **以前的记录消失了。** 内部 Worker 每天 UTC 00:00 清理超过 30 天没有活动的记录。
+- **以前的记录消失了。** Job History 通过 Queue 在 `job` 队列上注册 `cleanup`。`job` Worker 每天 UTC 00:00 清理超过 30 天没有活动的记录，无需启动 `schedule` Worker。

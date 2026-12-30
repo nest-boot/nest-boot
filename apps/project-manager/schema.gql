@@ -7864,7 +7864,7 @@ input SystemApiKeyCreateInput {
   permissions: [Permission!]
 
   """
-  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise.
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sak_` unless configured otherwise.
   """
   prefix: String
 
@@ -8364,7 +8364,7 @@ input UserApiKeyCreateInput {
   permissions: [Permission!]
 
   """
-  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `user_` unless configured otherwise.
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `uak_` unless configured otherwise.
   """
   prefix: String
 }
@@ -9137,7 +9137,7 @@ input WorkspaceApiKeyCreateInput {
   permissions: [Permission!]
 
   """
-  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `ws_` unless configured otherwise.
+  Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `wak_` unless configured otherwise.
   """
   prefix: String
 }

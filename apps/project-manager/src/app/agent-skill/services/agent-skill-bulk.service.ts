@@ -1,5 +1,5 @@
 import { getAuthAbility, type Workspace } from '@nest-boot/auth';
-import type { JobExecution } from '@nest-boot/queue';
+import type { JobContext } from '@nest-boot/queue';
 import { Injectable } from '@nestjs/common';
 
 import { BulkService } from '@/app/common/services/bulk.service.js';
@@ -19,6 +19,7 @@ export class AgentSkillBulkService {
   ) {}
 
   async submit(workspace: Workspace | null, args: AgentSkillBulkArgs) {
+    getAuthAbility().authorizeUnrestricted('write', AgentSkill);
     return await this.bulkService.submit(
       this.agentSkillBulkDeleteJob,
       workspace,
@@ -29,7 +30,7 @@ export class AgentSkillBulkService {
     );
   }
 
-  async execute(job: JobExecution<typeof AgentSkillBulkDeleteJob>) {
+  async execute(job: JobContext<typeof AgentSkillBulkDeleteJob>) {
     const shared = getAuthAbility().canUnrestricted('manage', AgentSkill);
     await this.bulkService.execute(
       job,

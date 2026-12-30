@@ -1,5 +1,6 @@
 import { type ObjectQuery, raw } from "@mikro-orm/core";
 import {
+  getCurrentAccessCredential,
   Session,
   User,
   UserService,
@@ -13,7 +14,7 @@ import {
 } from "@nest-boot/graphql-connection";
 import {
   BaseQueue,
-  type JobExecution,
+  type JobContext,
   type JobProgress,
   type JobState,
   type QueueJob,
@@ -135,8 +136,8 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     ) {
       return null;
     }
-    const data = this.queueManager.historyData(job);
-    const { auth } = data.__REQUEST_CONTEXT__;
+    const { headers } = this.queueManager.getJobData(job);
+    const { auth } = headers;
     // A submission receipt belongs to the actor that enqueued the job. A write-only
     // credential can receive its own receipt without gaining workspace history access.
     if (!auth) {
@@ -144,12 +145,21 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
         return null;
       }
     } else if (auth.workspaceMemberId) {
+      const credential = getCurrentAccessCredential();
+      const apiKeyId =
+        credential && "id" in credential ? credential.id : undefined;
+      const tokenId =
+        credential && "accessTokenId" in credential
+          ? credential.accessTokenId
+          : undefined;
       if (
         !RequestContext.isActive() ||
         !auth.workspaceId ||
         auth.workspaceId !== RequestContext.get(Workspace)?.id ||
         auth.workspaceMemberId !== RequestContext.get(WorkspaceMember)?.id ||
-        auth.userId !== user?.id
+        auth.userId !== user?.id ||
+        auth.apiKeyId !== apiKeyId ||
+        auth.oauthAccessTokenId !== tokenId
       ) {
         return null;
       }
@@ -166,7 +176,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
       queue: job.queueName,
       name: job.name,
       jobId: job.id,
-      data,
+      headers,
     };
     const existing = await this.jobRepository.findRegistered(submitted);
     if (existing) {
@@ -185,19 +195,14 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     if (stored.name !== submitted.name) {
       return null;
     }
-    const retained = this.queueManager.historyData(stored);
-    const context = JSON.stringify(retained.__REQUEST_CONTEXT__);
-    if (context !== JSON.stringify(data.__REQUEST_CONTEXT__)) {
+    const retained = this.queueManager.getJobData(stored);
+    if (JSON.stringify(retained.headers.auth) !== JSON.stringify(auth)) {
       return null;
     }
     return await this.jobRepository.saveSnapshot({
       ...submitted,
       createdAt: new Date(stored.timestamp),
-      // Match Redis JSON semantics. MikroORM otherwise writes absent actor IDs as null.
-      data: {
-        ...retained,
-        __REQUEST_CONTEXT__: JSON.parse(context) as unknown,
-      },
+      ...retained,
     });
   }
 
@@ -272,30 +277,20 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   private userFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw(
-        (alias) => `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'userId'`,
-      )]: id,
+      [raw((alias) => `${alias}."headers"->'auth'->>'userId'`)]: id,
     };
   }
 
   private workspaceFilter(id: string): ObjectQuery<JobEntity> {
     return {
-      [raw(
-        (alias) =>
-          `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId'`,
-      )]: id,
+      [raw((alias) => `${alias}."headers"->'auth'->>'workspaceId'`)]: id,
     };
   }
 
   private systemFilter(): ObjectQuery<JobEntity> {
     return {
-      [raw(
-        (alias) => `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'userId'`,
-      )]: null,
-      [raw(
-        (alias) =>
-          `${alias}."data"->'__REQUEST_CONTEXT__'->'auth'->>'workspaceId'`,
-      )]: null,
+      [raw((alias) => `${alias}."headers"->'auth'->>'userId'`)]: null,
+      [raw((alias) => `${alias}."headers"->'auth'->>'workspaceId'`)]: null,
     };
   }
 
@@ -330,9 +325,9 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /** Attaches history forwarding before QueueManager starts its event readers. */
   async onModuleInit(): Promise<void> {
-    await this.cleanupJob.upsertJobScheduler(
+    await this.cleanupJob.schedule(
       "cleanup",
-      { pattern: "0 0 * * *", tz: "UTC" },
+      { type: "cron", value: "0 0 * * *" },
       {},
     );
     for (const source of this.queueManager.getQueues()) {
@@ -394,11 +389,11 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
           ? "prioritized"
           : state;
     const status = jobStatuses.get(stateValue ?? "");
-    const data: JobExecution<typeof SyncJob>["data"]["data"] = {
+    const snapshot: JobContext<typeof SyncJob>["payload"]["snapshot"] = {
       ...(job
         ? {
             name: job.name,
-            data: this.queueManager.historyData(job),
+            ...this.queueManager.getJobData(job),
             progress: job.progress,
             returnValue: job.returnvalue ?? null,
             failedReason: job.failedReason ?? null,
@@ -412,18 +407,18 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
       ...(status && status !== JobStatus.UNKNOWN ? { status } : {}),
     };
     if (state === "completed") {
-      data.returnValue = args.returnvalue ?? null;
-      data.finishedAt = Number(eventId.split("-")[0]);
+      snapshot.returnValue = args.returnvalue ?? null;
+      snapshot.finishedAt = Number(eventId.split("-")[0]);
     }
     if (state === "failed") {
-      data.failedReason = args.failedReason;
-      data.finishedAt = Number(eventId.split("-")[0]);
+      snapshot.failedReason = args.failedReason;
+      snapshot.finishedAt = Number(eventId.split("-")[0]);
     }
     if (state === "progress") {
-      data.progress = args.data;
+      snapshot.progress = args.data;
     }
     await this.syncJob.add(
-      { eventId, data },
+      { eventId, snapshot },
       {
         deduplication: {
           id: JSON.stringify([source.qualifiedName, eventId]),

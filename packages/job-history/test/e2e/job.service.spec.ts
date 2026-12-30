@@ -6,16 +6,17 @@ import {
   Workspace,
   WorkspaceMember,
 } from "@nest-boot/auth";
+import { JobAuthService, RunAsSubmitter } from "@nest-boot/auth/queue";
 import { DatabaseModule } from "@nest-boot/database";
 import { BaseJob, BaseQueue, Job, Queue, QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import { NotFoundException } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
-import { Queue as BullmqQueue } from "bullmq";
 import { z } from "zod";
 
 import { JobEntity, JobHistoryModule, JobService } from "../../src/index.js";
+import { SyncJob } from "../../src/jobs/sync.job.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
 import { MockAuthModule } from "../auth.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
@@ -25,22 +26,13 @@ class ProducerQueue extends BaseQueue {}
 
 @Job(ProducerQueue, "send")
 class SendJob extends BaseJob {
-  readonly dataSchema = z.object({});
+  readonly payloadSchema = z.object({});
 }
 
 @Job(ProducerQueue, "report")
+@RunAsSubmitter()
 class ReportJob extends BaseJob {
-  override readonly authorization = {
-    capture: () => ({
-      userId: RequestContext.get(User)?.id,
-      workspaceId: "team",
-      workspaceMemberId:
-        (RequestContext.get(User)?.id ?? "service") + "-member",
-      permissions: [],
-    }),
-    restore: vi.fn(),
-  };
-  readonly dataSchema = z.strictObject({ report: z.string() });
+  readonly payloadSchema = z.strictObject({ report: z.string() });
 }
 
 /**
@@ -62,6 +54,17 @@ async function createProducer(
       },
       SendJob,
       ReportJob,
+      {
+        provide: JobAuthService,
+        useValue: {
+          capture: () => ({
+            userId: RequestContext.get(User)?.id,
+            workspaceId: "team",
+            workspaceMemberId:
+              (RequestContext.get(User)?.id ?? "service") + "-member",
+          }),
+        },
+      },
     ],
   })
     .overrideModule(AuthModule)
@@ -75,11 +78,10 @@ async function createProducer(
 
 it("forwards new events in producer-only applications without replaying retained history", async () => {
   const fixture = await createRedisFixture();
-  const raw = new BullmqQueue("producer", fixture.options);
   let app: TestingModule | undefined;
   try {
-    const historical = await raw.add("send", {});
     app = await createProducer(fixture);
+    const historical = await app.get(SendJob).add({});
     await app.init();
     const source = app.get(ProducerQueue);
     // Observe a real event before submitting work: connection readiness alone
@@ -97,14 +99,16 @@ it("forwards new events in producer-only applications without replaying retained
     }
     const fresh = await app.get(SendJob).add({});
     const sync = app.get(JobQueue);
+    const { payloadSchema } = app.get(SyncJob);
     await vi.waitFor(async () => {
       const snapshots = (await sync.getJobs("waiting")).filter(
         (job) => job.name === "sync",
       );
-      expect(snapshots.map((job) => job.data.data.jobId)).toContain(fresh.id);
-      expect(snapshots.map((job) => job.data.data.jobId)).not.toContain(
-        historical.id,
+      const ids = snapshots.map(
+        (job) => payloadSchema.parse(job.data.payload).snapshot.jobId,
       );
+      expect(ids).toContain(fresh.id);
+      expect(ids).not.toContain(historical.id);
     });
     expect(sync.queueEvents).toBeDefined();
     expect(await app.get(QueueManager).start(["job"])).toEqual(["job"]);
@@ -125,7 +129,6 @@ it("forwards new events in producer-only applications without replaying retained
     expect(await historical.getState()).toBe("waiting");
   } finally {
     await app?.close();
-    await raw.close();
     await fixture.close();
   }
 });
@@ -158,12 +161,15 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
           { type: "http" },
         );
       const submit = (id: string, report: string) =>
-        asUser(id, () => reports.add({ report }, options));
+        asUser(id, () => {
+          RequestContext.setLanguage(report === "accepted" ? "fr" : "en");
+          return reports.add({ report }, options);
+        });
       const original = await submit("alice", "accepted");
       const duplicate = await submit("bob", "ignored");
       assert.isDefined(original.id);
       expect(duplicate.id).toBe(original.id);
-      expect((await reports.queue.getJob(original.id))?.data).toEqual({
+      expect((await reports.queue.getJob(original.id))?.data.payload).toEqual({
         report: "accepted",
       });
 
@@ -175,9 +181,11 @@ it.each([{ jobId: "same-id" }, { deduplication: { id: "same-key" } }])(
 
       const retry = await submit("alice", "also ignored");
       const row = await asUser("alice", () => history.getJobOrThrow(retry));
-      expect(row.data).toEqual({
-        report: "accepted",
-        __REQUEST_CONTEXT__: {
+      expect(row).toMatchObject({
+        payload: { report: "accepted" },
+        headers: {
+          language: original.data.headers.language,
+          timezone: original.data.headers.timezone,
           auth: {
             userId: "alice",
             workspaceId: "team",
@@ -237,7 +245,7 @@ it("resolves a workspace service account without a user ID", async () => {
         );
         const row = await read();
         assert.isNotNull(row);
-        expect(row.data.__REQUEST_CONTEXT__).toEqual({
+        expect(row.headers).toMatchObject({
           auth: { workspaceId: "team", workspaceMemberId: "service-member" },
         });
       },

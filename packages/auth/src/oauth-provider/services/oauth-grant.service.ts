@@ -15,8 +15,12 @@ import {
   consentWorkspace,
   OAUTH_OFFLINE_ACCESS,
 } from "../constants/oauth-provider.constants.js";
+import type { OAuthAccessToken } from "../entities/oauth-access-token.entity.js";
 import type { OAuthResourceOptions } from "../interfaces/oauth-resource-options.interface.js";
+import { OAuthAccessTokenRepository } from "../repositories/oauth-access-token.repository.js";
 import { OAuthConsentRepository } from "../repositories/oauth-consent.repository.js";
+import type { ResolvedOAuthProviderOptions } from "../types/resolved-oauth-provider-options.type.js";
+import { hasOAuthProvider } from "../utils/has-oauth-provider.util.js";
 import { oauthResourcePermissions } from "../utils/oauth-resource-permissions.util.js";
 
 /** Validates live workspace grants independently of the browser's workspace cookie. */
@@ -27,6 +31,8 @@ export class OAuthGrantService {
     @Inject(MODULE_OPTIONS_TOKEN) private readonly options: AuthModuleOptions,
     @Inject(WorkspaceMemberRepository)
     private readonly workspaceMemberRepository: WorkspaceMemberRepository | null,
+    @Inject(OAuthAccessTokenRepository)
+    private readonly oAuthAccessTokenRepository: OAuthAccessTokenRepository | null,
     @Inject(OAuthConsentRepository)
     private readonly oAuthConsentRepository: OAuthConsentRepository | null,
   ) {}
@@ -104,71 +110,135 @@ export class OAuthGrantService {
     });
   }
 
+  private get provider(): ResolvedOAuthProviderOptions | undefined {
+    return hasOAuthProvider(this.options)
+      ? this.options.oauthProvider
+      : undefined;
+  }
+
   /**
-   * Checks a verified token against the live client, consent, account and membership.
-   * @param claims - Signed OAuth access token payload.
-   * @param resource - Resource selected by the request path.
-   * @returns A request identity or null for an invalidated grant.
+   * Checks both initial issuance and refresh rotation before persisting secrets.
+   * @param model - Better Auth model name.
+   * @param data - Provider-verified token fields.
    */
-  async resolve(
-    claims: unknown,
-    resource: OAuthResourceOptions,
-  ): Promise<AuthContextPatch | null> {
-    const oauthProvider = this.options.features?.oauthProvider;
-    if (!oauthProvider?.enabled) {
-      return null;
+  async validateIssuance(model: string, data: unknown): Promise<void> {
+    if (model !== "oauthAccessToken" && model !== "oauthRefreshToken") {
+      return;
     }
     const parsed = z
       .object({
-        sub: z.string(),
-        member_id: z.string(),
-        client_id: z.string().min(1),
-        azp: z.string(),
-        scope: z.string(),
+        userId: z.string(),
+        clientId: z.string(),
+        referenceId: z.string(),
+        resources: z.tuple([z.string()]),
+        scopes: z.array(z.string()),
       })
-      .safeParse(claims);
-    if (!parsed.success || parsed.data.client_id !== parsed.data.azp) {
+      .safeParse(data);
+    if (
+      !parsed.success ||
+      !this.provider?.resources.some(
+        (r) => r.identifier === parsed.data.resources[0],
+      )
+    ) {
+      throw new APIError("BAD_REQUEST", {
+        error: "invalid_grant",
+        error_description: "Missing OAuth grant",
+      });
+    }
+    const { userId, clientId, referenceId, resources, scopes } = parsed.data;
+    await this.authorize(userId, scopes, {
+      clientId,
+      memberId: referenceId,
+      resource: resources[0],
+      refresh: model === "oauthRefreshToken",
+    });
+  }
+
+  /**
+   * Resolves a token from a hashed HTTP credential or a trusted job reference.
+   * @param lookup - Token digest with the expected resource or stored token ID.
+   * @returns The active token binding and current grant, or null for an invalid token.
+   */
+  async resolve(lookup: { token: string; resource: string } | { id: string }) {
+    if (!this.provider) {
       return null;
     }
-    const {
-      sub,
-      member_id: memberId,
-      client_id: clientId,
-      scope,
-    } = parsed.data;
+    const { resources } = this.provider;
+    const allowed =
+      this.options.features?.oauthProvider?.allowedPermissions ?? [];
     return await runAuthQuery(this.em, async () => {
-      const identity = await this.findActiveMember(sub, { id: memberId });
-      if (!identity) {
+      const token = await this.oAuthAccessTokenRepository?.findOne(
+        {
+          ...("id" in lookup ? { id: lookup.id } : { token: lookup.token }),
+          revoked: null,
+        },
+        { populate: ["client", "session"], refresh: true },
+      );
+      if (
+        !token ||
+        token.expiresAt <= new Date() ||
+        token.resources?.length !== 1 ||
+        (token.session && token.session.unwrap().expiresAt <= new Date())
+      ) {
         return null;
       }
-      const consent = await this.findConsent(
-        sub,
+      const resource = resources.find(
+        (r) => r.identifier === token.resources?.[0],
+      );
+      if (
+        !resource ||
+        ("resource" in lookup && lookup.resource !== resource.identifier)
+      ) {
+        return null;
+      }
+      const identity = await this.resolveGrant(token, resource, allowed);
+      return { identity, confirmation: token.confirmation };
+    });
+  }
+
+  private async resolveGrant(
+    token: OAuthAccessToken,
+    resource: OAuthResourceOptions,
+    allowed: readonly string[],
+  ): Promise<AuthContextPatch | null> {
+    const userId = token.user?.id;
+    const memberId = token.referenceId;
+    const clientId = token.client.unwrap().clientId;
+    if (!userId || !memberId) {
+      return null;
+    }
+    const identity = await this.findActiveMember(userId, { id: memberId });
+    if (!identity) {
+      return null;
+    }
+    const consent = await this.findConsent(
+      userId,
+      clientId,
+      memberId,
+      resource.identifier,
+    );
+    if (!consent) {
+      return null;
+    }
+    const permissions = intersectPermissions(
+      intersectPermissions(token.scopes, consent.scopes),
+      oauthResourcePermissions(allowed, resource),
+    );
+    if (!permissions.length) {
+      return null;
+    }
+    return {
+      ...identity,
+      selectedWorkspace: identity.member.workspace.unwrap(),
+      session: null,
+      apiKey: null,
+      oauthGrant: {
+        accessTokenId: token.id,
         clientId,
         memberId,
-        resource.identifier,
-      );
-      if (!consent) {
-        return null;
-      }
-      const permissions = intersectPermissions(
-        intersectPermissions(scope.split(" "), consent.scopes),
-        oauthResourcePermissions(oauthProvider.allowedPermissions, resource),
-      );
-      if (!permissions.length) {
-        return null;
-      }
-      return {
-        ...identity,
-        selectedWorkspace: identity.member.workspace.unwrap(),
-        session: null,
-        apiKey: null,
-        oauthGrant: {
-          clientId,
-          memberId,
-          permissions,
-        },
-      };
-    });
+        permissions,
+      },
+    };
   }
 
   /**

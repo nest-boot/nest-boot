@@ -5,6 +5,6 @@ import { OtherQueue } from "../other.queue.js";
 
 @Job(OtherQueue, "ping")
 export class PingJob extends BaseJob {
-  readonly dataSchema = z.object({});
+  readonly payloadSchema = z.object({});
   readonly resultSchema = z.string();
 }

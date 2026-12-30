@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
-import { JwtModule } from "@nest-boot/jwt";
 import { Module, type Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
@@ -10,7 +9,6 @@ import { AuthModule } from "../../src/auth.module.js";
 import { AuthService } from "../../src/core/services/auth.service.js";
 
 const baseURL = "https://auth.example";
-const path = "/.well-known/keys.json";
 const root = "/.well-known/oauth-protected-resource";
 
 /**
@@ -28,7 +26,6 @@ async function createApp(...features: Type[]) {
         dbName: "memory://",
         entities: [],
       }),
-      JwtModule.forRootAsync({ path, useFactory: () => ({ issuer: baseURL }) }),
       AuthModule.forRoot({
         baseURL,
         secret,
@@ -133,14 +130,14 @@ it("discovers only registered feature resources behind an API prefix", async () 
     await orm.em.execute("create role anonymous");
     await orm.em.execute("create role authenticated");
     await orm.schema.create();
-    await orm.em.execute("grant select on jwk to anonymous");
     const origin = await app.getUrl();
     const response = await fetch(
       origin + "/.well-known/oauth-authorization-server/api/auth",
     );
-    expect(await response.json()).toMatchObject({
+    const metadata = await response.json();
+    expect(metadata).not.toHaveProperty("jwks_uri");
+    expect(metadata).toMatchObject({
       issuer: baseURL + "/api/auth",
-      jwks_uri: baseURL + path,
     });
     expect((await fetch(origin + root)).status).toBe(404);
     for (const route of ["/api/workspace/tools", "/standalone"]) {
@@ -178,8 +175,6 @@ it("discovers only registered feature resources behind an API prefix", async () 
     );
     expect(denied.status).toBe(400);
     expect(await denied.json()).toMatchObject({ error: "invalid_scope" });
-    const keys = await fetch(origin + path);
-    expect(await keys.json()).toEqual({ keys: expect.any(Array) });
   } finally {
     await app.close();
   }

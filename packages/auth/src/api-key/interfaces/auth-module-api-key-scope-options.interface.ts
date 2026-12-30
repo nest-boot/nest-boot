@@ -3,7 +3,7 @@ export interface AuthModuleApiKeyScopeOptions<
   Permission extends string = string,
 > {
   enabled: boolean;
-  /** Literal prefix, including separators. Defaults to user_ for user keys, ws_ for member keys, or sys_ for system-account keys. */
+  /** Literal prefix, including separators. Defaults to uak_ for user keys, wak_ for member keys, or sak_ for system-account keys. */
   defaultPrefix?: string;
   /** Permissions used only when creation omits permissions. Defaults to an empty list. */
   defaultPermissions?: readonly Permission[];

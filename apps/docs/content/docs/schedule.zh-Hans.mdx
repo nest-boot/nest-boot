@@ -1,9 +1,9 @@
 ---
 title: "定时任务 (Schedule)"
-description: "面向多副本 Nest Boot 应用、基于 BullMQ 的分布式 Cron 与固定间隔任务调度模块。"
+description: "面向多副本 Nest Boot 应用的分布式 Cron 与固定间隔任务调度模块。"
 ---
 
-`@nest-boot/schedule` 基于 BullMQ Job Schedulers 与 [`@nest-boot/queue`](/docs/queue) 提供分布式周期性任务调度。与在每个水平扩容的 API 副本内独立触发重复定时器的进程内 `setInterval` 方案不同，`@nest-boot/schedule` 会将 `@Cron`、`@Interval` 和 `@Schedule` 装饰的方法统一同步到 Redis 的内部 `schedule` 队列上，并由受控的队列 Worker 消费每次调度触发。
+`@nest-boot/schedule` 通过 [`@nest-boot/queue`](/docs/queue) 注册和执行周期性任务。各个应用副本把 `@Cron`、`@Interval` 和 `@Schedule` 装饰的方法同步到共享的 `schedule` 队列。每次触发由一个队列 Worker 消费。
 
 ## 安装
 
@@ -18,7 +18,7 @@ pnpm add -D vite@^8.3.8
 
 在 `AppModule` 中注册一次 `ScheduleModule.forRoot()`（或 `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`），由 `app-structure/module-registration` 强制约束：
 
-- **`concurrency`**：单个 `schedule` Worker 实例同时执行的定时任务数上限。省略时继承队列根配置的并发数。BullMQ 默认取 `1`。
+- **`concurrency`**：单个 `schedule` Worker 实例同时执行的定时任务数上限。省略时继承队列根配置的并发数。队列默认取 `1`。
 - **`prefix`**：内部 `schedule` 队列使用的 Redis 键前缀。未显式传入时，`ScheduleModule` 会优先读取 [`ConfigService`](/docs/config) 中的 `SCHEDULE_QUEUE_PREFIX`，若未设置则回退到 `QUEUE_PREFIX`。
 - **Redis 连接与健康检查**：`ScheduleModule` 内部自动导入 [`QueueModule`](/docs/queue)，默认继承 `REDIS_URL`（除非通过 `options.connection` 覆盖），并自动注册 `queue.schedule` 健康检查指标。
 
@@ -44,7 +44,9 @@ import { BillingModule } from "@/app/billing/billing.module.js";
 export class AppModule {}
 ```
 
-在应用启动完成（`onApplicationBootstrap`）时，`ScheduleRegistry` 会自动扫描所有单例提供者与控制器上的调度方法，以 `<ClassName>.<methodName>` 为键写入 Redis，并自动清理代码中已删除或已重命名的旧 BullMQ 调度器记录。
+应用启动时，`ScheduleRegistry` 扫描单例提供者和控制器上的定时方法，以 `<ClassName>.<methodName>` 为 ID，通过 Queue 创建或更新规则。它会删除内部 `schedule` 队列中不再对应任何方法的 ID。重命名类或方法也会改变 ID。
+
+需要在每次触发时重新计算业务输入，可以用下面的装饰器。若输入固定且需要按 ID 取消任务，可在自己的业务队列上直接调用 [`job.schedule()`](/docs/queue)。
 
 ## 编写 `*Scheduler` 入口类
 
@@ -55,11 +57,11 @@ export class AppModule {}
 
 ### 装饰器：`@Cron`、`@Interval` 与 `@Schedule`
 
-- **`@Cron(pattern, options?)`**：使用 Cron 表达式调度方法（例如 `"0 * * * *"` 或 `"*/15 * * * *"`）。`timezone` 默认值为 `"UTC"`，`options` 支持传入 `attempts`、`backoff`、`removeOnComplete` 等 BullMQ `JobSchedulerTemplateOptions`。
+- **`@Cron(pattern, options?)`**：使用 Cron 表达式调度方法（例如 `"0 * * * *"` 或 `"*/15 * * * *"`）。`timezone` 默认值为 `"UTC"`，`options` 支持传入 `attempts`、`backoff`、`removeOnComplete` 等任务选项。
 - **`@Interval(ms, options?)`**：按固定毫秒间隔调度方法（支持 `number` 或纯数字毫秒 `string`，如 `60_000` 或 `"60000"`）。
 - **`@Schedule(options)`**：底层通用装饰器，直接接收 `{ type: "cron" | "interval", value, timezone?, ...jobOptions }`。
 
-定时任务的模板支持 `attempts`、`backoff` 和 `removeOnComplete` 等选项。BullMQ 根据调度规则决定触发时间并生成任务 ID，模板不接受 `delay`、`jobId`、`deduplication` 或 `repeat`。调度方法内部通过 `job.add(data, opts)` 投递的业务任务使用自己的投递选项。
+定时任务的模板支持 `attempts`、`backoff` 和 `removeOnComplete` 等选项。队列根据调度规则决定触发时间并生成任务 ID，模板不接受 `delay`、`jobId`、`deduplication` 或 `repeat`。调度方法内部通过 `job.add(payload, opts)` 投递的业务任务使用自己的投递选项。
 
 ```ts title="src/app/billing/schedulers/invoice-settlement.scheduler.ts"
 import { Logger } from "@nest-boot/logger";
@@ -150,7 +152,9 @@ export class DailyEmailScheduler {
 
 由于 `RunScheduleProcessor` 本质上是消费内部 `schedule` 队列的 `@nest-boot/queue` `@Processor(JobClass)`，因此每次定时触发都会自动运行在各自独立的 [`RequestContext`](/docs/request-context) 中：
 
-- `RequestContext.current().type` 为 `"queue"`，`RequestContext.current().id` 为本次 BullMQ 任务 ID（`JOB_REF` 绑定至底层的 `JobExecution<typeof RunScheduleJob>`）。
+- `timezone` 决定 Cron 表达式按哪个时区触发，默认使用 UTC。`RequestContext.getTimezone()` 读取注册时写入 `headers.timezone` 的时区，两者可以不同。
+- 定时任务没有提交者身份。定时方法可以投递普通任务。标注 `@RunAsSubmitter()` 的任务需要在已认证的请求中投递。
+- `RequestContext.current().type` 为 `"queue"`，`RequestContext.current().id` 为本次任务的 ID（`JOB_REF` 绑定至处理器的 `JobContext<typeof RunScheduleJob>`）。
 - 所有已注册的 `RequestContext` 中间件——例如 [`@nest-boot/database`](/docs/database) 的上下文级 `EntityManager` fork 以及 [`@nest-boot/logger`](/docs/logger) 的请求关联日志——都会在每次触发时全新初始化，并在执行结束时自动释放。
 - 调用 `this.logger.assign({ ... })` 绑定的结构化日志字段仅对当前这一次调度执行生效，绝不会跨并发任务或后续周期发生泄漏。
 

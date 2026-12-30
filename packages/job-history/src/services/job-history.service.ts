@@ -3,7 +3,7 @@ import {
   type FilterQuery,
   TransactionContext,
 } from "@mikro-orm/core";
-import type { JobExecution } from "@nest-boot/queue";
+import type { JobContext } from "@nest-boot/queue";
 import { Injectable } from "@nestjs/common";
 import { pick } from "lodash-es";
 
@@ -61,19 +61,20 @@ export class JobHistoryService {
    * Inserts new history and applies only strictly newer events.
    * @param event - Deduplicated job event and snapshot.
    */
-  async sync(event: JobExecution<typeof SyncJob>["data"]) {
+  async sync(event: JobContext<typeof SyncJob>["payload"]) {
     await this.runInSystemSession(() => this.applyEvent(event));
   }
 
-  private async applyEvent(event: JobExecution<typeof SyncJob>["data"]) {
-    const { eventId, data: snapshot } = event;
+  private async applyEvent(event: JobContext<typeof SyncJob>["payload"]) {
+    const { eventId, snapshot } = event;
     const [ms, seq] = eventId.split("-");
     const data: JobEventData = {
       ...pick(snapshot, [
         "queue",
         "jobId",
         "name",
-        "data",
+        "payload",
+        "headers",
         "status",
         "progress",
         "returnValue",

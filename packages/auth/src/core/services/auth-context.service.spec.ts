@@ -307,6 +307,7 @@ describe("AuthContextService", () => {
           const oauthGrant =
             scope === "oauth"
               ? {
+                  accessTokenId: "token-id",
                   clientId: "client",
                   memberId: member.id,
                   permissions: ["workspace:delete"],
@@ -373,6 +374,7 @@ describe("AuthContextService", () => {
     async (method) => {
       const context = createTestAuthContext(createTestSessionManager());
       const grant = {
+        accessTokenId: "token-id",
         clientId: "client",
         memberId: "member",
         permissions: ["workspace:read"],

@@ -12,6 +12,7 @@ describe("MastraMcpController", () => {
   const req = { originalUrl: "/api/mcp", headers: {} } as Request;
   const res = {} as Response;
   const grant: auth.OAuthGrant = {
+    accessTokenId: "access-token-id",
     clientId: "client",
     memberId: "member-id",
     permissions: ["read"],
@@ -55,7 +56,7 @@ describe("MastraMcpController", () => {
     async (outcome, scheme) => {
       const req = {
         originalUrl: "/api/mcp",
-        headers: { authorization: scheme + " test.access.token" },
+        headers: { authorization: scheme + " oat_test" },
       } as Request;
       vi.spyOn(auth, "getCurrentAccessCredential").mockReturnValue(grant);
       const factory = new MastraMcpServerFactory({
@@ -90,7 +91,7 @@ describe("MastraMcpController", () => {
       }
       const { auth: info } = req as Request & { auth: { token: string } };
       expect(start).toHaveBeenCalledWith(expect.objectContaining({ req }));
-      expect(info.token).toBe("test.access.token");
+      expect(info.token).toBe("oat_test");
       expect(JSON.parse(JSON.stringify(info))).toEqual({
         clientId: "client",
         extra: { sub: grant.memberId },
