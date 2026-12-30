@@ -1,5 +1,16 @@
 # @nest-boot/job-history
 
+## 8.10.0
+
+### Minor Changes
+
+- 20a7211: Allow `@RunAsSubmitter()` jobs to run as users and administrators without a workspace and as system accounts. Capture verified identity and credential IDs, recheck grants on every attempt, and match immediate job receipts to the submitting identity. Export bulk selection arguments for users, workspace invitations and personal API keys, with scoped counts for pending invitations and personal keys.
+
+### Patch Changes
+
+- Updated dependencies [20a7211]
+  - @nest-boot/auth@8.22.0
+
 ## 8.9.0
 
 ### Minor Changes
