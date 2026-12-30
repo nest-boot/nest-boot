@@ -1,4 +1,4 @@
-import { getAuthAbility, type Workspace } from '@nest-boot/auth';
+import { getAuthAbility, Workspace } from '@nest-boot/auth';
 import {
   FileStatus,
   WorkspaceFile,
@@ -7,9 +7,11 @@ import {
   WorkspaceFileService,
 } from '@nest-boot/file';
 import type { JobContext } from '@nest-boot/queue';
+import { RequestContext } from '@nest-boot/request-context';
 import { Injectable } from '@nestjs/common';
 
 import { BulkService } from '@/app/common/services/bulk.service.js';
+import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 
 import { WorkspaceFileBulkDeleteJob } from '../jobs/workspace-file-bulk-delete.job.js';
 
@@ -23,9 +25,9 @@ export class WorkspaceFileBulkService {
 
   async submit(workspace: Workspace | null, args: WorkspaceFileBulkArgs) {
     getAuthAbility().authorizeUnrestricted('write', WorkspaceFile);
+    requireWorkspace(workspace);
     return await this.bulkService.submit(
       this.workspaceFileBulkDeleteJob,
-      workspace,
       args,
       {
         connection: WorkspaceFileConnection,
@@ -34,10 +36,11 @@ export class WorkspaceFileBulkService {
   }
 
   async execute(job: JobContext<typeof WorkspaceFileBulkDeleteJob>) {
+    const workspace = RequestContext.getOrThrow(Workspace);
     await this.bulkService.execute(
       job,
       WorkspaceFileConnection,
-      (workspace, criteria) => ({
+      (criteria) => ({
         count: () =>
           WorkspaceFileConnection.count(criteria, {
             where: { workspace: workspace.id, status: FileStatus.READY },

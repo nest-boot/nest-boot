@@ -1,5 +1,6 @@
-import { getAuthAbility, type Workspace } from '@nest-boot/auth';
+import { getAuthAbility, Workspace } from '@nest-boot/auth';
 import type { JobContext } from '@nest-boot/queue';
+import { RequestContext } from '@nest-boot/request-context';
 import { Injectable } from '@nestjs/common';
 
 import type {
@@ -11,6 +12,7 @@ import {
   BulkService,
 } from '@/app/common/services/bulk.service.js';
 import { bulkLifecycleScope } from '@/app/common/utils/bulk-lifecycle-scope.util.js';
+import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 
 import { IssueConnection } from '../dtos/issue.connection.js';
@@ -58,7 +60,8 @@ export class IssueBulkService {
       update: this.issueBulkUpdateJob,
       delete: this.issueBulkDeleteJob,
     }[action.type];
-    return await this.bulkService.submit(producer, workspace, args, {
+    requireWorkspace(workspace);
+    return await this.bulkService.submit(producer, args, {
       connection: IssueConnection,
       input,
       validate: () => prepareIssueArgs(args).query,
@@ -95,22 +98,19 @@ export class IssueBulkService {
     apply: (workspace: Workspace, id: string) => Promise<unknown>,
   ) {
     const scope = bulkLifecycleScope(job.payload, action);
-    await this.bulkService.execute(
-      job,
-      IssueConnection,
-      (workspace, criteria) => ({
-        count: () =>
-          this.issueService.countIssues(workspace, { ...criteria, ...scope }),
-        page: (page) =>
-          this.issueService.listIssues(workspace, {
-            ...criteria,
-            ...page,
-            ...scope,
-          }),
-        eligible: (row) =>
-          action !== 'unarchive' || !!(row.archivedAt ?? row.trashedAt),
-        apply: (id) => apply(workspace, id),
-      }),
-    );
+    const workspace = RequestContext.getOrThrow(Workspace);
+    await this.bulkService.execute(job, IssueConnection, (criteria) => ({
+      count: () =>
+        this.issueService.countIssues(workspace, { ...criteria, ...scope }),
+      page: (page) =>
+        this.issueService.listIssues(workspace, {
+          ...criteria,
+          ...page,
+          ...scope,
+        }),
+      eligible: (row) =>
+        action !== 'unarchive' || !!(row.archivedAt ?? row.trashedAt),
+      apply: (id) => apply(workspace, id),
+    }));
   }
 }

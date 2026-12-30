@@ -1,5 +1,6 @@
-import { getAuthAbility, type Workspace } from '@nest-boot/auth';
+import { getAuthAbility, Workspace } from '@nest-boot/auth';
 import type { JobContext } from '@nest-boot/queue';
+import { RequestContext } from '@nest-boot/request-context';
 import { Injectable } from '@nestjs/common';
 
 import type {
@@ -48,11 +49,9 @@ export class ProjectBulkService {
     if (input?.labelIdsToAdd?.length || input?.labelIdsToRemove?.length) {
       ability.authorizeUnrestricted('read', ProjectLabel);
     }
+    const currentWorkspace = requireWorkspace(workspace);
     if (input) {
-      this.projectMemberService.authorizeChanges(
-        requireWorkspace(workspace).id,
-        input,
-      );
+      this.projectMemberService.authorizeChanges(currentWorkspace.id, input);
     }
     const producer = {
       archive: this.projectBulkArchiveJob,
@@ -60,7 +59,7 @@ export class ProjectBulkService {
       update: this.projectBulkUpdateJob,
       delete: this.projectBulkDeleteJob,
     }[action.type];
-    return await this.bulkService.submit(producer, workspace, args, {
+    return await this.bulkService.submit(producer, args, {
       connection: ProjectConnection,
       input,
       validate: () => {
@@ -100,22 +99,19 @@ export class ProjectBulkService {
     apply: (workspace: Workspace, id: string) => Promise<unknown>,
   ) {
     const scope = bulkLifecycleScope(job.payload, action);
-    await this.bulkService.execute(
-      job,
-      ProjectConnection,
-      (workspace, criteria) => ({
-        count: () =>
-          this.projectService.count(workspace, { ...criteria, ...scope }),
-        page: (page) =>
-          this.projectService.list(workspace, {
-            ...criteria,
-            ...page,
-            ...scope,
-          }),
-        eligible: (row) =>
-          action !== 'unarchive' || !!(row.archivedAt ?? row.trashedAt),
-        apply: (id) => apply(workspace, id),
-      }),
-    );
+    const workspace = RequestContext.getOrThrow(Workspace);
+    await this.bulkService.execute(job, ProjectConnection, (criteria) => ({
+      count: () =>
+        this.projectService.count(workspace, { ...criteria, ...scope }),
+      page: (page) =>
+        this.projectService.list(workspace, {
+          ...criteria,
+          ...page,
+          ...scope,
+        }),
+      eligible: (row) =>
+        action !== 'unarchive' || !!(row.archivedAt ?? row.trashedAt),
+      apply: (id) => apply(workspace, id),
+    }));
   }
 }

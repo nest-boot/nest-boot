@@ -4602,6 +4602,19 @@ type Mutation {
     input: [TemporaryFileUploadCreateInput!]!
   ): [TemporaryFileUpload!]!
 
+  """Revoke matching personal API keys except the key submitting this job."""
+  userApiKeyBulkRevoke(
+    """Filter user api keys using MongoDB query syntax."""
+    filter: UserApiKeyFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `prefix`, `created_by_id`, `last_modified_by_id`, `revoked_by_id`, `revoked_at`, `last_modified_at`, `last_used_at`, `created_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
   """
   Issues a new personal API key for the current authenticated user and returns its plaintext token once.
   """
@@ -4639,6 +4652,37 @@ type Mutation {
     """Optional ban reason and duration in seconds."""
     input: UserBanInput = {  }
   ): UserBanPayload!
+
+  """
+  Ban matching users except the submitter and revoke their active sessions.
+  """
+  userBulkBan(
+    """Filter users using MongoDB query syntax."""
+    filter: UserFilter
+
+    """Optional reason and duration in seconds for all bans."""
+    input: UserBanInput! = {  }
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `email`, `created_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Lift bans on platform users. Users must sign in again."""
+  userBulkUnban(
+    """Filter users using MongoDB query syntax."""
+    filter: UserFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `name`, `email`, `created_at`
+    """
+    query: String
+  ): BulkMutationPayload!
 
   """
   Administratively creates a new platform user account with credential login.
@@ -4836,6 +4880,32 @@ type Mutation {
     """ID of the pending workspace invitation to accept."""
     id: ID!
   ): WorkspaceInvitationAcceptPayload!
+
+  """Accept matching pending invitations addressed to the current user."""
+  workspaceInvitationBulkAccept(
+    """Filter workspace invitations using MongoDB query syntax."""
+    filter: WorkspaceInvitationFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `email`, `status`, `created_at`
+    """
+    query: String
+  ): BulkMutationPayload!
+
+  """Reject matching pending invitations addressed to the current user."""
+  workspaceInvitationBulkReject(
+    """Filter workspace invitations using MongoDB query syntax."""
+    filter: WorkspaceInvitationFilter
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `id`, `email`, `status`, `created_at`
+    """
+    query: String
+  ): BulkMutationPayload!
 
   """
   Revokes a pending workspace invitation in the selected workspace before it is accepted.

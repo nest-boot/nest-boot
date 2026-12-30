@@ -7,21 +7,27 @@ import { Test, type TestingModule } from "@nestjs/testing";
 import * as fc from "fast-check";
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
 import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
 import { User } from "../../core/entities/user.entity.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { OAUTH_GRANT } from "../../oauth-provider/constants/oauth-provider.constants.js";
 import { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { WorkspaceRepository } from "../../workspace/repositories/workspace.repository.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { isJobSubmitter } from "../utils/is-job-submitter.util.js";
 import { JobAuthService } from "./job-auth.service.js";
 
-describe("workspace job authorization", () => {
+describe("job authorization", () => {
   const initialize = vi.fn();
+  const clear = vi.fn();
+  const findUser = vi.fn();
+  const findWorkspace = vi.fn();
   const resolve = vi.fn();
   const restore = vi.fn();
   const findOne = vi.fn();
@@ -55,7 +61,9 @@ describe("workspace job authorization", () => {
       providers: [
         JobAuthService,
         { provide: WorkspaceMemberRepository, useValue: { findOne } },
-        { provide: AuthContextService, useValue: { initialize } },
+        { provide: UserRepository, useValue: { findOne: findUser } },
+        { provide: WorkspaceRepository, useValue: { findOne: findWorkspace } },
+        { provide: AuthContextService, useValue: { initialize, clear } },
         { provide: ApiKeyAuthenticationService, useValue: apiKeys },
         { provide: OAuthGrantService, useValue: { resolve } },
       ],
@@ -103,9 +111,7 @@ describe("workspace job authorization", () => {
     await RequestContext.run(
       () => {
         expect(isJobSubmitter(owner)).toBe(false);
-        expect(isJobSubmitter(scope, { getCurrentWorkspace: () => null })).toBe(
-          false,
-        );
+        expect(() => service.capture()).toThrow(ForbiddenException);
 
         RequestContext.set(User, user);
         expect(isJobSubmitter(owner)).toBe(true);
@@ -114,9 +120,14 @@ describe("workspace job authorization", () => {
         expect(isJobSubmitter({ ...owner, "auth-api-key-id": key.id })).toBe(
           false,
         );
-        expect(
-          isJobSubmitter(scope, { getCurrentWorkspace: () => workspace }),
-        ).toBe(true);
+        expect(service.capture()).toEqual(owner);
+        RequestContext.set(ApiKey, personalKey);
+        expect(isJobSubmitter(owner)).toBe(false);
+        expect(service.capture()).toEqual({
+          ...owner,
+          "auth-api-key-id": personalKey.id,
+        });
+        expect(isJobSubmitter(service.capture())).toBe(true);
       },
       { type: "http" },
     );
@@ -159,10 +170,11 @@ describe("workspace job authorization", () => {
     );
   });
 
-  it("requires both workspace and membership and rejects forwarding by a worker", async () => {
+  it("rejects incomplete membership, anonymous requests and worker forwarding", async () => {
     expect(() => service.capture()).toThrow(ForbiddenException);
     await RequestContext.run(
       () => {
+        RequestContext.set(User, user);
         RequestContext.set(Workspace, workspace);
         expect(() => service.capture()).toThrow(ForbiddenException);
         RequestContext.delete(Workspace);
@@ -173,8 +185,7 @@ describe("workspace job authorization", () => {
     );
     await RequestContext.run(
       () => {
-        RequestContext.set(Workspace, workspace);
-        RequestContext.set(WorkspaceMember, member);
+        RequestContext.set(User, user);
         expect(() => service.capture()).toThrow(ForbiddenException);
       },
       { type: "queue" },
@@ -255,6 +266,13 @@ describe("workspace job authorization", () => {
         "auth-oauth-access-token-id": "token",
       }),
     ).rejects.toThrow(UnauthorizedException);
+    await expect(
+      service.restore({
+        "auth-user-id": user.id,
+        "auth-system-account-id": "system",
+        "auth-api-key-id": "key",
+      }),
+    ).rejects.toThrow(UnauthorizedException);
     expect(resolve).not.toHaveBeenCalled();
     expect(restore).not.toHaveBeenCalled();
   });
@@ -328,6 +346,95 @@ describe("workspace job authorization", () => {
 
   const personalKey = Object.assign(new UserApiKey(), { id: "personal" });
 
+  it("reloads a session user without a workspace and rejects revoked users", async () => {
+    await withDatabase(async () => {
+      const headers = { "auth-user-id": user.id };
+      findUser
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ ...user, banned: true })
+        .mockResolvedValueOnce(user);
+      await expect(service.restore(headers)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      await expect(service.restore(headers)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(initialize).not.toHaveBeenCalled();
+      await service.restore(headers);
+      expect(initialize).toHaveBeenCalledWith({
+        user,
+        session: null,
+        apiKey: null,
+      });
+    });
+  });
+
+  it("keeps personal key restrictions without a workspace", async () => {
+    restore.mockResolvedValue({ apiKey: personalKey, user });
+    await withDatabase(async () => {
+      await service.restore({
+        "auth-user-id": user.id,
+        "auth-api-key-id": personalKey.id,
+      });
+      expect(initialize).toHaveBeenCalledWith({
+        user,
+        session: null,
+        apiKey: personalKey,
+      });
+      expect(findUser).not.toHaveBeenCalled();
+    });
+  });
+
+  it("restores only the original system account and rechecks its workspace grant", async () => {
+    const systemAccount = { id: "system" };
+    const apiKey = Object.assign(new SystemApiKey(), {
+      id: "system-key",
+      systemAccount,
+    });
+    const headers = {
+      "auth-api-key-id": apiKey.id,
+      "auth-system-account-id": systemAccount.id,
+    };
+    await RequestContext.run(
+      () => {
+        RequestContext.set(ApiKey, apiKey);
+        expect(service.capture()).toEqual(headers);
+        RequestContext.set(Workspace, workspace);
+        expect(service.capture()).toEqual({
+          ...headers,
+          "auth-workspace-id": workspace.id,
+        });
+      },
+      { type: "http" },
+    );
+    await withDatabase(async () => {
+      restore.mockResolvedValue({ apiKey, systemAccount });
+      await service.restore(headers);
+      expect(initialize).toHaveBeenCalledWith({
+        apiKey,
+        user: null,
+        member: null,
+        session: null,
+        selectedWorkspace: null,
+      });
+      findWorkspace.mockResolvedValue(workspace);
+      await expect(
+        service.restore({ ...headers, "auth-workspace-id": workspace.id }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(clear).toHaveBeenCalledOnce();
+      initialize.mockImplementationOnce(() => {
+        RequestContext.set(Workspace, workspace);
+      });
+      await service.restore({ ...headers, "auth-workspace-id": workspace.id });
+      expect(initialize).toHaveBeenLastCalledWith(
+        expect.objectContaining({ apiKey, selectedWorkspace: workspace }),
+      );
+      await expect(
+        service.restore({ ...headers, "auth-system-account-id": "another" }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
   const membership = {
     id: member.id,
     user: { unwrap: () => user },
@@ -388,8 +495,7 @@ describe("workspace job authorization", () => {
       await service.restore(actor);
       await RequestContext.run(
         () => {
-          RequestContext.set(Workspace, workspace);
-          RequestContext.set(WorkspaceMember, member);
+          RequestContext.set(User, user);
           expect(() => service.capture()).toThrow(ForbiddenException);
         },
         { type: "child" },

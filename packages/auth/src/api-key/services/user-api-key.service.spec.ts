@@ -1,4 +1,5 @@
 import { ref } from "@mikro-orm/core";
+import { Count } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
@@ -571,7 +572,15 @@ describe("API-key management", () => {
         const find = vi
           .spyOn(UserApiKeyConnection, "find")
           .mockResolvedValue({ edges: [], pageInfo: {} } as never);
+        const count = vi
+          .spyOn(UserApiKeyConnection, "count")
+          .mockResolvedValue(Count.from(0));
         await service.getUserApiKeyConnection(user, { first: 10 });
+        await service.getUserApiKeyCount(user, { query: "service" });
+        expect(count).toHaveBeenCalledWith(
+          { query: "service" },
+          find.mock.calls[0][1],
+        );
         expect(find).toHaveBeenCalledWith(
           { first: 10 },
           {
