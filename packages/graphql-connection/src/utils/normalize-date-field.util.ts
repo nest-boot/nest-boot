@@ -41,11 +41,16 @@ export function normalizeDateField(
     }
     if (type === "datetime" && /^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(operand)) {
       const timezone = offset();
-      if (typeof timezone === "number") {
-        return operand + formatTimezoneOffset(timezone);
+      const zone =
+        typeof timezone === "number"
+          ? formatTimezoneOffset(timezone)
+          : timezone;
+      // Intl also accepts offsets outside PostgreSQL's timestamp displacement range.
+      if (typeof timezone === "number" && isPostgresDateInRange(zone)) {
+        return operand + zone;
       }
       return Temporal.PlainDateTime.from(operand)
-        .toZonedDateTime(timezone)
+        .toZonedDateTime(zone)
         .toInstant()
         .toString();
     }

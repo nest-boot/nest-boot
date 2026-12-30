@@ -4,16 +4,14 @@ import { resolveTimezone } from "./resolve-timezone.util.js";
 
 /**
  * @param headers - Incoming request headers.
- * @returns The named timezone, or a fixed offset for older clients.
+ * @returns The requested timezone name or fixed offset.
  */
 export function readTimezone(
   headers?: HttpRequestLike["headers"],
 ): string | undefined {
   const zone = headers?.["x-timezone"];
   if (zone !== undefined) {
-    return resolveTimezone(
-      typeof zone === "string" && !/^[+-]/.test(zone) ? zone : undefined,
-    );
+    return resolveTimezone(typeof zone === "string" ? zone : undefined);
   }
   const value = headers?.["x-timezone-offset"];
   if (

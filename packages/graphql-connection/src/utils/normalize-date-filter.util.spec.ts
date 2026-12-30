@@ -281,6 +281,20 @@ describe("connection date-only filters", () => {
     expect(await withTimezoneOffset(timezoneOffset, parse)).toEqual(parse());
   });
 
+  it("converts fixed offsets beyond the PostgreSQL displacement limit to UTC", async () => {
+    await RequestContext.run(
+      () => {
+        RequestContext.setTimezone("+16:00");
+        expect(
+          filterQuerySchema.parse({ updatedAt: "2026-03-08T16:30:00" }),
+        ).toEqual({
+          updatedAt: "2026-03-08T00:30:00Z",
+        });
+      },
+      { type: "queue" },
+    );
+  });
+
   it("interprets wall times using the selected date while preserving microseconds", async () => {
     await RequestContext.run(
       () => {

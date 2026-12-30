@@ -68,6 +68,8 @@ it("returns the same local day for search and filter pages and counts", async ()
       );
     await Promise.all([
       read("Asia/Shanghai", [3, 2]),
+      read("+08:00", [3, 2]),
+      read("-03:30", [4, 3]),
       read("America/St_Johns", [4, 3]),
     ]);
     await RequestContext.run(

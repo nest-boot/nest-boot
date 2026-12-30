@@ -303,7 +303,7 @@ Use a string `replacement` for a simple alias. A scalar temporal callback receiv
 
 Calendar dates and expanded UTC day boundaries must stay within years 0001–9999. Explicit timestamp offsets may reach ±15:59. Relative offsets are limited to 6,000 years back or 290,000 years ahead (365 days or 52 weeks per year), subject to the parser’s integer limit. Out-of-range inputs return `BAD_USER_INPUT`.
 
-- Send an IANA name such as `America/New_York` in `x-timezone`. Invalid values fall back to the process timezone. When the header is absent, a valid legacy `x-timezone-offset` in minutes still works. Otherwise the process timezone applies. A local day may span 23 or 25 hours across daylight saving transitions.
+- Send an IANA name such as `America/New_York` or a fixed offset such as `+08:00` in `x-timezone`. Invalid values fall back to the process timezone. When the header is absent, a valid legacy `x-timezone-offset` in minutes still works. Otherwise the process timezone applies. A local day may span 23 or 25 hours across daylight saving transitions.
 - `{ started_at: { $eq: "2026-12-08" } }` expands automatically to `{ startedAt: { $gte: startOfLocalDayUtc, $lt: nextLocalDayStartUtc } }`, and `$lte` / `$gt` / `$between` adjust to local day boundaries accordingly.
 - Pass a full ISO-8601 timestamp (`"2026-12-08T15:30:00Z"`) whenever you want exact instant comparison instead of whole-day expansion.
 

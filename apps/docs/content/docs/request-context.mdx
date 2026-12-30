@@ -108,7 +108,7 @@ export class AuditContextService {
 `RequestContext.setLanguage("zh-Hans")` and `RequestContext.setTimezone("Asia/Shanghai")` write the `LANGUAGE` and `TIMEZONE` symbols in the active context. Both setters require a context. Child contexts can override either value independently.
 
 - `RequestContext.getLanguage()` returns the selected language. [i18n](/docs/i18n) supplies the negotiated request language or application default. Without a language selection, the runtime locale applies.
-- `RequestContext.getTimezone()` returns the selected timezone. Browsers can send `Intl.DateTimeFormat().resolvedOptions().timeZone` in the `x-timezone` header. Missing or invalid zones fall back to the process timezone.
+- `RequestContext.getTimezone()` returns the selected timezone. The `x-timezone` header accepts an IANA name from `Intl.DateTimeFormat().resolvedOptions().timeZone` or a fixed offset such as `+08:00` or `-03:30`. Fixed offsets stay constant throughout the year. Missing or invalid zones fall back to the process timezone.
 - `RequestContext.getTimezoneOffset(date?)` calculates UTC minus local time in minutes for the selected timezone at the supplied instant, defaulting to now. Shanghai returns `-480`. New York's offset changes with daylight saving time.
 
 All three getters work outside a context. For cross-process jobs, capture the language and timezone at submission and call the setters in the worker's independent context.

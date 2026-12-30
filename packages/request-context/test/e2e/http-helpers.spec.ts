@@ -17,6 +17,7 @@ class TestController {
 
     return {
       timezone: RequestContext.getTimezone(),
+      offset: RequestContext.getTimezoneOffset(new Date("2026-01-01")),
       client: headers().get("x-client"),
       session: store.get("session")?.value,
     };
@@ -46,6 +47,7 @@ describe("HTTP request helpers", () => {
 
       expect(await response.json()).toEqual({
         timezone: "America/New_York",
+        offset: 300,
         client: "integration-test",
         session: "express",
       });
@@ -53,7 +55,18 @@ describe("HTTP request helpers", () => {
         "first=one; Path=/; HttpOnly",
         "second=two; Path=/; SameSite=Lax",
       ]);
-      for (const timezone of ["Mars/Olympus", "+08:00", "-480"]) {
+      for (const [timezone, offset] of [
+        ["+08:00", -480],
+        ["-03:30", 210],
+        ["+05:45", -345],
+        ["+00:00", 0],
+      ] as const) {
+        const fixed = await fetch(await app.getUrl(), {
+          headers: { "x-timezone": timezone, "x-timezone-offset": "60" },
+        });
+        expect(await fixed.json()).toMatchObject({ timezone, offset });
+      }
+      for (const timezone of ["Mars/Olympus", "+24:00", "-08:60", "-480"]) {
         const fallback = await fetch(await app.getUrl(), {
           headers: { "x-timezone": timezone },
         });
