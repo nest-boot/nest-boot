@@ -1,12 +1,10 @@
 import { useTranslation } from "react-i18next";
 
-import { Link } from "@/components/link.js";
 import { createDataTableColumnHelper } from "@/components/thread-ui/data-table/index.js";
 
 import { useAbility } from "@/contexts/ability-context.js";
 import { LabelCell } from "../../components/label-view.js";
 import { WorkspaceDate } from "../../components/workspace-date.js";
-import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import { useWorkspaceToday } from "../../hooks/use-workspace-today.js";
 import { renderIssueStatus } from "./issue-status-label.js";
 import { IssueTitle } from "./issue-title.js";
@@ -19,7 +17,6 @@ const helper = createDataTableColumnHelper<ListedIssue>();
 
 export function useIssueColumns(estimation: ReturnType<typeof useEstimation>) {
   const { t } = useTranslation("issue");
-  const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const today = useWorkspaceToday();
 
@@ -90,31 +87,9 @@ export function useIssueColumns(estimation: ReturnType<typeof useEstimation>) {
         ),
       }),
       helper.column("project", {
+        field: "project.name",
         header: t("project:field"),
         size: 116,
-        render: (
-          props,
-          {
-            row: {
-              original: { project },
-            },
-          },
-        ) => (
-          <span {...props}>
-            {project && (
-              <Link
-                className="wrap-anywhere hover:underline"
-                to="/workspaces/$workspaceSlug/projects/$projectId"
-                params={{
-                  workspaceSlug: workspace.slug,
-                  projectId: project.id,
-                }}
-              >
-                {project.name}
-              </Link>
-            )}
-          </span>
-        ),
       }),
     ]);
 }

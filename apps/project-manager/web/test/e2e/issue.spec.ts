@@ -242,6 +242,9 @@ test("searches, filters across dimensions, and sorts issues", async ({
 
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   await expect(page.getByText("2 issues", { exact: true })).toBeVisible();
+  const alphaRow = issueRow(page, 1);
+  await expect(alphaRow.getByText("Core Platform")).toBeVisible();
+  await expect(alphaRow.getByRole("link")).toHaveText("Alpha API task");
 
   await page.getByLabel("Search issues", { exact: true }).fill("fulltext");
   await page.getByLabel("Search issues").press("Enter");
@@ -424,7 +427,8 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
 
   await page.goto(`/workspaces/${workspace.slug}/issues`);
   const childRow = issueRow(page, 3);
-  await expect(childRow.getByText("Parent #1", { exact: true })).toBeVisible();
+  await expect(childRow.getByRole("link")).toHaveText("Child task");
+  await expect(childRow).not.toContainText("Parent #1");
 
   await graphqlRequest(
     page.request,
@@ -445,9 +449,14 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     headers,
   );
   await page.reload();
-  await expect(childRow.getByText("Parent #1", { exact: true })).toBeVisible();
+  await expect(
+    childRow.getByRole("link", { name: "Child task" }),
+  ).toBeVisible();
 
   await issueAction(page, 3, "Edit");
+  await expect(
+    page.getByRole("combobox", { name: "Parent issue", exact: true }),
+  ).toContainText("Parent epic");
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -484,10 +493,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   await expect(
     page.getByText("Duplicate", { exact: true }).first(),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "#1 · Parent epic" }).first(),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "#1 · Parent epic" }).first().click();
+  await page.getByRole("link", { name: "#1 · Parent epic" }).click();
   await expect(page).toHaveURL(
     new RegExp(`/workspaces/${workspace.slug}/issues/${parentIssue.id}$`),
   );

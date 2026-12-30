@@ -1,7 +1,6 @@
-import { ArrowUpRight, Gauge } from "lucide-react";
+import { Gauge } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "@/components/link.js";
 import { QueryReadError } from "@/components/query-feedback.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import {
@@ -85,32 +84,7 @@ export function IssueProperties({
     );
   const dueLabel = t("common:field.due_date");
   const duplicate = issue.duplicateRelations.edges[0]?.node.relatedIssue;
-  const issueLink = (target: NonNullable<typeof issue.parent>) => {
-    const label = `#${target.number} · ${target.title}`;
-    return (
-      <Link
-        className="hover:text-foreground underline"
-        to="/workspaces/$workspaceSlug/issues/$issueId"
-        params={{ workspaceSlug, issueId: target.id }}
-        aria-label={label}
-        title={label}
-      >
-        {label}
-      </Link>
-    );
-  };
   const project = issue.project;
-  const projectLink = project && (
-    <Link
-      className="hover:text-foreground underline"
-      to="/workspaces/$workspaceSlug/projects/$projectId"
-      params={{ workspaceSlug, projectId: project.id }}
-      aria-label={project.name}
-      title={project.name}
-    >
-      {editor ? <ArrowUpRight className="size-4" /> : project.name}
-    </Link>
-  );
 
   return (
     <>
@@ -226,13 +200,12 @@ export function IssueProperties({
             variant="chip"
             project={project}
             value={editor.values.projectId}
-            action={editor.values.projectId === project?.id && projectLink}
             onChange={(projectId) => editor.change({ projectId })}
             disabled={pending}
           />
         ) : (
           project && (
-            <PropertyRow label={t("project:field")}>{projectLink}</PropertyRow>
+            <PropertyRow label={t("project:field")}>{project.name}</PropertyRow>
           )
         ))}
       {editor &&
@@ -266,13 +239,13 @@ export function IssueProperties({
       ) : (
         issue.parent && (
           <PropertyRow label={t("parent.label")}>
-            {issueLink(issue.parent)}
+            #{issue.parent.number} · {issue.parent.title}
           </PropertyRow>
         )
       )}
       {duplicate && (
         <PropertyRow label={t("relation.duplicate_of")}>
-          {issueLink(duplicate)}
+          #{duplicate.number} · {duplicate.title}
         </PropertyRow>
       )}
       {(

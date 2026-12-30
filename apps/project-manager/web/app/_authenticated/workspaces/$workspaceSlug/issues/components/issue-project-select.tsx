@@ -7,7 +7,6 @@ import { workspaceRequest } from "../../components/workspace-form.js";
 import { ProjectIcon } from "../../components/workspace-icons.js";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context.js";
 import type { PropertySelectProps } from "@/components/thread-ui/property-list/index.js";
-import type { ReactNode } from "react";
 
 const projectChoicesQuery = graphql(`
   query IssueProjectChoices($after: String, $query: String) {
@@ -32,14 +31,12 @@ export function IssueProjectSelect({
   onChange,
   disabled,
   variant,
-  action,
 }: {
   project?: { id: string; name: string } | null;
   value: string | null;
   onChange: (value: string | null) => void;
   disabled: boolean;
   variant?: PropertySelectProps["variant"];
-  action?: ReactNode;
 }) {
   const { t } = useTranslation("project");
   const request = workspaceRequest(useSelectedWorkspaceContext().slug);
@@ -93,7 +90,6 @@ export function IssueProjectSelect({
       icon={<ProjectIcon aria-hidden />}
       emptyValue="none"
       variant={variant}
-      action={action}
       label={t("project:field")}
       value={value ?? "none"}
       onValueChange={(value) => onChange(value === "none" ? null : value)}

@@ -82,7 +82,7 @@ test("the conversation picker dismisses after selection and preserves the chat d
   await expect(message).toHaveValue("Keep this draft");
 });
 
-test("a long issue keeps properties below the description, links to the project and edits without losing discussion", async ({
+test("a long issue keeps properties below the description and edits without losing discussion", async ({
   page,
 }) => {
   const { base, headers } = await setup(page);
@@ -124,9 +124,11 @@ test("a long issue keeps properties below the description, links to the project 
   const main = page.getByRole("main");
   await expect(main.getByText("Feedback 8")).toBeVisible();
   await expect(main.getByText("Urgent", { exact: true })).toBeInViewport();
+  const project = main.getByRole("combobox", { name: "Project", exact: true });
+  await expect(project).toHaveText("Launch");
   await expect(
     main.getByRole("link", { name: "Launch", exact: true }),
-  ).toHaveAttribute("href", base + "/projects/" + projectCreate.id);
+  ).toHaveCount(0);
   const more = main
     .locator('[data-slot="page-actions"]')
     .getByRole("button", { name: "More actions" });
@@ -197,7 +199,8 @@ test("a long issue keeps properties below the description, links to the project 
   await expect(comment).toHaveValue("Keep this review");
   await page.reload();
   await expect(main.getByText("Urgent", { exact: true })).toBeInViewport();
-  await main.getByRole("link", { name: "Launch", exact: true }).click();
+  await expect(project).toHaveText("Launch");
+  await page.goto(base + "/projects/" + projectCreate.id);
   await expect(main.getByText("Priority", { exact: true })).toBeInViewport();
   await expect(main.getByRole("link", { name: updatedTitle })).toBeVisible();
   await graphqlRequest(
@@ -213,6 +216,9 @@ test("a long issue keeps properties below the description, links to the project 
   await expect(more).toHaveCount(0);
   await expect(title).toHaveCount(0);
   await expect(status).toHaveCount(0);
+  const properties = main.getByRole("region", { name: "Properties" });
+  await expect(properties.getByText("Launch", { exact: true })).toBeVisible();
+  await expect(properties.getByRole("link")).toHaveCount(0);
 });
 
 test.describe("touch headers", () => {
@@ -465,10 +471,8 @@ test("issue properties search and save single choices together", async ({
   await page.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(avatar).toBeVisible();
   await expect(picker("Parent issue")).toContainText("Planning");
-  await expect(
-    properties.getByRole("link", { name: `#${parent.number} · Planning` }),
-  ).toHaveCount(0);
   await expect(picker("Project")).toHaveText("Zephyr");
+  await expect(properties.getByRole("link")).toHaveCount(0);
   await open("Project");
   await page.getByRole("option", { name: "No project" }).click();
   await expect(picker("Project")).toHaveText("Project");
