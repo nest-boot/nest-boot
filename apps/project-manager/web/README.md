@@ -565,8 +565,12 @@ composition. Triage keeps its own queue layout.
 With `bulk` enabled, `ResourcePage` submits one mutation using selected IDs or
 the current matching criteria. Saved views send `customViewId` while their query
 and filters are unchanged. Unchecking a row after selecting all matches limits
-the selection to the current page. Open **Bulk history** to inspect failed jobs
-and their estimated progress, including after a reload.
+the selection to the current page. Once the server accepts the job, the list
+becomes interactive again. Use **View jobs** in the toast or open **Workspace
+settings → Background jobs** to check progress after a reload. Search by the full job name
+(such as `issue-bulk-update`) and filter by queue or status. Hover over, focus,
+or tap a bulk job’s status badge to see its percentage. The badge shows a
+progress ring only when a percentage is available.
 
 For an embedded collection, pass a local `useDataView` result to
 `ResourceCard`. Use `actions` for header controls and `hideWhenEmpty` to

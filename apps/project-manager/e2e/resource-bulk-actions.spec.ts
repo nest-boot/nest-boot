@@ -96,13 +96,52 @@ test("shows failed jobs in history after reload without a retry action", async (
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("Bulk operation failed.")).toBeVisible();
+  await page.getByRole("button", { name: "View jobs" }).click();
+  await expect(page).toHaveURL(/\/settings\/jobs$/);
   await page.reload();
-  await page.getByRole("button", { name: "Bulk history", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Bulk history" });
-  await dialog.getByRole("checkbox", { name: "Failed jobs only" }).click();
-  await expect(dialog.getByRole("listitem")).toContainText("Failed");
-  await expect(dialog.getByText("100%")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Background jobs" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Name", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Queue" })).toBeVisible();
+  const search = page.getByRole("combobox", { name: "Search job names" });
+  await search.click();
+  await page.getByRole("option", { name: "Status", exact: true }).click();
+  await page.getByRole("option", { name: "Failed", exact: true }).click();
+  await page.keyboard.press("Escape");
+  const row = page.getByRole("row").filter({ hasText: "issue-bulk-update" });
+  await expect(row.getByText("bulk", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Progress" }),
+  ).toHaveCount(0);
+  const badge = row.getByText("Failed", { exact: true });
+  const ring = badge.getByRole("progressbar");
+  await expect(ring).toHaveAttribute("aria-valuenow", "100");
+  await expect(row).not.toContainText("100%");
+  const tooltip = page.getByRole("tooltip", { name: "100%" });
+  await badge.hover();
+  await expect(tooltip).toBeVisible();
+  await search.hover();
+  await expect(tooltip).toBeHidden();
+  await badge.focus();
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+  await search.click();
+  await page.getByRole("option", { name: "Queue", exact: true }).click();
+  const queue = page.getByRole("textbox", { name: "Queue", exact: true });
+  await queue.fill("bulk");
+  await queue.press("Enter");
+  await page.keyboard.press("Escape");
+  await search.fill("issue-bulk-archive");
+  await search.press("Enter");
+  await expect(row).toHaveCount(0);
+  await search.fill("issue-bulk-update");
+  await search.press("Enter");
+  await expect(row).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
 });
 
 test("moves a page of projects to trash and restores them from the mobile menu", async ({
@@ -243,8 +282,15 @@ test("reports failure without replaying an interrupted operation", async ({
   page,
 }) => {
   await openIssues(page);
+  await expect(page.getByRole("button", { name: "Bulk history" })).toHaveCount(
+    0,
+  );
+  let releaseStatus!: () => void;
+  const pendingStatus = new Promise<void>((resolve) => {
+    releaseStatus = resolve;
+  });
   let writes = 0;
-  await page.route("**/api/graphql", (route) => {
+  await page.route("**/api/graphql", async (route) => {
     const { operationName, variables } = route.request().postDataJSON();
     if (operationName === "IssueBulkArchive") {
       writes++;
@@ -259,6 +305,7 @@ test("reports failure without replaying an interrupted operation", async ({
       });
     }
     if (operationName === "BulkStatus") {
+      await pendingStatus;
       return route.fulfill({
         json: {
           data: {
@@ -282,6 +329,15 @@ test("reports failure without replaying an interrupted operation", async ({
     .getByRole("alertdialog")
     .getByRole("button", { name: "Archive", exact: true })
     .click();
+  try {
+    await expect(page.getByText("Bulk operation submitted.")).toBeVisible();
+    const search = page.getByRole("combobox", { name: "Search issues" });
+    await search.focus();
+    await expect(search).toBeFocused();
+    await expect(page.getByRole("button", { name: "View jobs" })).toBeVisible();
+  } finally {
+    releaseStatus();
+  }
   await expect(page.getByText(/Bulk operation failed/)).toHaveText(
     "Bulk operation failed.",
   );
@@ -300,4 +356,68 @@ test("clears all-page selection when search changes, even for a row that stays v
   await expect(checks).toHaveCount(1);
   await expect(checks.first()).not.toBeChecked();
   expect(writes).toEqual([]);
+});
+
+test.describe("Touch", () => {
+  test.use({ hasTouch: true });
+
+  test("shows queued jobs from settings and refreshes progress on mobile", async ({
+    page,
+  }) => {
+    await signInAsE2eAdministrator(page);
+    const { slug } = await createWorkspaceByApi(page, "Job status");
+    let progress = 0;
+    const id = crypto.randomUUID();
+    await page.route("**/api/graphql", async (route) => {
+      const body = route.request().postDataJSON();
+      if (body.operationName !== "WorkspaceJobs") return route.continue();
+      expect(route.request().headers()["x-workspace"]).toBe(slug);
+      expect(body.variables.filter).not.toHaveProperty("queue");
+      const node = {
+        id,
+        name: "project-bulk-archive",
+        queue: "bulk",
+        createdAt: "2026-12-20T12:30:00.000Z",
+        status:
+          progress === 100 ? "COMPLETED" : progress ? "ACTIVE" : "WAITING",
+        progress,
+      };
+      await route.fulfill({
+        json: {
+          data: {
+            workspaceJobs: {
+              edges: [{ node }],
+              pageInfo: { hasNextPage: false, endCursor: null },
+            },
+          },
+        },
+      });
+    });
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.goto("/workspaces/" + slug + "/settings");
+    await page
+      .getByRole("link", { name: "Background jobs", exact: true })
+      .click();
+    await expect(
+      page.getByText("project-bulk-archive", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("bulk", { exact: true })).toBeVisible();
+    await expect(page.getByText("Waiting", { exact: true })).toBeVisible();
+    await expect(page.getByText("Progress", { exact: true })).toHaveCount(0);
+    const ring = page.getByRole("progressbar", { name: "Progress" });
+    await expect(ring).toHaveAttribute("aria-valuenow", "0");
+    await expect(page.getByText("0%", { exact: true })).toBeHidden();
+    await page.getByText("Waiting", { exact: true }).tap();
+    await expect(page.getByRole("tooltip")).toHaveText("0%");
+    await page.getByText("Waiting", { exact: true }).tap();
+    await expect(page.getByRole("tooltip")).toBeHidden();
+    progress = 54;
+    await expect(ring).toHaveAttribute("aria-valuenow", "54");
+    await page.getByText("In progress", { exact: true }).tap();
+    await expect(page.getByRole("tooltip")).toHaveText("54%");
+    progress = 100;
+    await expect(ring).toHaveAttribute("aria-valuenow", "100");
+    await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+    await expect(page.getByRole("tooltip")).toHaveText("100%");
+  });
 });

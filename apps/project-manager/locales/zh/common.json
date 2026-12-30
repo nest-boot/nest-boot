@@ -35,16 +35,10 @@
     "permanent": "删除后无法恢复。",
     "failed": "批量操作失败。",
     "all": "{{action}}所有匹配项？",
-    "history": "批量操作记录",
-    "only_failed": "仅显示失败的操作",
-    "failure": "失败",
-    "success": "已完成",
-    "refresh": "刷新",
-    "empty": "暂无匹配的操作记录",
-    "background": "正在后台处理，可在批量操作记录中查看结果。",
-    "unconfirmed": "无法确认操作结果，请查看批量操作记录。",
+    "unconfirmed": "无法确认操作结果，请查看后台任务。",
     "update_other": "设置选中 {{count}} 项的优先级？",
-    "completed": "批量操作已完成。"
+    "completed": "批量操作已完成。",
+    "submitted": "批量操作已提交。"
   },
   "app": {
     "name": "Nest Boot"
@@ -143,5 +137,23 @@
     "save_failed": "无法保存状态，请检查名称后重试。",
     "actions": "「{{name}}」的操作",
     "custom_color": "自定义颜色"
+  },
+  "jobs": {
+    "title": "后台任务",
+    "description": "查看工作区内后台任务的进度和结果。",
+    "view": "查看任务",
+    "refresh": "刷新",
+    "empty": "暂无后台任务",
+    "search": "搜索任务名称",
+    "queue": "队列",
+    "progress": "进度",
+    "waiting": "等待中",
+    "prioritized": "优先等待",
+    "active": "处理中",
+    "delayed": "已延迟",
+    "children": "等待子任务",
+    "unknown": "状态未知",
+    "completed": "已完成",
+    "failed": "失败"
   }
 }

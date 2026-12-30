@@ -39,17 +39,11 @@
     "permanent": "This cannot be undone.",
     "failed": "Bulk operation failed.",
     "all": "{{action}} · All matching items?",
-    "history": "Bulk history",
-    "only_failed": "Failed jobs only",
-    "failure": "Failed",
-    "success": "Completed",
-    "refresh": "Refresh",
-    "empty": "No matching operations",
-    "background": "Processing in the background. Check bulk history for results.",
-    "unconfirmed": "Could not confirm the result. Check bulk history.",
+    "unconfirmed": "Could not confirm the result. Check background jobs.",
     "update_other": "Set priority for {{count}} items?",
     "update_one": "Set priority for {{count}} item?",
-    "completed": "Bulk operation completed."
+    "completed": "Bulk operation completed.",
+    "submitted": "Bulk operation submitted."
   },
   "app": {
     "name": "Nest Boot"
@@ -149,5 +143,23 @@
     "save_failed": "Could not save the status. Check the name and try again.",
     "actions": "Actions for {{name}}",
     "custom_color": "Custom color"
+  },
+  "jobs": {
+    "title": "Background jobs",
+    "description": "View progress and results for jobs in this workspace.",
+    "view": "View jobs",
+    "refresh": "Refresh",
+    "empty": "No background jobs",
+    "search": "Search job names",
+    "queue": "Queue",
+    "progress": "Progress",
+    "waiting": "Waiting",
+    "prioritized": "Prioritized",
+    "active": "In progress",
+    "delayed": "Delayed",
+    "children": "Waiting for children",
+    "unknown": "Unknown",
+    "completed": "Completed",
+    "failed": "Failed"
   }
 }

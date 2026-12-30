@@ -5,6 +5,7 @@ import {
   BookOpen,
   CircleDashed,
   CircleGauge,
+  History,
   Inbox,
   KeyRound,
   Settings,
@@ -145,6 +146,14 @@ function SettingsIndex() {
           icon: Users,
           to: "/workspaces/$workspaceSlug/settings/members",
           visible: ability.can("read", "WorkspaceMember"),
+          value: undefined,
+        },
+        {
+          title: t("common:jobs.title"),
+          description: t("common:jobs.description"),
+          icon: History,
+          to: "/workspaces/$workspaceSlug/settings/jobs",
+          visible: true,
           value: undefined,
         },
         {

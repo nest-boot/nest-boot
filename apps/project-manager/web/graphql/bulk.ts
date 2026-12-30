@@ -205,22 +205,3 @@ export const bulkStatus = graphql(`
     }
   }
 `);
-
-export const bulkHistory = graphql(`
-  query BulkHistory($after: String, $filter: JobFilter) {
-    workspaceJobs(first: 15, after: $after, filter: $filter) {
-      edges {
-        node {
-          id
-          createdAt
-          status
-          progress
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-`);

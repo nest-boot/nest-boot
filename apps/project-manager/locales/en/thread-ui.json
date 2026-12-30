@@ -280,6 +280,7 @@
     "close": "Close",
     "closeToast": "Close toast",
     "loading": "Loading",
+    "progress": "Progress",
     "toggleSidebar": "Toggle Sidebar",
     "sidebar": "Sidebar",
     "sidebarDescription": "Displays the mobile sidebar.",

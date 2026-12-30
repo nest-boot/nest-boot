@@ -124,6 +124,15 @@ export default defineConfig([
         },
       },
       {
+        files: ['components/thread-ui/progress-ring/index.tsx'],
+        rules: {
+          'shadcn/no-raw-colors': [
+            'error',
+            { allow: ['text-*-600', 'text-*-400'] },
+          ],
+        },
+      },
+      {
         files: ['components/thread-ui/badge/index.tsx'],
         rules: {
           // Badge's color variants intentionally use these light/dark palette shades.

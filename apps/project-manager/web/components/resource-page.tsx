@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { BulkHistoryDialog } from "./bulk-history-dialog.js";
 import { Page } from "./thread-ui/page/index.js";
 import {
   PageLayout,
@@ -36,35 +33,18 @@ export function ResourcePage<Resource extends { id: string }>({
   bulk,
   ...page
 }: ResourcePageProps<Resource>) {
-  const { t } = useTranslation("common");
-  const [history, setHistory] = useState(false);
-  const showHistory = () => setHistory(true);
   const { pending, render, allResourcesSelected, setAllResourcesSelected } =
-    useResourceBulkActions(bulk, view.refresh, view.matching, showHistory);
+    useResourceBulkActions(bulk, view.refresh, view.matching);
   return (
     <Page
       variant="full"
       {...page}
-      secondaryActions={
-        bulk && view.matching
-          ? [
-              ...(page.secondaryActions ?? []),
-              { label: t("bulk.history"), onAction: showHistory },
-            ]
-          : page.secondaryActions
-      }
       inert={pending || page.inert}
       aria-busy={pending || page["aria-busy"]}
     >
       <PageLayout>
         <PageLayoutSection>
           {children}
-          {history && bulk && view.matching && (
-            <BulkHistoryDialog
-              workspace={view.matching.workspace}
-              onClose={() => setHistory(false)}
-            />
-          )}
           <ResourceCard
             label={typeof page.title === "string" ? page.title : undefined}
             view={view}

@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import {
   Archive,
   ArchiveRestore,
@@ -60,9 +61,9 @@ export function useResourceBulkActions<Resource extends { id: string }>(
   bulk: ResourceBulkActions<Resource> | undefined,
   refresh: (options?: { firstPage?: boolean }) => Promise<void>,
   matching: MatchingTargets | undefined,
-  showHistory: () => void,
 ) {
   const { t } = useTranslation("common");
+  const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   // A cursor change keeps the scope. Changing the view or criteria invalidates it.
   const scope = matching?.key;
@@ -70,15 +71,18 @@ export function useResourceBulkActions<Resource extends { id: string }>(
   const allResourcesSelected = !!scope && selectedScope === scope;
   if (selectedScope && !allResourcesSelected) setSelectedScope(undefined);
   const request = useRef<AbortController | null>(null);
+  const watches = useRef(new Set<AbortController>());
   const priority = usePriorityOptions();
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const active = watches.current;
+    return () => {
+      for (const controller of active) controller.abort();
+      active.clear();
       request.current?.abort();
       request.current = null;
       setPending(false);
-    },
-    [scope],
-  );
+    };
+  }, [scope]);
 
   const actions = (Object.keys(icons) as Array<Action>).filter(
     (key) => bulk?.actions[key],
@@ -104,6 +108,15 @@ export function useResourceBulkActions<Resource extends { id: string }>(
     const { allResourcesSelected: all, selectedResources: resources } =
       selection;
     const { client, workspace } = matching;
+    const actionProps = {
+      children: t("jobs.view"),
+      onClick: () =>
+        void navigate({
+          to: "/workspaces/$workspaceSlug/settings/jobs",
+          params: { workspaceSlug: workspace },
+        }),
+    };
+    let submitted: string | undefined;
     const count = resources.length;
     const title = all
       ? t("bulk.all", { action: labels[key] })
@@ -155,7 +168,17 @@ export function useResourceBulkActions<Resource extends { id: string }>(
       if (signal.aborted) return;
       selection.clearSelection();
       let job = result.data.bulk.job;
-      // A slow worker can finish independently. Do not keep the page inert indefinitely.
+      // Once accepted, only the status read is in flight. The list is usable again.
+      request.current = null;
+      setPending(false);
+      watches.current.add(controller);
+      if (job.status !== "COMPLETED" && job.status !== "FAILED") {
+        submitted = toast.add({
+          type: "info",
+          title: t("bulk.submitted"),
+          actionProps,
+        });
+      }
       const deadline = Date.now() + 15000;
       while (
         job.status !== "COMPLETED" &&
@@ -173,30 +196,26 @@ export function useResourceBulkActions<Resource extends { id: string }>(
         if (!data?.workspaceJob) throw new Error("Missing job status");
         job = data.workspaceJob;
       }
-      if (job.status === "COMPLETED") {
-        toast.add({
-          type: "success",
-          title: t("bulk.completed"),
-        });
-      } else {
+      if (job.status === "COMPLETED" || job.status === "FAILED") {
         const failed = job.status === "FAILED";
         toast.add({
-          type: failed ? "error" : "info",
-          title: failed ? t("bulk.failed") : t("bulk.background"),
-          actionProps: {
-            children: t("bulk.history"),
-            onClick: showHistory,
-          },
+          id: submitted,
+          type: failed ? "error" : "success",
+          title: failed ? t("bulk.failed") : t("bulk.completed"),
+          actionProps,
         });
       }
     } catch {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         toast.add({
+          id: submitted,
           type: "error",
           title: t("bulk.unconfirmed"),
-          actionProps: { children: t("bulk.history"), onClick: showHistory },
+          actionProps,
         });
+      }
     } finally {
+      watches.current.delete(controller);
       if (!signal.aborted && request.current === controller) {
         setPending(false);
         request.current = null;
