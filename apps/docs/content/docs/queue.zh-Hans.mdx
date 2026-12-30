@@ -251,6 +251,6 @@ export class GenerateReportJob extends BaseJob {
 }
 ```
 
-在已认证的工作区成员请求中调用 `generateReportJob.add({ reportId })`。`JobHeaders` 的类型是 `Record<string, string>`。Queue 为授权提供方保留 `auth-` 前缀。`language`、`timezone`、`trace-id` 等元数据不参与身份判断。Auth 将 `auth-workspace-id` 和 `auth-workspace-member-id` 写入 `headers`。用户任务还包含 `auth-user-id`。使用凭据时只保存 `auth-api-key-id` 或 `auth-oauth-access-token-id`，不要复制请求头、密钥或令牌。`addBulk()` 在异步校验前只捕获一次提交者身份，整批任务共用该快照。所有数据通过校验后才写入 Redis。队列只允许可信生产端写入。每次执行都重新校验成员、凭据和当前权限。会话提交的任务可在退出登录后继续执行。凭据过期或被撤销时，任务直接失败。数据库临时故障仍按任务配置重试。
+在已认证的工作区成员请求中调用 `generateReportJob.add({ reportId })`。`JobHeaders` 的类型是 `Record<string, string>`。Auth 负责识别 `auth-` 前缀。自定义授权提供方通过 `select(headers)` 提取自己的身份字段，没有匹配字段时返回 `undefined`。`language`、`timezone`、`trace-id` 等元数据不参与身份判断。Auth 将 `auth-workspace-id` 和 `auth-workspace-member-id` 写入 `headers`。用户任务还包含 `auth-user-id`。使用凭据时只保存 `auth-api-key-id` 或 `auth-oauth-access-token-id`，不要复制请求头、密钥或令牌。`addBulk()` 在异步校验前只捕获一次提交者身份，整批任务共用该快照。所有数据通过校验后才写入 Redis。队列只允许可信生产端写入。每次执行都重新校验成员、凭据和当前权限。会话提交的任务可在退出登录后继续执行。凭据过期或被撤销时，任务直接失败。数据库临时故障仍按任务配置重试。
 
 Auth 中间件在执行前恢复工作区、操作人、受限的[权限](/docs/auth/authorization)和[数据库](/docs/database)会话。继续调用原有业务服务，保留 `@PreAuthorize` 和逐条资源检查。Worker 没有登录会话。使用 `updateProgress()` 更新进度。授权任务禁止 `updateData()`、周期任务模板和从 Worker 再次提交授权任务。更改输入时需要重新提交。

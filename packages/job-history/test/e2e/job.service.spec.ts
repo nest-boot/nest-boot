@@ -9,7 +9,11 @@ import {
   WorkspaceApiKey,
   WorkspaceMember,
 } from "@nest-boot/auth";
-import { JobAuthService, RunAsSubmitter } from "@nest-boot/auth/queue";
+import {
+  jobAuthorizationHeaders,
+  JobAuthService,
+  RunAsSubmitter,
+} from "@nest-boot/auth/queue";
 import { DatabaseModule } from "@nest-boot/database";
 import { BaseJob, BaseQueue, Job, Queue, QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
@@ -60,6 +64,7 @@ async function createProducer(
       {
         provide: JobAuthService,
         useValue: {
+          select: jobAuthorizationHeaders,
           capture: () => {
             const user = RequestContext.get(User);
             const key = RequestContext.get(ApiKey);

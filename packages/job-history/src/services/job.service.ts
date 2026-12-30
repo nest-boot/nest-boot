@@ -8,14 +8,13 @@ import {
   Workspace,
   WorkspaceService,
 } from "@nest-boot/auth";
-import { isJobSubmitter } from "@nest-boot/auth/queue";
+import { isJobSubmitter, jobAuthorizationHeaders } from "@nest-boot/auth/queue";
 import {
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
 import {
   BaseQueue,
-  jobAuthorizationHeaders,
   type JobContext,
   type JobProgress,
   type JobState,

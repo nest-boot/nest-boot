@@ -28,10 +28,12 @@ class ReportJob extends UnregisteredJob {
   }
 }
 
-const auth = { "auth-subject": "u1", "auth-key": "k1" };
+const auth = { subject: "u1", credential: "k1" };
 @Job(ReportsQueue)
 class ExportJob extends UnregisteredJob {
   override readonly authorization = {
+    select: (headers: Record<string, string>) =>
+      headers.subject ? headers : undefined,
     restore: vi.fn(),
     capture: vi.fn((): Record<string, string> => auth),
   };
@@ -150,8 +152,8 @@ describe("job submission", () => {
         const batch = job.addBulk([{ payload: data }, { payload: data }]);
         const ordinary = plain.add(data);
 
-        submitter["auth-subject"] = "other";
-        submitter["auth-key"] = "other-key";
+        submitter.subject = "other";
+        submitter.credential = "other-key";
         RequestContext.setLanguage("de");
         RequestContext.setTimezone("UTC");
         await Promise.all([single, batch, ordinary]);
@@ -176,12 +178,12 @@ describe("job submission", () => {
 
   it("rejects a provider that omits identity before enqueueing", async () => {
     job.authorization.capture.mockReturnValueOnce({ "trace-id": "req1" });
-    await expect(job.add(data)).rejects.toThrow("Missing auth- headers");
+    await expect(job.add(data)).rejects.toThrow("Missing identity headers");
     expect(add).not.toHaveBeenCalled();
   });
 
   it("keeps business fields named headers and payload separate from submission headers", async () => {
-    const payload = { ...data, headers: { "auth-subject": "other" } };
+    const payload = { ...data, headers: { subject: "other" } };
     const submitted = await job.add(payload);
     expect(submitted.data.payload).toEqual(payload);
     expect(submitted.data.headers).toMatchObject(auth);

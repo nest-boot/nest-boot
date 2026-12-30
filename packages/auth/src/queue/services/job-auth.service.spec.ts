@@ -86,6 +86,16 @@ describe("workspace job authorization", () => {
     );
   });
 
+  it("selects only Auth headers from mixed submission metadata", () => {
+    const metadata = {
+      "trace-id": "request",
+      timezone: "+08:00",
+      authorization: "unrelated",
+    };
+    expect(service.select(metadata)).toBeUndefined();
+    expect(service.select({ ...metadata, ...actor })).toEqual(actor);
+  });
+
   it("matches single-scope receipts without accepting a partial credential", async () => {
     const owner = { "auth-user-id": user.id };
     const scope = { "auth-workspace-id": workspace.id };

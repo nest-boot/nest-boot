@@ -1,6 +1,10 @@
 import { MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule, User } from "@nest-boot/auth";
-import { JobAuthService, RunAsSubmitter } from "@nest-boot/auth/queue";
+import {
+  jobAuthorizationHeaders,
+  JobAuthService,
+  RunAsSubmitter,
+} from "@nest-boot/auth/queue";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import {
@@ -43,6 +47,7 @@ describe("Job queries", () => {
   const submitter = {
     provide: JobAuthService,
     useValue: {
+      select: jobAuthorizationHeaders,
       capture: () => ({ "auth-user-id": "alice" }),
       restore: vi.fn(),
     },

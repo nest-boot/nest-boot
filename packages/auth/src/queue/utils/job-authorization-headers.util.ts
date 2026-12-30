@@ -1,4 +1,4 @@
-import type { JobHeaders } from "../types/job-headers.type.js";
+import type { JobHeaders } from "@nest-boot/queue";
 
 /**
  * Selects the identity headers independently of locale and other metadata.

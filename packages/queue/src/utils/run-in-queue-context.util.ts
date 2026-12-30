@@ -15,6 +15,7 @@ import { verifyJob } from "./verify-job.util.js";
  * @param job - Job bound to the request context.
  * @param callback - Work to execute in the supplied context.
  * @param authorization - Local authorization policy, if required.
+ * @param hasAuthorization - Detects unexpected identity on plain jobs.
  * @returns Handler result within the queue request context.
  * @internal
  */
@@ -23,6 +24,7 @@ export async function runInQueueContext<T>(
   job: BullmqJob<JobData>,
   callback: (headers: JobHeaders) => T | Promise<T>,
   authorization?: JobAuthorization,
+  hasAuthorization?: (headers: JobHeaders) => boolean,
 ): Promise<T> {
   const context = new RequestContext({
     id: job.id,
@@ -36,7 +38,7 @@ export async function runInQueueContext<T>(
     name: job.name,
     queueName: job.queueName,
   });
-  const { headers, auth } = verifyJob(job, authorization);
+  const { headers, auth } = verifyJob(job, authorization, hasAuthorization);
   if (headers.language) {
     context.set(LANGUAGE, headers.language);
   }

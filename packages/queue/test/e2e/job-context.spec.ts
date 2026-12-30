@@ -36,17 +36,20 @@ describe("transport context", () => {
   class ProtectedJob extends BaseJob {
     readonly payloadSchema = z.strictObject({ id: z.string() });
     override readonly authorization = {
+      select(headers: JobHeaders) {
+        return headers.subject ? headers : undefined;
+      },
       async restore(auth: JobHeaders) {
         await loadIdentity();
-        if (!auth["auth-subject"] || auth["auth-key"] !== "key") {
+        if (!auth.subject || auth.credential !== "key") {
           throw new UnauthorizedException();
         }
-        RequestContext.set(actor, auth["auth-subject"]);
+        RequestContext.set(actor, auth.subject);
       },
       capture() {
         return {
-          "auth-subject": RequestContext.getOrThrow<string>(actor),
-          "auth-key": "key",
+          subject: RequestContext.getOrThrow<string>(actor),
+          credential: "key",
         };
       },
     };
@@ -62,7 +65,7 @@ describe("transport context", () => {
       expect(RequestContext.get(JobContext)).toBe(job);
       expect(job.headers.language).toBe(RequestContext.getLanguage());
       expect(job.headers.timezone).toBe(RequestContext.getTimezone());
-      expect(job.headers["auth-subject"]).toBe(RequestContext.get(actor));
+      expect(job.headers.subject).toBe(RequestContext.get(actor));
       seen(
         job.payload,
         RequestContext.get(actor),
@@ -119,8 +122,8 @@ describe("transport context", () => {
             expect(stored?.data).toEqual(job.data);
             expect(stored?.data).toMatchObject({
               headers: {
-                "auth-subject": user,
-                "auth-key": "key",
+                subject: user,
+                credential: "key",
                 timezone: zone,
               },
             });
@@ -169,7 +172,7 @@ describe("transport context", () => {
     assert.isDefined(stored);
     expect(app.get(QueueManager).getJobData(stored)).toMatchObject({
       payload: { id: "later" },
-      headers: { "auth-subject": "owner", "auth-key": "key" },
+      headers: { subject: "owner", credential: "key" },
     });
     await expect(stored.updateData(stored.data)).rejects.toThrow(
       "authorized job",
@@ -215,8 +218,8 @@ describe("transport context", () => {
         headers: {
           language: "fr",
           timezone: "UTC",
-          "auth-subject": "bob",
-          "auth-key": "key",
+          subject: "bob",
+          credential: "key",
         },
       },
       { attempts: 2 },
@@ -232,8 +235,8 @@ describe("transport context", () => {
     const envelope = {
       language: "zh",
       timezone: "UTC",
-      "auth-subject": "alice",
-      "auth-key": "other",
+      subject: "alice",
+      credential: "other",
     };
     const data = { payload: { id: "unauthorized" }, headers: envelope };
     for (const job of [
@@ -245,7 +248,7 @@ describe("transport context", () => {
           ...data,
           headers: {
             ...envelope,
-            "auth-key": 123,
+            credential: 123,
           },
         },
         { attempts: 3 },
