@@ -2,7 +2,7 @@ import { Utils } from "@mikro-orm/core";
 
 import type { FilterObject } from "../types/filter-object.type.js";
 import { combine } from "./combine.util.js";
-import { getTimezoneOffset } from "./get-timezone-offset.util.js";
+import { getFilterTimezone } from "./get-filter-timezone.util.js";
 import { normalizeDateField } from "./normalize-date-field.util.js";
 
 /**
@@ -10,20 +10,20 @@ import { normalizeDateField } from "./normalize-date-field.util.js";
  * Run after schema validation and field replacements; explicit offsets stay exact.
  * @param value - Value to inspect or transform.
  * @param dateFields - Fields that accept date-aware filtering.
- * @param timezoneOffset - Client timezone offset in minutes.
+ * @param timezoneOffset - Named timezone or fixed offset in minutes.
  * @param path - Path to normalize or access.
  * @returns Filter with date-only comparisons expanded into timezone-aware ranges.
  */
 export function normalizeDateFilter(
   value: unknown,
   dateFields: ReadonlyMap<string, "date" | "datetime">,
-  timezoneOffset?: number,
+  timezoneOffset?: number | string,
   path = "",
 ): unknown {
   if (!Utils.isPlainObject<FilterObject>(value)) {
     return value;
   }
-  const offset = () => (timezoneOffset ??= getTimezoneOffset());
+  const offset = () => (timezoneOffset ??= getFilterTimezone());
   const clauses = Reflect.ownKeys(value).map((field): FilterObject => {
     const condition = value[field];
     // MikroORM raw expressions use symbol keys. Their operands are opaque.

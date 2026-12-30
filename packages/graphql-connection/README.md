@@ -4,9 +4,9 @@ Use `Connection.find` and `Connection.count` for ordinary reads. For a parent co
 
 ## Dates and timestamps
 
-`search-syntax` returns strings. Connection applies the same `X-Timezone-Offset` rules to `query` and `filter`. A timestamp day runs from local midnight up to the next midnight, exclusive. A year or month in `query` expands to its first and last calendar days.
+`search-syntax` returns strings. Connection applies the same `x-timezone` rules to `query` and `filter`. Send an IANA name such as `Asia/Shanghai`. Missing or invalid zones default to the process timezone. A timestamp day runs from local midnight up to the next midnight, exclusive. A year or month in `query` expands to its first and last calendar days.
 
-For scalar fields, `query: "due_date:>=-1d"` and `filter: { due_date: { $gte: "-1d" } }` produce the same parameterized PostgreSQL predicate. Keeping the offset until SQL execution lets equivalent reads batch. PostgreSQL uses the transaction start time (`now()`) and the caller’s `X-Timezone-Offset`. On a `date`, `-1d` means yesterday. On a `datetime`, it means 24 hours ago.
+For scalar fields, `query: "due_date:>=-1d"` and `filter: { due_date: { $gte: "-1d" } }` produce the same parameterized PostgreSQL predicate. Keeping the timezone until SQL execution lets equivalent reads batch. PostgreSQL uses the transaction start time (`now()`) and the caller’s `x-timezone`. On a `date`, `-1d` means yesterday. On a `datetime`, it means 24 hours ago.
 
 For aliases, prefer a string `replacement`. A scalar temporal callback receives resolved comparisons (`ConnectionReplacementArgs<"datetime">` or `ConnectionReplacementArgs<"date">`). Forward operands unchanged, including SQL fragments. A timestamp day emits both `$gte` and `$lt`. Overlapping predicates are combined with `$and`.
 

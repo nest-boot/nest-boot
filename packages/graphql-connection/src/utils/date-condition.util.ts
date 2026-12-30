@@ -16,7 +16,7 @@ export function dateCondition(
   field: string,
   operator: string,
   value: unknown,
-  offset: () => number,
+  offset: () => string | number,
   replace?: (operator: string, value: unknown) => FilterObject,
 ): FilterObject {
   if (
@@ -36,12 +36,12 @@ export function dateCondition(
     return compare(operator, value);
   }
 
-  const minutes = offset();
+  const timezone = offset();
   switch (operator) {
     case "$eq":
     case "$ne": {
-      const start = dayStart(value, minutes);
-      const end = dayStart(value, minutes, true);
+      const start = dayStart(value, timezone);
+      const end = dayStart(value, timezone, true);
       const range = replace
         ? combine([replace("$gte", start), replace("$lt", end)])
         : { [field]: { $gte: start, $lt: end } };
@@ -49,11 +49,11 @@ export function dateCondition(
     }
     case "$gte":
     case "$lt":
-      return compare(operator, dayStart(value, minutes));
+      return compare(operator, dayStart(value, timezone));
     case "$gt":
-      return compare("$gte", dayStart(value, minutes, true));
+      return compare("$gte", dayStart(value, timezone, true));
     case "$lte":
-      return compare("$lt", dayStart(value, minutes, true));
+      return compare("$lt", dayStart(value, timezone, true));
     default:
       return compare(operator, value);
   }

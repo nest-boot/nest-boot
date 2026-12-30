@@ -16,4 +16,5 @@ export type { RequestContextMiddlewareType } from "./types/request-context-middl
 export type { RequestContextRunOptions } from "./types/request-context-run-options.type.js";
 export type { RequestContextToken } from "./types/request-context-token.type.js";
 export { cookies } from "./utils/cookies.util.js";
+export { formatTimezoneOffset } from "./utils/format-timezone-offset.util.js";
 export { headers } from "./utils/headers.util.js";

@@ -15,18 +15,18 @@ const units = {
 } as const;
 
 /**
- * Shift the transaction timestamp on the caller's local calendar. Both time
- * zone conversions use a fixed interval, independent of the database session.
+ * Shift the transaction timestamp on the caller's local calendar. Keep elapsed
+ * time units independent of DST while resolving calendar units in the named zone.
  * @param value - A validated temporal operand.
  * @param type - Calendar date or timestamp.
- * @param offset - UTC minus local time in minutes, read only for relative values.
+ * @param offset - Timezone name or fixed offset, read only for relative values.
  * @throws {GraphQLError} When an offset exceeds the supported PostgreSQL range.
  * @returns A parameterized PostgreSQL expression or undefined for an absolute value.
  */
 export function relativeDate(
   value: string,
   type: "date" | "datetime",
-  offset: () => number,
+  offset: () => string | number,
 ) {
   const relative = parseRelativeDate(value, type);
   if (!relative) {
@@ -39,8 +39,17 @@ export function relativeDate(
       extensions: { code: "BAD_USER_INPUT" },
     });
   }
-  const zone = `${-offset()} minutes`;
+  const timezone = offset();
   const interval = `${relative.amount} ${name}`;
+  if (typeof timezone === "string") {
+    if (type === "date") {
+      return sql`((now() at time zone ${timezone}) + ${interval}::interval)::date`;
+    }
+    const zone =
+      relative.unit === "M" || relative.unit === "y" ? timezone : "UTC";
+    return sql`((now() at time zone ${zone}) + ${interval}::interval) at time zone ${zone}`;
+  }
+  const zone = `${-timezone} minutes`;
   return type === "date"
     ? sql`((now() at time zone ${zone}::interval) + ${interval}::interval)::date`
     : sql`((now() at time zone ${zone}::interval) + ${interval}::interval) at time zone ${zone}::interval`;

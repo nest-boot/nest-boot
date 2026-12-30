@@ -74,11 +74,11 @@ it("omits disabled fields from global search even when marked searchable", () =>
   });
 });
 
-it("only reads the timezone header when the search needs it", async () => {
+it("falls back to the runtime timezone for invalid named zones", async () => {
   await RequestContext.run(
     () => {
       RequestContext.set(REQUEST, {
-        headers: { "x-timezone-offset": "invalid" },
+        headers: { "x-timezone": "Invalid/Zone" },
       });
       for (const empty of [undefined, null, "", "   "]) {
         expect(parseConnectionQuery(empty, metadata)).toBeNull();
@@ -87,9 +87,12 @@ it("only reads the timezone header when the search needs it", async () => {
       expect(search("created_at:2024-01-01T00:00:00Z")).toEqual({
         createdAt: "2024-01-01T00:00:00Z",
       });
-      expect(() => search("created_at:2024-01-01")).toThrow(
-        "Invalid X-Timezone-Offset",
-      );
+      expect(search("created_at:2024-01-01")).toEqual({
+        createdAt: {
+          $gte: new Date(2024, 0, 1).toISOString(),
+          $lt: new Date(2024, 0, 2).toISOString(),
+        },
+      });
     },
     { type: "http" },
   );
@@ -128,15 +131,13 @@ it("keeps calendar dates and explicit timestamps identical in search and filters
 
 it("applies the caller's offset only to local datetimes and calendar boundaries", async () => {
   const day = "2026-03-08";
-  const check = (offset?: number) =>
+  const check = (offset: number) =>
     RequestContext.run(
       () => {
-        if (offset !== undefined) {
-          RequestContext.set(REQUEST, {
-            headers: { "x-timezone-offset": String(offset) },
-          });
-        }
-        const start = Date.parse(day) + (offset ?? 0) * 60_000;
+        RequestContext.set(REQUEST, {
+          headers: { "x-timezone-offset": String(offset) },
+        });
+        const start = Date.parse(day) + offset * 60_000;
         expect(search("due_date:" + day)).toEqual({ dueDate: day });
         expect(search("created_at:" + day)).toEqual({
           createdAt: {
@@ -164,7 +165,6 @@ it("applies the caller's offset only to local datetimes and calendar boundaries"
       },
       { type: "http" },
     );
-  await check();
   await fc.assert(fc.property(fc.integer({ min: -840, max: 840 }), check), {
     numRuns: 60,
     seed: 86401,

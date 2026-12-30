@@ -38,6 +38,9 @@ export class I18nMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: () => void): void {
     void this.handler(req, res, () => {
       RequestContext.set(I18N, req.i18n);
+      RequestContext.setLanguage(
+        req.i18n.resolvedLanguage ?? req.i18n.language,
+      );
       next();
     });
   }

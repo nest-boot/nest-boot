@@ -41,6 +41,7 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
     "@nest-boot/common": "workspace:^",
     "dataloader": "^2.2.3",
     "inflection": "^3.0.2",

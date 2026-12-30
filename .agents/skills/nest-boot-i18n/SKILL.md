@@ -10,6 +10,7 @@ description: Configure and troubleshoot @nest-boot/i18n in Nest Boot v8, includi
 Configure `I18nModule.forRoot` with all server languages and namespaces (defaults `["en"]` and `["common"]`). The first entries supply `fallbackLanguage` and `defaultNamespace` unless overridden.
 
 - HTTP and GraphQL `t()` uses request language from `lng`, the `i18next` cookie, then `Accept-Language`. Verify concurrent languages without changing the application instance.
+- Read the negotiated language with `RequestContext.getLanguage()`. Use `RequestContext.setLanguage("zh")` to override it within an active context.
 - For mail, jobs and exports, pass the recipient's language, e.g. `t("mail:subject", { lng: recipient.language })`. Commands and queue workers provide `ModuleRef`. For a standalone worker, use `RequestContext.run(send, { type: "queue", moduleRef: app.get(ModuleRef) })`.
 - Outside application context the helper uses the default i18next instance. Use `app.get(I18N)` or `@InjectI18n()` for app-specific startup translations.
 

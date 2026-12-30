@@ -103,6 +103,16 @@ export class AuditContextService {
 }
 ```
 
+## 语言与时区
+
+`RequestContext.setLanguage("zh-Hans")` 和 `RequestContext.setTimezone("Asia/Shanghai")` 分别写入当前上下文的 `LANGUAGE` 和 `TIMEZONE` Symbol。它们需要活跃的上下文。子上下文可以单独覆盖这两个值。
+
+- `RequestContext.getLanguage()` 返回当前语言。[i18n](/docs/i18n) 提供协商后的请求语言或应用默认语言。没有语言设置时使用运行环境的语言。
+- `RequestContext.getTimezone()` 返回当前时区。浏览器使用 `Intl.DateTimeFormat().resolvedOptions().timeZone` 填写 `x-timezone` 请求头。缺失或无效时使用当前进程的系统时区。
+- `RequestContext.getTimezoneOffset(date?)` 根据当前时区计算指定时刻的分钟偏移量（UTC 减本地时间）。默认为此刻。例如上海返回 `-480`，纽约则随夏令时变化。
+
+三个读取方法在没有活跃上下文时也可用。跨进程执行任务时，在提交端读取语言和时区，并在 Worker 的独立上下文中调用对应的设置方法。
+
 ## HTTP `headers()` 与 `cookies()` 辅助函数
 
 在 `"http"` 类型的 `RequestContext` 内（包括 Express 控制器与 GraphQL Resolver），`@nest-boot/request-context` 提供了两个 HTTP 传输层辅助函数（在非 `"http"` 上下文中调用会抛出异常）：

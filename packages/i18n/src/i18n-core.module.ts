@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 
 import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import {
+  LANGUAGE,
   RequestContextMiddleware,
   RequestContextModule,
 } from "@nest-boot/request-context";
@@ -43,7 +44,15 @@ const i18nProvider: Provider<i18n> = {
 /** Internal singleton core module owning the i18next instance and request language middleware. */
 @Module({
   imports: [RequestContextModule, MiddlewareModule],
-  providers: [I18nMiddleware, i18nProvider],
+  providers: [
+    I18nMiddleware,
+    i18nProvider,
+    {
+      provide: LANGUAGE,
+      inject: [I18N],
+      useFactory: (instance: i18n) => instance.language,
+    },
+  ],
   exports: [i18nProvider],
 })
 export class I18nCoreModule {

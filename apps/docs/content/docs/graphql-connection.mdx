@@ -144,7 +144,7 @@ import { issueConnectionDefinition } from "../connections/issue.connection-defin
 export class IssueBulkArgs extends issueConnectionDefinition.BulkArgs {}
 ```
 
-For a queued operation, pass `getConnectionFilterInput(args.filter)` from `@nest-boot/graphql-connection` to the job together with `args.query` and `getTimezoneOffset()`. The resolver's `args.filter` already contains entity paths and may include database expressions. The helper returns a separate copy of the public input, including saved view conditions. Call it before copying the filter yourself. It throws if the original input is unavailable. In the worker, restore the caller's time zone offset and parse a supplied filter with `issueConnectionDefinition.filterQuerySchema.parse(filter)` before paginating.
+For a queued operation, pass `getConnectionFilterInput(args.filter)` from `@nest-boot/graphql-connection` to the job together with `args.query` and `RequestContext.getTimezone()`. The resolver's `args.filter` already contains entity paths and may include database expressions. The helper returns a separate copy of the public input, including saved view conditions. Call it before copying the filter yourself. It throws if the original input is unavailable. In the worker, restore the zone with `RequestContext.setTimezone(timezone)` and parse a supplied filter with `issueConnectionDefinition.filterQuerySchema.parse(filter)` before paginating.
 
 ### 3. Query in the service
 
@@ -287,7 +287,7 @@ Raw SQL predicates returned by filter callbacks contribute to query cost like na
 
 A schema transformer can add public filter criteria to a field’s existing argument with `intersectConnectionFilters(filterType, criteria, args.filter)` from `@nest-boot/graphql-connection`. Pass the filter argument type from the executable schema. The helper combines the public inputs before applying field replacements and validating the full predicate against the connection’s limits.
 
-### Dates and timestamps (`X-Timezone-Offset`)
+### Dates and timestamps (`x-timezone`)
 
 Use `type: "date"` with a string property for PostgreSQL `date` columns. Both `query: "due_date:2027-01-15"` and `filter: { due_date: "2027-01-15" }` compare calendar dates without time zone conversion. Use valid `YYYY-MM-DD` dates.
 
@@ -303,7 +303,7 @@ Use a string `replacement` for a simple alias. A scalar temporal callback receiv
 
 Calendar dates and expanded UTC day boundaries must stay within years 0001–9999. Explicit timestamp offsets may reach ±15:59. Relative offsets are limited to 6,000 years back or 290,000 years ahead (365 days or 52 weeks per year), subject to the parser’s integer limit. Out-of-range inputs return `BAD_USER_INPUT`.
 
-- Send the `X-Timezone-Offset` HTTP request header set to the integer minute offset `UTC - local` in `[-840, 840]` (matching JavaScript's `new Date().getTimezoneOffset()`, for example `-480` for `UTC+8` or `300` for `UTC-5`; defaults to `0` when omitted).
+- Send an IANA name such as `America/New_York` in `x-timezone`. Invalid values fall back to the process timezone. When the header is absent, a valid legacy `x-timezone-offset` in minutes still works. Otherwise the process timezone applies. A local day may span 23 or 25 hours across daylight saving transitions.
 - `{ started_at: { $eq: "2026-12-08" } }` expands automatically to `{ startedAt: { $gte: startOfLocalDayUtc, $lt: nextLocalDayStartUtc } }`, and `$lte` / `$gt` / `$between` adjust to local day boundaries accordingly.
 - Pass a full ISO-8601 timestamp (`"2026-12-08T15:30:00Z"`) whenever you want exact instant comparison instead of whole-day expansion.
 

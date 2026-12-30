@@ -16,7 +16,7 @@ import {
 import type { CreateFilterResult } from "../interfaces/create-filter-result.interface.js";
 import { ConnectionFieldOptions } from "../interfaces/index.js";
 import type { FilterQuerySchema } from "../types/filter-query-schema.type.js";
-import { getTimezoneOffset } from "./get-timezone-offset.util.js";
+import { getFilterTimezone } from "./get-filter-timezone.util.js";
 import { normalizeDateField } from "./normalize-date-field.util.js";
 import { normalizeDateFilter } from "./normalize-date-filter.util.js";
 import { parseJson } from "./parse-json.util.js";
@@ -67,7 +67,7 @@ export function createFilter<Entity extends object>(
               field,
               type,
               { [operator]: value },
-              getTimezoneOffset,
+              getFilterTimezone,
               (op, operand) =>
                 replacement({
                   field,

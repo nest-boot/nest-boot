@@ -1,10 +1,11 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { Utils } from "@mikro-orm/core";
+import { formatTimezoneOffset } from "@nest-boot/request-context";
 import { GraphQLError } from "graphql";
 
 import type { FilterObject } from "../types/filter-object.type.js";
 import { combine } from "./combine.util.js";
 import { dateCondition } from "./date-condition.util.js";
-import { formatTimezoneOffset } from "./format-timezone-offset.util.js";
 import { isDateOnly } from "./is-date-only.util.js";
 import { isPostgresDateInRange } from "./is-postgres-date-in-range.util.js";
 import { relativeDate } from "./relative-date.util.js";
@@ -14,7 +15,7 @@ import { relativeDate } from "./relative-date.util.js";
  * @param field - Field name.
  * @param type - Calendar date or timestamp.
  * @param condition - Validated scalar, list or operator map.
- * @param offset - Lazy request offset in minutes.
+ * @param offset - Lazy timezone name or fixed offset.
  * @param replace - Optional comparison callback.
  * @returns A predicate with concrete timestamp boundaries and SQL intervals.
  * @throws {GraphQLError} When the calendar year or UTC displacement cannot be represented.
@@ -23,7 +24,7 @@ export function normalizeDateField(
   field: string,
   type: "date" | "datetime",
   condition: unknown,
-  offset: () => number,
+  offset: () => string | number,
   replace?: (operator: string, value: unknown) => FilterObject,
 ): FilterObject {
   const resolve = (operand: unknown) => {
@@ -39,7 +40,14 @@ export function normalizeDateField(
       );
     }
     if (type === "datetime" && /^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(operand)) {
-      return operand + formatTimezoneOffset(offset());
+      const timezone = offset();
+      if (typeof timezone === "number") {
+        return operand + formatTimezoneOffset(timezone);
+      }
+      return Temporal.PlainDateTime.from(operand)
+        .toZonedDateTime(timezone)
+        .toInstant()
+        .toString();
     }
     return relativeDate(operand, type, offset) ?? operand;
   };

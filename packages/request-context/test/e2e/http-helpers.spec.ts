@@ -1,6 +1,7 @@
 import { Controller, Get, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
+import { RequestContext } from "../../src/request-context.js";
 import { RequestContextModule } from "../../src/request-context.module.js";
 import { cookies } from "../../src/utils/cookies.util.js";
 import { headers } from "../../src/utils/headers.util.js";
@@ -15,6 +16,7 @@ class TestController {
     store.set("second", "two", { sameSite: "lax" });
 
     return {
+      timezone: RequestContext.getTimezone(),
       client: headers().get("x-client"),
       session: store.get("session")?.value,
     };
@@ -37,11 +39,13 @@ describe("HTTP request helpers", () => {
       const response = await fetch(await app.getUrl(), {
         headers: {
           cookie: "session=express",
+          "x-timezone": "America/New_York",
           "x-client": "integration-test",
         },
       });
 
       expect(await response.json()).toEqual({
+        timezone: "America/New_York",
         client: "integration-test",
         session: "express",
       });
@@ -49,6 +53,15 @@ describe("HTTP request helpers", () => {
         "first=one; Path=/; HttpOnly",
         "second=two; Path=/; SameSite=Lax",
       ]);
+      for (const timezone of ["Mars/Olympus", "+08:00", "-480"]) {
+        const fallback = await fetch(await app.getUrl(), {
+          headers: { "x-timezone": timezone },
+        });
+        expect(fallback.status).toBe(200);
+        expect(await fallback.json()).toMatchObject({
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+      }
     } finally {
       await (app ?? moduleRef).close();
     }

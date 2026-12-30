@@ -124,7 +124,7 @@ it("batches relative searches and filters against the same database clock", asyn
           expect(different.map((result) => result.count)).toEqual([1, 0]);
         });
       },
-      { type: "test" },
+      { type: "http" },
     );
   } finally {
     await orm.close(true);

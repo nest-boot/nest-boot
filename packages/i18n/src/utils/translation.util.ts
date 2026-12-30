@@ -1,4 +1,4 @@
-import { RequestContext } from "@nest-boot/request-context";
+import { LANGUAGE, RequestContext } from "@nest-boot/request-context";
 import type { i18n, TOptions } from "i18next";
 import i18next from "i18next";
 
@@ -18,6 +18,12 @@ export const translation = (
     (RequestContext.isActive() ? RequestContext.get<i18n>(I18N) : undefined) ??
     i18next;
 
+  const language = RequestContext.isActive()
+    ? RequestContext.get<string>(LANGUAGE)
+    : undefined;
+  if (language && !options?.lng && !options?.lngs) {
+    return instance.t(key, { ...options, lng: language });
+  }
   return options === undefined ? instance.t(key) : instance.t(key, options);
 };
 

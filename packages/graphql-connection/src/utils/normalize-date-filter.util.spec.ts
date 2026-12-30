@@ -105,14 +105,19 @@ describe("connection date-only filters", () => {
     ["2026-04-30", "2026-05-01"],
     ["2026-12-31", "2027-01-01"],
     ["0099-12-31", "0100-01-01"],
-  ])("preserves calendar boundaries and the year for %s", (date, next) => {
-    expect(Filter.coerceInputValue({ updatedAt: date })).toEqual({
-      updatedAt: {
-        $gte: `${date}T00:00:00.000Z`,
-        $lt: `${next}T00:00:00.000Z`,
-      },
-    });
-  });
+  ])(
+    "preserves calendar boundaries and the year for %s",
+    async (date, next) => {
+      await withTimezoneOffset("0", () => {
+        expect(Filter.coerceInputValue({ updatedAt: date })).toEqual({
+          updatedAt: {
+            $gte: `${date}T00:00:00.000Z`,
+            $lt: `${next}T00:00:00.000Z`,
+          },
+        });
+      });
+    },
+  );
 
   it.each([
     ["-840", "2025-12-31T10:00:00.000Z", "2026-01-01T10:00:00.000Z"],
@@ -193,30 +198,34 @@ describe("connection date-only filters", () => {
     ).toEqual({ updatedAt: { $gte: timestamp, $lte: timestamp } });
   });
 
-  it("expands exclusions and lists inside logical filters", () => {
-    const range = {
-      $gte: "2026-09-24T00:00:00.000Z",
-      $lt: "2026-09-25T00:00:00.000Z",
-    };
-    expect(
-      Filter.coerceInputValue({
-        $or: [{ updatedAt: { $ne: "2026-09-24" } }, { name: "example" }],
-      }),
-    ).toEqual({ $or: [{ $not: { updatedAt: range } }, { name: "example" }] });
-    expect(
-      Filter.coerceInputValue({ updatedAt: { $in: ["2026-09-24", null] } }),
-    ).toEqual({ $or: [{ updatedAt: range }, { updatedAt: { $eq: null } }] });
-    expect(
-      Filter.coerceInputValue({ $not: { birthday: { $nin: ["2026-09-24"] } } }),
-    ).toEqual({ $not: { owner: { $not: { $or: [{ birthday: range }] } } } });
+  it("expands exclusions and lists inside logical filters", async () => {
+    await withTimezoneOffset("0", () => {
+      const range = {
+        $gte: "2026-09-24T00:00:00.000Z",
+        $lt: "2026-09-25T00:00:00.000Z",
+      };
+      expect(
+        Filter.coerceInputValue({
+          $or: [{ updatedAt: { $ne: "2026-09-24" } }, { name: "example" }],
+        }),
+      ).toEqual({ $or: [{ $not: { updatedAt: range } }, { name: "example" }] });
+      expect(
+        Filter.coerceInputValue({ updatedAt: { $in: ["2026-09-24", null] } }),
+      ).toEqual({ $or: [{ updatedAt: range }, { updatedAt: { $eq: null } }] });
+      expect(
+        Filter.coerceInputValue({
+          $not: { birthday: { $nin: ["2026-09-24"] } },
+        }),
+      ).toEqual({ $not: { owner: { $not: { $or: [{ birthday: range }] } } } });
+    });
   });
 
-  it("uses UTC only without a timezone and isolates concurrent request contexts", async () => {
+  it("uses the runtime timezone by default and isolates concurrent request contexts", async () => {
     const parse = () => Filter.coerceInputValue({ updatedAt: "2026-09-24" });
     expect(parse()).toEqual({
       updatedAt: {
-        $gte: "2026-09-24T00:00:00.000Z",
-        $lt: "2026-09-25T00:00:00.000Z",
+        $gte: new Date(2026, 8, 24).toISOString(),
+        $lt: new Date(2026, 8, 25).toISOString(),
       },
     });
     const [shanghai, newYork] = await Promise.all([
@@ -267,13 +276,46 @@ describe("connection date-only filters", () => {
     "1.5",
     "Infinity",
     ["0", "-480"],
-  ])("rejects invalid timezone headers: %j", async (timezoneOffset) => {
-    await expect(
-      withTimezoneOffset(timezoneOffset, () =>
-        Filter.coerceInputValue({ updatedAt: "2026-09-24" }),
-      ),
-    ).rejects.toThrow("Invalid X-Timezone-Offset header");
+  ])("ignores invalid legacy timezone headers: %j", async (timezoneOffset) => {
+    const parse = () => Filter.coerceInputValue({ updatedAt: "2026-09-24" });
+    expect(await withTimezoneOffset(timezoneOffset, parse)).toEqual(parse());
   });
+
+  it("interprets wall times using the selected date while preserving microseconds", async () => {
+    await RequestContext.run(
+      () => {
+        RequestContext.setTimezone("America/New_York");
+        expect(
+          filterQuerySchema.parse({
+            updatedAt: "2026-01-01T07:30:00.123456",
+            created_at: "2026-07-01T07:30:00.123456",
+          }),
+        ).toEqual({
+          updatedAt: "2026-01-01T12:30:00.123456Z",
+          createdAt: "2026-07-01T11:30:00.123456Z",
+        });
+      },
+      { type: "queue" },
+    );
+  });
+
+  it.each([
+    ["2026-03-08", "2026-03-08T05:00:00.000Z", "2026-03-09T04:00:00.000Z"],
+    ["2026-11-01", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"],
+  ])(
+    "uses separate midnight offsets across DST on %s",
+    async (day, start, end) => {
+      await RequestContext.run(
+        () => {
+          RequestContext.setTimezone("America/New_York");
+          expect(Filter.coerceInputValue({ updatedAt: day })).toEqual({
+            updatedAt: { $gte: start, $lt: end },
+          });
+        },
+        { type: "queue" },
+      );
+    },
+  );
 });
 
 it("skips timezone handling when no datetime field can expand", async () => {

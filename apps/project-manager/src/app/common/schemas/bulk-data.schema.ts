@@ -11,6 +11,8 @@ export const bulkDataSchema = z.object({
   ),
   query: z.string().optional(),
   filter: z.record(z.string(), z.unknown()).optional(),
-  timezoneOffset: z.int().min(-840).max(840),
+  timezone: z.string().min(1).optional(),
+  // Jobs submitted before named timezones carry only a minute offset.
+  timezoneOffset: z.int().min(-840).max(840).optional(),
 });
 export type BulkData = z.output<typeof bulkDataSchema>;

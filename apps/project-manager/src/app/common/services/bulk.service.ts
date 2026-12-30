@@ -15,13 +15,15 @@ import {
   type Count,
   getConnectionFilterInput,
   getConnectionMetadata,
-  getTimezoneOffset,
   OrderDirection,
   parseConnectionQuery,
 } from '@nest-boot/graphql-connection';
 import { JobEntity, JobStatus } from '@nest-boot/job-history';
 import type { BaseJob } from '@nest-boot/queue';
-import { REQUEST, RequestContext } from '@nest-boot/request-context';
+import {
+  formatTimezoneOffset,
+  RequestContext,
+} from '@nest-boot/request-context';
 import {
   BadRequestException,
   HttpException,
@@ -111,7 +113,7 @@ export class BulkService {
       input,
       query: args.query ?? undefined,
       filter: getConnectionFilterInput(args.filter) ?? undefined,
-      timezoneOffset: getTimezoneOffset(),
+      timezone: RequestContext.getTimezone(),
     });
     const execution = await producer.add(data);
     if (!execution.id) {
@@ -144,7 +146,7 @@ export class BulkService {
       criteria: { query?: string; filter?: ObjectQuery<T> },
     ) => BulkPlan<T>,
   ) {
-    const { workspaceId, memberId, timezoneOffset } = job.data;
+    const { workspaceId, memberId, timezone, timezoneOffset } = job.data;
     // The queue creates a fresh request context for each job.
     const em = this.em.fork({
       useContext: true,
@@ -156,9 +158,11 @@ export class BulkService {
       }),
     });
     RequestContext.set(EntityManager, em);
-    RequestContext.set(REQUEST, {
-      headers: { 'x-timezone-offset': String(timezoneOffset) },
-    });
+    if (timezone !== undefined) {
+      RequestContext.setTimezone(timezone);
+    } else if (timezoneOffset !== undefined) {
+      RequestContext.setTimezone(formatTimezoneOffset(timezoneOffset));
+    }
 
     const ability = new AuthAbility(
       job.data.grants.map(({ subject, operation }) => {

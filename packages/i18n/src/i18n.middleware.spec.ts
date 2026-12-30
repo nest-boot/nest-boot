@@ -1,11 +1,13 @@
 const mocks = vi.hoisted(() => ({
   handle: vi.fn(),
   setRequestContextValue: vi.fn(),
+  setLanguage: vi.fn(),
 }));
 
 vi.mock("@nest-boot/request-context", () => ({
   RequestContext: {
     set: mocks.setRequestContextValue,
+    setLanguage: mocks.setLanguage,
   },
 }));
 
@@ -46,6 +48,7 @@ describe("I18nMiddleware", () => {
       I18N,
       requestI18n,
     );
+    expect(mocks.setLanguage).toHaveBeenCalledWith("de");
     expect(next).toHaveBeenCalledOnce();
   });
 });
