@@ -7,7 +7,6 @@ import { MarkdownInput } from "@/components/thread-ui/markdown-input/index.js";
 import { useAbility } from "@/contexts/ability-context.js";
 import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context.js";
 import { AttachmentList } from "./attachment-list.js";
-import { FilePicker } from "./file-picker.js";
 import { descriptionLimits, imageAccept } from "./markdown-image-upload.js";
 import { useWorkspaceFileCreate } from "./use-workspace-file-create.js";
 import type { ComponentProps, ReactNode } from "react";
@@ -151,19 +150,16 @@ export function DescriptionFields({
       />
       {children}
       {(files.length > 0 || (canUpload && onFilesChange)) && (
-        <div className="flex min-w-0 items-center gap-2">
-          <FieldTitle className="shrink-0">{t("attachments")}</FieldTitle>
-          {canUpload && onFilesChange && (
-            <FilePicker
-              variant="attachment"
-              label={t("attach_file")}
-              disabled={blocked}
-              onFiles={(selected) => void upload(selected)}
-            />
-          )}
+        <div className="grid min-w-0 gap-2">
+          <FieldTitle>{t("attachments")}</FieldTitle>
           <AttachmentList
             files={files}
             disabled={blocked}
+            onAdd={
+              canUpload && onFilesChange
+                ? (selected) => void upload(selected)
+                : undefined
+            }
             onRemove={
               onFilesChange
                 ? (id) => onFilesChange(files.filter((f) => f.id !== id))

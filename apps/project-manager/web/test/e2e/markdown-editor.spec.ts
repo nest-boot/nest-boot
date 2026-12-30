@@ -157,11 +157,13 @@ test("reviews only the selected passage and saves the accepted edit", async ({
   await expect(body).toHaveText("Final release");
 });
 
-test("paperclip attaches files without modifying Markdown and supports discard", async ({
+test("adds files separately from Markdown and supports discarding removal", async ({
   page,
 }) => {
   const body = await openEditor(page, "Intro");
   const attach = page.getByRole("button", { name: "Attach file" });
+  await expect(attach).toHaveText("Attach file");
+  await expect(attach).toHaveCSS("border-style", "dashed");
   const chooser = page.waitForEvent("filechooser");
   await attach.click();
   await (
@@ -178,7 +180,11 @@ test("paperclip attaches files without modifying Markdown and supports discard",
       buffer: Buffer.from(bytes, "base64"),
     },
   ]);
-  await expect(page.getByRole("link", { name: "photo.png" })).toBeVisible();
+  const attachment = page.getByRole("listitem").filter({
+    has: page.getByRole("link", { name: "photo.png" }),
+  });
+  await expect(attachment).toHaveCSS("border-style", "solid");
+  await expect(attach).toBeEnabled();
   await expect(body.getByRole("img")).toHaveCount(0);
   await expect(page.locator("input[name=description]")).toHaveValue("Intro");
   await save(page).click();
