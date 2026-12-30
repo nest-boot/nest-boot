@@ -1,9 +1,8 @@
-import { WorkspaceCreateInput } from '@nest-boot/auth';
-import { Args, Mutation, Resolver } from '@nest-boot/graphql';
+import { UserBanInput, WorkspaceCreateInput } from '@nest-boot/auth';
+import { Args, ID, Mutation, Resolver } from '@nest-boot/graphql';
 
 import { BulkMutationPayload } from '@/app/common/dtos/bulk-mutation-payload.object.js';
 
-import { UserBulkRenameInput } from '../dtos/user-bulk-rename.input.js';
 import { AccountBulkService } from '../services/account-bulk.service.js';
 
 @Resolver()
@@ -11,17 +10,36 @@ export class AccountBulkResolver {
   constructor(private readonly accountBulkService: AccountBulkService) {}
 
   @Mutation(() => BulkMutationPayload, {
-    description:
-      'Rename platform users in order. Requires user administration permission.',
+    description: 'Ban platform users and revoke their active sessions.',
   })
-  userBulkRename(
-    @Args('items', {
-      type: () => [UserBulkRenameInput],
-      description: 'One to 100 user IDs and display names.',
+  userBulkBan(
+    @Args('ids', {
+      type: () => [ID],
+      description: 'One to 100 user IDs to ban, excluding the submitter.',
     })
-    items: UserBulkRenameInput[],
+    ids: string[],
+    @Args('input', {
+      type: () => UserBanInput,
+      nullable: true,
+      defaultValue: {},
+      description: 'Optional reason and duration in seconds for all bans.',
+    })
+    input: UserBanInput,
   ) {
-    return this.accountBulkService.submitRename(items);
+    return this.accountBulkService.submitBan(ids, input);
+  }
+
+  @Mutation(() => BulkMutationPayload, {
+    description: 'Lift bans on platform users. Users must sign in again.',
+  })
+  userBulkUnban(
+    @Args('ids', {
+      type: () => [ID],
+      description: 'One to 100 user IDs to unban.',
+    })
+    ids: string[],
+  ) {
+    return this.accountBulkService.submitUnban(ids);
   }
 
   @Mutation(() => BulkMutationPayload, {

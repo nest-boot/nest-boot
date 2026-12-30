@@ -4,14 +4,16 @@ import { Module } from '@nestjs/common';
 
 import { CommonModule } from '@/app/common/common.module.js';
 
-import { UserBulkRenameJob } from './jobs/user-bulk-rename.job.js';
+import { UserBulkBanJob } from './jobs/user-bulk-ban.job.js';
+import { UserBulkUnbanJob } from './jobs/user-bulk-unban.job.js';
 import { WorkspaceBulkCreateJob } from './jobs/workspace-bulk-create.job.js';
-import { UserBulkRenameProcessor } from './processors/user-bulk-rename.processor.js';
+import { UserBulkBanProcessor } from './processors/user-bulk-ban.processor.js';
+import { UserBulkUnbanProcessor } from './processors/user-bulk-unban.processor.js';
 import { WorkspaceBulkCreateProcessor } from './processors/workspace-bulk-create.processor.js';
 import { AccountBulkResolver } from './resolvers/account-bulk.resolver.js';
 import { AccountBulkService } from './services/account-bulk.service.js';
 
-const jobs = [UserBulkRenameJob, WorkspaceBulkCreateJob];
+const jobs = [UserBulkBanJob, UserBulkUnbanJob, WorkspaceBulkCreateJob];
 
 @Module({
   imports: [CommonModule, AuthModule, JobHistoryModule.forFeature(jobs)],
@@ -19,7 +21,8 @@ const jobs = [UserBulkRenameJob, WorkspaceBulkCreateJob];
     ...jobs,
     AccountBulkService,
     AccountBulkResolver,
-    UserBulkRenameProcessor,
+    UserBulkBanProcessor,
+    UserBulkUnbanProcessor,
     WorkspaceBulkCreateProcessor,
   ],
 })

@@ -850,16 +850,24 @@ value for each deployment that shares the same Redis database.
 
 #### User and administrator examples
 
-The `account-bulk` module exposes two GraphQL mutations that work without a
-selected workspace. Run each operation separately, using an administrator for
-`RenameUsers` and a user with workspace creation permission for `CreateWorkspaces`.
-Pass existing user IDs as the `first` and `second` variables.
+The `account-bulk` mutations work without a selected workspace. Use an
+administrator with `admin.user:ban` for `BanUsers` and `UnbanUsers`, and a user
+with workspace creation permission for `CreateWorkspaces`. Pass a list of user
+IDs as `ids`. Including your own ID in a ban rejects the entire batch.
 
 ```graphql
-mutation RenameUsers($first: ID!, $second: ID!) {
-  userBulkRename(
-    items: [{ id: $first, name: "Ari" }, { id: $second, name: "Jo" }]
-  ) {
+mutation BanUsers($ids: [ID!]!, $input: UserBanInput) {
+  userBulkBan(ids: $ids, input: $input) {
+    job {
+      id
+      status
+      progress
+    }
+  }
+}
+
+mutation UnbanUsers($ids: [ID!]!) {
+  userBulkUnban(ids: $ids) {
     job {
       id
       status
@@ -886,8 +894,13 @@ query BatchStatus($id: ID!) {
 }
 ```
 
-Both jobs use `@RunAsSubmitter()`. The worker checks current permissions through
-`AdminUserService.updateUser` or `WorkspaceService.createWorkspace` for each item.
+`BanUsers` accepts a shared `input` such as `{ "reason": "Account review", "expiresIn": 3600 }`.
+Omit `expiresIn` to ban indefinitely. Each ban revokes the user's active sessions.
+Unbanning clears the reason and expiry. The user must sign in again.
+
+All three jobs use `@RunAsSubmitter()`. The worker checks current permissions
+through `AdminUserService.banUser`, `AdminUserService.unbanUser` or
+`WorkspaceService.createWorkspace` for each item.
 The submitting user owns each new workspace. Each batch accepts 1–100 items,
 processes them in order and stops at the first failure. Earlier writes remain
 committed. Poll `BatchStatus` with the returned history ID.

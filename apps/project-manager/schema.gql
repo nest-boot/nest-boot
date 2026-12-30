@@ -4640,12 +4640,19 @@ type Mutation {
     input: UserBanInput = {  }
   ): UserBanPayload!
 
-  """
-  Rename platform users in order. Requires user administration permission.
-  """
-  userBulkRename(
-    """One to 100 user IDs and display names."""
-    items: [UserBulkRenameInput!]!
+  """Ban platform users and revoke their active sessions."""
+  userBulkBan(
+    """One to 100 user IDs to ban, excluding the submitter."""
+    ids: [ID!]!
+
+    """Optional reason and duration in seconds for all bans."""
+    input: UserBanInput = {  }
+  ): BulkMutationPayload!
+
+  """Lift bans on platform users. Users must sign in again."""
+  userBulkUnban(
+    """One to 100 user IDs to unban."""
+    ids: [ID!]!
   ): BulkMutationPayload!
 
   """
@@ -8491,15 +8498,6 @@ input UserBanInput {
 type UserBanPayload {
   """ID of the banned user account."""
   id: ID!
-}
-
-"""A platform user and their new display name."""
-input UserBulkRenameInput {
-  """Platform user ID."""
-  id: ID!
-
-  """New display name."""
-  name: String!
 }
 
 """
