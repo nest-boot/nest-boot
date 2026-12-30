@@ -91,19 +91,22 @@ test("filters workspaces, preserves pagination state, and opens rows without an 
   await expect(target).toBeVisible();
 
   const dateUrl = new URL(page.url());
+  const cutoff = "2000-01-01T00:00:00.000Z";
   dateUrl.searchParams.set(
     "filter",
     JSON.stringify({
       name: { $eq: other.name },
-      created_at: { $lte: "2000-01-01T00:00:00.000Z" },
+      created_at: { $lte: cutoff },
     }),
   );
-  const dateResponse = page.waitForResponse(
-    (response) =>
-      response.url().endsWith("/api/graphql") &&
-      response.request().postDataJSON()?.operationName ===
-        "getWorkspacesFromUserWorkspacesRoute",
-  );
+  const dateResponse = page.waitForResponse((response) => {
+    if (!response.url().endsWith("/api/graphql")) return false;
+    const request = response.request().postDataJSON();
+    return (
+      request?.operationName === "getWorkspacesFromUserWorkspacesRoute" &&
+      request.variables?.filter?.created_at?.$lte === cutoff
+    );
+  });
   await page.goto(dateUrl.href);
   expect((await (await dateResponse).json()).errors).toBeUndefined();
   await expect(links).toHaveCount(0);

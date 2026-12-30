@@ -7,7 +7,7 @@ import rule from "./test-layout.mjs";
 
 const testConfig = [
   {
-    files: ["**/*.{js,jsx,mjs,cjs,ts}"],
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { client: { rules: { "test-layout": rule } } },
     rules: { "client/test-layout": "error" },
@@ -24,7 +24,7 @@ describe("client/test-layout rule", () => {
       mkdirSync(join(cwd, "eslint"), { recursive: true });
       mkdirSync(join(cwd, "web/test/integration"), { recursive: true });
       mkdirSync(join(cwd, "web/test/fixtures"), { recursive: true });
-      mkdirSync(join(cwd, "e2e/utils"), { recursive: true });
+      mkdirSync(join(cwd, "web/test/e2e/utils"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
       writeFileSync(
         join(cwd, "src/components/button.jsx"),
@@ -50,7 +50,7 @@ describe("client/test-layout rule", () => {
           'import { it } from "vitest"; export function customIt(name, fn) { it(name, fn); }',
         ],
         [
-          "e2e/utils/unique.js",
+          "web/test/e2e/utils/unique.js",
           'import { test } from "@playwright/test"; export function unique(p) { return p + test.info().parallelIndex; }',
         ],
         [
@@ -69,7 +69,7 @@ describe("client/test-layout rule", () => {
           "src/bench-only.js",
           'import { bench } from "vitest"; bench("fast", () => {});',
         ],
-        ["e2e/auth.spec.ts", "export const ok = true;"],
+        ["web/test/e2e/auth.spec.ts", "export const ok = true;"],
       ]) {
         expect(
           linter.verify(source, testConfig, {
@@ -108,13 +108,10 @@ describe("client/test-layout rule", () => {
       "missingTypeTestImplementation",
     ],
     ["src/foo.test.jsx", "export const x = 1;", "testSuffix"],
-    ["e2e/auth.test.mjs", "export const x = 1;", "testSuffix"],
-    [
-      "e2e/auth.spec-d.js",
-      "export const x = 1;",
-      "missingTypeTestImplementation",
-    ],
-    ["e2e/foo.e2e-spec.mjs", "export const x = 1;", "e2eSpecSuffix"],
+    ["web/test/e2e/auth.test.mjs", "export const x = 1;", "testSuffix"],
+    ["web/test/e2e/modal.spec.tsx", "export const x = 1;", "e2eSpecSuffix"],
+    ["web/test/e2e/auth.spec-d.js", "export const x = 1;", "typeTestDirectory"],
+    ["web/test/e2e/foo.e2e-spec.mjs", "export const x = 1;", "e2eSpecSuffix"],
     ["src/foo.test-d.js", "export const x = 1;", "typeTestSuffix"],
     ["src/foo.type-test.js", "export const x = 1;", "typeTestSuffix"],
     [
@@ -123,12 +120,12 @@ describe("client/test-layout rule", () => {
       "missingSpecSuffix",
     ],
     [
-      "e2e/misnamed.mjs",
+      "web/test/e2e/misnamed.mjs",
       'import { test } from "@playwright/test"; test("x", async () => {});',
       "missingSpecSuffix",
     ],
     [
-      "e2e/suite-only.mjs",
+      "web/test/e2e/suite-only.mjs",
       'import { test } from "@playwright/test"; test.describe("auth", () => { test("login", async () => {}); });',
       "missingSpecSuffix",
     ],
@@ -147,7 +144,6 @@ describe("client/test-layout rule", () => {
     try {
       mkdirSync(join(cwd, "src"), { recursive: true });
       mkdirSync(join(cwd, "web/test/e2e"), { recursive: true });
-      mkdirSync(join(cwd, "e2e"), { recursive: true });
       writeFileSync(join(cwd, "package.json"), "{}");
       writeFileSync(join(cwd, "src/button.jsx"), "export default null;");
 
@@ -192,11 +188,10 @@ describe("project ESLint configuration", () => {
 
   it.each([
     ["web/e2e/auth.spec.mjs", "testDirectory"],
-    ["web/test/e2e/auth.spec.mjs", "testDirectory"],
     ["web/e2e/stale.test.mjs", "testSuffix"],
     ["web/e2e/stale.test.js", "testSuffix"],
-    ["e2e/modal.spec.tsx", "e2eSpecSuffix"],
-    ["e2e/auth.spec.mjs", "e2eSpecSuffix"],
+    ["web/test/other/auth.spec.mjs", "testDirectory"],
+    ["web/test/e2e/auth.spec.mjs", "e2eSpecSuffix"],
   ])("rejects %s in the actual project config", async (filePath, messageId) => {
     const [result] = await eslint.lintText("export const ok = true;\n", {
       filePath,
@@ -219,7 +214,9 @@ describe("project ESLint configuration", () => {
     );
     expect(tsxConfig.rules["client/test-layout"]).toEqual([2]);
 
-    const playwright = await eslint.calculateConfigForFile("e2e/admin.spec.ts");
+    const playwright = await eslint.calculateConfigForFile(
+      "web/test/e2e/admin.spec.ts",
+    );
     expect(playwright?.rules["client/test-layout"]).toEqual([2]);
 
     const [mjsResult] = await eslint.lintText("export const orphan = true;\n", {
@@ -238,8 +235,8 @@ describe("project ESLint configuration", () => {
     ["test/fixtures/auth.fixture.ts", 500],
     ["test/e2e/auth.spec.ts", 1000],
     ["web/app/page.tsx", 500],
-    ["e2e/utils/start-e2e-backend.ts", 500],
-    ["e2e/admin.spec.ts", 1000],
+    ["web/test/e2e/utils/start-e2e-backend.ts", 500],
+    ["web/test/e2e/admin.spec.ts", 1000],
     ["web/hooks/use-resource-navigation.search.spec.tsx", 1000],
     ["eslint/test-layout.mjs", 500],
     ["eslint/test-layout.spec.mjs", 1000],

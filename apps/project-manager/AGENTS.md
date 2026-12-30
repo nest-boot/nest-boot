@@ -17,7 +17,7 @@ Use this guide for changes under `apps/project-manager/`. The [repository guide]
 3. Change the code-first GraphQL definition in `src/app/`. Start or reload Nest in development via `pnpm dev` to refresh `schema.gql`. Keep client operations resource-first, such as `ProjectUpdate`.
 4. Run `pnpm codegen` after changing the schema or adding, editing or deleting client operations. Review the generated diff in `web/gql/`. TanStack generates `web/routeTree.gen.ts` during development or build. Edit the source definitions and routes directly.
 5. Use `Page` with one `PageLayout` and one or more `PageLayoutSection` children for business content, including single-card lists and setup screens. Check shared screens and forms before adding a grid. Use one [Card per independent work area](web/README.md#card-boundaries) and stack sibling Cards in the section.
-6. On list screens, keep search, filters and sorting together in `DataFilter`. Use `Page` actions for page commands. Preserve drafts during background reads and retry only the read after a successful mutation. See [browser regressions](e2e/workspace-interactions.spec.ts).
+6. On list screens, keep search, filters and sorting together in `DataFilter`. Use `Page` actions for page commands. Preserve drafts during background reads and retry only the read after a successful mutation. See [browser regressions](web/test/e2e/workspace-interactions.spec.ts).
 
 ## Preserve local product decisions
 
@@ -31,7 +31,7 @@ For assignment, scheduling and rollover, read [cycle decisions](CYCLES.md) befor
 
 ## Verify the affected behavior
 
-Give each end-to-end scenario its own workspace and data. Keep dependent steps such as a failed refresh and its retry in one test. For API behavior changes, cover the GraphQL operation in `test/e2e/` and the affected user flow in `e2e/`.
+Give each end-to-end scenario its own workspace and data. Keep dependent steps such as a failed refresh and its retry in one test. For API behavior changes, cover the GraphQL operation in `test/e2e/` and the affected user flow in `web/test/e2e/`.
 
 | Change                      | Commands                                  |
 | --------------------------- | ----------------------------------------- |
@@ -47,5 +47,5 @@ For a focused cycle change, run the relevant cases from [reporting and verificat
 
 ```bash
 pnpm test:server:e2e test/e2e/cycle-sequences.spec.ts
-pnpm test:e2e e2e/cycles.spec.ts
+pnpm test:e2e web/test/e2e/cycles.spec.ts
 ```

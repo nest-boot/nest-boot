@@ -11,7 +11,7 @@ State the invariant, the smallest counterexample and the visible result or side 
 
 Use the [bug fix workflow](../nest-boot-bugfix/SKILL.md) to verify the failure before changing the implementation. For test reorganizations, compare assertions and results under the same service configuration.
 
-Split long suites by observable behavior. Only test cases with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 code lines. Keep fixtures, helpers and startup scripts within 500 even under `test/` or `e2e/`. Extract reusable setup by responsibility and keep assertions in the suite.
+Split long suites by observable behavior. Only test cases with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 code lines. Keep fixtures, helpers and startup scripts within 500 even under `test/` or `web/test/e2e/`. Extract reusable setup by responsibility and keep assertions in the suite.
 
 ## Choose a test boundary
 
@@ -25,7 +25,7 @@ From `apps/project-manager`, choose the runner by the behavior under test.
 
 - `pnpm test:server` runs `server-unit`, `server-integration` and `server-e2e`. For one API flow, run `pnpm test:server:e2e test/e2e/cycle-sequences.spec.ts`.
 - `pnpm test:web` runs `web-unit` beside web code and local lint rules, plus `web-integration` in `web/test/integration/` for components mounted in Chromium.
-- `pnpm test:e2e` runs Playwright against the running application. Use `e2e/**/*.spec.ts` for these flows, e.g. `pnpm test:e2e e2e/cycles.spec.ts`.
+- `pnpm test:e2e` runs Playwright against the running application. Use `web/test/e2e/**/*.spec.ts` for these flows, e.g. `pnpm test:e2e web/test/e2e/cycles.spec.ts`.
 - `pnpm test:unit` and `pnpm test:integration` each run one layer across both Vitest configurations. For a single side use `pnpm test:server:unit`, `pnpm test:web:unit`, `pnpm test:server:integration` or `pnpm test:web:integration`.
 
 ## Use @nestjs/testing for container behavior

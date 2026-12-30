@@ -53,10 +53,10 @@ styling in Thread UI.
 
 Exercise reversion, discard, failed submission, retry, cancellation of Back,
 successful navigation, refresh failure and read-only entry. Assert visible
-state and the outgoing payload. See `e2e/save-bar.spec.ts`,
-`e2e/settings.spec.ts` and `e2e/form-changes.spec.ts` in the app. Check the
+state and the outgoing payload. See `web/test/e2e/save-bar.spec.ts`,
+`web/test/e2e/settings.spec.ts` and `web/test/e2e/form-changes.spec.ts` in the app. Check the
 read-only to writable transition with a real member in
-`e2e/workspace-invitation.spec.ts`.
+`web/test/e2e/workspace-invitation.spec.ts`.
 
 ## Verify where the bar appears
 

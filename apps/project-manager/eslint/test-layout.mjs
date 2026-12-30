@@ -179,13 +179,13 @@ export default {
     type: "problem",
     schema: [],
     messages: {
-      e2eSpecSuffix: "Use e2e/**/*.spec.ts for Playwright tests.",
+      e2eSpecSuffix: "Use web/test/e2e/**/*.spec.ts for Playwright tests.",
       typeTestSuffix: "Use the *.spec-d.* naming convention for type tests.",
       testSuffix: "Use the *.spec.* naming convention instead of *.test.*.",
       typeTestDirectory:
         "Place web type tests beside the implementation or in web/test/integration/.",
       testDirectory:
-        "Place web integration tests in web/test/integration/ and Playwright tests in e2e/.",
+        "Place web integration tests in web/test/integration/ and Playwright tests in web/test/e2e/.",
       missingTypeTestImplementation:
         "Co-located type tests must share the filename stem of an adjacent implementation file.",
       missingUnitImplementation:
@@ -241,7 +241,7 @@ export default {
             .split(sep)
             .join("/");
 
-          if (isSpec && relPosix.startsWith("e2e/")) {
+          if (isSpec && relPosix.startsWith("web/test/e2e/")) {
             if (!entryName.endsWith(".spec.ts")) {
               context.report({ node, messageId: "e2eSpecSuffix" });
             }

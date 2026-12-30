@@ -21,17 +21,24 @@ test("navigates workspace settings from grouped rows and returns from each detai
   );
   const sidebar = page.locator('[data-slot="sidebar"]');
   await expect(
-    sidebar.getByRole("link", { name: /^(Members|API Keys|Agent skills)$/ }),
+    sidebar.getByRole("link", {
+      name: /^(Members|Background jobs|API Keys|Agent skills)$/,
+    }),
   ).toHaveCount(0);
-  await expect(main.getByRole("listitem")).toHaveCount(11);
   const workspaceLinks = main
     .getByRole("list", { name: "Workspace", exact: true })
     .getByRole("link");
-  await expect(workspaceLinks).toHaveCount(4);
-  await expect(workspaceLinks.nth(1)).toHaveAccessibleName("Members");
-  await expect(workspaceLinks.nth(2)).toHaveAccessibleName("API Keys");
-
-  await expect(workspaceLinks.nth(3)).toHaveAccessibleName("Agent skills");
+  const workspaceNames = [
+    "General",
+    "Members",
+    "Background jobs",
+    "API Keys",
+    "Agent skills",
+  ];
+  await expect(workspaceLinks).toHaveCount(workspaceNames.length);
+  for (const [index, name] of workspaceNames.entries()) {
+    await expect(workspaceLinks.nth(index)).toHaveAccessibleName(name);
+  }
   await expect(main.getByRole("list")).toHaveCount(4);
   await expect(main.getByRole("heading", { level: 2 })).toHaveText([
     "Workspace",
@@ -63,6 +70,7 @@ test("navigates workspace settings from grouped rows and returns from each detai
     ["Cycle settings", "settings/cycles"],
     ["General", "settings/general"],
     ["Members", "settings/members"],
+    ["Background jobs", "settings/jobs"],
     ["API Keys", "settings/api-keys"],
     ["Agent skills", "settings/agent-skills"],
     ["Labels", "settings/issue-labels"],
@@ -72,6 +80,7 @@ test("navigates workspace settings from grouped rows and returns from each detai
     ["Project labels", "settings/project-labels"],
     ["Project statuses", "settings/project-statuses"],
   ];
+  await expect(main.getByRole("listitem")).toHaveCount(destinations.length);
   for (const [name, path] of destinations) {
     const link = page.getByRole("link", { name, exact: true });
     await expect(link).toHaveCount(1);
@@ -133,7 +142,10 @@ test("hides empty settings groups and prevents restricted deep links from loadin
     await expect(page).toHaveURL(settings);
     await expect(main.getByRole("link", { name: "General" })).toBeVisible();
     await expect(main.getByRole("list")).toHaveCount(1);
-    await expect(main.getByRole("link")).toHaveCount(1);
+    await expect(
+      main.getByRole("link", { name: "Background jobs" }),
+    ).toBeVisible();
+    await expect(main.getByRole("link")).toHaveCount(2);
   }
   expect(requests.has("IssueEstimation")).toBe(false);
   expect(requests.has("WorkspaceTriageSettings")).toBe(false);
@@ -303,7 +315,10 @@ test("only requests permitted summaries and marks a partial label page", async (
   });
   await page.goto("/workspaces/" + workspace.slug + "/settings");
   const main = page.getByRole("main");
-  await expect(main.getByRole("link")).toHaveCount(4);
+  await expect(main.getByRole("link")).toHaveCount(5);
+  await expect(
+    main.getByRole("link", { name: "Background jobs" }),
+  ).toBeVisible();
   await expect(
     main.getByRole("link", { name: "API Keys", exact: true }),
   ).toBeVisible();

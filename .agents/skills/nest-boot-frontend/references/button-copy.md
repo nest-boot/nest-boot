@@ -45,8 +45,8 @@ submit. Scope repeated verbs to their form, row or dialog. When navigating
 between lists, wait for the destination heading before clicking Create.
 Assert the visible label separately when the accessible name is longer.
 Check cancellation, saving and a failed retry without losing the draft.
-See `e2e/compact-workspace.spec.ts`, `e2e/project.spec.ts` and
-`e2e/issue-suggestions.spec.ts` under `apps/project-manager`.
+See `web/test/e2e/compact-workspace.spec.ts`, `web/test/e2e/project.spec.ts` and
+`web/test/e2e/issue-suggestions.spec.ts` under `apps/project-manager`.
 
 ## Design references
 

@@ -1,10 +1,10 @@
 # Full-stack Playwright tests
 
-Place full-stack tests in `e2e/**/*.spec.ts` so Playwright, TypeScript and ESLint
+Place full-stack tests in `web/test/e2e/**/*.spec.ts` so Playwright, TypeScript and ESLint
 cover the same test files. Run `pnpm test:e2e` from `apps/project-manager` to start the built application
 and exercise it in Chromium. To run a single flow, use
-`pnpm test:e2e e2e/cycles.spec.ts`. For server API tests, see
-[verification](../README.md#verification).
+`pnpm test:e2e web/test/e2e/cycles.spec.ts`. For server API tests, see
+[verification](../../../README.md#verification).
 
 ## Functional coverage
 

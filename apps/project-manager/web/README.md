@@ -110,7 +110,7 @@ Use the regular `Select` for a separate form field. Keep `ListItem.actions`
 for independent controls such as a labeled switch. Put destructive actions in
 separate Cards with full descriptions and right-aligned footer buttons.
 Rows wrap long values, including time zones. Check [list keyboard and layout
-tests](test/integration/list.spec.tsx) and [regional preferences](../e2e/regional-preferences.spec.ts)
+tests](test/integration/list.spec.tsx) and [regional preferences](test/e2e/regional-preferences.spec.ts)
 when changing the picker or refreshing the Select primitives.
 
 Use `toast.add({ type: "success", title: "..." })` from
@@ -120,15 +120,15 @@ matching Base UI toaster. Keep `i18next` as a runtime dependency and
 
 Check a registry update in a disposable copy before overwriting local source.
 Preserve the text filter's `maxLength`, boolean labels and the exported
-`useStoredResourceSearch` hook. Check [workspace interactions](../e2e/workspace-interactions.spec.ts)
+`useStoredResourceSearch` hook. Check [workspace interactions](test/e2e/workspace-interactions.spec.ts)
 after updating filters. Preserve localized accessibility labels.
 Follow the [namespace map and Chinese terminology](../README.md#translations).
 Sort labels in [useListSort](hooks/use-list-sort.ts) share `common:field.*`
 with the editor. Define each field alongside its directions. A member’s creation
 time is the date they joined, so the member list supplies its own label for
 `CREATED_AT` to match the filter and column. Thread UI supplies the direction labels. For tables, update `use-table-columns.tsx` alongside `index.tsx` and verify
-row drop events, pinned actions and [task ordering](../e2e/issue-order.spec.ts).
-For layout changes, check [mobile navigation](../e2e/sidebar-layout.spec.ts)
+row drop events, pinned actions and [task ordering](test/e2e/issue-order.spec.ts).
+For layout changes, check [mobile navigation](test/e2e/sidebar-layout.spec.ts)
 at the bottom of the viewport and the workspace action passed to `LayoutContent`.
 
 Use Thread UI `Input` with native date and number types when a form relies on
@@ -205,8 +205,8 @@ what shared children render before adding a wrapper.
 
 `PageLayoutSection` spaces sibling Cards. When a narrow detail column
 uses `display: contents`, the grid supplies the gap. Verify this behavior in
-[page sections](../e2e/page-sections.spec.ts) and check the rendered surfaces
-in [card layout](../e2e/card-layout.spec.ts).
+[page sections](test/e2e/page-sections.spec.ts) and check the rendered surfaces
+in [card layout](test/e2e/card-layout.spec.ts).
 
 ### Workspace settings
 
@@ -270,10 +270,10 @@ the tab order and give both buttons localized accessible names.
 Scroll padding in `LayoutContent` keeps focused fields below the bar.
 Place the consequences of disabling cycles directly below the scheduling
 switch so they are visible before saving.
-Refresh `@thread-ui/layout` with `@thread-ui/save-bar` and verify [save bar behavior](../e2e/save-bar.spec.ts).
+Refresh `@thread-ui/layout` with `@thread-ui/save-bar` and verify [save bar behavior](test/e2e/save-bar.spec.ts).
 
 See the [settings guide](../../../.agents/skills/nest-boot-frontend/references/settings.md)
-and [browser regressions](../e2e/save-bar.spec.ts).
+and [browser regressions](test/e2e/save-bar.spec.ts).
 
 - `settings/general` owns workspace details, leaving and deletion. A slug change
   replaces the URL and keeps the general editor open.
@@ -294,7 +294,7 @@ and [browser regressions](../e2e/save-bar.spec.ts).
 - `settings/issue-labels`, `settings/issue-statuses`, `settings/project-labels` and
   `settings/project-statuses` each use their own permissions. Open them through Settings in the sidebar.
 
-Exercise [settings navigation](../e2e/settings.spec.ts) and the affected save
+Exercise [settings navigation](test/e2e/settings.spec.ts) and the affected save
 flow after changing a destination. See the [Linear settings reference](../LINEAR-SETTINGS.md)
 for the observed grouping and how it maps to this workspace.
 
@@ -313,7 +313,7 @@ A wrapping span or a string shortened by the route bypasses this behavior.
 
 When refreshing `@thread-ui/page`, check that `page-title.tsx` and the Thread UI
 Popover are installed. Verify title edits, read-only pages, touch dismissal
-and resizing in [the compact workspace tests](../e2e/compact-workspace.spec.ts).
+and resizing in [the compact workspace tests](test/e2e/compact-workspace.spec.ts).
 
 ### Page width and sections
 
@@ -330,7 +330,7 @@ the grid inside that width. A full section still respects the page limit.
 Keep the task editor and triage form at a readable width within their wide lists.
 Use `FormLayout` for their fields. With the default theme, fractional page sections
 stack below 48rem of grid width, so a compact page keeps its sections stacked.
-Check [page widths](../e2e/sidebar-layout.spec.ts) with the sidebar visible on
+Check [page widths](test/e2e/sidebar-layout.spec.ts) with the sidebar visible on
 desktop and verify lists, row actions and pagination on a phone.
 
 ### Arrange columns by task
@@ -367,8 +367,8 @@ label adds it to the workspace immediately. Discarding the draft cancels the
 assignment and leaves the new label in the workspace. Send only changed fields. Keep comments and
 related records outside the form so their drafts survive saving or discarding the issue.
 Hide editing when permissions or archival state prevent updates. Link the Cycles page to the compact cycle settings page. Personal and administrator overviews have three peer shortcuts.
-[Layout tests](../e2e/page-sections.spec.ts) check the sidebar transition.
-[Compact workspace tests](../e2e/compact-workspace.spec.ts) cover a full schedule,
+[Layout tests](test/e2e/page-sections.spec.ts) check the sidebar transition.
+[Compact workspace tests](test/e2e/compact-workspace.spec.ts) cover a full schedule,
 20 conversations, long discussions, attachments, draft preservation and editing.
 
 ### Field labels
@@ -924,7 +924,7 @@ pnpm --filter @nest-boot/project-manager codegen
 ## Verification
 
 Put unit specs next to their implementation. Use `web/test/integration/` for
-components mounted in Vitest Browser Mode. Use [Playwright](../e2e/README.md)
+components mounted in Vitest Browser Mode. Use [Playwright](test/e2e/README.md)
 for flows that exercise the running application. Run `test:web:unit` or
 `test:web:integration` to focus on one layer.
 

@@ -43,6 +43,6 @@ with the action itself. Group headings sit above the cards in these photos.
 - Compare 04 with 01 and 02 before deciding whether to hide or disable
   dependent controls. The photos show visibility only. Check the actual
   save and reload flow before making assumptions about retained values.
-- Use [browser tests](e2e/settings.spec.ts) for navigation and permissions.
+- Use [browser tests](web/test/e2e/settings.spec.ts) for navigation and permissions.
   The screenshots cannot establish mobile behavior, authorization, defaults,
   or background processing.

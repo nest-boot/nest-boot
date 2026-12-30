@@ -63,7 +63,7 @@
       "expectations": [
         "Uses test/e2e/ and pnpm test:server:e2e to check persisted data through the API.",
         "Uses web/test/integration/ and pnpm test:web:integration for mounted component behavior.",
-        "Uses e2e/ and pnpm test:e2e for the Playwright flow against the running application."
+        "Uses web/test/e2e/ and pnpm test:e2e for the Playwright flow against the running application."
       ]
     }
   ]

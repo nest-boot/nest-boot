@@ -25,7 +25,7 @@ export default defineConfig([
     extends: app,
   },
   {
-    files: ['web/**/*.{ts,tsx}', 'e2e/**/*.ts'],
+    files: ['web/**/*.{ts,tsx}'],
     extends: [
       ...tanstackConfig,
       {
@@ -45,10 +45,7 @@ export default defineConfig([
     ],
   },
   {
-    files: [
-      '{web,e2e}/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}',
-      'eslint/**/*.mjs',
-    ],
+    files: ['web/**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts}', 'eslint/**/*.mjs'],
     extends: maxLines,
     plugins: { client: { rules: { 'test-layout': testLayout } } },
     rules: { 'client/test-layout': 'error' },

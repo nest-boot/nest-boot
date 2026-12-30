@@ -6,7 +6,7 @@ export default {
   trailingComma: 'all',
   overrides: [
     {
-      files: ['web/**', 'e2e/**', 'eslint/**'],
+      files: ['web/**', 'eslint/**'],
       options: { singleQuote: false, plugins: [tailwindcss] },
     },
   ],

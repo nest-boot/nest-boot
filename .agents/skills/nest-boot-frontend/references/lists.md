@@ -12,7 +12,7 @@ In Project Manager, `LayoutContent` renders one local `LayoutToolbar`. The left
 `Menu` opens the drawer on phones. Only the workspace shell passes a disabled
 `Bot` placeholder through `toolbarAction`, visible at all widths. Give both
 icons 20 × 20 CSS pixels inside 44 × 44 buttons with localized names.
-Preserve the desktop `PanelLeft` toggle. In `../e2e/sidebar-layout.spec.ts`,
+Preserve the desktop `PanelLeft` toggle. In `web/test/e2e/sidebar-layout.spec.ts`,
 check the rendered SVG and button sizes separately, drawer access, safe-area
 clearance for the final row and desktop resizing. Use the same toolbar
 clearance for scroll padding, content padding and the toast portal. Open the
@@ -26,7 +26,7 @@ On the workspace canvas, follow the [Card examples](https://github.com/nest-boot
 
 - In `issues/components/workspace-issues.tsx`, keep the filters, count and responsive results together. `IssueEditor` owns its Card and renders beside the list. Keep field controls in `CardContent` and save and cancel actions in `CardFooter`. Test both actions during a pending write.
 - In `components/detail-layout.tsx`, let each feature supply its own Card. Skip absent descriptions and attachments. Keep nested replies or label edits within their existing group. Use `CardAction` for controls beside a title.
-- Check `e2e/card-layout.spec.ts` and `e2e/page-sections.spec.ts` for nested surfaces across component boundaries, mobile spacing and reading order. Check the installed `PageLayoutSection` if a flattened column still adds margins to the grid gap.
+- Check `web/test/e2e/card-layout.spec.ts` and `web/test/e2e/page-sections.spec.ts` for nested surfaces across component boundaries, mobile spacing and reading order. Check the installed `PageLayoutSection` if a flattened column still adds margins to the grid gap.
 
 ## Check the rendered list
 
@@ -56,13 +56,13 @@ Keep the header aligned during loading, permission checks and editing. Constrain
 
 Follow the [task and project headings](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/web/README.md#long-page-titles). Supply `Page.title` with a single complete string including any record number. Let the installed `PageTitle` measure overflow and offer a popover. Avoid route-level line wrapping, manual shortening and duplicate triggers. Keep descriptions and list links free to wrap.
 
-In `e2e/compact-workspace.spec.ts`, check a title after editing, a read-only detail and a touch user opening and dismissing the full name. Verify the heading keeps its accessible name and the extra button goes away when the page widens.
+In `web/test/e2e/compact-workspace.spec.ts`, check a title after editing, a read-only detail and a touch user opening and dismissing the full name. Verify the heading keeps its accessible name and the extra button goes away when the page widens.
 
 ## Arrange related regions
 
 `components/detail-layout.tsx` groups detail content and discussion beside a properties column. On a narrow grid show attributes before content, related work and comments. Use `Page.primaryAction` for editing, share `IssueEditor` with the task table and keep comment drafts mounted. Honor permissions and archive state.
 
-In `cycles/page.tsx` cap navigation at 20rem and switch to `Select` below 48rem of page width. In `agent/workspace-conversations.tsx` switch the picker to a `Sheet` while keeping the conversation mounted. Verify that the selected work is in view with long lists in [compact workspace tests](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/e2e/compact-workspace.spec.ts).
+In `cycles/page.tsx` cap navigation at 20rem and switch to `Select` below 48rem of page width. In `agent/workspace-conversations.tsx` switch the picker to a `Sheet` while keeping the conversation mounted. Verify that the selected work is in view with long lists in [compact workspace tests](https://github.com/nest-boot/nest-boot/blob/main/apps/project-manager/web/test/e2e/compact-workspace.spec.ts).
 
 Scope the active cycle, in-progress project count and open task count to the selected workspace. Keep permission gates, lower bounds and retry. Put workspace Members and API Keys under Settings with separate read permissions and a breadcrumb back to Settings.
 
@@ -81,7 +81,7 @@ Keep one `DataTable` for desktop and mobile. The viewport controls automatic lis
 
 Start at `issues/components/use-issue-columns.tsx`. The list, project detail, cycle and triage tables share `IssueTitle`. Keep context-specific columns and interactions local. Use `rowActions` for permitted edit, archive, restore and trash commands. Omit the menu when no actions apply. A triage decision with its own form can stay in a cell.
 
-Manual order displays the stored task order without move controls. In `../e2e/issue-order.spec.ts`, check sorting, narrow-screen status visibility and the project column beside pinned actions when estimates are enabled. Use 任务 for Issue in Chinese UI copy.
+Manual order displays the stored task order without move controls. In `web/test/e2e/issue-order.spec.ts`, check sorting, narrow-screen status visibility and the project column beside pinned actions when estimates are enabled. Use 任务 for Issue in Chinese UI copy.
 
 ## Open a shared URL with a selected label
 
@@ -93,4 +93,4 @@ Reload with a label from page two and inspect the closed tag and outgoing variab
 
 Pair the list with `issues/$issueId/page.tsx`. The example's `web/hooks/use-resource-navigation.ts` exports `useStoredResourceSearch` for a list without adjacent-record navigation. Scope the key by user ID, workspace ID and resource. Record the new validated criteria when the user applies them so an immediate click cannot outrun a route effect. Pass the stored search to the parent link in `Page.breadcrumbActions`. With no saved visit, use the list defaults. For previous and next record links, inspect the full `useResourceNavigation` hook and its cursor contract.
 
-Check a quick search → open → return, a directly opened detail, and the same route in another workspace. See `../e2e/workspace-interactions.spec.ts` and `../e2e/project.spec.ts`.
+Check a quick search → open → return, a directly opened detail, and the same route in another workspace. See `web/test/e2e/workspace-interactions.spec.ts` and `web/test/e2e/project.spec.ts`.

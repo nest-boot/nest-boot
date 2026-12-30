@@ -1183,7 +1183,7 @@ that exercises the behavior.
 | API and persistence                | `test/e2e/`                                      | `server-e2e`         | `pnpm test:server:e2e`         |
 | Web logic and local lint rules     | Beside the implementation in `web/` or `eslint/` | `web-unit`           | `pnpm test:web:unit`           |
 | Mounted components in Chromium     | `web/test/integration/`                          | `web-integration`    | `pnpm test:web:integration`    |
-| User flows against the running app | [`e2e/`](e2e/README.md)                          | Playwright           | `pnpm test:e2e`                |
+| User flows against the running app | [`web/test/e2e/`](web/test/e2e/README.md)        | Playwright           | `pnpm test:e2e`                |
 
 `pnpm test:server` and `pnpm test:web` use `vitest.server.config.ts` and
 `vitest.web.config.ts` respectively. Run `pnpm test:unit` or `pnpm test:integration`
@@ -1194,7 +1194,7 @@ The application’s `vitest.config.ts` groups both Vitest configs. Run
 `pnpm exec vitest run` here to exercise all five projects. CI compares
 `pnpm exec vitest list --filesOnly` here with
 `pnpm exec vitest list --filesOnly apps/project-manager/` at the repository root.
-It then combines the list with Playwright’s `e2e/**/*.spec.ts` files and checks
+It then combines the list with Playwright’s `web/test/e2e/**/*.spec.ts` files and checks
 that each tracked spec appears exactly once.
 
 Give each E2E scenario its own workspace and seed data. Share setup through
@@ -1203,7 +1203,7 @@ failed delete and its retry, in one test. The server fixture uses a temporary
 PostgreSQL database and scopes both queue prefixes to its name. Playwright
 provisions its own database and waits for creation to finish before cleanup.
 
-The web and server projects share the same file limits. ESLint counts code lines, excluding blank lines and comment-only lines. The default limit is 500. Only JavaScript and TypeScript files with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 lines. For example, `test/e2e/users.spec.ts` gets 1,000 lines, while `test/fixtures/users.fixture.ts` and `e2e/utils/start-e2e-backend.ts` get 500.
+The web and server projects share the same file limits. ESLint counts code lines, excluding blank lines and comment-only lines. The default limit is 500. Only JavaScript and TypeScript files with `.spec`, `.spec-d`, `.test` or `.test-d` immediately before the extension get 1,000 lines. For example, `test/e2e/users.spec.ts` gets 1,000 lines, while `test/fixtures/users.fixture.ts` and `web/test/e2e/utils/start-e2e-backend.ts` get 500.
 
 Check a file's effective rules with `pnpm exec eslint --print-config <file>`
 from this directory.
