@@ -98,14 +98,10 @@ test("shows failed jobs in history after reload without a retry action", async (
   await expect(page.getByText("Bulk operation failed.")).toBeVisible();
   await expect(page.locator('[data-slot="toast-action"]')).toHaveCount(0);
   await page.goto(page.url().replace(/\/issues.*$/, "/settings"));
-  await page
-    .getByRole("link", { name: "Jobs", exact: true })
-    .click();
+  await page.getByRole("link", { name: "Jobs", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/jobs$/);
   await page.reload();
-  await expect(
-    page.getByRole("heading", { name: "Jobs" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jobs" })).toBeVisible();
   await expect(
     page.getByRole("columnheader", { name: "Name", exact: true }),
   ).toBeVisible();
@@ -413,9 +409,7 @@ test.describe("Touch", () => {
     });
     await page.setViewportSize({ width: 390, height: 780 });
     await page.goto("/workspaces/" + slug + "/settings");
-    await page
-      .getByRole("link", { name: "Jobs", exact: true })
-      .click();
+    await page.getByRole("link", { name: "Jobs", exact: true }).click();
     await expect(
       page.getByText("project-bulk-archive", { exact: true }),
     ).toBeVisible();
