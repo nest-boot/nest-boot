@@ -99,7 +99,10 @@ test("retries only the read after deleting a label", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText("Could not delete the label.")).toHaveCount(0);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByText("No labels yet.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Actions for Type" }),
+  ).toBeVisible();
+  await expect(item).toHaveCount(0);
   expect(deletes).toBe(1);
 });
 

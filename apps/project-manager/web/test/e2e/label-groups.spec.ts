@@ -17,7 +17,10 @@ for (const kind of ["issue", "project"]) {
     await page.getByLabel("Label name").fill("Platform");
     await button("Create").click();
     await expect(
-      page.getByText("Single select", { exact: true }),
+      page
+        .getByRole("listitem")
+        .filter({ hasText: "Platform" })
+        .getByText("Single select", { exact: true }),
     ).toBeVisible();
     for (const label of ["Browser", "Mobile"]) {
       await button("Create label").click();

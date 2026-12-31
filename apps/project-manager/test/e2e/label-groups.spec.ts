@@ -10,6 +10,37 @@ describe('Workspace label groups', () => {
   const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
     createWorkspaceAuthHelpers(ctx);
 
+  it('creates the single-select Type group and its issue labels in each new workspace', async () => {
+    const owner = await createAuthenticatedUser('Type labels');
+    const readTypes = async (name: string) => {
+      const workspace = await createWorkspace(owner, name);
+      const result = await gql(
+        `query {
+          issueLabels(first: 1, filter: { name: "Type" }, activeOnly: true) {
+            edges { node {
+              id isGroup groupType
+              children(first: 10, activeOnly: true) { edges { node { name color } } }
+            } }
+          }
+        }`,
+        { cookies: owner.cookies, workspaceId: workspace.id },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.issueLabels.edges[0].node;
+    };
+
+    const group = await readTypes('First');
+    expect(group).toMatchObject({ isGroup: true, groupType: 'SINGLE_SELECT' });
+    expect(group.children.edges).toEqual([
+      { node: { name: 'Bug', color: '#EB5657' } },
+      { node: { name: 'Feature', color: '#5E69D1' } },
+      { node: { name: 'Improvement', color: '#F1CA4B' } },
+    ]);
+    const other = await readTypes('Second');
+    expect(other.id).not.toBe(group.id);
+    expect(other.children).toEqual(group.children);
+  });
+
   it.each(['issue', 'project'])(
     'enforces the %s catalog and selection rules',
     async (kind) => {
@@ -114,7 +145,8 @@ describe('Workspace label groups', () => {
       expect(
         (
           await query(
-            `query{result:${kind}Labels(first:10,activeOnly:true){edges{node{id}}}}`,
+            `query($filter:${type}LabelFilter){result:${kind}Labels(first:10,activeOnly:true,filter:$filter){edges{node{id}}}}`,
+            { filter: { name: { $in: ['Platform', 'Web', 'Mobile'] } } },
           )
         ).edges,
       ).toEqual([]);
