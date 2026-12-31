@@ -1,5 +1,11 @@
 # @nest-boot/file
 
+## 8.11.0
+
+### Minor Changes
+
+- f215d84: Add FileService.uploadTemporaryFile and FileService.signTemporaryFileUrl for temporary server uploads and signed downloads through the existing file redirect without creating a File record.
+
 ## 8.10.1
 
 ### Patch Changes
