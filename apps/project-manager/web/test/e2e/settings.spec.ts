@@ -49,7 +49,7 @@ test("navigates workspace settings from grouped rows and returns from each detai
   await expect(main.locator('[data-slot="card"] h2')).toHaveCount(0);
   await expect(
     main.getByRole("link", { name: "Labels", exact: true }),
-  ).toContainText("No labels");
+  ).toContainText("4 labels");
   await expect(
     main.getByRole("link", { name: "Issue statuses" }),
   ).toContainText(/\d+ statuses/);
