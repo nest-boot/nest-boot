@@ -23,6 +23,7 @@ import type { FileRedirectOptions } from "../interfaces/file-redirect-options.in
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
 import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
 import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";
+import { isTemporaryFileKey } from "../utils/is-temporary-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
 import { FileStorageService } from "./file-storage.service.js";
@@ -83,6 +84,31 @@ export class FileLinkService {
     key: string,
     options: FileDownloadUrlOptions,
   ): Promise<string> {
+    return await this.signDownload(key, options, "permanent");
+  }
+
+  /**
+   * Signs a temporary object without resolving a database identity.
+   * @param key - Authorized temporary storage key.
+   * @param options - Link lifetime and optional trusted media type.
+   * @returns Signed application download link.
+   */
+  async createTemporaryFileDownloadUrl(
+    key: string,
+    options: Omit<FileDownloadUrlOptions, "subject">,
+  ): Promise<string> {
+    return await this.signDownload(
+      key,
+      { ...options, subject: key },
+      "temporary",
+    );
+  }
+
+  private async signDownload(
+    key: string,
+    options: FileDownloadUrlOptions,
+    kind: "temporary" | "permanent",
+  ): Promise<string> {
     if (!this.downloadPath) {
       throw new Error("Storage downloads are disabled");
     }
@@ -96,7 +122,11 @@ export class FileLinkService {
         "Storage download expiry must be between 1 and 604800 seconds",
       );
     }
-    if (!isPermanentFileKey(key)) {
+    if (
+      !(kind === "temporary"
+        ? isTemporaryFileKey(key)
+        : isPermanentFileKey(key))
+    ) {
       throw new BadRequestException("Invalid storage download key");
     }
 
@@ -184,7 +214,10 @@ export class FileLinkService {
     if (!this.downloadPath) {
       throw new NotFoundException();
     }
-    if (typeof token !== "string" || !isPermanentFileKey(key)) {
+    if (
+      typeof token !== "string" ||
+      (!isPermanentFileKey(key) && !isTemporaryFileKey(key))
+    ) {
       throw new UnauthorizedException("Invalid file download");
     }
 

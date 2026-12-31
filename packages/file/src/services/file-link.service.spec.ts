@@ -192,7 +192,7 @@ describe("FileLinkService", () => {
 
     for (const key of [
       "404",
-      "tmp/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+      "tmp/invalid.png",
       "files/2026/01/31/not-a-file-id.png",
       "files/2026/01/31/nested/file.png",
     ]) {
@@ -204,6 +204,32 @@ describe("FileLinkService", () => {
       );
     }
     expect(getSignedUrlMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps temporary and permanent signing inputs separate", async () => {
+    const sign = vi.fn<JwtService["sign"]>();
+    const links = createLinks({ s3: { bucket: "uploads" } }, undefined, {
+      sign,
+      verify: vi.fn(),
+    });
+    const key = "tmp/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png";
+    await expect(
+      links.createFileDownloadUrl(key, { subject: "user:1" }),
+    ).rejects.toThrow(BadRequestException);
+    for (const invalid of [
+      pngKey,
+      "tmp/invalid.png",
+      "tmp/../" + key,
+      "/files/" + key,
+    ]) {
+      await expect(
+        links.createTemporaryFileDownloadUrl(invalid, {}),
+      ).rejects.toThrow(BadRequestException);
+    }
+    await expect(
+      links.createTemporaryFileDownloadUrl(key, { expiresIn: 0 }),
+    ).rejects.toThrow(BadRequestException);
+    expect(sign).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -38,6 +38,7 @@ import {
 import {
   File,
   FileModule,
+  FileService,
   FileStatus,
   WorkspaceFile,
   WorkspaceFileModule,
@@ -162,7 +163,7 @@ describe("FileModule - e2e", () => {
 
     try {
       app = moduleRef.createNestApplication();
-      await app.init();
+      await app.listen(0, "127.0.0.1");
       const resolvedOptions =
         app.get<Record<PropertyKey, unknown>>(MODULE_OPTIONS_TOKEN);
       usesOwnedTestingS3 = Boolean(resolvedOptions[OWNED_TESTING_S3_SERVER]);
@@ -181,6 +182,7 @@ describe("FileModule - e2e", () => {
       await orm.em.execute(
         "grant select, insert, update on all tables in schema public to authenticated",
       );
+      await orm.em.execute("grant select on jwk to anonymous");
       em = orm.em.fork();
       workspace = em.create(Workspace, { name: "Uploads" });
       await em.flush();
@@ -219,6 +221,49 @@ describe("FileModule - e2e", () => {
       vi.unstubAllEnvs();
     }
   }, 60_000);
+
+  it("uploads a temporary stream and redirects its signed link without a File record", async () => {
+    const service = app.get(FileService);
+    const before = await em.count(File);
+    await expect(
+      service.uploadTemporaryFile({
+        filename: "../report.txt",
+        contentType: "text/plain",
+        data: "invalid",
+      }),
+    ).rejects.toThrow("Invalid filename");
+    await expect(
+      service.uploadTemporaryFile({
+        filename: "report.txt",
+        contentType: "text/plain",
+        data: "invalid",
+        signal: AbortSignal.abort(),
+      }),
+    ).rejects.toThrow();
+    const key = await service.uploadTemporaryFile({
+      filename: "report.txt",
+      contentType: "text/plain",
+      data: Readable.from(["temporary report"]),
+    });
+    expect(await service.isTemporaryFile(key)).toBe(true);
+    expect(await em.count(File)).toBe(before);
+    const link = await service.signTemporaryFileUrl(key, {
+      expiresIn: 120,
+      mimeType: "text/plain",
+    });
+    const url = new URL(link, await app.getUrl());
+    expect(url.pathname).toBe("/files/" + key);
+    const response = await fetch(url, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    const target = new URL(response.headers.get("location") ?? "");
+    expect(target.pathname.endsWith("/" + testRoot + "/" + key)).toBe(true);
+    expect(
+      Number(target.searchParams.get("X-Amz-Expires")),
+    ).toBeLessThanOrEqual(120);
+    expect(await (await fetch(target)).text()).toBe("temporary report");
+    url.pathname = url.pathname.replace(".txt", ".png");
+    expect((await fetch(url, { redirect: "manual" })).status).toBe(401);
+  });
 
   it("uploads from an application queue through WorkspaceFileService without an Auth request", async () => {
     const queue = app.get(ServerUploadQueue);

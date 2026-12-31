@@ -37,6 +37,24 @@ Poll `currentUser { file(id: $id) { status url } }` or `currentWorkspace { file(
 
 The database stores the import source until completion or deletion. Redis jobs contain only the file ID. A scheduled scan redelivers outstanding imports if dispatch was interrupted. Conditional create grants require inspecting source metadata before accepting the request. The worker verifies the staged object again before publishing. The external source is fetched once.
 
+## Temporary downloads
+
+A trusted server or queue processor can upload a buffer or stream without creating a File record.
+
+```ts
+const key = await fileService.uploadTemporaryFile({
+  filename: "report.pdf",
+  contentType: "application/pdf",
+  data: pdfBuffer,
+});
+const url = await fileService.signTemporaryFileUrl(key, {
+  expiresIn: 3600,
+  mimeType: "application/pdf",
+});
+```
+
+Authorize access before signing. Only pass keys from trusted server state. Anyone holding the link can use it until expiry. The existing `/files` redirect verifies the token and signs the S3 request for the remaining lifetime. Omit `mimeType` to force an attachment. Set a one-day lifecycle rule on `tmp/` under the configured storage root. Signing again does not extend object retention.
+
 ## Server-side uploads
 
 `uploadUserFile` accepts a user ID or `User` entity, and `uploadWorkspaceFile` accepts a workspace ID or `Workspace` entity. Inject `UserFileService` or `WorkspaceFileService` in a trusted server or queue processor to upload a stream or buffer. Each method stages the data, creates the File, copies the object and returns the persisted `READY` file view.
@@ -114,7 +132,7 @@ GraphQL resolves `used` on demand at a cost of one point per file. The loader ba
 
 ## HTTP and GraphQL
 
-Root registration exposes `temporaryFileUploadCreate` for direct uploads, `User.file` / `User.files` with `userFileCreate` / `userFileUpdate` / `userFileDelete` when `UserFileModule` is imported, and `Workspace.file` / `Workspace.files` with `workspaceFileCreate` / `workspaceFileUpdate` / `workspaceFileDelete` when `WorkspaceFileModule` is imported. Temporary forms and signed downloads default to 24 hours. Use top-level `temporaryFileUploadResolver: { decorators }` on `FileModule.forRoot` / `forRootAsync` to attach class decorators to the temporary upload mutation resolver. Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
+Root registration exposes `temporaryFileUploadCreate` for direct uploads, `User.file` / `User.files` with `userFileCreate` / `userFileUpdate` / `userFileDelete` when `UserFileModule` is imported, and `Workspace.file` / `Workspace.files` with `workspaceFileCreate` / `workspaceFileUpdate` / `workspaceFileDelete` when `WorkspaceFileModule` is imported. Temporary forms and signed downloads default to 24 hours. Use top-level `temporaryFileUploadResolver: { decorators }` on `FileModule.forRoot` / `forRootAsync` to attach class decorators to the temporary upload mutation resolver. Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent and temporary file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
 `listUserFiles(args, where?)` and `listWorkspaceFiles(args, where?)` accept MikroORM criteria typed as `ObjectQuery<UserFile>` and `ObjectQuery<WorkspaceFile>`. Both accept common fields such as `filename` and `status`. Use only mapped properties in service queries. MikroORM rejects unmapped fields at runtime. Personal file criteria can also use `user`, and workspace file criteria can use `workspace`, `createdBy`, and `lastModifiedBy`. For example, `workspaceFileService.listWorkspaceFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file IDs. PostgreSQL RLS and explicit owner scope predicates isolate personal and workspace files even when both session variables are set.
 
