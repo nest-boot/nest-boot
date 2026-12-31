@@ -588,7 +588,7 @@ the selection to the current page. Once the server accepts the job, the list
 becomes interactive again. Toasts report the outcome without a navigation action.
 
 Workspace users can check progress after a reload in **Workspace settings →
-Background jobs**. Search by the full job name
+Jobs**. Search by the full job name
 (such as `issue-bulk-update`) and filter by queue or status. Hover over, focus,
 or tap a bulk job’s status badge to see its percentage. The badge shows a
 progress ring only when a percentage is available.

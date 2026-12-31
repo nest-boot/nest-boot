@@ -146,10 +146,10 @@
     "custom_color": "Custom color"
   },
   "jobs": {
-    "title": "Background jobs",
-    "description": "View progress and results for jobs in this workspace.",
+    "title": "Jobs",
+    "description": "View job progress and results.",
     "refresh": "Refresh",
-    "empty": "No background jobs",
+    "empty": "No jobs",
     "search": "Search job names",
     "queue": "Queue",
     "progress": "Progress",

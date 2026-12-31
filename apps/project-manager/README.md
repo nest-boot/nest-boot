@@ -81,6 +81,7 @@ After a rename, verify both languages on a direct visit and after switching lang
 | -------------------------------- | -------------------------------- |
 | Workspace, account, API key      | 工作区、账号、API 密钥           |
 | Issue, project, cycle            | 任务、项目、迭代                 |
+| Job                              | 作业                             |
 | Backlog, Todo, Triage            | 待规划、待处理、分诊             |
 | Due date, project target date    | 截止日期、目标日期               |
 | Trash, archive                   | 回收站、归档                     |

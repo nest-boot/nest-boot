@@ -140,18 +140,18 @@
     "custom_color": "自定义颜色"
   },
   "jobs": {
-    "title": "后台任务",
-    "description": "查看工作区内后台任务的进度和结果。",
+    "title": "作业",
+    "description": "查看作业进度和结果。",
     "refresh": "刷新",
-    "empty": "暂无后台任务",
-    "search": "搜索任务名称",
+    "empty": "暂无作业",
+    "search": "搜索作业名称",
     "queue": "队列",
     "progress": "进度",
     "waiting": "等待中",
     "prioritized": "优先等待",
     "active": "处理中",
     "delayed": "已延迟",
-    "children": "等待子任务",
+    "children": "等待子作业",
     "unknown": "状态未知",
     "completed": "已完成",
     "failed": "失败"
