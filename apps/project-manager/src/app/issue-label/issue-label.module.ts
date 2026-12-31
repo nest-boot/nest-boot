@@ -10,6 +10,7 @@ import { IssueLabelRepository } from './repositories/issue-label.repository.js';
 import { IssueLabelResolver } from './resolvers/issue-label.resolver.js';
 import { IssueLabelsResolver } from './resolvers/issue-labels.resolver.js';
 import { IssueLabelService } from './services/issue-label.service.js';
+import { WorkspaceIssueLabelsSubscriber } from './subscribers/workspace-issue-labels.subscriber.js';
 import { CreateIssueLabelTool } from './tools/create-issue-label.tool.js';
 import { DeleteIssueLabelTool } from './tools/delete-issue-label.tool.js';
 import { GetIssueLabelTool } from './tools/get-issue-label.tool.js';
@@ -32,6 +33,7 @@ const tools = [
   providers: [
     IssueLabelRepository,
     IssueLabelService,
+    WorkspaceIssueLabelsSubscriber,
     IssueLabelResolver,
     IssueLabelsResolver,
     ...tools,

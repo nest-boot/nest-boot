@@ -253,7 +253,9 @@ project permission. Project history records the leader. Membership links are sto
 Manage **Issue labels** and **Project labels** under workspace settings at
 `/workspaces/$workspaceSlug/settings/issue-labels` and `/workspaces/$workspaceSlug/settings/project-labels`.
 Each catalog has its own permissions and case-insensitive namespace across all groups.
-Existing labels stay at the root and retain their IDs and assignments.
+New workspaces start with a single-select `Type` group for issue labels.
+It contains Feature, Bug and Improvement. New issues start without a type.
+Existing workspaces and project labels are unchanged.
 
 Use `issueLabel` and `issueLabels` to read labels. The project catalog uses the
 same operations with the `project` prefix. Read `isGroup`, `groupType`, `parent`
@@ -1356,7 +1358,7 @@ For each behavior change, add GraphQL regression tests and cover affected user f
 - [x] **Saved view API** — `WorkspaceCustomView` persists search, filters, sort order and ordered visible column IDs for personal and shared views.
 - [x] **Personal views** — Issue, project, file, agent skill and triage lists support switching, resetting, saving, duplicating, renaming and deleting views. The URL keeps the selected ID and the current search, filters and sort order. Issues and projects have Active, Archived and Trash presets. Files have All, In use and Unused. Skills start with All, and triage has Ready and Snoozed. Personal copies retain the scope through the archived_at or trashed_at filter. Use Display options to reorder visible columns or hide them. Changes stay in the current URL until saved. Updating or copying a view includes its column layout, including the selected label column. Paging stays outside the saved definition.
 - [ ] **Sharing and favorites** — The view menu checks `share` on `WorkspaceCustomView`. No application role currently grants it. Define a sharing policy, verify visibility across members and add sidebar favorites.
-- [ ] **Label groups** will support mutually exclusive parent groups for `IssueLabel`.
+- [x] **Label groups** support single and multiple selections for issue and project labels.
 
 ### Cycle follow-up
 

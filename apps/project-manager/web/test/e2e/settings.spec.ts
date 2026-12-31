@@ -49,7 +49,7 @@ test("navigates workspace settings from grouped rows and returns from each detai
   await expect(main.locator('[data-slot="card"] h2')).toHaveCount(0);
   await expect(
     main.getByRole("link", { name: "Labels", exact: true }),
-  ).toContainText("No labels");
+  ).toContainText("4 labels");
   await expect(
     main.getByRole("link", { name: "Issue statuses" }),
   ).toContainText(/\d+ statuses/);
@@ -142,9 +142,7 @@ test("hides empty settings groups and prevents restricted deep links from loadin
     await expect(page).toHaveURL(settings);
     await expect(main.getByRole("link", { name: "General" })).toBeVisible();
     await expect(main.getByRole("list")).toHaveCount(1);
-    await expect(
-      main.getByRole("link", { name: "Jobs" }),
-    ).toBeVisible();
+    await expect(main.getByRole("link", { name: "Jobs" })).toBeVisible();
     await expect(main.getByRole("link")).toHaveCount(2);
   }
   expect(requests.has("IssueEstimation")).toBe(false);
@@ -316,9 +314,7 @@ test("only requests permitted summaries and marks a partial label page", async (
   await page.goto("/workspaces/" + workspace.slug + "/settings");
   const main = page.getByRole("main");
   await expect(main.getByRole("link")).toHaveCount(5);
-  await expect(
-    main.getByRole("link", { name: "Jobs" }),
-  ).toBeVisible();
+  await expect(main.getByRole("link", { name: "Jobs" })).toBeVisible();
   await expect(
     main.getByRole("link", { name: "API Keys", exact: true }),
   ).toBeVisible();

@@ -119,7 +119,7 @@ describe('Project labels (e2e)', () => {
     const afterDelete = await gql(
       `query ($id: ID!) {
         project(id: $id) { labels(first: 10) { edges { node { id } } } }
-        issueLabels(first: 10) { edges { node { id } } }
+        issueLabels(first: 1, filter: { name: "Platform" }) { edges { node { id } } }
       }`,
       { ...scope, variables: { id: platform.id } },
     );

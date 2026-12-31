@@ -40,7 +40,7 @@ describe('Issues and comments (e2e)', () => {
         {
           ...scope,
           variables: {
-            input: { name: 'Bug', color: '#de350b' },
+            input: { name: 'Regression', color: '#de350b' },
           },
         },
       );
