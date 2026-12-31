@@ -182,6 +182,12 @@ Browser clients upload large files directly to S3 without streaming megabytes th
    ```
    `workspaceFileCreate` creates the database record with `status: PENDING` and enqueues promotion on the `file` queue (`PENDING -> PROCESSING -> READY | FAILED`), copying and verifying the object into permanent `files/YYYY/MM/DD/<uuidv7>.png` storage. Poll `currentWorkspace { file(id: $id) { id status url } }` until `status` reaches `READY`.
 
+### Temporary downloads
+
+For generated reports or media, call `fileService.uploadTemporaryFile({ filename, contentType, data })` with a buffer or stream. It returns a storage-relative key under `tmp/` without creating a database record. After authorizing the recipient, pass the trusted key to `fileService.signTemporaryFileUrl(key, { expiresIn: 3600, mimeType: "application/pdf" })`. Never sign an arbitrary key from a client.
+
+The existing `/files` route checks the token and redirects to S3 for the remaining lifetime. Anyone with the URL can download the object. Omit `mimeType` for an attachment. Configure a one-day lifecycle rule for `tmp/` under the storage root. Signing a new link does not extend storage retention.
+
 ### Server-Side Streams & External URL Imports (SSRF Protected)
 
 Backend services can create `READY` files directly from Node.js streams, buffers, or external HTTP(S) URLs via `WorkspaceFileService` (or `UserFileService`):

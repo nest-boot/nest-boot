@@ -182,6 +182,12 @@ export class IssueCommentModule {}
    ```
    `workspaceFileCreate` 会写入初始状态为 `PENDING` 的数据库记录，并通过 `file` 队列异步将临时对象校验并转正至永久路径 `files/YYYY/MM/DD/<uuidv7>.png`（状态流转：`PENDING -> PROCESSING -> READY | FAILED`）。客户端轮询 `currentWorkspace { file(id: $id) { id status url } }` 直至 `status` 变为 `READY` 即可获取签名下载链接。
 
+### 临时文件下载
+
+生成报表或媒体文件时，调用 `fileService.uploadTemporaryFile({ filename, contentType, data })` 上传缓冲区或数据流。方法返回存储根目录下以 `tmp/` 开头的相对键，不创建数据库记录。确认接收方有权下载后，使用服务端保存的键调用 `fileService.signTemporaryFileUrl(key, { expiresIn: 3600, mimeType: "application/pdf" })`。请勿直接签名客户端传入的任意键。
+
+现有 `/files` 路由校验令牌后，按剩余有效期签名并跳转到 S3。持有链接的任何人都可以下载文件。省略 `mimeType` 时按附件下载。请为存储根目录下的 `tmp/` 配置一天过期的生命周期规则。重新签名不会延长对象保留时间。
+
 ### 服务端流式上传与外部 URL 导入（内置 SSRF 防护）
 
 后端服务可通过 `WorkspaceFileService`（或 `UserFileService`）直接从 Node.js 流、字节缓冲区或外部 HTTP(S) URL 创建文件：

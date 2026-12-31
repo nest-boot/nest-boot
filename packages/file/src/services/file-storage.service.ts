@@ -6,6 +6,7 @@ import type { FileModuleOptions } from "../interfaces/file-module-options.interf
 import type { MatchedTemporarySource } from "../interfaces/matched-temporary-source.interface.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
 import type { PresignGetObjectOptions } from "../interfaces/presign-get-object-options.interface.js";
+import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
 import { resolveUploadExtension } from "../utils/resolve-upload-extension.util.js";
 import { FilePromotionService } from "./file-promotion.service.js";
@@ -68,6 +69,23 @@ export class FileStorageService {
   ): Promise<TemporaryFileUpload> {
     return await this.fileTemporaryUploadService.createTemporaryFileUploadUrl(
       file,
+    );
+  }
+
+  /**
+   * Streams server data to staging under the configured upload policy.
+   * @param input - Upload data and options without a display name.
+   * @returns Storage-relative temporary key.
+   */
+  async uploadTemporaryFile(
+    input: Omit<UploadFileInput, "filename">,
+  ): Promise<string> {
+    const { data, ...options } = input;
+    return await this.fileStorageClientService.runWithTimeout(
+      options.signal,
+      options.timeout,
+      (signal) =>
+        this.fileTemporaryUploadService.stageFile(data, options, signal),
     );
   }
 

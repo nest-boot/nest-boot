@@ -17,6 +17,7 @@ Define fields such as `IssueComment.bodyFiles` and `ProjectComment.bodyFiles` on
 
 - Browser uploads start with `temporaryFileUploadCreate`. POST the returned fields and file to S3, then pass `resourceUrl` as `originalSource` to `workspaceFileCreate` or `userFileCreate`. Poll for `READY` or `FAILED`. Keep SSRF checks enabled for external sources.
 - For server-side streams or buffers call `workspaceFileService.uploadWorkspaceFile(workspace, { filename, contentType, data })` or the user equivalent.
+- For temporary downloads without a File record, call `fileService.uploadTemporaryFile(input)`, authorize the recipient, then call `fileService.signTemporaryFileUrl(key, { expiresIn, mimeType })` with the trusted key. The existing redirect handles the signed link.
 - Expire staged objects under `tmp/` after one day, accounting for the storage root path. Run `nb queue start --queue file --queue schedule` for promotion, stalled work and retention.
 
 ## Keep references consistent

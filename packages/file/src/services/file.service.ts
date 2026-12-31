@@ -29,6 +29,7 @@ import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { BaseFileCreateInput } from "../inputs/base-file-create.input.js";
 import type { BaseFileFieldsInput } from "../inputs/base-file-fields.input.js";
+import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import { FileRepository } from "../repositories/file.repository.js";
@@ -69,6 +70,35 @@ export class FileService {
 
   isTemporaryFile(keyOrUrl: string): Promise<boolean> {
     return this.fileStorageService.isTemporaryFile(keyOrUrl);
+  }
+
+  /**
+   * Uploads temporary data without creating a File. Configure bucket expiry for tmp/.
+   * @param input - Server upload with a display name, content type and data.
+   * @returns Generated storage-relative key for signing.
+   */
+  async uploadTemporaryFile(input: UploadFileInput): Promise<string> {
+    const { filename, ...upload } = input;
+    if (!filenameSchema.safeParse(filename).success) {
+      throw new BadRequestException("Invalid filename");
+    }
+    return await this.fileStorageService.uploadTemporaryFile(upload);
+  }
+
+  /**
+   * Signs a trusted temporary key after the caller has authorized access.
+   * @param key - Key returned by uploadTemporaryFile, never unchecked client input.
+   * @param options - Optional lifetime in seconds and trusted preview MIME type.
+   * @returns Application download link with a bearer token.
+   */
+  async signTemporaryFileUrl(
+    key: string,
+    options: Omit<FileDownloadUrlOptions, "subject"> = {},
+  ): Promise<string> {
+    return await this.fileLinkService.createTemporaryFileDownloadUrl(
+      key,
+      options,
+    );
   }
 
   async uploadScopedFile<TFile extends File>(
