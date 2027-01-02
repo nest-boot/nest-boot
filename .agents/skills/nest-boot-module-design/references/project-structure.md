@@ -19,6 +19,8 @@ src/
         ├── issue.module.ts             # IssueModule
         ├── entities/
         │   └── issue.entity.ts         # class Issue extends BaseEntity
+        ├── embeddables/
+        │   └── issue-meta.embeddable.ts # @Embeddable() class IssueMeta (optional @ObjectType())
         ├── repositories/
         │   └── issue.repository.ts     # @Repository(Issue) class IssueRepository extends EntityRepository<Issue>
         ├── services/

@@ -18,6 +18,7 @@ const directories = {
   ...queueDirectories,
   service: "services",
   repository: "repositories",
+  embeddable: "embeddables",
   entity: "entities",
   enum: "enums",
   util: "utils",
@@ -43,6 +44,7 @@ const modelDirectories = {
   ),
   services: "service",
   repositories: "repository",
+  embeddables: "embeddable",
   entities: "{entity,entity-schema}",
   connections: "connection-definition",
   utils: "util",
@@ -160,7 +162,7 @@ const structure: Linter.Config[] = [
   },
   {
     files: [
-      "src/**/*.{repository,service,entity,entity-schema,dto,input,object,connection,args,connection-definition,enum,schema}.ts",
+      "src/**/*.{repository,service,entity,entity-schema,embeddable,dto,input,object,connection,args,connection-definition,enum,schema}.ts",
     ],
     rules: { "library-structure/layer-dependencies": "error" },
   },

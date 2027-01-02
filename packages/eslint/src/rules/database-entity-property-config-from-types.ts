@@ -17,14 +17,22 @@ import {
   parsePropertyDecorator,
   resolveAlignedDecoratorText,
 } from "../utils/entity-property/decorator-helpers.js";
+import {
+  buildUseEmbeddedDecoratorFixes,
+  evaluateEmbeddedDecorator,
+  extractEmbeddedTypeInfo,
+} from "../utils/entity-property/embedded-helpers.js";
 import { isEncryptedPropertyStringCompatible } from "../utils/entity-property/json-and-ts-inference.js";
 import { inspectMemberDecorators } from "../utils/entity-property/member-helpers.js";
+import { evaluateToOneRelationDecorator } from "../utils/entity-property/relation-helpers.js";
 import {
   type CallDecorator,
   CORE_MODULE,
   createEntityPropertyContext,
   DECORATORS_MODULE,
   evaluateManagedPropertyOptions,
+  isNonPersistedUndecoratedMember,
+  isStaticOrPrivateIdentifierMember,
   type TypeInfo,
 } from "../utils/entity-property/shared.js";
 import { promoteTypeImportFixes } from "../utils/import-fixes.js";
@@ -33,9 +41,12 @@ import { isTypeOnlyImportReference } from "../utils/imports.js";
 export default createRule<
   [],
   | "alignPropertyDecoratorWithTsType"
+  | "alignEmbeddedDecoratorWithTsType"
+  | "alignRelationDecoratorWithTsType"
   | "alignEncryptedPropertyOptions"
   | "alignSearchablePropertyOptions"
   | "encryptedPropertyRequiresStringType"
+  | "useEmbeddedDecorator"
   | "useEnumDecorator"
 >({
   name: "database-entity-property-config-from-types",
@@ -43,7 +54,7 @@ export default createRule<
     type: "problem",
     docs: {
       description:
-        "enforce @Property and @Enum decorator configuration from TypeScript types",
+        "enforce MikroORM entity and embeddable property decorator configuration from TypeScript types",
       recommended: true,
       requiresTypeChecking: true,
     },
@@ -52,12 +63,18 @@ export default createRule<
     messages: {
       alignPropertyDecoratorWithTsType:
         "@Property decorator should align with the TypeScript type (type and nullable).",
+      alignEmbeddedDecoratorWithTsType:
+        "@Embedded decorator should align with the TypeScript type (entity, array, and nullable).",
+      alignRelationDecoratorWithTsType:
+        "Relation decorator should align nullable with the TypeScript type.",
       alignEncryptedPropertyOptions:
         "@EncryptedProperty should infer its entity type from the class, align nullable and omit type, columnType, columnTypes and length.",
       alignSearchablePropertyOptions:
         "@SearchableProperty should infer its entity type from the class, align nullable and omit type, index, onCreate and onUpdate.",
       encryptedPropertyRequiresStringType:
         "@EncryptedProperty and EncryptedType require a string-compatible property type.",
+      useEmbeddedDecorator:
+        "@Embeddable types should use @Embedded decorator instead of @Property decorator.",
       useEnumDecorator:
         "Enum types should use @Enum decorator instead of @Property decorator.",
     },
@@ -127,12 +144,20 @@ export default createRule<
         }
 
         for (const member of node.body.body) {
-          if (member.type !== AST_NODE_TYPES.PropertyDefinition) {
+          if (
+            member.type !== AST_NODE_TYPES.PropertyDefinition ||
+            isStaticOrPrivateIdentifierMember(member)
+          ) {
             continue;
           }
 
           const {
-            hasRelationDecorator,
+            hasToManyRelationDecorator,
+            hasPassThroughScalarDecorator,
+            hasMappingDecorator,
+            toOneDecorator,
+            toOneDecoratorName,
+            embeddedDecorator,
             hasEncryptedType,
             searchableDecorator,
             encryptedDecorator,
@@ -141,7 +166,46 @@ export default createRule<
             currentDecoratorName,
           } = inspectMemberDecorators(ctx, member);
 
-          if (hasRelationDecorator) {
+          if (hasToManyRelationDecorator || hasPassThroughScalarDecorator) {
+            continue;
+          }
+
+          if (!hasMappingDecorator && isNonPersistedUndecoratedMember(member)) {
+            continue;
+          }
+
+          if (toOneDecorator && toOneDecoratorName) {
+            const relationPlan = evaluateToOneRelationDecorator(
+              ctx,
+              member,
+              toOneDecorator,
+              toOneDecoratorName,
+            );
+            if (relationPlan) {
+              context.report({
+                node: toOneDecorator,
+                messageId: "alignRelationDecoratorWithTsType",
+                fix: relationPlan.fix,
+              });
+            }
+            continue;
+          }
+
+          const embeddedInfo = extractEmbeddedTypeInfo(ctx, member);
+
+          if (embeddedDecorator) {
+            const embeddedPlan = evaluateEmbeddedDecorator(
+              ctx,
+              embeddedDecorator,
+              embeddedInfo,
+            );
+            if (embeddedPlan) {
+              context.report({
+                node: embeddedDecorator,
+                messageId: "alignEmbeddedDecoratorWithTsType",
+                fix: embeddedPlan.fix,
+              });
+            }
             continue;
           }
 
@@ -184,6 +248,62 @@ export default createRule<
               messageId: "encryptedPropertyRequiresStringType",
             });
             continue;
+          }
+
+          if (
+            !enumDecorator &&
+            embeddedInfo?.allTargetsAreEmbeddable &&
+            (embeddedInfo.targets.length === 1 ||
+              embeddedInfo.canSynthesizeTargetThunk) &&
+            currentDecoratorName !== "PrimaryKey"
+          ) {
+            if (propertyDecorator) {
+              const propCall = propertyDecorator.expression;
+              const canCarryOptions =
+                currentDecoratorName === "Property" &&
+                embeddedInfo.canSynthesizeTargetThunk &&
+                propCall.arguments.length <= 1 &&
+                (propCall.arguments.length === 0 ||
+                  (propCall.arguments[0].type ===
+                    AST_NODE_TYPES.ObjectExpression &&
+                    !propCall.arguments[0].properties.some(
+                      (option) => option.type === AST_NODE_TYPES.SpreadElement,
+                    )));
+              context.report({
+                node: propertyDecorator,
+                messageId: "useEmbeddedDecorator",
+                fix: canCarryOptions
+                  ? (fixer) =>
+                      buildUseEmbeddedDecoratorFixes(
+                        ctx,
+                        fixer,
+                        member,
+                        embeddedInfo,
+                        propertyDecorator,
+                        true,
+                      )
+                  : undefined,
+              });
+              continue;
+            } else {
+              if (isInheritedDecoratedColumn(ctx, node, member)) {
+                continue;
+              }
+              context.report({
+                node: member,
+                messageId: "useEmbeddedDecorator",
+                fix: embeddedInfo.canSynthesizeTargetThunk
+                  ? (fixer) =>
+                      buildUseEmbeddedDecoratorFixes(
+                        ctx,
+                        fixer,
+                        member,
+                        embeddedInfo,
+                      )
+                  : undefined,
+              });
+              continue;
+            }
           }
 
           if (!typeInfo) {

@@ -53,6 +53,10 @@ describe("library source layout", () => {
     ["src/catalog.module.spec-d.ts", "export {};"],
     ["src/domain/enums/status.enum.ts", "export enum Status { Open }"],
     [
+      "src/domain/embeddables/postal-address.embeddable.ts",
+      'import { Embeddable } from "@mikro-orm/decorators/legacy"; import { ObjectType } from "@nest-boot/graphql"; @ObjectType() @Embeddable() export class PostalAddress {}',
+    ],
+    [
       "src/domain/repositories/catalog.repository.ts",
       "export class CatalogRepository {}",
     ],
@@ -362,6 +366,11 @@ describe("library source layout", () => {
     [
       "src/dtos/mixed.dto.ts",
       'import { ObjectType } from "@nest-boot/graphql"; @ObjectType() class Row {}',
+      "library-structure/declarations",
+    ],
+    [
+      "src/domain/entities/postal-address.entity.ts",
+      'import { Embeddable } from "@mikro-orm/decorators/legacy"; @Embeddable() export class PostalAddress {}',
       "library-structure/declarations",
     ],
     [

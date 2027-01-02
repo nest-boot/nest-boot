@@ -5,24 +5,12 @@ import {
 } from "@typescript-eslint/utils";
 
 import { createRule } from "../utils/createRule.js";
+import {
+  DECORATOR_MODULES,
+  DEFINITE_ASSIGNMENT_DECORATORS,
+  PERSISTED_CLASS_DECORATORS,
+} from "../utils/entity-property/shared.js";
 import { getImportedName } from "../utils/imports.js";
-
-const decoratorModules = [
-  "@mikro-orm/decorators/legacy",
-  "@nest-boot/database",
-  "@nest-boot/database-crypt",
-];
-
-const trackedPropertyDecorators = new Set([
-  "Property",
-  "Enum",
-  "OneToOne",
-  "OneToMany",
-  "ManyToOne",
-  "ManyToMany",
-  "EncryptedProperty",
-  "SearchableProperty",
-]);
 
 export default createRule({
   name: "database-entity-property-definite-assignment",
@@ -47,7 +35,7 @@ export default createRule({
       decorator.expression.type === AST_NODE_TYPES.CallExpression
         ? getImportedName(
             source,
-            decoratorModules,
+            DECORATOR_MODULES,
             decorator.expression.callee,
             context.filename,
           )
@@ -56,8 +44,8 @@ export default createRule({
     return {
       ClassDeclaration(node) {
         if (
-          !node.decorators.some(
-            (decorator) => getDecoratorName(decorator) === "Entity",
+          !node.decorators.some((decorator) =>
+            PERSISTED_CLASS_DECORATORS.has(getDecoratorName(decorator) ?? ""),
           )
         ) {
           return;
@@ -67,6 +55,7 @@ export default createRule({
           ASTUtils.isNodeOfType(AST_NODE_TYPES.PropertyDefinition),
         )) {
           if (
+            member.static ||
             member.computed ||
             !ASTUtils.isIdentifier(member.key) ||
             member.optional ||
@@ -74,7 +63,9 @@ export default createRule({
             member.value !== null ||
             member.definite ||
             !member.decorators.some((decorator) =>
-              trackedPropertyDecorators.has(getDecoratorName(decorator) ?? ""),
+              DEFINITE_ASSIGNMENT_DECORATORS.has(
+                getDecoratorName(decorator) ?? "",
+              ),
             )
           ) {
             continue;

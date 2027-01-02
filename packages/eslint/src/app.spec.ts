@@ -51,6 +51,10 @@ describe("@nest-boot/eslint/app", () => {
         "services/s3.service.ts",
         'import { Injectable } from "@nestjs/common"; @Injectable() export class S3Service {}',
       ],
+      [
+        "embeddables/postal-address.embeddable.ts",
+        'import { Embeddable } from "@mikro-orm/decorators/legacy"; import { ObjectType } from "@nest-boot/graphql"; @ObjectType() @Embeddable() export class PostalAddress {}',
+      ],
     ]) {
       const [result] = await lint.lintText(source, {
         filePath: "src/app/file/" + file,
@@ -71,6 +75,17 @@ describe("@nest-boot/eslint/app", () => {
       expect.objectContaining({
         messageId: "file",
         message: "Declare OAuthService in services/oauth.service.ts.",
+      }),
+    );
+    const [misplacedEmbeddable] = await lint.lintText(
+      'import { Embeddable } from "@mikro-orm/decorators/legacy"; import { ObjectType } from "@nest-boot/graphql"; @ObjectType() @Embeddable() export class PostalAddress {}',
+      { filePath: "src/app/customer/entities/postal-address.entity.ts" },
+    );
+    expect(misplacedEmbeddable.messages).toContainEqual(
+      expect.objectContaining({
+        messageId: "file",
+        message:
+          "Declare PostalAddress in embeddables/postal-address.embeddable.ts.",
       }),
     );
     const [missingOauthResolver] = await lint.lintText("export {};", {
@@ -234,6 +249,7 @@ describe("@nest-boot/eslint/app", () => {
     try {
       for (const dir of [
         "src/app/issue/controllers",
+        "src/app/issue/embeddables",
         "src/app/issue/entities",
         "src/app/issue/enums",
         "src/app/issue/repositories",
@@ -263,6 +279,32 @@ describe("@nest-boot/eslint/app", () => {
       writeFileSync(
         join(cwd, "src/app/issue/entities/issue.entity.ts"),
         'import { BaseEntity } from "@nest-boot/database";\nexport class Issue extends BaseEntity {\n  status!: string;\n}\n',
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/embeddables/issue-meta.embeddable.ts"),
+        [
+          'import { t } from "@mikro-orm/core";',
+          'import { Embeddable, Property } from "@mikro-orm/decorators/legacy";',
+          "",
+          "@Embeddable()",
+          "export class IssueMeta {",
+          "  @Property({ type: t.string })",
+          "  source!: string;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/embeddables/impure-meta.embeddable.ts"),
+        [
+          'import { Embeddable } from "@mikro-orm/decorators/legacy";',
+          "",
+          'import { IssueService } from "../services/issue.service.js";',
+          "",
+          "@Embeddable()",
+          "export class ImpureMeta {",
+          "  private readonly service?: IssueService;",
+          "}",
+        ].join("\n") + "\n",
       );
       writeFileSync(
         join(cwd, "src/app/issue/enums/issue-status.enum.ts"),
@@ -352,6 +394,8 @@ describe("@nest-boot/eslint/app", () => {
       });
 
       const results = await eslint.lintFiles([
+        "src/app/issue/embeddables/issue-meta.embeddable.ts",
+        "src/app/issue/embeddables/impure-meta.embeddable.ts",
         "src/app/issue/utils/pure-helper.util.ts",
         "src/app/issue/utils/impure-query.util.ts",
         "src/app/issue/tools/create-issue.tool.ts",
@@ -365,6 +409,14 @@ describe("@nest-boot/eslint/app", () => {
         ]),
       );
 
+      expect(
+        byRel["src/app/issue/embeddables/issue-meta.embeddable.ts"],
+      ).toEqual([]);
+      expect(
+        byRel["src/app/issue/embeddables/impure-meta.embeddable.ts"]?.map(
+          (m) => m.ruleId,
+        ),
+      ).toContain("app-structure/dependencies");
       expect(byRel["src/app/issue/utils/pure-helper.util.ts"]).toEqual([]);
 
       const impureRuleIds =

@@ -26,6 +26,26 @@ import {type Opt, Collection} from "@mikro-orm/core";
   @Property() title!: string;
   @OneToMany() children = new Collection<Item>(this);
 }`,
+    `import { Embeddable, Embedded, Entity, Formula, Property, SerializedPrimaryKey } from "@mikro-orm/decorators/legacy";
+import { type Opt, OptionalProps } from "@mikro-orm/core";
+@Embeddable() class Address { @Property() country: Opt<string> = "US"; }
+@Entity() class Customer {
+  static readonly LIMIT = 10;
+  #cache = "warm";
+  private draft = true;
+  protected retries = 0;
+  [OptionalProps]?: "addresses";
+  @SerializedPrimaryKey() serializedId = "";
+  @Formula(() => "1") score = 1;
+  @Embedded(() => Address) defaultAddress: Opt<Address> = new Address();
+  @Embedded(() => Address, { array: true }) addresses: Opt<Address[]> = [];
+}`,
+    `import { Embeddable, Embedded, Entity, Property } from "@mikro-orm/decorators/legacy";
+@Embeddable() class Address { @Property() city!: string; }
+const registry = { Address };
+@Entity() class Customer {
+  @Embedded(() => registry.Address) home = new registry.Address();
+}`,
     `import {Entity} from "@mikro-orm/decorators/legacy";
 import {EncryptedProperty} from "@nest-boot/database-crypt";
 @Entity() class Item { @EncryptedProperty() count: number = 0; }`,
@@ -66,9 +86,14 @@ import type { Opt } from "@mikro-orm/core";
         "Marker<Ref<Item>> | null",
         "Ref<Item> | null",
       ],
+      [
+        "@Embedded(() => Item, { nullable: true })",
+        "Marker<Item> | null",
+        "Item | null",
+      ],
     ].map(([decorator, before, after]) => {
       const code = `import { t, type Opt as Marker, type Ref } from "@mikro-orm/core";
-import { Entity, Property, ManyToOne } from "@mikro-orm/decorators/legacy";
+import { Embedded, Entity, Property, ManyToOne } from "@mikro-orm/decorators/legacy";
 @Entity() class Item { ${decorator} value: ${before} = null; }`;
       return {
         code,
@@ -127,6 +152,27 @@ import { Entity } from "@mikro-orm/decorators/legacy";
 import { EncryptedProperty as Secret } from "@nest-boot/database-crypt";
 @Entity() class Item { @Secret() value: Marker<string> = "initial"; }`,
       errors: [{ messageId: "useOptTypeForInitializedProperty" }],
+    },
+    {
+      code: `import type { Opt } from "@mikro-orm/core";
+import { Embeddable, Embedded, Entity, Property } from "@mikro-orm/decorators/legacy";
+@Embeddable() class Address { @Property() country: string = "US"; }
+@Entity() class Customer {
+  @Embedded(() => Address) home = new Address();
+  @Embedded(() => Address, { array: true }) addresses: Address[] = [];
+}`,
+      output: `import type { Opt } from "@mikro-orm/core";
+import { Embeddable, Embedded, Entity, Property } from "@mikro-orm/decorators/legacy";
+@Embeddable() class Address { @Property() country: Opt<string> = "US"; }
+@Entity() class Customer {
+  @Embedded(() => Address) home: Opt<Address> = new Address();
+  @Embedded(() => Address, { array: true }) addresses: Opt<Address[]> = [];
+}`,
+      errors: [
+        { messageId: "useOptTypeForInitializedProperty" },
+        { messageId: "useOptTypeForInitializedProperty" },
+        { messageId: "useOptTypeForInitializedProperty" },
+      ],
     },
   ],
 });

@@ -60,5 +60,14 @@ class Book { @Property(...shared) title!: string; }`,
 class Book { @Index({ ...shared, ...overrides }) title!: string; }`,
       errors: [{ messageId: "noSpread" }, { messageId: "noSpread" }],
     },
+    {
+      code: `import { Formula } from "@mikro-orm/decorators/legacy";
+import { WorkspaceManyToOne } from "@nest-boot/auth";
+class Issue {
+  @WorkspaceManyToOne(() => Project, { ...shared }) project!: Project;
+  @Formula(() => "1", { ...shared }) score!: number;
+}`,
+      errors: [{ messageId: "noSpread" }, { messageId: "noSpread" }],
+    },
   ],
 });

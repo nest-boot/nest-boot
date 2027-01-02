@@ -21,8 +21,8 @@ Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooli
 仓储层 Repository  repositories/
    │              （标注 @Repository(Entity) 的 EntityRepository<Entity> 子类 —— 封装持久化查询）
    ▼
-模型层 Model       entities/ · dtos/ · connections/ · enums/ · schemas/ · interfaces/ · types/
-                  （UUIDv7 BaseEntity 实体、Zod/GraphQL DTO、ConnectionBuilder 分页定义）
+模型层 Model       entities/ · embeddables/ · dtos/ · connections/ · enums/ · schemas/ · interfaces/ · types/
+                  （UUIDv7 BaseEntity 实体、@Embeddable 值对象、Zod/GraphQL DTO、ConnectionBuilder 分页定义）
 ```
 
 ### 分层与导入边界约束
@@ -105,7 +105,7 @@ export class BillingModule {}
 
 [`@nest-boot/eslint`](/docs/tooling) 在 Lint 阶段自动对齐 TypeScript 类型与运行时装饰器：
 
-- **`nest-boot/database-entity-property-config-from-types`**：从 TS 属性类型（`string`、`string | null = null`、`Opt<boolean> = true`、枚举）自动推导并同步 MikroORM `@Property` 与 `@Enum` 配置。
+- **`nest-boot/database-entity-property-config-from-types`**：从 `@Entity()` 与 `@Embeddable()` 的 TS 属性类型（`string`、`string | null = null`、`Opt<boolean> = true`、枚举、`@Embeddable()` 值对象、`Ref<T> | null` 关联）自动推导并同步 MikroORM `@Property`、`@PrimaryKey`、`@Enum`、`@Embedded`、`@EncryptedProperty`、`@SearchableProperty` 及 To-One 关联选项。
 - **`nest-boot/graphql-field-config-from-types`**：从 TS 属性类型同步 `@Field(() => Type, { nullable })`，并强制移除 `@ManyToOne` / `@OneToMany` 关联属性上的 `@Field`（关联字段统一在 `@ResolveField` 中通过 `await entity.relation.load({ dataloader: true })` 批量解析，杜绝隐式 N+1 查询）。
 - **`nest-boot/enum-member-naming`** 要求枚举成员名与字符串值完全一致，统一使用 `UPPER_SNAKE_CASE`。修改持久化值时，同步迁移数据、检查约束、默认值、部分索引和行级安全策略。
 - **`nest-boot/graphql-require-description`**：强制所有暴露至 GraphQL Schema 的类型、字段、查询、变更、参数与枚举值均提供非空 `description`，确保 SDL 100% 自文档化。

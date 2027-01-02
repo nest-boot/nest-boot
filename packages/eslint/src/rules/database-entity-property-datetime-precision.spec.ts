@@ -56,5 +56,20 @@ new RuleTester().run("database-entity-property-datetime-precision", rule, {
       output: null,
       errors: [{ messageId: "excessPrecision" }],
     },
+    {
+      code: `import { t } from "@mikro-orm/core";
+import { Embeddable, Property } from "@mikro-orm/decorators/legacy";
+@Embeddable() class AuditStamp {
+  @Property({ type: t.datetime })
+  verifiedAt!: Date;
+}`,
+      output: `import { t } from "@mikro-orm/core";
+import { Embeddable, Property } from "@mikro-orm/decorators/legacy";
+@Embeddable() class AuditStamp {
+  @Property({ type: t.datetime, length: 3 })
+  verifiedAt!: Date;
+}`,
+      errors: [{ messageId: "missingPrecision" }],
+    },
   ],
 });

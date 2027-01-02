@@ -44,6 +44,12 @@ export function classRole(
   ) {
     return "entity";
   }
+  if (
+    decorated("@mikro-orm/decorators/legacy", "Embeddable") ||
+    decorated("@mikro-orm/decorators/es", "Embeddable")
+  ) {
+    return "embeddable";
+  }
   if (decorated("@nest-boot/database", "Repository")) {
     return "repository";
   }
@@ -114,6 +120,12 @@ export function classRole(
   }
   if (fileRole === "entity" && filename === toKebabCase(name) + ".entity.ts") {
     return "entity";
+  }
+  if (
+    fileRole === "embeddable" &&
+    filename === toKebabCase(name) + ".embeddable.ts"
+  ) {
+    return "embeddable";
   }
   if (decorated(graphql, "ArgsType")) {
     return "args";
