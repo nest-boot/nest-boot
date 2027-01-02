@@ -66,6 +66,12 @@ export function createCommonConfig(preset: "app" | "library"): Linter.Config[] {
       files: [`${root}/**/*.entity.ts`],
       rules: {
         [`${namespace}/entity-base-class`]: "error",
+      },
+    },
+    {
+      name: `@nest-boot/eslint/${preset}/persisted-models`,
+      files: [`${root}/**/*.{entity,embeddable}.ts`],
+      rules: {
         [`${namespace}/to-one-relation-reference`]: "error",
       },
     },

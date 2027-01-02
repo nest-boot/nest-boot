@@ -4,7 +4,7 @@
 
 For existing bigint keys, override `declare id: Opt<string>` with `@PrimaryKey({ type: new t.bigint("string"), autoincrement: false, onCreate: () => String(sonyflake.nextId()) })`. Share the mapping through an abstract entity if needed. Generate unique IDs synchronously without converting through JavaScript numbers. Native inserts skip `onCreate` and require an ID.
 
-The default provider reads decorator metadata. Set scalar types and relation targets explicitly. Use `eslint --fix` to align supported decorators with property types.
+The default provider reads decorator metadata. Set scalar types, embedded targets and relation targets explicitly. Declare MikroORM `@Embeddable()` value objects in `embeddables/<name>.embeddable.ts` (without `BaseEntity`). Use `eslint --fix` to align `@Property`, `@Enum`, `@Embedded` (`() => Target`, `array`, `nullable`) and to-one relation `nullable` options with property types.
 
 ```ts
 import { Collection, type Opt, type Ref, t } from "@mikro-orm/core";

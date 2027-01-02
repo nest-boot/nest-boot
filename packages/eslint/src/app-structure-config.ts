@@ -19,7 +19,7 @@ import {
 const appFiles = ["src/app/**/*.ts"];
 const testFiles = ["**/*.spec.ts", "**/*.spec-d.ts"];
 const segment = "+([^.])";
-const models = "{entities,dtos}/**";
+const models = "{entities,embeddables,dtos}/**";
 const connectionFiles = "**/*.connection-definition.ts";
 const pureSupportFiles = "**/*.{util,enum,schema,interface,type}.ts";
 const nonEnumPureSupportFiles = "**/*.{util,schema,interface,type}.ts";
@@ -40,6 +40,7 @@ const roleSuffixes = {
   repositories: "repository",
   services: "service",
   subscribers: "subscriber",
+  embeddables: "embeddable",
   entities: "entity",
   enums: "enum",
   schemas: "schema",

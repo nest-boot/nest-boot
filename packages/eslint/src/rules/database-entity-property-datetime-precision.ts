@@ -10,6 +10,7 @@ import {
   CORE_MODULE,
   DECORATOR_MODULES,
   isCallDecorator,
+  isStaticOrPrivateIdentifierMember,
   PROPERTY_LIKE_DECORATORS,
 } from "../utils/entity-property/shared.js";
 import { getImportedName } from "../utils/imports.js";
@@ -95,7 +96,10 @@ export default createRule({
           return;
         }
         for (const member of node.body.body) {
-          if (member.type !== AST_NODE_TYPES.PropertyDefinition) {
+          if (
+            member.type !== AST_NODE_TYPES.PropertyDefinition ||
+            isStaticOrPrivateIdentifierMember(member)
+          ) {
             continue;
           }
           for (const decorator of member.decorators) {

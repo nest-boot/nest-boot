@@ -126,8 +126,10 @@ export const libraryDeclarations: TSESLint.RuleModule<
             suffix,
           );
         }
-      } else if (inferred === "entity" || fileRole === "entity") {
+      } else if (role === "entity") {
         check(node, name, "entity", "entities", "Entity");
+      } else if (role === "embeddable") {
+        check(node, name, "embeddable", "embeddables", "Embeddable");
       } else if (name.endsWith("Dto")) {
         check(node, name, "dto", "dtos", "Dto");
       } else if (decorated(graphql, "InterfaceType")) {

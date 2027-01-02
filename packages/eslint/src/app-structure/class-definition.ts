@@ -43,6 +43,7 @@ const roles = new Map<
   ),
   ["args", { directory: "dtos", suffix: "Args" }],
   ["connection", { directory: "dtos", suffix: "Connection" }],
+  ["embeddable", { directory: "embeddables", suffix: "" }],
   ["entity", { directory: "entities", suffix: "" }],
   ["input", { directory: "dtos", suffix: "Input" }],
   ["object", { directory: "dtos", suffix: "" }],

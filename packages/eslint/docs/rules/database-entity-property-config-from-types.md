@@ -1,6 +1,6 @@
 # nest-boot/database-entity-property-config-from-types
 
-📝 Enforce @Property and @Enum decorator configuration from TypeScript types.
+📝 Enforce MikroORM entity and embeddable property decorator configuration from TypeScript types.
 
 🔧 This rule is automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/latest/user-guide/command-line-interface#--fix).
 
@@ -8,7 +8,9 @@
 
 <!-- end auto-generated rule header -->
 
-Derives and aligns `@Property`, `@PrimaryKey`, `@Enum`, `@EncryptedProperty`, and `@SearchableProperty` decorator options on MikroORM `@Entity()` classes directly from TypeScript property types as the single source of truth.
+Derives and aligns `@Property`, `@PrimaryKey`, `@Enum`, `@Embedded`, `@EncryptedProperty`, `@SearchableProperty`, and to-one relation (`@ManyToOne`, `@OneToOne`, `@TenantManyToOne`, `@UserManyToOne`, `@WorkspaceManyToOne`, and `@WorkspaceMemberManyToOne`) decorator options on MikroORM `@Entity()` and `@Embeddable()` classes directly from TypeScript property types as the single source of truth.
+
+`@Formula()` and `@SerializedPrimaryKey()` properties, to-many relation collections (`@OneToMany()` and `@ManyToMany()`), `static` fields, `#private` fields, and undecorated `private`, `protected`, or computed properties are left unchanged.
 
 ## Rationale
 
@@ -25,11 +27,23 @@ MikroORM 7 hydrates `t.date` and `t.time` columns as `string` values. When stori
 ### Incorrect
 
 ```ts
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import type { Ref } from "@mikro-orm/core";
+import {
+  Embeddable,
+  Embedded,
+  Entity,
+  ManyToOne,
+  Property,
+} from "@mikro-orm/decorators/legacy";
 
 enum Role {
   ADMIN = "ADMIN",
   USER = "USER",
+}
+
+@Embeddable()
+class Address {
+  city!: string;
 }
 
 @Entity()
@@ -41,18 +55,37 @@ class User {
 
   @Property()
   role!: Role;
+
+  @Embedded()
+  addresses!: Address[];
+
+  @ManyToOne(() => User, { ref: true })
+  manager: Ref<User> | null = null;
 }
 ```
 
 ### Correct
 
 ```ts
-import { t } from "@mikro-orm/core";
-import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
+import { type Ref, t } from "@mikro-orm/core";
+import {
+  Embeddable,
+  Embedded,
+  Entity,
+  Enum,
+  ManyToOne,
+  Property,
+} from "@mikro-orm/decorators/legacy";
 
 enum Role {
   ADMIN = "ADMIN",
   USER = "USER",
+}
+
+@Embeddable()
+class Address {
+  @Property({ type: t.string })
+  city!: string;
 }
 
 @Entity()
@@ -65,5 +98,11 @@ class User {
 
   @Enum({ items: () => Role })
   role!: Role;
+
+  @Embedded(() => Address, { array: true })
+  addresses!: Address[];
+
+  @ManyToOne(() => User, { ref: true, nullable: true })
+  manager: Ref<User> | null = null;
 }
 ```

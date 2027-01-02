@@ -8,7 +8,7 @@
 
 JavaScript `Date` stores milliseconds. When a PostgreSQL timestamp stores finer fractions, a cursor derived from a hydrated date can select the same row again.
 
-For `@Property` and `@PrimaryKey` with `t.datetime` or `DateTimeType`, the fix adds `length: 3` if omitted. The rule accepts 0 through 3 and reports higher precision without overwriting it. Calendar dates, times, custom SQL column types and unresolved options are left alone. The [column configuration rule](database-entity-property-config-from-types.md) can infer `t.datetime` from a TypeScript `Date` first.
+For `@Property` and `@PrimaryKey` on `@Entity()` and `@Embeddable()` classes with `t.datetime` or `DateTimeType`, the fix adds `length: 3` if omitted. The rule accepts 0 through 3 and reports higher precision without overwriting it. Calendar dates, times, custom SQL column types and unresolved options are left alone. The [column configuration rule](database-entity-property-config-from-types.md) can infer `t.datetime` from a TypeScript `Date` first.
 
 For existing tables, review the generated migration before applying it. Reducing precision can round stored values and create ties. A lint fix only changes source code.
 

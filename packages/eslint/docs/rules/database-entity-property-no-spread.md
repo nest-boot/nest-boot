@@ -4,7 +4,7 @@
 
 <!-- end auto-generated rule header -->
 
-Requires MikroORM entity field decorators to list every option explicitly instead of spreading shared configuration objects (`...shared`).
+Requires MikroORM `@Entity()` and `@Embeddable()` field decorators (including `@Property`, `@PrimaryKey`, `@SerializedPrimaryKey`, `@Formula`, `@Enum`, `@Embedded`, `@EncryptedProperty`, `@SearchableProperty`, `@Index`, `@Unique`, and relation decorators) to list every option explicitly instead of spreading shared configuration objects (`...shared`).
 
 ## Examples
 

@@ -1,28 +1,11 @@
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 
 import { createRule } from "../utils/createRule.js";
+import {
+  DECORATOR_MODULES,
+  ENTITY_FIELD_DECORATORS,
+} from "../utils/entity-property/shared.js";
 import { getImportedName } from "../utils/imports.js";
-
-const decoratorModules = [
-  "@mikro-orm/decorators/legacy",
-  "@nest-boot/database",
-  "@nest-boot/database-crypt",
-];
-
-const fieldDecorators = new Set([
-  "Property",
-  "PrimaryKey",
-  "Enum",
-  "Embedded",
-  "OneToOne",
-  "OneToMany",
-  "ManyToOne",
-  "ManyToMany",
-  "Index",
-  "Unique",
-  "EncryptedProperty",
-  "SearchableProperty",
-]);
 
 export default createRule({
   name: "database-entity-property-no-spread",
@@ -45,10 +28,10 @@ export default createRule({
           const call = decorator.expression;
           if (
             call.type !== AST_NODE_TYPES.CallExpression ||
-            !fieldDecorators.has(
+            !ENTITY_FIELD_DECORATORS.has(
               getImportedName(
                 context.sourceCode,
-                decoratorModules,
+                DECORATOR_MODULES,
                 call.callee,
                 context.filename,
               ) ?? "",

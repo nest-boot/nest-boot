@@ -6,13 +6,21 @@ import {
   type CallDecorator,
   type EntityPropertyContext,
   isCallDecorator,
+  PASS_THROUGH_SCALAR_DECORATORS,
   PROPERTY_LIKE_DECORATORS,
-  RELATION_DECORATORS,
+  TO_MANY_RELATION_DECORATORS,
+  TO_ONE_RELATION_DECORATORS,
 } from "./shared.js";
 
 /** Categorized decorators found on a single entity property definition. */
 export interface InspectedMemberDecorators {
   hasRelationDecorator: boolean;
+  hasToManyRelationDecorator: boolean;
+  hasPassThroughScalarDecorator: boolean;
+  hasMappingDecorator: boolean;
+  toOneDecorator?: CallDecorator;
+  toOneDecoratorName: string | null;
+  embeddedDecorator?: CallDecorator;
   searchableDecorator?: CallDecorator;
   encryptedDecorator?: CallDecorator;
   enumDecorator?: CallDecorator;
@@ -31,7 +39,11 @@ export function inspectMemberDecorators(
   ctx: EntityPropertyContext,
   member: TSESTree.PropertyDefinition,
 ): InspectedMemberDecorators {
-  let hasRelationDecorator = false;
+  let hasToManyRelationDecorator = false;
+  let hasPassThroughScalarDecorator = false;
+  let toOneDecorator: CallDecorator | undefined;
+  let toOneDecoratorName: string | null = null;
+  let embeddedDecorator: CallDecorator | undefined;
   let searchableDecorator: CallDecorator | undefined;
   let encryptedDecorator: CallDecorator | undefined;
   let enumDecorator: CallDecorator | undefined;
@@ -46,11 +58,20 @@ export function inspectMemberDecorators(
     if (!name) {
       continue;
     }
-    if (RELATION_DECORATORS.has(name)) {
-      hasRelationDecorator = true;
+    if (TO_MANY_RELATION_DECORATORS.has(name)) {
+      hasToManyRelationDecorator = true;
       break;
     }
-    if (name === "SearchableProperty") {
+    if (PASS_THROUGH_SCALAR_DECORATORS.has(name)) {
+      hasPassThroughScalarDecorator = true;
+      break;
+    }
+    if (!toOneDecorator && TO_ONE_RELATION_DECORATORS.has(name)) {
+      toOneDecorator = decorator;
+      toOneDecoratorName = name;
+    } else if (name === "Embedded") {
+      embeddedDecorator ??= decorator;
+    } else if (name === "SearchableProperty") {
       searchableDecorator ??= decorator;
     } else if (name === "EncryptedProperty") {
       encryptedDecorator ??= decorator;
@@ -62,8 +83,27 @@ export function inspectMemberDecorators(
     }
   }
 
+  const hasRelationDecorator =
+    hasToManyRelationDecorator || Boolean(toOneDecorator);
+  const hasMappingDecorator =
+    hasRelationDecorator ||
+    hasPassThroughScalarDecorator ||
+    Boolean(
+      embeddedDecorator ??
+      searchableDecorator ??
+      encryptedDecorator ??
+      enumDecorator ??
+      propertyDecorator,
+    );
+
   let hasEncryptedType = false;
-  if (propertyDecorator && !enumDecorator && !hasRelationDecorator) {
+  if (
+    propertyDecorator &&
+    !enumDecorator &&
+    !embeddedDecorator &&
+    !hasRelationDecorator &&
+    !hasPassThroughScalarDecorator
+  ) {
     const { type, typeNode } = parsePropertyDecorator(ctx, propertyDecorator);
     hasEncryptedType =
       resolveColumnTypeSpec(ctx, type, typeNode).canonical === "EncryptedType";
@@ -72,6 +112,12 @@ export function inspectMemberDecorators(
   return {
     hasEncryptedType,
     hasRelationDecorator,
+    hasToManyRelationDecorator,
+    hasPassThroughScalarDecorator,
+    hasMappingDecorator,
+    toOneDecorator,
+    toOneDecoratorName,
+    embeddedDecorator,
     searchableDecorator,
     encryptedDecorator,
     enumDecorator,

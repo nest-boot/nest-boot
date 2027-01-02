@@ -2,6 +2,7 @@ import {
   AST_NODE_TYPES,
   ASTUtils,
   ESLintUtils,
+  type ParserServicesWithTypeInformation,
   type TSESTree,
 } from "@typescript-eslint/utils";
 import type {
@@ -40,25 +41,55 @@ export const DECORATOR_MODULES = [
   CRYPT_MODULE,
 ] as const;
 
-export const RELATION_DECORATORS = new Set([
+export const PERSISTED_CLASS_DECORATORS = new Set(["Entity", "Embeddable"]);
+
+export const PROPERTY_LIKE_DECORATORS = new Set(["Property", "PrimaryKey"]);
+
+export const PASS_THROUGH_SCALAR_DECORATORS = new Set([
+  "Formula",
+  "SerializedPrimaryKey",
+]);
+
+export const TO_ONE_RELATION_DECORATORS = new Set([
   "OneToOne",
-  "OneToMany",
   "ManyToOne",
-  "ManyToMany",
   "TenantManyToOne",
   "UserManyToOne",
   "WorkspaceManyToOne",
   "WorkspaceMemberManyToOne",
 ]);
 
-export const PROPERTY_LIKE_DECORATORS = new Set(["Property", "PrimaryKey"]);
+export const TO_MANY_RELATION_DECORATORS = new Set(["OneToMany", "ManyToMany"]);
+
+export const RELATION_DECORATORS = new Set([
+  ...TO_ONE_RELATION_DECORATORS,
+  ...TO_MANY_RELATION_DECORATORS,
+]);
 
 export const INHERITED_ENTITY_DECORATORS = new Set([
   ...PROPERTY_LIKE_DECORATORS,
+  ...PASS_THROUGH_SCALAR_DECORATORS,
   "EncryptedProperty",
   "SearchableProperty",
   "Enum",
+  "Embedded",
   ...RELATION_DECORATORS,
+]);
+
+export const DEFINITE_ASSIGNMENT_DECORATORS = new Set([
+  "Property",
+  ...PASS_THROUGH_SCALAR_DECORATORS,
+  "EncryptedProperty",
+  "SearchableProperty",
+  "Enum",
+  "Embedded",
+  ...RELATION_DECORATORS,
+]);
+
+export const ENTITY_FIELD_DECORATORS = new Set([
+  ...INHERITED_ENTITY_DECORATORS,
+  "Index",
+  "Unique",
 ]);
 
 export const SEARCHABLE_MANAGED_OPTIONS = new Set([
@@ -114,6 +145,23 @@ export function isCallDecorator(
   decorator: TSESTree.Decorator,
 ): decorator is CallDecorator {
   return decorator.expression.type === AST_NODE_TYPES.CallExpression;
+}
+
+/** Non-spread property node inside an `ObjectExpression`. */
+export type ObjectLiteralProperty = Extract<
+  TSESTree.ObjectLiteralElement,
+  { type: AST_NODE_TYPES.Property }
+>;
+
+/**
+ * Type guard narrowing an object literal element to a standard `Property` node.
+ * @param element - Object literal element AST node.
+ * @returns True when `element` is a `Property` (not a `SpreadElement`).
+ */
+export function isObjectProperty(
+  element: TSESTree.ObjectLiteralElement,
+): element is ObjectLiteralProperty {
+  return element.type === AST_NODE_TYPES.Property;
 }
 
 /** Normalized TypeScript type metadata extracted from an entity property. */
@@ -179,7 +227,7 @@ export interface EntityPropertyContext {
   source: Readonly<SourceCode>;
   filename: string;
   readonly importLocation: TSESTree.Node;
-  parserServices: ReturnType<typeof ESLintUtils.getParserServices>;
+  parserServices: ParserServicesWithTypeInformation;
   checker: ts.TypeChecker;
   coreName: (local: TSESTree.Node) => string | null;
   decoratorName: (local: TSESTree.Node) => string | null;
@@ -264,6 +312,34 @@ export const isNullishTypeNode = ASTUtils.isNodeOfTypes([
   AST_NODE_TYPES.TSNullKeyword,
   AST_NODE_TYPES.TSUndefinedKeyword,
 ]);
+
+/**
+ * Checks whether a class property is `static` or uses an ECMAScript `#private` identifier,
+ * which MikroORM legacy property decorators cannot map.
+ * @param member - Class property AST node.
+ * @returns True when `member` is `static` or `#private`.
+ */
+export function isStaticOrPrivateIdentifierMember(
+  member: TSESTree.PropertyDefinition,
+): boolean {
+  return member.static || member.key.type === AST_NODE_TYPES.PrivateIdentifier;
+}
+
+/**
+ * Checks whether an undecorated class property is non-public (`private` / `protected`)
+ * or uses a computed/symbol key (such as `[OptionalProps]`).
+ * @param member - Class property AST node.
+ * @returns True when `member` should not be treated as an implicit persisted column.
+ */
+export function isNonPersistedUndecoratedMember(
+  member: TSESTree.PropertyDefinition,
+): boolean {
+  return (
+    member.computed ||
+    member.accessibility === "private" ||
+    member.accessibility === "protected"
+  );
+}
 
 /**
  * Maps a base TypeScript type name to its default MikroORM `t.*` property type.

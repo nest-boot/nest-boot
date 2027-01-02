@@ -21,6 +21,7 @@ import {
   isStaticUndefined,
   type ParsedEnumDecorator,
   type ParsedPropertyDecorator,
+  PERSISTED_CLASS_DECORATORS,
   PROPERTY_LIKE_DECORATORS,
   type RawPropertyEntry,
   resolveStringLiteralValue,
@@ -199,20 +200,22 @@ export function resolveAlignedDecoratorText(
 }
 
 /**
- * Checks whether a class declaration carries MikroORM's `@Entity(...)` decorator.
+ * Checks whether a class declaration carries MikroORM's `@Entity(...)` or `@Embeddable(...)` decorator.
  * @param ctx - Entity property context.
  * @param node - Class declaration AST node.
- * @returns True when decorated with `@Entity(...)`.
+ * @returns True when decorated with `@Entity(...)` or `@Embeddable(...)`.
  */
 export function isEntityClass(
   ctx: Pick<EntityPropertyContext, "decoratorName">,
   node: TSESTree.ClassDeclaration,
 ): boolean {
-  return node.decorators.some(
-    (decorator) =>
-      isCallDecorator(decorator) &&
-      ctx.decoratorName(decorator.expression.callee) === "Entity",
-  );
+  return node.decorators.some((decorator) => {
+    if (!isCallDecorator(decorator)) {
+      return false;
+    }
+    const name = ctx.decoratorName(decorator.expression.callee);
+    return name !== null && PERSISTED_CLASS_DECORATORS.has(name);
+  });
 }
 
 /**

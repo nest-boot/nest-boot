@@ -120,6 +120,14 @@ import { SearchableProperty } from "@nest-boot/database";
         tags = new Collection<Tag>(this);
       }
     `,
+    /* typescript */ `
+      import { Entity, Property } from "@mikro-orm/decorators/legacy";
+      @Entity()
+      class User {
+        @Property()
+        static tableName: string;
+      }
+    `,
   ],
   invalid: [
     {
@@ -220,6 +228,50 @@ class Book {
         }
       `,
       errors: [{ messageId: "addDefiniteAssignment" }],
+    },
+    {
+      code: `import { Embeddable, Embedded, Entity, Formula, Property } from "@mikro-orm/decorators/legacy";
+import { WorkspaceManyToOne } from "@nest-boot/auth";
+@Embeddable()
+class Address {
+  @Property()
+  city: string;
+}
+@Entity()
+class Customer {
+  @Embedded(() => Address)
+  address: Address;
+
+  @WorkspaceManyToOne(() => Customer)
+  parent: Ref<Customer>;
+
+  @Formula(() => "1")
+  rank: number;
+}`,
+      output: `import { Embeddable, Embedded, Entity, Formula, Property } from "@mikro-orm/decorators/legacy";
+import { WorkspaceManyToOne } from "@nest-boot/auth";
+@Embeddable()
+class Address {
+  @Property()
+  city!: string;
+}
+@Entity()
+class Customer {
+  @Embedded(() => Address)
+  address!: Address;
+
+  @WorkspaceManyToOne(() => Customer)
+  parent!: Ref<Customer>;
+
+  @Formula(() => "1")
+  rank!: number;
+}`,
+      errors: [
+        { messageId: "addDefiniteAssignment" },
+        { messageId: "addDefiniteAssignment" },
+        { messageId: "addDefiniteAssignment" },
+        { messageId: "addDefiniteAssignment" },
+      ],
     },
   ],
 });

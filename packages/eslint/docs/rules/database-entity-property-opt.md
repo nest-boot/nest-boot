@@ -8,9 +8,9 @@
 
 <!-- end auto-generated rule header -->
 
-Mark initialized non-nullable entity properties with MikroORM's `Opt<T>` so callers can omit them in `em.create()`. Nullable properties are already optional on creation. Remove redundant wrappers and keep `null` in their types.
+Mark initialized non-nullable properties on `@Entity()` and `@Embeddable()` classes (including initialized `@Embedded()` properties) with MikroORM's `Opt<T>` so callers can omit them in `em.create()`. Nullable properties are already optional on creation. Remove redundant wrappers and keep `null` in their types.
 
-The fix reuses imported aliases and adds a missing `Opt` import. It leaves initialized relation collections alone. The separate [database-entity-property-config-from-types](database-entity-property-config-from-types.md) rule manages decorator options.
+The fix reuses imported aliases and adds a missing `Opt` import. It leaves initialized relation collections, `@Formula()`, `@SerializedPrimaryKey()`, `static` / `#private` fields, and undecorated non-public or computed properties alone. The separate [database-entity-property-config-from-types](database-entity-property-config-from-types.md) rule manages decorator options.
 
 ## Examples
 

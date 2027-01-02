@@ -4,10 +4,13 @@ import {
   type TSESTree,
 } from "@typescript-eslint/utils";
 import type { SourceCode } from "@typescript-eslint/utils/ts-eslint";
+import { isSymbolFlagSet } from "ts-api-utils";
+import * as ts from "typescript";
 
 import { createRule } from "../utils/createRule.js";
 import { computeTypeInfo } from "../utils/entity-property/compute-type-info.js";
 import { isEntityClass } from "../utils/entity-property/decorator-helpers.js";
+import { resolveTargetSymbol } from "../utils/entity-property/embedded-type-info.js";
 import {
   hasResolvedNullishType,
   isEncryptedPropertyStringCompatible,
@@ -17,7 +20,9 @@ import {
   CORE_MODULE,
   createEntityPropertyContext,
   type EntityPropertyContext,
+  isNonPersistedUndecoratedMember,
   isNullishTypeNode,
+  isStaticOrPrivateIdentifierMember,
 } from "../utils/entity-property/shared.js";
 
 /**
@@ -32,6 +37,7 @@ function findMissingOptIdentifiers(
 ): TSESTree.Identifier[] {
   const annotations = node.body.body
     .filter(ASTUtils.isNodeOfType(AST_NODE_TYPES.PropertyDefinition))
+    .filter((member) => !isStaticOrPrivateIdentifierMember(member))
     .flatMap((member) =>
       member.typeAnnotation ? [member.typeAnnotation] : [],
     );
@@ -48,6 +54,26 @@ function findMissingOptIdentifiers(
         ? [reference.identifier]
         : [],
   );
+}
+
+/**
+ * Resolves a class identifier type annotation string from a `new ClassName(...)` initializer.
+ * @param ctx - Entity property context.
+ * @param expr - `NewExpression` initializer node.
+ * @returns Emittable TypeScript class type text, or null when not a direct class constructor.
+ */
+function resolveConstructorTypeName(
+  ctx: EntityPropertyContext,
+  expr: TSESTree.NewExpression,
+): string | null {
+  if (!ASTUtils.isIdentifier(expr.callee)) {
+    return null;
+  }
+  const sym = resolveTargetSymbol(ctx, expr.callee);
+  if (!sym || !isSymbolFlagSet(sym, ts.SymbolFlags.Class)) {
+    return null;
+  }
+  return expr.callee.name;
 }
 
 /**
@@ -123,7 +149,10 @@ export default createRule<
         }
 
         for (const member of node.body.body) {
-          if (member.type !== AST_NODE_TYPES.PropertyDefinition) {
+          if (
+            member.type !== AST_NODE_TYPES.PropertyDefinition ||
+            isStaticOrPrivateIdentifierMember(member)
+          ) {
             continue;
           }
           const annotation = member.typeAnnotation?.typeAnnotation;
@@ -168,20 +197,38 @@ export default createRule<
           ) {
             continue;
           }
-          const { hasRelationDecorator, encryptedDecorator, hasEncryptedType } =
-            inspectMemberDecorators(ctx, member);
+          const {
+            hasRelationDecorator,
+            hasPassThroughScalarDecorator,
+            hasMappingDecorator,
+            embeddedDecorator,
+            encryptedDecorator,
+            hasEncryptedType,
+          } = inspectMemberDecorators(ctx, member);
           if (
             hasRelationDecorator ||
+            hasPassThroughScalarDecorator ||
+            (!hasMappingDecorator && isNonPersistedUndecoratedMember(member)) ||
             ((encryptedDecorator || hasEncryptedType) &&
               !isEncryptedPropertyStringCompatible(ctx, member))
           ) {
             continue;
           }
           const info = computeTypeInfo(ctx, member);
-          if (!info || info.isNullable) {
+          const inferredCtorType =
+            !info &&
+            !annotation &&
+            embeddedDecorator &&
+            value.type === AST_NODE_TYPES.NewExpression
+              ? resolveConstructorTypeName(ctx, value)
+              : null;
+          const inferredType =
+            inferredCtorType ??
+            (!info || info.isNullable ? null : info.typeName);
+          if (!inferredType) {
             continue;
           }
-          const type = annotation ? source.getText(annotation) : info.typeName;
+          const type = annotation ? source.getText(annotation) : inferredType;
           const text = `${binding}<${type}>`;
           context.report({
             node: member,

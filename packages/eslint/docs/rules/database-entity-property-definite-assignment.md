@@ -6,7 +6,7 @@
 
 <!-- end auto-generated rule header -->
 
-Requires definite assignment assertions (`!`) on non-optional persisted properties without initializers in MikroORM `@Entity()` classes.
+Requires definite assignment assertions (`!`) on non-optional persisted properties without initializers in MikroORM `@Entity()` and `@Embeddable()` classes (covering `@Property`, `@Enum`, `@Embedded`, `@Formula`, `@SerializedPrimaryKey`, `@EncryptedProperty`, `@SearchableProperty`, and relation decorators including tenant `*ManyToOne` helpers).
 
 ## Examples
 
