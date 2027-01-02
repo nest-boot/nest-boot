@@ -45,6 +45,7 @@ import { type Opt, OptionalProps } from "@mikro-orm/core";
 const registry = { Address };
 @Entity() class Customer {
   @Embedded(() => registry.Address) home = new registry.Address();
+  @Embedded(() => Address) created = new Date();
 }`,
     `import {Entity} from "@mikro-orm/decorators/legacy";
 import {EncryptedProperty} from "@nest-boot/database-crypt";

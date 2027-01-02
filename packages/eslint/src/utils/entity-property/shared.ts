@@ -2,6 +2,7 @@ import {
   AST_NODE_TYPES,
   ASTUtils,
   ESLintUtils,
+  type ParserServicesWithTypeInformation,
   type TSESTree,
 } from "@typescript-eslint/utils";
 import type {
@@ -146,6 +147,23 @@ export function isCallDecorator(
   return decorator.expression.type === AST_NODE_TYPES.CallExpression;
 }
 
+/** Non-spread property node inside an `ObjectExpression`. */
+export type ObjectLiteralProperty = Extract<
+  TSESTree.ObjectLiteralElement,
+  { type: AST_NODE_TYPES.Property }
+>;
+
+/**
+ * Type guard narrowing an object literal element to a standard `Property` node.
+ * @param element - Object literal element AST node.
+ * @returns True when `element` is a `Property` (not a `SpreadElement`).
+ */
+export function isObjectProperty(
+  element: TSESTree.ObjectLiteralElement,
+): element is ObjectLiteralProperty {
+  return element.type === AST_NODE_TYPES.Property;
+}
+
 /** Normalized TypeScript type metadata extracted from an entity property. */
 export interface TypeInfo {
   typeName: string;
@@ -209,7 +227,7 @@ export interface EntityPropertyContext {
   source: Readonly<SourceCode>;
   filename: string;
   readonly importLocation: TSESTree.Node;
-  parserServices: ReturnType<typeof ESLintUtils.getParserServices>;
+  parserServices: ParserServicesWithTypeInformation;
   checker: ts.TypeChecker;
   coreName: (local: TSESTree.Node) => string | null;
   decoratorName: (local: TSESTree.Node) => string | null;

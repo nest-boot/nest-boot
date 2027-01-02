@@ -36,10 +36,18 @@ ruleTester.run(
         } from "@mikro-orm/decorators/legacy";
         import * as orm from "@mikro-orm/decorators/legacy";
 
+        function Sealed(_target: Function): void {}
+        function Tagged() {
+          return (_target: Function): void => {};
+        }
+        const resolveAddress = () => Address;
+
         class AddressBase {
           country = "US";
         }
 
+        @Sealed
+        @Tagged()
         @Embeddable()
         class Address extends AddressBase {
           @Property({ type: t.string })
@@ -49,8 +57,14 @@ ruleTester.run(
           postalCode?: string | null;
         }
 
-        @Embeddable({ abstract: true, discriminatorColumn: "kind" })
-        abstract class BaseContact {
+        interface ContactContract {
+          kind: string;
+        }
+
+        const baseContactOpts = { abstract: true, discriminatorColumn: "kind" } as const;
+
+        @Embeddable(baseContactOpts)
+        abstract class BaseContact implements ContactContract {
           @Property({ type: t.string })
           kind!: string;
         }
@@ -72,6 +86,7 @@ ruleTester.run(
           inheritedAddress!: Address;
         }
 
+        @Sealed
         @Entity()
         class Customer extends BaseCustomer {
           static readonly TABLE_NAME = "customers";
@@ -91,6 +106,30 @@ ruleTester.run(
 
           @Property({ type: t.string })
           private secretLabel!: string;
+
+          @Property({ type: t.datetime })
+          createdAt = new Date();
+
+          @Embedded(resolveAddress)
+          dynamicThunkAddress!: Address;
+
+          @Embedded(() => resolveAddress())
+          callBodyThunkAddress!: Address;
+
+          @Embedded(() => Address, { array: true })
+          genericAddresses!: Array<Address>;
+
+          @Embedded({ ...baseContactOpts, entity: () => Address })
+          spreadObjectEmbedded!: Address;
+
+          @Embedded(() => [...[EmailContact, PostalContact]])
+          spreadThunkEmbedded!: PostalContact | EmailContact;
+
+          @Embedded(() => Address, {}, baseContactOpts as never)
+          extraArgEmbedded!: Address;
+
+          @Embedded()
+          phantomEmbedded!: never;
 
           @Embedded(() => Address)
           billingAddress!: Address;
@@ -114,7 +153,7 @@ ruleTester.run(
           addresses!: Address[];
 
           @Embedded(() => Address, { array: true })
-          stops!: [Address, Address];
+          stops!: [start: Address, end: Address];
 
           @Embedded(() => Address, { array: true })
           readonlyStops!: readonly [Address, Address];
@@ -145,6 +184,7 @@ ruleTester.run(
         import { TenantManyToOne } from "@nest-boot/database";
 
         const sharedOptions = { ref: true, nullable: true };
+        declare const dynamicOwner: boolean;
 
         @Entity()
         class Task {
@@ -157,8 +197,23 @@ ruleTester.run(
           @ManyToOne(() => Task, { ref: true, nullable: true })
           reviewer: Ref<Task> | null = null;
 
+          @ManyToOne(() => Task)
+          unannotated!: never;
+
+          @ManyToOne(() => Task)
+          noTypeAnnotation;
+
           @OneToOne(() => Task, { owner: true, ref: true })
           ownedRequired!: Ref<Task>;
+
+          @OneToOne(() => Task, { inversedBy: "parent", ref: true })
+          ownedByInversedBy!: Ref<Task>;
+
+          @OneToOne(() => Task, { owner: dynamicOwner, ref: true })
+          dynamicOwnerRel?: Ref<Task> | null;
+
+          @OneToOne(() => Task, (task) => task.ownedRequired)
+          inversePositionalNoOptions?: Opt<Ref<Task | null>>;
 
           @OneToOne(() => Task, (task) => task.ownedRequired, { ref: true })
           inverseOptionalDefault?: Opt<Ref<Task | null>>;
@@ -278,10 +333,25 @@ class EmailContact extends BaseContact {
   email!: string;
 }
 type Contact = PostalContact | EmailContact;
+type AddressList = Address[];
+type AddressPair = [Address, Address];
+const sharedEmbedOpts = { prefix: "shared_" };
 @Entity()
 class Customer {
   @Embedded()
   billing!: Address;
+
+  @Embedded()
+  initAddress = new Address();
+
+  @Embedded(() => Address)
+  initAddresses = [];
+
+  @Embedded(() => Address)
+  initNullAddress = null;
+
+  @Embedded(() => EmailContact, sharedEmbedOpts)
+  sharedAddress!: Address;
 
   @Embedded()
   shipping?: Address | null;
@@ -294,6 +364,12 @@ class Customer {
 
   @Embedded(() => Address)
   addresses!: readonly Address[];
+
+  @Embedded(() => Address)
+  aliasedAddresses!: AddressList;
+
+  @Embedded(() => Address)
+  aliasedStops!: AddressPair;
 
   @Embedded(() => Address)
   stops!: [Address, Address];
@@ -309,6 +385,9 @@ class Customer {
 
   @Embedded({ object: true })
   untargetedObject!: Address;
+
+  @Embedded(() => [PostalContact, Address])
+  mismatchedPolymorphic!: Contact;
 
   @Embedded()
   contacts?: Contact[] | null;
@@ -339,10 +418,25 @@ class EmailContact extends BaseContact {
   email!: string;
 }
 type Contact = PostalContact | EmailContact;
+type AddressList = Address[];
+type AddressPair = [Address, Address];
+const sharedEmbedOpts = { prefix: "shared_" };
 @Entity()
 class Customer {
   @Embedded(() => Address)
   billing!: Address;
+
+  @Embedded(() => Address)
+  initAddress = new Address();
+
+  @Embedded(() => Address, { array: true })
+  initAddresses = [];
+
+  @Embedded(() => Address, { nullable: true })
+  initNullAddress = null;
+
+  @Embedded(() => Address, sharedEmbedOpts)
+  sharedAddress!: Address;
 
   @Embedded(() => Address, { nullable: true })
   shipping?: Address | null;
@@ -355,6 +449,12 @@ class Customer {
 
   @Embedded(() => Address, { array: true })
   addresses!: readonly Address[];
+
+  @Embedded(() => Address, { array: true })
+  aliasedAddresses!: AddressList;
+
+  @Embedded(() => Address, { array: true })
+  aliasedStops!: AddressPair;
 
   @Embedded(() => Address, { array: true })
   stops!: [Address, Address];
@@ -371,6 +471,9 @@ class Customer {
   @Embedded(() => Address, { object: true })
   untargetedObject!: Address;
 
+  @Embedded(() => [PostalContact, EmailContact])
+  mismatchedPolymorphic!: Contact;
+
   @Embedded(() => [PostalContact, EmailContact], { array: true, nullable: true })
   contacts?: Contact[] | null;
 }`,
@@ -386,68 +489,120 @@ class Customer {
           { messageId: "alignEmbeddedDecoratorWithTsType" },
           { messageId: "alignEmbeddedDecoratorWithTsType" },
           { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
         ],
       },
-      // Refuses unsafe target synthesis when union lacks discriminatorColumn or target class is not @Embeddable()
+      // Refuses unsafe target synthesis when union lacks discriminatorColumn, target class is not @Embeddable(), or target class is not imported in scope
       {
-        code: `import { t } from "@mikro-orm/core";
+        code: `const localHelper = 1;
+import { t } from "@mikro-orm/core";
 import { Embeddable, Embedded, Entity, Property } from "@mikro-orm/decorators/legacy";
+import type { UnimportedAddressList } from "./test/fixtures/embeddable-address.js";
 class UndecoratedBase {}
+class PlainImpl extends UndecoratedBase {}
+const sharedOpts = { prefix: "u_" };
 @Embeddable()
 class Alpha {
   @Property({ type: t.string })
   a!: string;
 }
 @Embeddable()
-class Beta {
+class Beta extends UndecoratedBase {
   @Property({ type: t.string })
   b!: string;
 }
 @Entity()
 class Customer {
+  static readonly TAG = localHelper;
+
   @Embedded()
   undiscriminated!: Alpha | Beta;
 
   @Embedded()
   undecorated!: UndecoratedBase;
+
+  @Embedded()
+  unimportedAlias!: UnimportedAddressList;
+
+  @Embedded(() => PlainImpl)
+  plainSub!: UndecoratedBase;
+
+  @Embedded(() => PlainImpl, sharedOpts)
+  plainSubDynamicOpts!: UndecoratedBase;
+
+  @Property({ ...sharedOpts })
+  spreadPropertyEmbed!: Alpha;
 }`,
         output: null,
         errors: [
           { messageId: "alignEmbeddedDecoratorWithTsType" },
           { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "useEmbeddedDecorator" },
         ],
       },
-      // Promotes type-only import of an @Embeddable class and replaces @Property with @Embedded
+      // Promotes type-only import of an @Embeddable class (including aliased array types) and replaces @Property with @Embedded
       {
         code: `import { t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { Embedded, Entity, Property } from "@mikro-orm/decorators/legacy";
 import type { EmbeddableAddress } from "./test/fixtures/embeddable-address.js";
+type ImportedAddressList = EmbeddableAddress[];
+const sharedImportedOpts = { prefix: "imp_" };
 @Entity()
 class Customer {
   address!: EmbeddableAddress;
+
+  @Embedded(() => EmbeddableAddress, sharedImportedOpts)
+  dynamicOptsAddress!: EmbeddableAddress;
+
+  @Embedded()
+  importedList!: ImportedAddressList;
 
   @Property({ type: t.json, hidden: true })
   backupAddress?: EmbeddableAddress | null;
 }`,
         output: [
           `import { t } from "@mikro-orm/core";
-import { Entity, Property, Embedded } from "@mikro-orm/decorators/legacy";
+import { Embedded, Entity, Property } from "@mikro-orm/decorators/legacy";
 import { EmbeddableAddress } from "./test/fixtures/embeddable-address.js";
+type ImportedAddressList = EmbeddableAddress[];
+const sharedImportedOpts = { prefix: "imp_" };
 @Entity()
 class Customer {
-  @Embedded(() => EmbeddableAddress)
   address!: EmbeddableAddress;
+
+  @Embedded(() => EmbeddableAddress, sharedImportedOpts)
+  dynamicOptsAddress!: EmbeddableAddress;
+
+  @Embedded()
+  importedList!: ImportedAddressList;
 
   @Property({ type: t.json, hidden: true })
   backupAddress?: EmbeddableAddress | null;
 }`,
           `import { t } from "@mikro-orm/core";
-import { Entity, Property, Embedded } from "@mikro-orm/decorators/legacy";
+import { Embedded, Entity, Property } from "@mikro-orm/decorators/legacy";
 import { EmbeddableAddress } from "./test/fixtures/embeddable-address.js";
+type ImportedAddressList = EmbeddableAddress[];
+const sharedImportedOpts = { prefix: "imp_" };
 @Entity()
 class Customer {
   @Embedded(() => EmbeddableAddress)
   address!: EmbeddableAddress;
+
+  @Embedded(() => EmbeddableAddress, sharedImportedOpts)
+  dynamicOptsAddress!: EmbeddableAddress;
+
+  @Embedded(() => EmbeddableAddress, { array: true })
+  importedList!: ImportedAddressList;
 
   @Embedded(() => EmbeddableAddress, { hidden: true, nullable: true })
   backupAddress?: EmbeddableAddress | null;
@@ -455,6 +610,8 @@ class Customer {
         ],
         errors: [
           { messageId: "useEmbeddedDecorator" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
+          { messageId: "alignEmbeddedDecoratorWithTsType" },
           { messageId: "useEmbeddedDecorator" },
         ],
       },
@@ -520,13 +677,27 @@ import { Entity, ManyToOne, OneToOne } from "@mikro-orm/decorators/legacy";
 import { WorkspaceManyToOne } from "@nest-boot/auth";
 import { TenantManyToOne } from "@nest-boot/database";
 
+type NullableIssueRef = Ref<Issue> | null;
+
 @Entity()
 class Issue {
+  @ManyToOne(() => Issue,)
+  trailingCommaNullable!: NullableIssueRef;
+
+  @OneToOne(() => Issue, { mappedBy: "parent" })
+  optionMappedByRequired!: Ref<Issue>;
+
   @ManyToOne((() => Issue))
   parenAddNullable?: Ref<Issue> | null;
 
   @ManyToOne((() => Issue), { nullable: true })
   parenRemoveNullable!: Ref<Issue>;
+
+  @ManyToOne(() => Issue)
+  unionTargetNullable!: Ref<Issue> | Ref<Issue> | null;
+
+  @ManyToOne(() => Issue)
+  onlyNullRelation: null | undefined = null;
 
   @ManyToOne(() => Issue, { ref: true })
   parent: Ref<Issue> | null = null;
@@ -560,13 +731,27 @@ import { Entity, ManyToOne, OneToOne } from "@mikro-orm/decorators/legacy";
 import { WorkspaceManyToOne } from "@nest-boot/auth";
 import { TenantManyToOne } from "@nest-boot/database";
 
+type NullableIssueRef = Ref<Issue> | null;
+
 @Entity()
 class Issue {
+  @ManyToOne(() => Issue, { nullable: true })
+  trailingCommaNullable!: NullableIssueRef;
+
+  @OneToOne(() => Issue, { mappedBy: "parent", nullable: false })
+  optionMappedByRequired!: Ref<Issue>;
+
   @ManyToOne((() => Issue), { nullable: true })
   parenAddNullable?: Ref<Issue> | null;
 
   @ManyToOne((() => Issue))
   parenRemoveNullable!: Ref<Issue>;
+
+  @ManyToOne(() => Issue, { nullable: true })
+  unionTargetNullable!: Ref<Issue> | Ref<Issue> | null;
+
+  @ManyToOne(() => Issue, { nullable: true })
+  onlyNullRelation: null | undefined = null;
 
   @ManyToOne(() => Issue, { ref: true, nullable: true })
   parent: Ref<Issue> | null = null;
@@ -596,6 +781,10 @@ class Issue {
   bareRequired!: Ref<Issue>;
 }`,
         errors: [
+          { messageId: "alignRelationDecoratorWithTsType" },
+          { messageId: "alignRelationDecoratorWithTsType" },
+          { messageId: "alignRelationDecoratorWithTsType" },
+          { messageId: "alignRelationDecoratorWithTsType" },
           { messageId: "alignRelationDecoratorWithTsType" },
           { messageId: "alignRelationDecoratorWithTsType" },
           { messageId: "alignRelationDecoratorWithTsType" },

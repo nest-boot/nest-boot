@@ -330,6 +330,10 @@ describe("@nest-boot/eslint/app", () => {
         "export class IssueController {}\n",
       );
       writeFileSync(
+        join(cwd, "src/app/issue/embeddables/base-issue-meta.embeddable.ts"),
+        "export abstract class BaseIssueMeta {}\n",
+      );
+      writeFileSync(
         join(cwd, "src/app/issue/utils/pure-helper.util.ts"),
         [
           'import type { Issue } from "../entities/issue.entity.js";',
@@ -394,6 +398,7 @@ describe("@nest-boot/eslint/app", () => {
       });
 
       const results = await eslint.lintFiles([
+        "src/app/issue/embeddables/base-issue-meta.embeddable.ts",
         "src/app/issue/embeddables/issue-meta.embeddable.ts",
         "src/app/issue/embeddables/impure-meta.embeddable.ts",
         "src/app/issue/utils/pure-helper.util.ts",
@@ -409,6 +414,9 @@ describe("@nest-boot/eslint/app", () => {
         ]),
       );
 
+      expect(
+        byRel["src/app/issue/embeddables/base-issue-meta.embeddable.ts"],
+      ).toEqual([]);
       expect(
         byRel["src/app/issue/embeddables/issue-meta.embeddable.ts"],
       ).toEqual([]);

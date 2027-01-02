@@ -252,9 +252,7 @@ export default createRule<
 
           if (
             !enumDecorator &&
-            embeddedInfo?.allTargetsAreEmbeddable &&
-            (embeddedInfo.targets.length === 1 ||
-              embeddedInfo.canSynthesizeTargetThunk) &&
+            embeddedInfo?.canSynthesizeTargetThunk &&
             currentDecoratorName !== "PrimaryKey"
           ) {
             if (propertyDecorator) {
@@ -292,15 +290,13 @@ export default createRule<
               context.report({
                 node: member,
                 messageId: "useEmbeddedDecorator",
-                fix: embeddedInfo.canSynthesizeTargetThunk
-                  ? (fixer) =>
-                      buildUseEmbeddedDecoratorFixes(
-                        ctx,
-                        fixer,
-                        member,
-                        embeddedInfo,
-                      )
-                  : undefined,
+                fix: (fixer) =>
+                  buildUseEmbeddedDecoratorFixes(
+                    ctx,
+                    fixer,
+                    member,
+                    embeddedInfo,
+                  ),
               });
               continue;
             }

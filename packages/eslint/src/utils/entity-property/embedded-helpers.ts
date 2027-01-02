@@ -8,10 +8,7 @@ import * as ts from "typescript";
 
 import { promoteTypeImportFixes } from "../import-fixes.js";
 import { isTypeOnlyImportReference } from "../imports.js";
-import {
-  hasSpreadArgumentOrOption,
-  parsePropertyDecorator,
-} from "./decorator-helpers.js";
+import { parsePropertyDecorator } from "./decorator-helpers.js";
 import {
   type EmbeddedTargetClass,
   type EmbeddedTypeInfo,
@@ -23,6 +20,8 @@ import {
   type CallDecorator,
   DECORATORS_MODULE,
   type EntityPropertyContext,
+  isObjectProperty,
+  type ObjectLiteralProperty,
 } from "./shared.js";
 
 export {
@@ -32,36 +31,39 @@ export {
 };
 
 /**
- * Unwraps TypeScript assertion expressions inside a target thunk.
- * @param node - Expression AST node.
- * @returns Innermost runtime target expression.
+ * Formats a synthesized entity thunk (`() => Target` or `() => [A, B]`).
+ * @param targets - Non-empty resolved `@Embeddable` targets.
+ * @returns Thunk expression text.
  */
-function unwrapRuntimeTarget(node: TSESTree.Expression): TSESTree.Expression {
-  let current = node;
-  while (
-    current.type === AST_NODE_TYPES.TSAsExpression ||
-    current.type === AST_NODE_TYPES.TSTypeAssertion ||
-    current.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-    current.type === AST_NODE_TYPES.TSNonNullExpression
-  ) {
-    current = current.expression;
-  }
-  return current;
+function formatTargetThunk(targets: readonly EmbeddedTargetClass[]): string {
+  return targets.length === 1
+    ? `() => ${targets[0].text}`
+    : `() => [${targets.map((target) => target.text).join(", ")}]`;
 }
 
 /**
- * Formats a synthesized entity thunk (`() => Target` or `() => [A, B]`) when safe to emit.
- * @param info - Extracted embedded type metadata.
- * @returns Thunk expression text, or null when target synthesis is unsafe.
+ * Extracts positional/object expression arguments when free of spread syntax and within arity 2.
+ * @param call - Decorator call expression.
+ * @returns Non-spread argument expressions, or null when unsupported.
  */
-function formatExpectedEntityThunk(info: EmbeddedTypeInfo): string | null {
-  if (!info.canSynthesizeTargetThunk || info.targets.length === 0) {
+function getExpressionArgs(
+  call: TSESTree.CallExpression,
+): TSESTree.Expression[] | null {
+  if (call.arguments.length > 2) {
     return null;
   }
-  if (info.targets.length === 1) {
-    return `() => ${info.targets[0].text}`;
+  const args: TSESTree.Expression[] = [];
+  for (const arg of call.arguments) {
+    if (
+      arg.type === AST_NODE_TYPES.SpreadElement ||
+      (arg.type === AST_NODE_TYPES.ObjectExpression &&
+        arg.properties.some((opt) => opt.type === AST_NODE_TYPES.SpreadElement))
+    ) {
+      return null;
+    }
+    args.push(arg);
   }
-  return `() => [${info.targets.map((target) => target.text).join(", ")}]`;
+  return args;
 }
 
 /**
@@ -128,32 +130,20 @@ function parseEntityThunkTargets(node: TSESTree.Expression): {
   expressions: TSESTree.Expression[];
   isArrayThunk: boolean;
 } | null {
-  let body: TSESTree.Expression | null = null;
   if (
-    node.type === AST_NODE_TYPES.ArrowFunctionExpression &&
-    node.body.type !== AST_NODE_TYPES.BlockStatement
+    node.type !== AST_NODE_TYPES.ArrowFunctionExpression ||
+    node.body.type === AST_NODE_TYPES.BlockStatement
   ) {
-    body = unwrapRuntimeTarget(node.body);
-  } else if (
-    (node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-      node.type === AST_NODE_TYPES.FunctionExpression) &&
-    node.body.type === AST_NODE_TYPES.BlockStatement &&
-    node.body.body.length === 1 &&
-    node.body.body[0].type === AST_NODE_TYPES.ReturnStatement &&
-    node.body.body[0].argument
-  ) {
-    body = unwrapRuntimeTarget(node.body.body[0].argument);
-  }
-  if (!body) {
     return null;
   }
+  const { body } = node;
   if (body.type === AST_NODE_TYPES.ArrayExpression) {
     const expressions: TSESTree.Expression[] = [];
     for (const elem of body.elements) {
       if (!elem || elem.type === AST_NODE_TYPES.SpreadElement) {
         return null;
       }
-      expressions.push(unwrapRuntimeTarget(elem));
+      expressions.push(elem);
     }
     return { expressions, isArrayThunk: true };
   }
@@ -202,13 +192,9 @@ export function evaluateEmbeddedDecorator(
   info: EmbeddedTypeInfo | null,
 ): { fix?: (fixer: RuleFixer) => RuleFix[] } | null {
   const { source } = ctx;
-  const call = decorator.expression;
-  const calleeTypeOnly = isTypeOnlyImportReference(source, call.callee);
-
-  if (!info || hasSpreadArgumentOrOption(call)) {
-    return calleeTypeOnly
-      ? { fix: (fixer) => promoteTypeImportFixes(fixer, source, [call.callee]) }
-      : null;
+  const args = info ? getExpressionArgs(decorator.expression) : null;
+  if (!info || !args) {
+    return null;
   }
 
   let existingEntityNode: TSESTree.Expression | null = null;
@@ -216,83 +202,57 @@ export function evaluateEmbeddedDecorator(
   let style: "positional" | "object" = "positional";
   let hasDynamicOptionsVar = false;
 
-  if (call.arguments.length === 1) {
-    const first = call.arguments[0];
+  if (args.length === 1) {
+    const [first] = args;
     if (first.type === AST_NODE_TYPES.ObjectExpression) {
       optionsObj = first;
-      const entityProp = first.properties.findLast(
-        (prop) =>
-          prop.type === AST_NODE_TYPES.Property &&
-          ASTUtils.getPropertyName(prop, source.getScope(prop)) === "entity",
-      );
-      if (entityProp?.type === AST_NODE_TYPES.Property) {
+      const entityProp = first.properties
+        .filter(isObjectProperty)
+        .findLast(
+          (prop) =>
+            ASTUtils.getPropertyName(prop, source.getScope(prop)) === "entity",
+        );
+      if (entityProp) {
         existingEntityNode = entityProp.value;
         style = "object";
       }
-    } else if (first.type !== AST_NODE_TYPES.SpreadElement) {
+    } else {
       existingEntityNode = first;
     }
-  } else if (call.arguments.length === 2) {
-    const [first, second] = call.arguments;
-    if (first.type !== AST_NODE_TYPES.SpreadElement) {
-      existingEntityNode = first;
-    }
+  } else if (args.length === 2) {
+    const [first, second] = args;
+    existingEntityNode = first;
     if (second.type === AST_NODE_TYPES.ObjectExpression) {
       optionsObj = second;
     } else {
       hasDynamicOptionsVar = true;
     }
-  } else if (call.arguments.length > 2) {
-    return calleeTypeOnly
-      ? { fix: (fixer) => promoteTypeImportFixes(fixer, source, [call.callee]) }
-      : null;
   }
 
-  const expectedThunk = formatExpectedEntityThunk(info);
+  const expectedThunk = info.canSynthesizeTargetThunk
+    ? formatTargetThunk(info.targets)
+    : null;
   let entityAligned = false;
   let finalEntityThunk = expectedThunk;
   let existingTargetRefs: TSESTree.Expression[] = [];
 
   if (existingEntityNode) {
     const parsedThunk = parseEntityThunkTargets(existingEntityNode);
-    if (!parsedThunk) {
+    if (!parsedThunk || info.targets.length === 0) {
       entityAligned = true;
       finalEntityThunk = source.getText(existingEntityNode);
+      existingTargetRefs = parsedThunk?.expressions ?? [];
     } else {
       existingTargetRefs = parsedThunk.expressions;
-      if (info.targets.length === 0) {
-        const actual = parsedThunk.expressions[0];
-        const actualSym =
-          !parsedThunk.isArrayThunk &&
-          parsedThunk.expressions.length === 1 &&
-          actual
-            ? resolveTargetSymbol(ctx, actual)
-            : undefined;
-        if (
-          parsedThunk.isArrayThunk ||
-          actualSym === undefined ||
-          isCompatibleConcreteEmbeddableTarget(
-            ctx,
-            actualSym,
-            info.elementTsType,
-          )
-        ) {
-          entityAligned = true;
-          finalEntityThunk = source.getText(existingEntityNode);
-        }
-      } else if (info.targets.length === 1) {
+      if (
+        info.targets.length === 1 &&
+        !parsedThunk.isArrayThunk &&
+        parsedThunk.expressions.length === 1
+      ) {
         const expected = info.targets[0];
-        const actual = parsedThunk.expressions[0];
-        const actualSym = actual ? resolveTargetSymbol(ctx, actual) : undefined;
-        const matchesExact =
-          !parsedThunk.isArrayThunk &&
-          parsedThunk.expressions.length === 1 &&
-          (expected.symbol && actualSym
-            ? expected.symbol === actualSym
-            : source.getText(actual) === expected.text);
+        const actualSym = resolveTargetSymbol(ctx, parsedThunk.expressions[0]);
+        const matchesExact = expected.symbol === actualSym;
         const matchesConcreteSubclass =
-          !parsedThunk.isArrayThunk &&
-          parsedThunk.expressions.length === 1 &&
           !expected.isEmbeddableClass &&
           isCompatibleConcreteEmbeddableTarget(
             ctx,
@@ -304,16 +264,14 @@ export function evaluateEmbeddedDecorator(
           finalEntityThunk = source.getText(existingEntityNode);
         }
       } else if (
+        info.targets.length > 1 &&
         parsedThunk.isArrayThunk &&
         parsedThunk.expressions.length === info.targets.length
       ) {
         const matchesAll = info.targets.every((expected) =>
-          parsedThunk.expressions.some((actual) => {
-            const actualSym = resolveTargetSymbol(ctx, actual);
-            return expected.symbol && actualSym
-              ? expected.symbol === actualSym
-              : source.getText(actual) === expected.text;
-          }),
+          parsedThunk.expressions.some(
+            (actual) => resolveTargetSymbol(ctx, actual) === expected.symbol,
+          ),
         );
         if (matchesAll) {
           entityAligned = true;
@@ -326,9 +284,12 @@ export function evaluateEmbeddedDecorator(
   const existingTargetsTypeOnly =
     entityAligned &&
     existingTargetRefs.some((ref) => isTypeOnlyImportReference(source, ref));
+  const targetRefsToPromote = entityAligned
+    ? existingTargetRefs
+    : info.targets.map((target) => target.reference);
 
   if (hasDynamicOptionsVar) {
-    if (entityAligned && !calleeTypeOnly && !existingTargetsTypeOnly) {
+    if (entityAligned && !existingTargetsTypeOnly) {
       return null;
     }
     if (!finalEntityThunk || !existingEntityNode) {
@@ -338,14 +299,7 @@ export function evaluateEmbeddedDecorator(
     const replacementThunk = finalEntityThunk;
     return {
       fix: (fixer) => [
-        ...ctx.importFixes(fixer, DECORATORS_MODULE, ["Embedded"]),
-        ...promoteEmbeddedTargetImports(
-          ctx,
-          fixer,
-          entityAligned
-            ? existingTargetRefs
-            : info.targets.map((target) => target.reference),
-        ),
+        ...promoteEmbeddedTargetImports(ctx, fixer, targetRefsToPromote),
         ...(entityAligned
           ? []
           : [fixer.replaceText(entityNodeToReplace, replacementThunk)]),
@@ -353,20 +307,15 @@ export function evaluateEmbeddedDecorator(
     };
   }
 
-  const propName = (prop: TSESTree.ObjectLiteralElement) =>
-    prop.type === AST_NODE_TYPES.Property
-      ? ASTUtils.getPropertyName(prop, source.getScope(prop))
-      : null;
-  const arrayProp = optionsObj?.properties.findLast(
-    (prop) => propName(prop) === "array",
-  );
-  const nullableProp = optionsObj?.properties.findLast(
+  const optionProps = optionsObj?.properties.filter(isObjectProperty) ?? [];
+  const propName = (prop: ObjectLiteralProperty) =>
+    ASTUtils.getPropertyName(prop, source.getScope(prop));
+  const arrayProp = optionProps.findLast((prop) => propName(prop) === "array");
+  const nullableProp = optionProps.findLast(
     (prop) => propName(prop) === "nullable",
   );
-  const isTrueOption = (prop: TSESTree.ObjectLiteralElement | undefined) =>
-    prop?.type === AST_NODE_TYPES.Property &&
-    prop.value.type === AST_NODE_TYPES.Literal &&
-    prop.value.value === true;
+  const isTrueOption = (prop: ObjectLiteralProperty | undefined) =>
+    prop?.value.type === AST_NODE_TYPES.Literal && prop.value.value === true;
 
   const arrayAligned = info.isArray
     ? isTrueOption(arrayProp)
@@ -379,7 +328,6 @@ export function evaluateEmbeddedDecorator(
     entityAligned &&
     arrayAligned &&
     nullableAligned &&
-    !calleeTypeOnly &&
     !existingTargetsTypeOnly
   ) {
     return null;
@@ -389,7 +337,7 @@ export function evaluateEmbeddedDecorator(
     return {};
   }
 
-  const otherProps = (optionsObj?.properties ?? [])
+  const otherProps = optionProps
     .filter((prop) => {
       const name = propName(prop);
       return name !== "entity" && name !== "array" && name !== "nullable";
@@ -406,14 +354,7 @@ export function evaluateEmbeddedDecorator(
 
   return {
     fix: (fixer) => [
-      ...ctx.importFixes(fixer, DECORATORS_MODULE, ["Embedded"]),
-      ...promoteEmbeddedTargetImports(
-        ctx,
-        fixer,
-        entityAligned
-          ? existingTargetRefs
-          : info.targets.map((target) => target.reference),
-      ),
+      ...promoteEmbeddedTargetImports(ctx, fixer, targetRefsToPromote),
       fixer.replaceText(decorator, replacementDecoratorText),
     ],
   };
@@ -437,7 +378,7 @@ export function buildUseEmbeddedDecoratorFixes(
   propertyDecorator?: CallDecorator,
   canCarryOptions = false,
 ): RuleFix[] {
-  const thunk = formatExpectedEntityThunk(info) ?? "() => Object";
+  const thunk = formatTargetThunk(info.targets);
   const carriedProps =
     propertyDecorator && canCarryOptions
       ? parsePropertyDecorator(ctx, propertyDecorator)
@@ -448,9 +389,7 @@ export function buildUseEmbeddedDecoratorFixes(
       : [];
   const decoratorText = buildEmbeddedDecorator(ctx, thunk, info, carriedProps);
   return [
-    ...(ctx.hasImport(DECORATORS_MODULE, "Embedded")
-      ? []
-      : ctx.importFixes(fixer, DECORATORS_MODULE, ["Embedded"])),
+    ...ctx.importFixes(fixer, DECORATORS_MODULE, ["Embedded"]),
     ...promoteEmbeddedTargetImports(
       ctx,
       fixer,

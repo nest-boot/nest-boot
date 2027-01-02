@@ -10,6 +10,7 @@ import * as ts from "typescript";
 import { createRule } from "../utils/createRule.js";
 import { computeTypeInfo } from "../utils/entity-property/compute-type-info.js";
 import { isEntityClass } from "../utils/entity-property/decorator-helpers.js";
+import { resolveTargetSymbol } from "../utils/entity-property/embedded-type-info.js";
 import {
   hasResolvedNullishType,
   isEncryptedPropertyStringCompatible,
@@ -68,17 +69,11 @@ function resolveConstructorTypeName(
   if (!ASTUtils.isIdentifier(expr.callee)) {
     return null;
   }
-  const raw = ctx.checker.getSymbolAtLocation(
-    ctx.parserServices.esTreeNodeToTSNodeMap.get(expr.callee),
-  );
-  const sym =
-    raw && isSymbolFlagSet(raw, ts.SymbolFlags.Alias)
-      ? ctx.checker.getAliasedSymbol(raw)
-      : raw;
+  const sym = resolveTargetSymbol(ctx, expr.callee);
   if (!sym || !isSymbolFlagSet(sym, ts.SymbolFlags.Class)) {
     return null;
   }
-  return `${expr.callee.name}${expr.typeArguments ? ctx.source.getText(expr.typeArguments) : ""}`;
+  return expr.callee.name;
 }
 
 /**
@@ -227,12 +222,13 @@ export default createRule<
             value.type === AST_NODE_TYPES.NewExpression
               ? resolveConstructorTypeName(ctx, value)
               : null;
-          if ((!info || info.isNullable) && !inferredCtorType) {
+          const inferredType =
+            inferredCtorType ??
+            (!info || info.isNullable ? null : info.typeName);
+          if (!inferredType) {
             continue;
           }
-          const type = annotation
-            ? source.getText(annotation)
-            : (inferredCtorType ?? info?.typeName ?? "");
+          const type = annotation ? source.getText(annotation) : inferredType;
           const text = `${binding}<${type}>`;
           context.report({
             node: member,

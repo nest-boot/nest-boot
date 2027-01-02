@@ -23,7 +23,7 @@ import {
 /** Single resolved target class for a MikroORM `@Embedded(...)` property. */
 export interface EmbeddedTargetClass {
   text: string;
-  symbol?: ts.Symbol;
+  symbol: ts.Symbol;
   reference?: TSESTree.Node;
   isEmbeddableClass: boolean;
 }
@@ -48,15 +48,11 @@ export function resolveTargetSymbol(
   ctx: EntityPropertyContext,
   node: TSESTree.Node,
 ): ts.Symbol | undefined {
-  try {
-    const tsNode = ctx.parserServices.esTreeNodeToTSNodeMap.get(node);
-    const raw = ctx.checker.getSymbolAtLocation(tsNode);
-    return raw && isSymbolFlagSet(raw, ts.SymbolFlags.Alias)
-      ? ctx.checker.getAliasedSymbol(raw)
-      : raw;
-  } catch {
-    return undefined;
-  }
+  const tsNode = ctx.parserServices.esTreeNodeToTSNodeMap.get(node);
+  const raw = ctx.checker.getSymbolAtLocation(tsNode);
+  return raw && isSymbolFlagSet(raw, ts.SymbolFlags.Alias)
+    ? ctx.checker.getAliasedSymbol(raw)
+    : raw;
 }
 
 /**
@@ -114,23 +110,12 @@ export function isEmbeddableDecoratedSymbol(
  * Checks whether `symbol` or one of its base classes declares `discriminatorColumn` in `@Embeddable(...)`.
  * @param ctx - Entity property context.
  * @param symbol - Unaliased target class symbol.
- * @param visited - Visited class symbols preventing inheritance cycles.
  * @returns True when polymorphic discriminator metadata is present on the hierarchy.
  */
 function hasEmbeddableDiscriminatorColumn(
   ctx: EntityPropertyContext,
-  symbol: ts.Symbol | undefined,
-  visited = new Set<ts.Symbol>(),
+  symbol: ts.Symbol,
 ): boolean {
-  if (
-    !symbol ||
-    visited.has(symbol) ||
-    !isSymbolFlagSet(symbol, ts.SymbolFlags.Class)
-  ) {
-    return false;
-  }
-  visited.add(symbol);
-
   const hasOwnDiscriminator = getEmbeddableDecoratorCalls(ctx, symbol).some(
     (call) => {
       const arg = call.arguments[0];
@@ -152,15 +137,17 @@ function hasEmbeddableDiscriminatorColumn(
     return true;
   }
 
-  const classType = ctx.checker.getDeclaredTypeOfSymbol(symbol);
-  if (!classType.isClassOrInterface()) {
-    return false;
-  }
-  return ctx.checker
-    .getBaseTypes(classType)
-    .some((base) =>
-      hasEmbeddableDiscriminatorColumn(ctx, base.getSymbol(), visited),
+  const classType = ctx.checker.getDeclaredTypeOfSymbol(
+    symbol,
+  ) as ts.InterfaceType;
+  return ctx.checker.getBaseTypes(classType).some((base) => {
+    const baseSym = base.getSymbol();
+    return (
+      baseSym !== undefined &&
+      isSymbolFlagSet(baseSym, ts.SymbolFlags.Class) &&
+      hasEmbeddableDiscriminatorColumn(ctx, baseSym)
     );
+  });
 }
 
 /**
@@ -189,22 +176,9 @@ function extractArrayOrTupleElementsAst(
     return node.typeArguments?.params[0] ? [node.typeArguments.params[0]] : [];
   }
   if (node.type === AST_NODE_TYPES.TSTupleType) {
-    return node.elementTypes.map((elem) => {
-      const inner =
-        elem.type === AST_NODE_TYPES.TSNamedTupleMember
-          ? elem.elementType
-          : elem;
-      if (inner.type === AST_NODE_TYPES.TSOptionalType) {
-        return inner.typeAnnotation;
-      }
-      if (inner.type === AST_NODE_TYPES.TSRestType) {
-        return (
-          extractArrayOrTupleElementsAst(inner.typeAnnotation)?.[0] ??
-          inner.typeAnnotation
-        );
-      }
-      return inner;
-    });
+    return node.elementTypes.map((elem) =>
+      elem.type === AST_NODE_TYPES.TSNamedTupleMember ? elem.elementType : elem,
+    );
   }
   return null;
 }
@@ -250,22 +224,21 @@ function findVisibleClassBinding(
 }
 
 /**
- * Extracts normalized `@Embedded(...)` target, array, and nullability metadata from a property.
+ * Unwraps outer union nullability and `@mikro-orm/core` type wrappers (`Opt`, `Ref`, etc.) from a property.
  * @param ctx - Entity property context.
  * @param property - Class property AST node.
- * @returns Extracted embedded metadata, or null when unsupported/indeterminate.
+ * @param wrapperNames - `@mikro-orm/core` generic wrapper names to unwrap.
+ * @returns Unwrapped base type node (if any) and combined nullability flag.
  */
-export function extractEmbeddedTypeInfo(
+export function unwrapPropertyTypeNode(
   ctx: EntityPropertyContext,
   property: TSESTree.PropertyDefinition,
-): EmbeddedTypeInfo | null {
-  let isNullable = property.optional;
-  if (
-    property.value?.type === AST_NODE_TYPES.Literal &&
-    property.value.value === null
-  ) {
-    isNullable = true;
-  }
+  wrapperNames: ReadonlySet<string>,
+): { baseTypeNode: TSESTree.TypeNode | null; isNullable: boolean } {
+  let isNullable =
+    property.optional ||
+    (property.value?.type === AST_NODE_TYPES.Literal &&
+      property.value.value === null);
 
   let baseTypeNode: TSESTree.TypeNode | null =
     property.typeAnnotation?.type === AST_NODE_TYPES.TSTypeAnnotation
@@ -280,37 +253,23 @@ export function extractEmbeddedTypeInfo(
       const nonNullish: TSESTree.TypeNode[] = baseTypeNode.types.filter(
         (item) => !isNullishTypeNode(item),
       );
-      if (nonNullish.length === 0) {
-        baseTypeNode = null;
-        break;
-      }
-      if (nonNullish.length === 1) {
-        baseTypeNode = nonNullish[0];
-        continue;
+      if (nonNullish.length <= 1) {
+        baseTypeNode = nonNullish[0] ?? null;
+        if (baseTypeNode) {
+          continue;
+        }
       }
       break;
     }
     if (
       baseTypeNode.type === AST_NODE_TYPES.TSTypeReference &&
-      ctx.coreName(baseTypeNode.typeName) === "Opt"
+      wrapperNames.has(ctx.coreName(baseTypeNode.typeName) ?? "") &&
+      baseTypeNode.typeArguments?.params[0]
     ) {
-      const inner: TSESTree.TypeNode | null =
-        baseTypeNode.typeArguments?.params[0] ?? null;
-      if (!inner || inner === baseTypeNode) {
-        break;
-      }
-      baseTypeNode = inner;
+      baseTypeNode = baseTypeNode.typeArguments.params[0];
       continue;
     }
     break;
-  }
-
-  if (
-    baseTypeNode?.type === AST_NODE_TYPES.TSTypeReference &&
-    (ctx.coreName(baseTypeNode.typeName) === "Collection" ||
-      ctx.coreName(baseTypeNode.typeName) === "Ref")
-  ) {
-    return null;
   }
 
   if (
@@ -321,29 +280,57 @@ export function extractEmbeddedTypeInfo(
     isNullable = true;
   }
 
+  return { baseTypeNode, isNullable };
+}
+
+const EMBEDDED_WRAPPER_TYPES = new Set(["Opt"]);
+
+/**
+ * Extracts normalized `@Embedded(...)` target, array, and nullability metadata from a property.
+ * @param ctx - Entity property context.
+ * @param property - Class property AST node.
+ * @returns Extracted embedded metadata, or null when unsupported/indeterminate.
+ */
+export function extractEmbeddedTypeInfo(
+  ctx: EntityPropertyContext,
+  property: TSESTree.PropertyDefinition,
+): EmbeddedTypeInfo | null {
+  const { baseTypeNode, isNullable } = unwrapPropertyTypeNode(
+    ctx,
+    property,
+    EMBEDDED_WRAPPER_TYPES,
+  );
+
+  if (
+    baseTypeNode?.type === AST_NODE_TYPES.TSTypeReference &&
+    (ctx.coreName(baseTypeNode.typeName) === "Collection" ||
+      ctx.coreName(baseTypeNode.typeName) === "Ref")
+  ) {
+    return null;
+  }
+
   if (!baseTypeNode) {
     if (property.value?.type === AST_NODE_TYPES.NewExpression) {
       const callee = property.value.callee;
-      if (
-        ASTUtils.isIdentifier(callee) ||
-        callee.type === AST_NODE_TYPES.MemberExpression
-      ) {
+      if (ASTUtils.isIdentifier(callee)) {
         const sym = resolveTargetSymbol(ctx, callee);
         const isEmbeddableClass = isEmbeddableDecoratedSymbol(ctx, sym);
-        return {
-          isNullable,
-          isArray: false,
-          targets: [
-            {
-              text: ctx.source.getText(callee),
-              symbol: sym,
-              reference: callee,
-              isEmbeddableClass,
-            },
-          ],
-          allTargetsAreEmbeddable: isEmbeddableClass,
-          canSynthesizeTargetThunk: isEmbeddableClass,
-        };
+        return sym
+          ? {
+              isNullable,
+              isArray: false,
+              targets: [
+                {
+                  text: callee.name,
+                  symbol: sym,
+                  reference: callee,
+                  isEmbeddableClass,
+                },
+              ],
+              allTargetsAreEmbeddable: isEmbeddableClass,
+              canSynthesizeTargetThunk: isEmbeddableClass,
+            }
+          : null;
       }
     }
     if (property.value?.type === AST_NODE_TYPES.ArrayExpression) {
@@ -370,10 +357,7 @@ export function extractEmbeddedTypeInfo(
     return null;
   }
 
-  const tsBaseNode = ctx.parserServices.esTreeNodeToTSNodeMap.get(baseTypeNode);
-  const rawType = ts.isTypeNode(tsBaseNode)
-    ? ctx.checker.getTypeFromTypeNode(tsBaseNode)
-    : ctx.checker.getTypeAtLocation(tsBaseNode);
+  const rawType = ctx.parserServices.getTypeAtLocation(baseTypeNode);
   const nonNullType = ctx.checker.getNonNullableType(rawType);
   if (
     isTypeFlagSet(
@@ -395,62 +379,40 @@ export function extractEmbeddedTypeInfo(
   if (astElems !== null) {
     isArray = true;
     targetAstNodes = astElems;
-    elemTsTypes = astElems.flatMap((astElem) => {
-      const tsElem = ctx.parserServices.esTreeNodeToTSNodeMap.get(astElem);
-      return ts.isTypeNode(tsElem)
-        ? [
-            ctx.checker.getNonNullableType(
-              ctx.checker.getTypeFromTypeNode(tsElem),
-            ),
-          ]
-        : [];
-    });
-  } else if (ctx.checker.isTupleType(nonNullType)) {
-    isArray = true;
-    targetAstNodes = null;
-    elemTsTypes = (
-      isTypeReference(nonNullType)
-        ? ctx.checker.getTypeArguments(nonNullType)
-        : []
-    ).map((item) => ctx.checker.getNonNullableType(item));
+    elemTsTypes = astElems.map((astElem) =>
+      ctx.checker.getNonNullableType(
+        ctx.parserServices.getTypeAtLocation(astElem),
+      ),
+    );
   } else if (
-    ctx.checker.isArrayType(nonNullType) ||
-    nonNullType.symbol?.name === "ReadonlyArray"
+    isTypeReference(nonNullType) &&
+    (ctx.checker.isTupleType(nonNullType) ||
+      ctx.checker.isArrayType(nonNullType) ||
+      nonNullType.symbol?.name === "ReadonlyArray")
   ) {
     isArray = true;
     targetAstNodes = null;
-    const rawElem =
-      (isTypeReference(nonNullType)
-        ? ctx.checker.getTypeArguments(nonNullType)[0]
-        : undefined) ??
-      ctx.checker.getIndexTypeOfType(nonNullType, ts.IndexKind.Number);
-    elemTsTypes = rawElem ? [ctx.checker.getNonNullableType(rawElem)] : [];
+    elemTsTypes = ctx.checker
+      .getTypeArguments(nonNullType)
+      .map((item) => ctx.checker.getNonNullableType(item));
   }
 
   const targets: EmbeddedTargetClass[] = [];
   const seenSymbols = new Set<ts.Symbol>();
-  const seenTexts = new Set<string>();
   const pushTarget = (entry: EmbeddedTargetClass) => {
-    if (entry.symbol) {
-      if (seenSymbols.has(entry.symbol)) {
-        return;
-      }
-      seenSymbols.add(entry.symbol);
-    } else if (seenTexts.has(entry.text)) {
+    if (seenSymbols.has(entry.symbol)) {
       return;
     }
-    seenTexts.add(entry.text);
+    seenSymbols.add(entry.symbol);
     targets.push(entry);
   };
 
   let resolvedFromAst = false;
   if (targetAstNodes && targetAstNodes.length > 0) {
-    const branches = targetAstNodes.flatMap((node) =>
+    const branches = targetAstNodes.flatMap<TSESTree.TypeNode>((node) =>
       node.type === AST_NODE_TYPES.TSUnionType
         ? node.types.filter((part) => !isNullishTypeNode(part))
-        : isNullishTypeNode(node)
-          ? []
-          : [node],
+        : [node],
     );
     if (
       branches.length > 0 &&
@@ -463,9 +425,6 @@ export function extractEmbeddedTypeInfo(
           allDirectClasses = false;
           break;
         }
-        const simpleName = ASTUtils.isIdentifier(branch.typeName)
-          ? branch.typeName.name
-          : null;
         const sym = resolveTargetSymbol(ctx, branch.typeName);
         if (sym && isSymbolFlagSet(sym, ts.SymbolFlags.Class)) {
           candidateTargets.push({
@@ -473,13 +432,6 @@ export function extractEmbeddedTypeInfo(
             symbol: sym,
             reference: branch.typeName,
             isEmbeddableClass: isEmbeddableDecoratedSymbol(ctx, sym),
-          });
-        } else if (!sym && simpleName && /^[A-Z]/.test(simpleName)) {
-          candidateTargets.push({
-            text: simpleName,
-            symbol: undefined,
-            reference: branch.typeName,
-            isEmbeddableClass: false,
           });
         } else {
           allDirectClasses = false;
@@ -497,19 +449,15 @@ export function extractEmbeddedTypeInfo(
 
   if (!resolvedFromAst && elemTsTypes.length > 0) {
     const parts = elemTsTypes.flatMap((t) => unionConstituents(t));
+    const partSymbols = parts.map((part) => part.symbol);
     if (
-      parts.length > 0 &&
-      parts.every(
-        (part) =>
-          part.symbol !== undefined &&
-          isSymbolFlagSet(part.symbol, ts.SymbolFlags.Class),
+      partSymbols.length > 0 &&
+      partSymbols.every(
+        (sym): sym is ts.Symbol =>
+          sym !== undefined && isSymbolFlagSet(sym, ts.SymbolFlags.Class),
       )
     ) {
-      for (const part of parts) {
-        const clsSym = part.symbol;
-        if (!clsSym) {
-          continue;
-        }
+      for (const clsSym of partSymbols) {
         const visible = findVisibleClassBinding(ctx, property, clsSym);
         if (!visible) {
           targets.length = 0;
